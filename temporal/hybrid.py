@@ -4,10 +4,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 from unittest.mock import patch
 
 import numpy as np
+from safetensors.numpy import save
 
 import candidate
 from compare_expanded import synthetic
@@ -21,6 +23,7 @@ from verify_pairs import check
 
 START = ROOT/'checkpoint.npz'
 SHA = '7d3c8d9c8dcf43d70778f065202244fafca7f32df4d08bd15395ba4a58282e1e'
+BASE = 'bb462c2e874836ea2586222c3cbe80c4e6b9f4c6714c86438db1c4b128d1531a'
 OUT = ROOT/'hybrid'
 KINDS = ('flat', 'white', 'smooth', 'shared', 'mix30', 'mix50', 'mix60',
          36, 39, 186, 60, 90, 120)
@@ -123,6 +126,8 @@ def report(rows, controls):
 
 def evaluate(lock, name=RULE, filename='pairs.json', selector=None):
     os.umask(0o077)
+    if not re.fullmatch('[a-f0-9]{64}', lock):
+        raise ValueError('Provide the independent audit lock digest')
     if not __debug__ or sha(START) != SHA or subprocess.check_output(['git', 'status', '--porcelain']):
         raise ValueError('Require integrity checks, verified start and clean source')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
@@ -132,6 +137,8 @@ def evaluate(lock, name=RULE, filename='pairs.json', selector=None):
     for k in range(5):
         fold = 'full' if k == 4 else f'fold{k}'
         weights, people = fit(data, {k}, start, OUT/f'{fold}.npz')
+        if k == 4 and hashlib.sha256(save({'ranker': weights[0]})).hexdigest() != BASE:
+            raise ValueError('Full v0.4 checkpoint differs from pulse/v04.sha256')
         assert set(people) == set(FIT) - {r for r in FIT if r % 4 == k}
         rule, decide = (name, choose) if selector is None else selector(
             [row for row in data if row[0] in people], k, start)
@@ -158,12 +165,13 @@ def evaluate(lock, name=RULE, filename='pairs.json', selector=None):
     result = report(rows, controls)
     freeze = dict(model=name, commit=commit, lock=lock, folds=folds)
     def export(items):
-        return [{k: v for k, v in row.items() if k not in ('temporal', 'structural')}
+        return [{k: v for k, v in row.items() if k != 'structural'}
                 for row in items]
     with (OUT/filename).open('x') as f:
         json.dump(dict(schema='hybrid-pairs/1', freeze=freeze,
                        windows=export(rows), controls=export(controls)), f, allow_nan=False)
-    result.update(commit=commit, synthetic=SHA, binary=sha(ROOT/'temporal'),
+    result.update(commit=commit, synthetic=SHA, binary=sha(ROOT/'temporal'), v04_full=BASE,
+                  audit_lock=lock,
                   checkpoints={k: v['checkpoint_sha256'] for k, v in folds.items()})
     return result
 
