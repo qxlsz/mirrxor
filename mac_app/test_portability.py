@@ -13,9 +13,11 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import shlex
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -402,13 +404,11 @@ class MachOParserTests(unittest.TestCase):
 
 
 class SourceAuditTests(unittest.TestCase):
-    def test_repo_source_passes_with_expected_advisories(self):
+    def test_repo_source_passes_cleanly(self):
         rep = p.check_source(REPO_ROOT)
         self.assertTrue(rep.ok, rep.findings)
+        self.assertEqual(rep.warnings, [], rep.warnings)
         self.assertEqual(rep.stats["source_files_scanned"], len(p.SOURCE_FILES_TO_SCAN))
-        warn_codes = {w.code for w in rep.warnings}
-        self.assertIn("swiftc_default_install_name", warn_codes)
-        self.assertIn("portability_check_not_wired", warn_codes)
 
     def test_source_mutations_caught_before_build(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -449,11 +449,158 @@ class SourceAuditTests(unittest.TestCase):
 
             # 6. Build.command swiftc target dropped
             build = copy_root / "mac_app" / "Build.command"
+            orig_build = build.read_text(encoding="utf-8")
+            build.write_text(orig_build.replace("-target arm64-apple-macos15.0", ""), encoding="utf-8")
+            self.assertIn("missing_swift_target", {e.code for e in p.check_source(copy_root).errors})
+
+            # 7. Build.command install_name dropped
             build.write_text(
-                build.read_text(encoding="utf-8").replace("-target arm64-apple-macos15.0", ""),
+                orig_build.replace("-Xlinker -install_name -Xlinker @rpath/Camera.dylib ", ""),
                 encoding="utf-8",
             )
-            self.assertIn("missing_swift_target", {e.code for e in p.check_source(copy_root).errors})
+            self.assertIn("missing_camera_install_name", {e.code for e in p.check_source(copy_root).errors})
+
+            # 8. Build.command portability --relocate dropped
+            build.write_text(orig_build.replace("--relocate", ""), encoding="utf-8")
+            self.assertIn("portability_check_not_wired", {e.code for e in p.check_source(copy_root).errors})
+
+            # 9. Build.command portability check moved after ditto
+            lines = orig_build.splitlines()
+            port_line = next(l for l in lines if "mac_app.portability" in l)
+            reordered = [l for l in lines if l != port_line]
+            ditto_idx = next(i for i, l in enumerate(reordered) if l.strip().startswith("ditto "))
+            reordered.insert(ditto_idx + 1, port_line)
+            build.write_text("\n".join(reordered) + "\n", encoding="utf-8")
+            self.assertIn("portability_check_after_ditto", {e.code for e in p.check_source(copy_root).errors})
+
+
+class BuildCommandWiringTests(unittest.TestCase):
+    """Exercise the exact swiftc and portability gate lines wired into mac_app/Build.command."""
+
+    def _build_lines(self) -> list[str]:
+        return (REPO_ROOT / "mac_app" / "Build.command").read_text(encoding="utf-8").splitlines()
+
+    @unittest.skipUnless(shutil.which("zsh"), "Requires zsh")
+    def test_build_command_zsh_syntax(self):
+        r = subprocess.run(
+            ["zsh", "-n", str(REPO_ROOT / "mac_app" / "Build.command")],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    @unittest.skipUnless(shutil.which("swiftc") and shutil.which("otool") and shutil.which("lipo"),
+                         "Requires swiftc, otool, and lipo")
+    def test_build_command_swiftc_line_compiles_expected_metadata(self):
+        swiftc_line = next(
+            l.strip() for l in self._build_lines() if l.strip().startswith("swiftc ")
+        )
+        tokens = shlex.split(swiftc_line)
+        self.assertIn("@rpath/Camera.dylib", tokens)
+        with tempfile.TemporaryDirectory(prefix="pulse_swiftc_") as tmp:
+            d = Path(tmp)
+            (d / ".private").mkdir()
+            (d / "mac_app").mkdir()
+            shutil.copy2(REPO_ROOT / "mac_app" / "Camera.swift", d / "mac_app" / "Camera.swift")
+            subprocess.run(tokens, cwd=d, check=True, capture_output=True, text=True)
+
+            built = d / ".private" / "Camera.dylib"
+            self.assertTrue(built.is_file())
+            archs = subprocess.check_output(["lipo", "-archs", str(built)], text=True).split()
+            self.assertEqual(archs, ["arm64"])
+            otool_id = subprocess.check_output(["otool", "-D", str(built)], text=True).splitlines()[1].strip()
+            self.assertEqual(otool_id, "@rpath/Camera.dylib")
+
+            info = p.parse_macho(built)
+            self.assertIsNotNone(info)
+            self.assertEqual(info.archs, ["arm64"])
+            sl = info.arm64_slice()
+            self.assertEqual(sl.install_name, "@rpath/Camera.dylib")
+            self.assertEqual(sl.min_macos, (15, 0, 0))
+            self.assertTrue(all(p.is_allowed_system_path(dep.path) for dep in sl.dependencies))
+            self.assertTrue(all(p.is_allowed_system_path(rp) for rp in sl.rpaths))
+
+            app = build_synthetic_bundle(d / "bundle", use_clang=False)
+            shutil.copy2(built, app / "Contents" / "Frameworks" / "Camera.dylib")
+            rep = p.relocate_and_check(app)
+            self.assertTrue(rep.ok, rep.findings)
+            self.assertEqual(rep.warnings, [])
+
+    @unittest.skipUnless(shutil.which("zsh"), "Requires zsh")
+    def test_build_command_relocation_gate_pass_and_fail_before_ditto(self):
+        lines = [l.strip() for l in self._build_lines()]
+        port_line = next(l for l in lines if "mac_app.portability" in l)
+        ditto_line = next(l for l in lines if l.startswith("ditto "))
+        self.assertLess(lines.index(port_line), lines.index(ditto_line))
+
+        def run_gate(mutate_fn=None) -> tuple[subprocess.CompletedProcess, bool]:
+            with tempfile.TemporaryDirectory(prefix="pulse_gate_") as tmp:
+                stage = Path(tmp)
+                # Copy only public packaging source files into the temporary staging tree.
+                for rel in p.SOURCE_FILES_TO_SCAN:
+                    dst = stage / rel
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(REPO_ROOT / rel, dst)
+                v2_dist = stage / ".private" / "v2" / "dist"
+                v2_dist.mkdir(parents=True)
+                app = build_synthetic_bundle(v2_dist, use_clang=True)
+                if mutate_fn is not None:
+                    mutate_fn(app)
+
+                # Execute the exact wired portability line and ditto line under zsh -eu.
+                script = "\n".join([
+                    "set -eu",
+                    f"py={shlex.quote(sys.executable)}",
+                    port_line,
+                    "cd .private/v2",
+                    ditto_line,
+                ])
+                env = dict(os.environ)
+                env["PYTHONPATH"] = str(REPO_ROOT) + (
+                    os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
+                )
+                proc = subprocess.run(
+                    ["zsh", "-c", script],
+                    cwd=stage, env=env, capture_output=True, text=True,
+                )
+                zip_created = (stage / ".private" / "v2" / "Pulse-v2-Mac-arm64.zip").is_file()
+                return proc, zip_created
+
+        # Success path: clean synthetic arm64 bundle passes gate and produces the ZIP.
+        ok_proc, ok_zip = run_gate()
+        self.assertEqual(ok_proc.returncode, 0, ok_proc.stdout + ok_proc.stderr)
+        self.assertIn("[PASS] bundle (relocated)", ok_proc.stdout)
+        self.assertTrue(ok_zip)
+
+        # Failing paths: gate aborts before ditto so no ZIP is produced.
+        def bad_studio_path(app: Path):
+            (app / "Contents/Frameworks/qt.conf").write_text(
+                "[Paths]\nPrefix = /opt/homebrew/share/qt\n", encoding="utf-8"
+            )
+
+        def bad_x86_camera(app: Path):
+            (app / "Contents/Frameworks/Camera.dylib").write_bytes(
+                make_synthetic_macho(cputype=p._CPU_TYPE_X86_64, install_name="@rpath/Camera.dylib")
+            )
+
+        def bad_missing_camera_plist(app: Path):
+            pl = app / "Contents/Info.plist"
+            data = plistlib.loads(pl.read_bytes())
+            del data["NSCameraUsageDescription"]
+            pl.write_bytes(plistlib.dumps(data))
+
+        def bad_missing_model(app: Path):
+            (app / "Contents/Frameworks/macpulse/model.gguf").unlink()
+
+        for expected_code, mutator in (
+            ("studio_absolute_path", bad_studio_path),
+            ("wrong_arch", bad_x86_camera),
+            ("missing_camera_permission", bad_missing_camera_plist),
+            ("missing_model_asset", bad_missing_model),
+        ):
+            fail_proc, fail_zip = run_gate(mutator)
+            self.assertNotEqual(fail_proc.returncode, 0, f"Expected failure for {expected_code}")
+            self.assertIn(expected_code, fail_proc.stdout)
+            self.assertFalse(fail_zip, f"ditto ZIP must not be created when {expected_code} fails")
 
 
 class RelocatedBundleMutationMatrixTests(unittest.TestCase):

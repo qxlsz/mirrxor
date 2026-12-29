@@ -1079,13 +1079,20 @@ def check_source(repo_root: str | Path) -> Report:
         if "-target arm64-apple-macos15.0" not in build_text:
             report.add("error", "missing_swift_target", "mac_app/Build.command",
                        "Build.command swiftc call must target arm64-apple-macos15.0")
-        if "-install_name" not in build_text:
-            report.add("warning", "swiftc_default_install_name", "mac_app/Build.command",
-                       "swiftc -emit-library without -Xlinker -install_name -Xlinker @rpath/Camera.dylib "
-                       "records '.private/Camera.dylib' in LC_ID_DYLIB")
-        if "mac_app.portability" not in build_text:
-            report.add("warning", "portability_check_not_wired", "mac_app/Build.command",
-                       "Build.command runs codesign and in-place --check but does not yet run relocated portability checks")
+        if "-install_name" not in build_text or "@rpath/Camera.dylib" not in build_text:
+            report.add("error", "missing_camera_install_name", "mac_app/Build.command",
+                       "Build.command swiftc call must set -Xlinker -install_name -Xlinker @rpath/Camera.dylib")
+        lines = [line.strip() for line in build_text.splitlines()
+                 if line.strip() and not line.strip().startswith("#")]
+        port_idx = next((i for i, line in enumerate(lines)
+                         if "mac_app.portability" in line and "--relocate" in line), None)
+        ditto_idx = next((i for i, line in enumerate(lines) if line.startswith("ditto ")), None)
+        if port_idx is None:
+            report.add("error", "portability_check_not_wired", "mac_app/Build.command",
+                       "Build.command must run mac_app.portability with --relocate before distribution")
+        elif ditto_idx is not None and port_idx > ditto_idx:
+            report.add("error", "portability_check_after_ditto", "mac_app/Build.command",
+                       "Build.command must run mac_app.portability --relocate before ditto creates the ZIP")
 
     scanned = 0
     for rel_file in SOURCE_FILES_TO_SCAN:
