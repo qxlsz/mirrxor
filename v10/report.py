@@ -39,6 +39,13 @@ def report(work):
                                          if r['kind'] not in pos)
         counts['positive_exact'] = sum(r[key] == int(r['kind']) for r in data['controls']
                                        if r['kind'] in pos)
+        # Post-run diagnostics on pooled accepted estimates only.
+        accepted = [r for r in data["windows"] if r["v04"] is not None]
+        counts["exploratory"] = dict(
+            baseline_reachable_misses=sum(5 < abs(r["v04"]-r["label"]) <= 7 for r in accepted),
+            changed=sum(r[key] != r["v04"] for r in accepted),
+            better=sum(abs(r[key]-r["label"]) < abs(r["v04"]-r["label"]) for r in accepted),
+            worse=sum(abs(r[key]-r["label"]) > abs(r["v04"]-r["label"]) for r in accepted))
         result[name] = counts
     return result
 
