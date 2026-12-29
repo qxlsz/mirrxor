@@ -42,9 +42,7 @@ class Dashboard(QWidget):
         """)
         self.devices = self.place(QComboBox(self), 666, 19, 147)
         self.devices.addItem("Select camera")
-        self.devices.currentIndexChanged.connect(
-            lambda _: self.camera_status.select_camera(self.devices.currentData())
-        )
+        self.devices.currentIndexChanged.connect(self._select_camera)
         self.refresh = self.button("Refresh", self.find, 820, 19, 79)
         self.action = self.button("", self.toggle, 906, 19, 150)
         self.model = self.place(QComboBox(self), 740, 86, 102, 29)
@@ -65,6 +63,7 @@ class Dashboard(QWidget):
         self.timer = QTimer(self, interval=100)
         self.timer.timeout.connect(self.tick)
         self.timer.start()
+        self._app_state_connected = True
         QApplication.instance().applicationStateChanged.connect(self.state_changed)
 
     def place(self, widget, x, y, w, h=36):
@@ -96,7 +95,19 @@ class Dashboard(QWidget):
     def hideEvent(self, event):
         self.reset()
 
+    def _select_camera(self, *_):
+        self.camera_status.select_camera(self.devices.currentData())
+
     def closeEvent(self, event):
+        self.timer.stop()
+        if self._app_state_connected:
+            self._app_state_connected = False
+            app = QApplication.instance()
+            if app is not None:
+                try:
+                    app.applicationStateChanged.disconnect(self.state_changed)
+                except RuntimeError:
+                    pass
         self.reset()
         event.accept()
 
