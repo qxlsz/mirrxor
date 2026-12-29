@@ -578,4 +578,69 @@ files modified and parts 1–4 plus `test_review.py` kept byte-identical.
 | **V9** | Ledger tampering, truncated/invalid JSONL, duplicate keys, approval replay, and malformed review notes | `read_ledger()`, `verify()`, `_review()` | Core hash-chain, truncated-JSONL, duplicate-key, self-approval, and approval-replay protections will hold; check whether non-hashable `checked` in a review note triggers unhandled `TypeError` (instead of `Refusal`), and whether `verify()` catches tampered `review`/`advance` fields. | Pass if core chain/replay defenses hold; fail on any replay/tampering bypass or unhandled crash. |
 | **V10** | Concurrency, kill recovery, stale lock absence, and `close_fds=True` grandchild workers | `Claims`, `claimed()`, `held()`, `merge_log()` | Direct children inherit claim fds and `SIGKILL` leaves no stale lock; **but** a Python adapter spawning a background worker via default `subprocess.Popen` (`close_fds=True`) drops claim fds, allowing a new trial to reuse `--work` while the orphaned worker still mutates it. | Pass for direct child/kill behavior; fail/limit if `close_fds=True` grandchild breaks `--work` isolation after ratchet kill. |
 
-*(Results and verdict will be appended below after running probes on disposable copies of `657ffef`.)*
+### Verdict and lock-readiness recommendation
+
+**Decision: do not cut the next ratchet lock yet.** Part 5 closes every one of
+the 20 defects from the prior review cleanly and reproduces 100% of its claimed
+test counts across Python 3.9.6, 3.12.16, and 3.15.3. However, independent
+cross-model red-teaming reproduced **21 newly discovered defects** (across 9
+distinct mechanisms) in [test_part5_review.py](test_part5_review.py), including
+critical and high-severity integrity bypasses that produce a false `eligible`
+while `lock` and `verify` pass, overwrite existing recorded evidence or destroy
+`ledger-2.jsonl` via `store()`, bypass `claimed()`/`admit()` via symlinked
+evidence subdirectories, and create `ledger-2.jsonl` on disk before refusing
+invalid or `synthetic*` invocations. Because part 4 can anchor only one closed
+ledger, cutting the lock before fixing the blockers in a targeted Part 6 would
+force a third ledger.
+
+### Independent reproduction of existing suites
+
+All existing artifacts (`experiments/next-lock/[1-4]-*.patch`,
+`experiments/next-lock/test_review.py`, `ratchet/test_next_lock.py`) were
+verified byte-identical to `33a7b6e` (`git diff` = 0 lines), and active repo
+files remain untouched.
+
+| Suite (disposable copies of `657ffef`, synthetic rows only) | Python 3.9.6 | Python 3.12.16 | Python 3.15.3 |
+|---|---:|---:|---:|
+| Manual copy (`ratchet/test_next_lock.py` 21 checks + `ratchet/test_ratchet.py` 71 tests: 49/50 unchanged + 1 updated + 21 new) | **92 pass** (lock `63b1342a…`) | *(covered via `test_series.py`)* | *(covered via `test_series.py`)* |
+| Existing `experiments/next-lock` (`test_series.py` 13 + `test_review.py` 26 + `test_fifth.py` 17; `test_fifth.py` + `test_ratchet.py` new = 38) | **56 pass** | **56 pass** | **56 pass** |
+| New cross-model suite (`test_part5_review.py`: 21 `@known_defect` reproductions + 3 holding verification tests) | **24 pass** | **24 pass** | **24 pass** |
+| Combined `experiments/next-lock` discovery | **80 pass** | **80 pass** | **80 pass** |
+
+### Pre-registered vector outcomes and reproduced defects
+
+| ID | Outcome | Severity | Summary of empirical result (reproduced in [test_part5_review.py](test_part5_review.py)) |
+|---|---|---|---|
+| **V1** | **Holds** *(prediction refuted)* | — | Existing 56 + 92 tests pass on Python 3.9.6, 3.12.16, and 3.15.3. Contrary to pre-probe hypothesis, `fcntl.F_FULLFSYNC` (`51`) IS present on all three macOS Pythons. |
+| **V2** | **Reproduced** (1 test) | **Critical** | Creating an untracked package `temporal_audit/development/__init__.py` shadows locked `development.py` even under `-E -s -X pycache_prefix=/dev/null`. `ratchet.py lock` passes (`63b1342a…`), `at_commit()` passes, a non-improving `copy` trial records **`eligible`**, and `verify` passes. |
+| **V3** | **Reproduced** (4 tests) | **High** | `store()` uses a deterministic temp path `.{sha(name)[:16]}.part` opened with `O_WRONLY\|O_CREAT\|O_TRUNC` and no `O_NOFOLLOW`/`O_EXCL`. A symlink or hardlink at `.part` lets `store(..., replace=False)` overwrite another trial's recorded report, destroy `ratchet/ledger-2.jsonl`, or leave `ratchet/evidence/<id>.json` as a symlink into `.private/` (which records `eligible` and passes `verify`). |
+| **V4** | **Reproduced** (3 tests) | **High** | `load_trial()`, `prepare_run()`, `claimed()`, `admit()`, and `verify()` inspect lexical paths without rejecting symlinks or canonicalizing. `ratchet/evidence/alias -> .` bypasses `claimed()` (concurrent valid trials collide and the slower trial loses its report) and `admit()` (reuses a recorded no-evidence path, breaking `verify`). `ratchet/evidence/out -> <outside>` writes public reports outside `ratchet/evidence/` and hides unrecorded JSON files from `rglob('*.json')`. |
+| **V5** | **Reproduced** (2 tests) | **Medium–High** | `admit()` and `_record()` call `open_ledger(..., create=True)` before `recordable()` and `prepare_run()`. Refused invocations (e.g., dirty `--source`, or `record` of `synthetic-probe` on a tracked copy) create `ratchet/ledger-2.jsonl` with a genesis entry on disk before refusing. |
+| **V6** | **Reproduced** (2 tests) | **High** | (a) `v07.py` reads `args.pairs` twice (`read_text()` then `audit.digest()` after `audit_pairs()`) from mutable `work/pairs.json`; swapping `pairs.json` to `better` for the first read and back to `copy` before the second records **`eligible`** with `rows_frozen: true`, `pairs_sha256` equal to untouched `copy` rows, and `verify: pass`. (b) `rows_frozen` evaluates to `True` even when `logged` is empty `[]`, allowing a stripped `receipts.json` entry to still record `eligible`. |
+| **V7** | **Reproduced** (2 tests) / **1 Hold** | **Medium** *(threat-model boundary)* | (a) `--untracked-files=no` + `cwd=source` (and unstripped `PYTHONPATH`) lets an untracked `json.py` in `source` hijack an honest committed Python adapter with `source_verified: true`, `adapter: ['adapter.py']`, `eligible`, and `verify: pass`. (b) Passing a committed filename as an unused dummy argument to an untracked wrapper script records `adapter: ['honest.sh']` and `eligible`. (c) **Holds** *(prediction refuted)*: symlinked `--source` still records `adapter: ['committed.sh']`. |
+| **V8** | **Reproduced** (4 tests) | **Low–Medium** | (a) `verify()`'s case-sensitive `rglob('*.json')` misses unrecorded `ratchet/evidence/unrecorded.JSON` on macOS. (b) `_record()` checks `trial['id']` case-sensitively (unlike `admit()`'s `alike()`), accepting `MIXED` after `mixed`. (c) `closed_among()` excuses up to `prior(past)` unrecorded rehearsals in a fresh worktree if they cite an old closed-ledger commit. (d) A kill after `os.fchmod(fd, 0o444)` in `store()` leaves a read-only `.part` file that causes the next `store()` to fail with `PermissionError`. |
+| **V9** | **Core Holds** / **2 edge defects** | **Low–Medium** | Core hash-chain, truncated JSONL, invalid UTF-8, duplicate JSON keys, self-approval, and approval-replay defenses **hold**. Edge defects: (a) a review note with non-hashable `checked` (`[{}]`) crashes the CLI with an unhandled `TypeError` instead of `Refusal`; (b) `verify()` does not check `ratchet_lock` on `review`/`advance` entries or `target['baseline'] == entry['from']` on `advance`. |
+| **V10** | **Reproduced** (1 test) | **Low–Medium** *(architectural limit)* | Direct child fd-inheritance and `flock` release on `SIGKILL` **hold**, but a Python adapter spawning a worker via default `subprocess.Popen` (`close_fds=True`) does not pass `claims.fds` to grandchildren; killing ratchet + adapter frees `--work` while the grandchild still runs. |
+
+### Minimal Part 6 fixes needed before cutting the lock
+
+1. **Block import shadowing (V2):** In `load_lock()` and before importing/invoking `temporal_audit` modules, load pinned modules directly by verified path (`importlib.util.spec_from_file_location`) or refuse if any unexpected directory/package/extension (`.so`, `__init__.py`, extra `.py`) exists in `temporal_audit/` or `ratchet/`.
+2. **Harden `store()` (V3, V8d):** Use a randomized temp filename created atomically with `os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW` (e.g. `tempfile.mkstemp` or `os.open` with random hex), `os.fchmod` after writing or clean up via `unlink` before creation, and for `replace=False` use atomic `os.link(part, path)` + `os.unlink(part)` (with `O_NOFOLLOW` / `is_symlink()` check) so an existing file or symlink can never be overwritten or substituted.
+3. **Reject symlinks and canonicalize evidence paths (V4, V8a):** Reject any symlink component from `root/ratchet/evidence` down to `target` in `prepare_run()`, `read_evidence()`, and `store()`, resolve paths under `(root/'ratchet'/'evidence').resolve()`, key `claimed()` and `admit()` on canonical relative paths, and make `verify()`'s loose-report check case-insensitive (`path.suffix.lower() == '.json'` or all regular files under `ratchet/evidence/`) and flag symlinks.
+4. **Stop pre-refusal ledger creation (V5):** Call `open_ledger(ledger, lock, create=False)` in `admit()`, and in `_record()` run `recordable()` and duplicate checks before creating a new `ledger-2.jsonl`.
+5. **Close the `pairs.json` double-read window and empty-log `rows_frozen` (V6):** Copy `work/pairs.json` into a ratchet-owned private temp file (`0o400`) before hashing and passing that copy to `v07.py` (so adapter background helpers cannot mutate what `v07.py` reads), and require `len(logged) == 1` (or an explicit audit-logged digest) for `rows_frozen` on real runs (note: if requiring `len(logged) == 1`, verify compatibility with `test_review.py::Output.test_only_a_whole_report_that_agrees_with_the_exit_code_is_kept` whose stub prints stdout without writing `receipts.json`).
+6. **Close small boundary defects (V8b, V8c, V9):** Use `alike()` for trial id comparison in `_record()`; validate `all(isinstance(g, str) for g in note['checked'])` in `_review()`; validate `ratchet_lock` on `review`/`advance` and `target['baseline'] == entry['from']` in `verify()`; and document V7/V10 (untracked files in `source`, `PYTHONPATH`, `committed()` arg heuristics, and `close_fds=True` grandchildren) or tighten `at_commit()` / `scrubbed()` (`PYTHONPATH`).
+
+### Limits of this cross-model review
+
+* Tested on one macOS host (APFS, Python 3.9.6, 3.12.16, 3.15.3) with synthetic
+  rows and disposable copies of `657ffef`; Linux (case-sensitive ext4), network
+  filesystems, and real power loss were not tested.
+* V6a uses an audit-hook shim around `v07.py` to hit the deterministic window
+  between `v07.py`'s `read_text()` and `audit.digest()` without race flake; on a
+  live system exploiting it requires a concurrent writer (such as an adapter
+  background process) winning a ~15–50 ms window.
+* Like the prior reviews, this review is bounded by the attack vectors conceived
+  and executed; absence of other reproductions does not prove completeness, and
+  labels/participant coverage remain open as documented under [Residual
+  issues](#residual-issues).
