@@ -21,3 +21,7 @@ Dashboard sends {"type":"create"} gets {"type":"waiting","token":"...","expiresA
 The browser generates the encryption key and QR locally. The relay sees the token during the handshake and then sequence numbers, timing, sizes and ciphertext. It keeps session state in memory and has no payload logging or persistence. Maximum 128 waiting or connected sessions, 30 upgrades per IP per minute, 12 incoming messages per socket per second and 1024 bytes per message. An unused or already consumed token is never sufficient to decrypt readings.
 
 Treat the entire QR and any copied link as private. Clipboard history and scanner apps may retain links. The first sender to claim the invitation wins. Disconnect and generate a fresh code if an unexpected device connects. A source label is a sender assertion and provides no proof of device identity. Watch values are provisional. The browser fallback requires explicit connection and sends source `manual` only.
+
+## Security audit
+
+See [SECURITY-AUDIT.md](SECURITY-AUDIT.md) for the independent offline security, privacy, and pairing-protocol audit (verified invariants, reproduced defects, Swift client contract cross-check, and deployment-gating criteria).

@@ -19,3 +19,7 @@ Export CSV saves up to 30 minutes of received readings locally, including delaye
 ## Synthetic browser check
 
 Install the existing Playwright dependency in `../browser` and its Chromium binary. Run `node dashboard.e2e.mjs` here. The test uses a temporary loopback server, synthetic canvas video, an isolated clipboard stub and an encrypted synthetic sender. Set `PREVIEWS` to an owned output directory for standby and synthetic screenshots. It never requests hardware access.
+
+## Security audit
+
+See [SECURITY-AUDIT.md](SECURITY-AUDIT.md) for the independent offline security, privacy, and pairing-protocol audit, reproducing test suite (`test/security-audit.test.mjs`), and `mirrxor.com` deployment-gating verdict.

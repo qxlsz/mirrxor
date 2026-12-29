@@ -55,6 +55,118 @@ Before running `webapp/test/security-audit.test.mjs`, source review predicts:
 
 ---
 
-## 2. Observed Results & Audit Verdict
+## 2. Observed Results & Concrete Findings
 
-*(Pending execution of `webapp/test/security-audit.test.mjs` — locked pre-registration ends here.)*
+Executed offline on `127.0.0.1` loopback via `cd webapp && npm test` (Node `v26.13.0`, zero network requests, zero external binaries):
+
+- **Total tests executed:** **40** (`40 pass / 0 fail / 0 skipped`, ~8.15 s)
+  - **23 baseline tests** (`8` in `webapp/relay.test.mjs` + `15` in `webapp/test/camera.test.mjs`): **23/23 PASS**
+  - **10 independent security & privacy invariant tests** (`webapp/test/security-audit.test.mjs`, Part A): **10/10 PASS**
+  - **7 confirmed defect reproduction tests** (`webapp/test/security-audit.test.mjs`, Part B): **7/7 REPRODUCED** cleanly against unmodified `833cd33`
+
+### 2.1 Passing Invariants Summary
+
+| Vector | Invariant | Observed Result |
+|---|---|---|
+| **V1** | Zero-plaintext / zero-token logging | **PASS.** Child `node server.mjs` emitted `0` bytes to stdout and `0` bytes to stderr across `/healthz`, full create/join/encrypted-reading flow, malformed JSON, binary frames, oversized frames, untrusted `Host`, `POST` 405, and path traversal. `/healthz` returned strictly `"ok\n"`; 403/404/405 bodies contained zero tokens, keys, BPMs, or stack traces. |
+| **V2** | Single-use join race | **PASS.** 20 simultaneous WebSocket `join` frames for one token yielded strictly `1` `connected` winner and `19` `4003` rejections; viewer received exactly 1 `connected` + 1 `reading`. |
+| **V3** | Crypto integrity, replay & transplant | **PASS.** AES-256-GCM combined format (`12 B IV || CT || 16 B tag`) with AAD `v1:<token>:<seq>` rejected cross-session transplant (different key+token, same key+different token), `seq` tamper, IV/ciphertext/tag single-bit flips, truncated boxes, invalid UTF-8, extra/`__proto__` keys, and invalid BPM/timestamp/source types. Relay rejected `seq` replay/skip/0/-1/float/string, extra/`__proto__` keys, prototype-key token lookups, viewer-sent frames, post-join `join`, plaintext JSON in `box`, base64url, unpadded/whitespace base64, and `box.length < 40` or `> 512`. |
+| **V4** | Oversized, fragmented & compression abuse | **PASS.** `permessage-deflate` was not negotiated when offered; single frames `> 1024 B` and 3-part fragmented messages `> 1024 B` closed sender with `1009` and revoked viewer with `4003`; malformed upgrade missing `Sec-WebSocket-Key` returned `400` without crashing; idle post-upgrade socket closed at `5001 ms` with `4003`. Viewer send backpressure (`bufferedAmount > 8192`) bounds per-session RAM to 8 KiB (~1 MiB across 128 sessions). |
+| **V5** | Origin, CORS, CSP, Host, proxy & static isolation | **PASS.** `PUBLIC_ORIGIN` rejected empty/missing in prod, `http://`, trailing `/`, `:443`, uppercase, path, userinfo, and malformed URLs. Untrusted `Host`, CSP-injection `Host`, missing/wrong `X-Forwarded-Proto`, and spoofed `Origin`/`Fly-Client-IP`/query-string upgrades were rejected (`403` / socket destroy). `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and strict CSP were preserved across `/`, `/pair`, `/app.js`, `/pair.js`, `/qr.mjs` (not overwritten by `sirv`). `POST`/`PUT`/`DELETE`/`PATCH`/`OPTIONS` returned `405` with no `Access-Control-Allow-Origin`. Raw path traversals (`/../server.mjs`, `/%2e%2e/server.mjs`, `/..%2fpackage.json`, `/.dockerignore`, `/relay.test.mjs`) returned `404`. Static `webapp/public/*` audit found 0 DOM XSS sinks (`innerHTML`, `eval`, etc.), 0 external URLs, and CSV export is immune to formula injection (strict finite number + enum validation). |
+| **V7** | Teardown, late decrypt suppression & fragment hygiene | **PASS.** Unclaimed and active expiry closed with `4001`; viewer/sender stop closed peers with `1000`; closing viewer mid-`crypto.subtle.decrypt` suppressed `onReading` (`0` callbacks); `manual.js` stripped `#v=1...` immediately on load via `history.replaceState(null, "", "/pair")`; `app.js` `disconnect()` immediately cleared displayed Watch BPM to `"—"` and `stop()` cleared `history`. |
+| **V9** | Swift wire-contract round-trip | **PASS (core wire format).** Exact `WebRelay.swift` (`226a1b3`) JSON + AES-256-GCM combined format + AAD round-tripped cleanly through `server.mjs` and `pair.js` `openReading`. (See Section 3 for clock-skew boundary cliffs.) |
+
+---
+
+### 2.2 Severity-Ranked Confirmed Defects (Reproduced on `833cd33`)
+
+#### D1 — [Medium-High] Immortal Zombie Sender Socket at Invite-Expiry Boundary (`webapp/server.mjs:162-165`)
+
+- **Mechanism:** On `join`, `server.mjs` assigns `session = invite` and deletes the invite *before* checking `if (Date.now() >= session.expiresAt) return stop(4001)`, while `session.sender = ws` is assigned *after* line 164:
+  ```js
+  session = invite;
+  invites.delete(m.token);
+  if (Date.now() >= session.expiresAt) return stop(4001); // session.sender is still undefined!
+  session.sender = ws;
+  ```
+  `stop(4001)` calls `revoke(session, 4001)`, which deletes `session` from `sessions`, closes `session.viewer` with `4001`, and evaluates `session.sender?.close(4001)` as a no-op. Because `clearTimeout(hello)` already ran on line 141 and `session` remains truthy in the closure, every subsequent `stop()` call (malformed JSON, binary frames, expired check, `>12/s` rate limit) hits `if (!sessions.delete(session)) return;` and returns without closing `ws`.
+- **Repro:** `webapp/test/security-audit.test.mjs` (`[DEFECT D1]`) — viewer closes `4001`, sender remains `WebSocket.OPEN`, and survives malformed JSON, binary frames, and a 25-frame burst.
+- **Recommended fix (follow-up PR):** Assign `session.sender = ws` before the expiry check (or explicitly call `ws.close(code)` in `stop()` even if `revoke()` already deleted `session`).
+
+#### D2 — [Medium] Clock-Skew Fragility: Silent Live-Reading Suppression, Future Resurrection & Session Teardown (`webapp/public/app.js:140-144`, `webapp/public/pair.js:31,77`)
+
+- **D2a — Positive phone-vs-laptop skew (`+100 ms` to `+60 s`):** `pair.js` `openReading` accepts readings with `Math.abs(Date.now() - timestampMs) <= 60000`, and `app.js` records them into CSV `history` and updates `watchReading`. However, `app.js` `fresh()` requires `age(r) = now - r.timestampMs >= 0`. Any positive phone clock skew (even `+500 ms` of normal NTP drift) causes the Watch/Manual card to display `"—"` and `"No fresh reading"` while continuously streaming readings overwrite `watchReading` with newer future timestamps. Conversely, a future-dated reading (e.g. `+30 s`) stays invisible and then materializes on screen 30 seconds later once the laptop clock catches up.
+- **D2b — Negative skew + delayed HealthKit sample crossing `60 s`:** `WebRelay.swift:63` checks `now.timeIntervalSince(date) < 60` against the *phone* clock. A 56 s-old HealthKit sample that passes the phone check + 5 s of phone-behind skew/transit arrives at `61 s` on the laptop clock, causing `openReading` to throw `Error("Invalid reading")`, which triggers `pair.js:77` `.catch(() => finish("error"))` and **terminates the entire pairing session**.
+- **Repro:** `webapp/test/security-audit.test.mjs` (`[DEFECT D2a]`, `[DEFECT D2b]`).
+- **Recommended fix (follow-up PR):**
+  1. In `app.js`, allow small negative age tolerance (e.g., `age(r) >= -5000 && age(r) <= limit`, clamping displayed relative age `Math.max(0, Math.floor(age(r) / 1000))`), and reject/ignore readings further than e.g. `+5 s` in the future from live display instead of letting them resurrect 30–60 s later.
+  2. In `pair.js`, separate cryptographic/schema failure (fatal -> close session) from timestamp staleness (`|now - timestampMs| > 60000` -> drop/skip stale reading without tearing down an authenticated Watch session).
+
+#### D3 — [Medium] Global Availability DoS: Single-IP Capacity Exhaustion & 4,096-IP `attempts` Lockout (`webapp/server.mjs:72,77-84,143`)
+
+- **D3a — Single-IP global capacity exhaustion:** `server.mjs` caps upgrade rate at `30/min/IP` and global sessions at `128`, but imposes **no per-IP cap on concurrent open sockets or sessions**. One IP staying strictly within `30 upgrades/min` can create 30 waiting rooms/min (60 over 2 min) or 15 paired 30-min sessions/min, exhausting all 128 global sessions in ~9 minutes and denying service (`4003`) to all other users for 30 minutes.
+- **D3b — Global 4,096-IP `attempts` lockout via IPv6 `/64` rotation or spoofed `Fly-Client-IP`:** `attempts` keys by raw IP string (`req.headers["fly-client-ip"]`) and hard-rejects all new IPs once `attempts.size >= 4096` (and increments `attempts` *before* `sockets.handleUpgrade` validates `Sec-WebSocket-Key`). Behind Fly Proxy, a single residential IPv6 `/64` holder has $2^{64}$ addresses and can fill 4,096 slots in `< 0.5 s` (even with malformed upgrades lacking `Sec-WebSocket-Key`), globally locking out all new legitimate users for up to 60 s. Furthermore, if port 8080 is ever exposed without Fly Proxy stripping/overwriting `Fly-Client-IP` and `X-Forwarded-Proto` (or deployed behind a non-Fly proxy), spoofed headers trivially trigger the same lockout and bypass per-IP throttling.
+- **Repro:** `webapp/test/security-audit.test.mjs` (`[DEFECT D3a]`, `[DEFECT D3b]` — 4,096 IPv6 `/64` probes locked out a victim IP in ~450–770 ms).
+- **Recommended fix (follow-up PR):**
+  1. Add a per-IP concurrent active-socket/session cap (e.g., max 4 sessions / 8 sockets per IP/subnet).
+  2. Normalize IPv6 keys to `/64` prefix in `attempts`, validate basic WebSocket upgrade headers (`sec-websocket-key`, `sec-websocket-version === "13"`) before charging `attempts`, and evict oldest entries (LRU / bounded ring) or shorten window instead of globally rejecting all new IPs at 4,096.
+  3. Lock Fly deployment config (`fly.toml`) to private internal port 8080 with `force_https = true` and document that non-Fly proxies are unsupported without changing the client-IP header source.
+
+#### D4 — [Low-Medium] Missing Production Defense-in-Depth Headers, HTTP Timeouts & Unsolicited WS Pong Throttling (`webapp/server.mjs:43-59,111`)
+
+- **Details:**
+  - In production (`origin` set), `server.mjs` does not emit `Strict-Transport-Security`, `Permissions-Policy` (e.g., `microphone=(), geolocation=()`, and `camera=()` on `/pair`), `Cross-Origin-Opener-Policy: same-origin`, or legacy `X-Frame-Options: DENY`.
+  - HTTP server leaves Node default `headersTimeout` (60 s), `requestTimeout` (300 s), and unlimited `maxConnections` untightened.
+  - `ws.on("pong", () => { alive = true; })` does not call `rate()` (unlike `ws.on("ping", rate)` on line 133), allowing an open client to flood unsolicited Pong frames without tripping the 12/s limiter.
+- **Repro:** `webapp/test/security-audit.test.mjs` (`[DEFECT D4]` — 50 unsolicited Pong frames leave socket open while 15 Pings close with `4003`).
+- **Recommended fix (follow-up PR):** Emit HSTS (`max-age=31536000`), `Permissions-Policy`, `COOP: same-origin`, and `X-Frame-Options: DENY` when `origin` is set; tighten `server.headersTimeout = 10_000`, `server.requestTimeout = 15_000`, `server.maxConnections = 512`; call `rate()` inside `ws.on("pong")`.
+
+#### D5 — [Low-Medium] Swift QR Negative Clock-Skew Cliff & Manual Client Hygiene (`WebRelay.swift:36`, `webapp/public/pair.js:125,129-149`, `webapp/public/manual.js:52`)
+
+- **Details:**
+  - `server.mjs` mints QR invites with `expiresAt = serverNow + 120_000`, while `origin/qxlsz/web-watch:watch_reference/WebRelay.swift:36` enforces `expires > now && expires.timeIntervalSince(now) <= 125`. If an iPhone's clock is `> 5 s` behind server time, a freshly generated QR code is rejected immediately as invalid.
+  - `pair.js` `joinManual` calls `ready(...)` (resolving its Promise on the microtask queue) and then synchronously calls `onState("connected")` (unhiding `#stop` and `<form>` in `manual.js`) before `pair = await joinManual(...)` completes; `manual.js:52` calls `pair.close()` without optional chaining (`pair?.close()`).
+  - `pair.js:125` regex `/^#v=1&t=([\w-]{43})&k=([\w-]{43})&e=(\d{13})$/` does not verify canonical zero trailing bits in base64url `k` (unlike `WebRelay.swift:48`).
+- **Repro:** `webapp/test/security-audit.test.mjs` (`[DEFECT D5]`).
+- **Recommended fix (follow-up PRs):** Widen `WebRelay.swift:36` upper bound (e.g., `<= 180`), use `pair?.close()` in `manual.js:52`, and order `onState("connected")` safely or check `pair` before calling `close()`.
+
+---
+
+## 3. Swift Client Wire-Contract Cross-Check (`origin/qxlsz/web-watch` `226a1b3`)
+
+| Contract Element | `web-dashboard` (`833cd33`) | `web-watch` (`226a1b3`) | Alignment |
+|---|---|---|---|
+| QR URL & fragment | `<origin>/pair#v=1&t=<43>&k=<43>&e=<13-digit ms>` | Same (`value.utf8.count <= 512`, exact `v=1`, `t`, `k`, `e`) | **Aligned** |
+| Trusted origin config | `PUBLIC_ORIGIN` exact `https://...` (no `:443`, no trailing `/`) | `WebRelayHost` regex `\A[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]{1,5})?\z` | **Minor config footgun** (`:443` accepted by Swift regex, rejected by `server.mjs`; docs warn "non-default port") |
+| WebSocket endpoint & headers | `/relay`, exact `Origin` header, `maxPayload: 1024` | `ws(s)://<host>/relay`, exact `Origin`, `NoRedirect`, ephemeral `URLSessionConfiguration`, `maximumMessageSize = 1024` | **Aligned** |
+| Handshake JSON | `{"type":"join","token":"..."}` -> `{"type":"connected","expiresAt":int}` | Identical (`Reply { type, expiresAt: Int64 }`) | **Aligned** |
+| Encryption & AAD | AES-256-GCM combined (`12 B IV \|\| CT \|\| 16 B tag`), standard padded base64, AAD `v1:<token>:<seq>` | CryptoKit `AES.GCM.seal` `.combined.base64EncodedString()`, AAD `v1:\(token):\(seq)` | **Aligned** (verified end-to-end in V9) |
+| Plaintext schema | `{"bpm":25..250,"timestampMs":safeInt,"source":"watch"\|"manual"}` | `{"bpm":25...250,"timestampMs":Int64,"source":"watch"}` | **Aligned** |
+| Pacing & heartbeat | Server allows `<= 12/s`, pings every `15 s` (drop at ~30 s) | Swift sends `<= 4.76/s` (`>= 210 ms`), pings every `5 s`, drops at `>= 20 s` without pong | **Aligned** |
+| Session duration | Invite `120 s`, session `30 min` | Invite accepted if `0 < expires - now <= 125 s`, session capped at `min(serverEnd, 15 min)` | **Skew cliff (D5)**: only 5 s negative phone-vs-server skew tolerated on QR scan |
+| Reading timestamp skew | `pair.js` `\|now - ts\| <= 60 s` (fatal on reject); `app.js` `0 <= now - ts <= 10 s` | `date <= now && now - date < 60 s` (phone clock) | **Mismatch (D2a, D2b)**: positive skew hides live readings; borderline negative skew kills session |
+| Background teardown | `pagehide` closes socket & stops camera | `scenePhase == .background` wipes `link` & stops `Relay` | **Aligned** |
+
+---
+
+## 4. Audit Limits & Explicitly Documented Trust Boundaries
+
+1. **Offline loopback only:** No live Fly Proxy TLS termination, `fly.toml` verification, real CDN/edge HSTS config, or real network packet loss/reordering was exercised. `Fly-Client-IP` and `X-Forwarded-Proto` header behavior was probed directly against `server.mjs`.
+2. **No physical iOS/Watch runtime:** `origin/qxlsz/web-watch` (`226a1b3`) was audited read-only via `git show` plus a Node byte-level wire test; `swiftc` execution of `watch_reference/Tests/Web/interop.mjs` and real iOS HealthKit/VisionKit QR scanning were not run in this audit branch.
+3. **No real Chromium run in this suite:** Browser DOM behavior (`app.js`, `manual.js`, `pair.js`) was verified using Node `node:test` with an isolated DOM harness against the real unmodified JS sources; real Chromium CSP enforcement and `dashboard.e2e.mjs` remain separate checks.
+4. **Symmetric shared-secret trust boundary (documented in `PAIRING.md` / `README.md`):** Anyone holding the QR code or copied private link holds both `t` and `k`, can claim an unclaimed invite first, and can forge readings labeled `source: "watch"`. Clipboard managers and OS screenshot/QR history are outside browser control. The relay necessarily observes metadata (IP, timing, frame sizes, sequence numbers) and can drop/delay frames or serve modified JS if the host itself is compromised.
+
+---
+
+## 5. Deployment-Gating Verdict for `mirrxor.com`
+
+**Verdict: CONDITIONAL HOLD — NO-GO for unattended public `mirrxor.com` deployment as-is; GO after a small, targeted hardening PR.**
+
+- **What cleared the security & privacy bar (no blockers):** Zero-plaintext / zero-token logging, AES-256-GCM E2EE + AAD authentication, 20-way single-use join atomicity, replay/transplant/oversized/compression rejection, Origin/Host/X-Forwarded-Proto/CSP/CORS/path-traversal enforcement, and disconnect/late-decrypt hygiene all **passed**.
+- **Required fixes in a separate hardening PR before public `mirrxor.com` launch:**
+  1. **Fix D1 (Required):** Close joining sender socket with `4001` at the invite-expiry boundary (`webapp/server.mjs:162-165`) so zombie sockets cannot outlive expiry and bypass `stop()`.
+  2. **Fix D2a & D2b (Required):** Tolerate small positive phone-vs-laptop clock skew (e.g., up to `+5 s`) in `webapp/public/app.js:140-144` without resurrecting stale future readings, and drop stale-timestamp readings without tearing down the session in `webapp/public/pair.js:31,77`.
+  3. **Fix D3a & D3b (Required for public internet):** Enforce a per-IP concurrent socket/session cap, normalize IPv6 `/64` prefixes in `attempts`, validate WebSocket upgrade headers before counting, replace the hard 4,096-IP global lockout with bounded eviction, and verify `fly.toml` enforces `force_https = true` with private internal port `8080`.
+  4. **Fix D4 (Recommended before launch):** Emit `Strict-Transport-Security`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, and `X-Frame-Options: DENY` in production mode; tighten HTTP timeouts; pass `ws.on("pong")` through `rate()`.
+  5. **Fix D5 (Follow-up in `web-watch` + `manual.js`):** Widen `WebRelay.swift:36` QR upper skew margin beyond `125 s` and guard `pair?.close()` in `webapp/public/manual.js:52`.
+
