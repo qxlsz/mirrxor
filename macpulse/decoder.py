@@ -1,0 +1,144 @@
+"""Streaming Pulse v0.4. Use only with informed consent."""
+from collections import deque
+
+import cv2
+import mlx.core as mx
+import numpy as np
+
+from . import features as signal
+from .weights import load_weights
+
+WINDOW = 20
+REGIONS = [(0.28, .13, .72, .30), (.15, .55, .41, .72), (.59, .55, .85, .72)]
+
+
+def blockiness(gray):
+    # Excess discontinuity at 8-pixel codec boundaries.
+    def excess(a):
+        d = np.abs(np.diff(a.astype(np.float32), axis=1))
+        return d[:, 7::8].mean() - d.mean()
+    return max(excess(gray), excess(gray.T))
+
+
+class PulseDecoder:
+    def _sample(self, frame_bgr, t):
+        gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+        h, w = gray.shape
+        tiny = cv2.resize(gray, (64, 48), interpolation=cv2.INTER_AREA)
+        flags = set()
+        if self.prev is not None and cv2.absdiff(tiny, self.prev).mean() > 26:
+            flags.add("cut")
+            self.box = None
+            self.detect_at = t
+        self.prev = tiny
+        if t >= self.detect_at:
+            self.detect_at = t + .24
+            scale = min(1., 360 / max(w, h))
+            small = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+            faces = self.detector.detectMultiScale(small, 1.15, 5, minSize=(30, 30))
+            if len(faces) != 1:
+                if len(faces) > 1:
+                    flags.add("multiple_faces")
+                self.box = None
+            else:
+                new = faces[0].astype(float) / scale
+                if self.box is not None:
+                    if np.max(abs(new - self.box)) > self.box[2] * .35:
+                        flags.add("motion")
+                    new = .88 * self.box + .12 * new
+                self.box = new
+            if min(h, w) < 120 or blockiness(gray) > 6:
+                flags.add("compression_or_low_resolution")
+        colors = None
+        if self.box is not None:
+            x, y, a, b = self.box
+            if a < 64:
+                flags.add("compression_or_low_resolution")
+            rois = []
+            for i, j, k, l in REGIONS:
+                left, top = int(x+i*a), int(y+j*b)
+                rois.append((left, top, min(w, int(x+k*a))-left, min(h, int(y+l*b))-top))
+            colors = np.array([cv2.mean(frame_bgr[y:y+h, x:x+w])[2::-1]
+                               for x, y, w, h in rois])
+        return colors, flags, rois if colors is not None else []
+
+    def __init__(self, model_path):
+        weights = load_weights(model_path)
+        if not mx.metal.is_available():
+            raise RuntimeError("PulseDecoder requires MLX Metal")
+        self.weights = mx.array(weights)
+        self.tilt = mx.array(np.clip(signal.BPM / 90., .4, 1.5), dtype=mx.float32)
+        self.detector = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        if self.detector.empty():
+            raise RuntimeError("Missing OpenCV face cascade")
+        self.reset()
+
+    def reset(self):
+        self.prev = self.box = self.origin = self.last = None
+        self.detect_at = 0
+        self.batch = deque()
+        self.reading = dict(reading_id=0, bpm=None, status="collecting",
+                            window_start=None, window_end=None, bpm_axis=[], scores=[])
+
+    def rank(self, matrix):
+        """Return synchronized Metal F32 scores for 139 candidate rates."""
+        with mx.stream(mx.gpu):
+            scores = (mx.array(matrix, dtype=mx.float32) @ self.weights) * self.tilt
+            mx.eval(scores)
+        return np.asarray(scores)
+
+    def estimate(self, rgb):
+        data = signal.transform(signal.features(rgb))
+        scores = self.rank(data[0])
+        values = signal.measurements(data, scores)
+        peak = float(scores.max())
+        margin = peak - float(scores[abs(signal.BPM - values[0]) > 10].max())
+        return signal.decide((values, peak, margin), signal.GATES), scores
+
+    def _evaluate(self, start):
+        times = np.array([t-start for t, _, _ in self.batch])
+        colors = np.stack([c if c is not None else np.full((3, 3), np.nan)
+                           for _, c, _ in self.batch])
+        flags = set().union(*(f for _, _, f in self.batch))
+        rgb = signal.resample(times, colors, flags)
+        bpm, axis, scores = None, [], []
+        if rgb is None:
+            reasons = sorted(flags)
+        else:
+            row, raw = self.estimate(rgb)
+            reasons = row["reasons"]
+            bpm = float(row["bpm"]) if row["bpm"] is not None else None
+            axis, scores = signal.BPM.tolist(), raw.tolist()
+        self.reading = dict(reading_id=self.reading["reading_id"] + 1,
+                            window_start=start, window_end=start+WINDOW,
+                            bpm=bpm, status="+".join(reasons) or "accepted",
+                            bpm_axis=axis, scores=scores)
+
+    def push(self, frame_bgr, timestamp_seconds):
+        """One monotonic capture timestamp per BGR frame. Retains only statistics."""
+        t = float(timestamp_seconds)
+        if not np.isfinite(t) or (self.last is not None and t <= self.last):
+            raise ValueError("Expected strictly increasing finite timestamps")
+        if self.origin is None:
+            self.origin = t
+        colors, flags, rois = self._sample(frame_bgr, t-self.origin)
+        gap = self.last is not None and t-self.last > .55
+        self.last = t
+        self.batch.append((t, colors, flags))
+        # Use the frozen video convention for the final sample's duration.
+        end = t + 1/30
+        start = max(self.origin, end-WINDOW)
+        while self.batch[0][0] < start - 1e-8:
+            self.batch.popleft()
+        progress = min(1., (end-self.origin)/WINDOW)
+        last_end = self.reading["window_end"]
+        if progress >= 1.-1e-9 and (last_end is None or end-last_end >= 1.-1e-8):
+            self._evaluate(start)
+        if flags or gap or colors is None:
+            reason = "+".join(sorted(flags)) or ("gap" if gap else "face")
+            self.reading.update(bpm=None, status=reason, scores=[], bpm_axis=[])
+        elif not self.reading["reading_id"]:
+            self.reading["status"] = "collecting"
+        trace = [float(c[:, 1].sum()/3) for _, c, _ in self.batch if c is not None]
+        return dict(self.reading, progress=progress, rois=rois, trace=trace)
