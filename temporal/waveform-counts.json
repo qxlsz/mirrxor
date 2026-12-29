@@ -1,0 +1,321 @@
+{
+  "commit": "a587158336635fdd482395ea7494acb83419e4d7",
+  "audit_lock": "45b5b56bffd4c6cfbb7338b1631a22d77d1302cea10132db82f6480903faf20c",
+  "binary": "7b331225fe534947f8c0c7d731ec43456fb7f670d4871733249666ac500315a6",
+  "reference": {
+    "matched_packets": 28,
+    "distinct_header_rates": 3,
+    "min_header_hz": 24.0,
+    "max_header_hz": 30.0,
+    "finite_nonflat": 224,
+    "concentrated": 220
+  },
+  "encodes": {
+    "avi": {
+      "structural": 53,
+      "changed": 22,
+      "vs_single": {
+        "corrected": 1,
+        "residual6to10": 0,
+        "withheld": 0,
+        "persistent": 0,
+        "new": 0,
+        "new_from_abstention": 0,
+        "new_from_accurate": 0,
+        "matched": 101,
+        "matched_before_over10": 1,
+        "matched_after_over10": 0,
+        "gained_good": 2,
+        "lost_good": 2
+      },
+      "v04": {
+        "total": 224,
+        "accepted": 101,
+        "abstained": 123,
+        "within5": 95,
+        "over10": 1,
+        "coverage": 0.45089285714285715,
+        "yield5": 0.42410714285714285
+      },
+      "hybrid": {
+        "total": 224,
+        "accepted": 101,
+        "abstained": 123,
+        "within5": 95,
+        "over10": 0,
+        "coverage": 0.45089285714285715,
+        "yield5": 0.42410714285714285
+      }
+    },
+    "28": {
+      "structural": 53,
+      "changed": 24,
+      "vs_single": {
+        "corrected": 0,
+        "residual6to10": 1,
+        "withheld": 0,
+        "persistent": 2,
+        "new": 2,
+        "new_from_abstention": 0,
+        "new_from_accurate": 2,
+        "matched": 53,
+        "matched_before_over10": 3,
+        "matched_after_over10": 4,
+        "gained_good": 0,
+        "lost_good": 5
+      },
+      "v04": {
+        "total": 224,
+        "accepted": 53,
+        "abstained": 171,
+        "within5": 49,
+        "over10": 3,
+        "coverage": 0.23660714285714285,
+        "yield5": 0.21875
+      },
+      "hybrid": {
+        "total": 224,
+        "accepted": 53,
+        "abstained": 171,
+        "within5": 44,
+        "over10": 4,
+        "coverage": 0.23660714285714285,
+        "yield5": 0.19642857142857142
+      }
+    },
+    "43": {
+      "structural": 48,
+      "changed": 4,
+      "vs_single": {
+        "corrected": 0,
+        "residual6to10": 0,
+        "withheld": 0,
+        "persistent": 2,
+        "new": 0,
+        "new_from_abstention": 0,
+        "new_from_accurate": 0,
+        "matched": 4,
+        "matched_before_over10": 2,
+        "matched_after_over10": 2,
+        "gained_good": 0,
+        "lost_good": 0
+      },
+      "v04": {
+        "total": 224,
+        "accepted": 4,
+        "abstained": 220,
+        "within5": 1,
+        "over10": 2,
+        "coverage": 0.017857142857142856,
+        "yield5": 0.004464285714285714
+      },
+      "hybrid": {
+        "total": 224,
+        "accepted": 4,
+        "abstained": 220,
+        "within5": 1,
+        "over10": 2,
+        "coverage": 0.017857142857142856,
+        "yield5": 0.004464285714285714
+      }
+    }
+  },
+  "pooled": {
+    "structural": 154,
+    "changed": 50,
+    "vs_single": {
+      "corrected": 1,
+      "residual6to10": 1,
+      "withheld": 0,
+      "persistent": 4,
+      "new": 2,
+      "new_from_abstention": 0,
+      "new_from_accurate": 2,
+      "matched": 158,
+      "matched_before_over10": 6,
+      "matched_after_over10": 6,
+      "gained_good": 2,
+      "lost_good": 7
+    },
+    "v04": {
+      "total": 672,
+      "accepted": 158,
+      "abstained": 514,
+      "within5": 145,
+      "over10": 6,
+      "coverage": 0.23511904761904762,
+      "yield5": 0.21577380952380953
+    },
+    "hybrid": {
+      "total": 672,
+      "accepted": 158,
+      "abstained": 514,
+      "within5": 140,
+      "over10": 6,
+      "coverage": 0.23511904761904762,
+      "yield5": 0.20833333333333334
+    }
+  },
+  "controls": {
+    "flat": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "white": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "smooth": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "shared": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "mix30": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "mix50": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "mix60": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "36": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "39": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "186": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "60": {
+      "v04": {
+        "accepted": 100,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 100,
+        "failures": 0
+      }
+    },
+    "90": {
+      "v04": {
+        "accepted": 100,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 100,
+        "failures": 0
+      }
+    },
+    "120": {
+      "v04": {
+        "accepted": 100,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 100,
+        "failures": 0
+      }
+    }
+  },
+  "failures": [
+    "28_yield",
+    "28_large",
+    "pooled_large",
+    "accurate_to_large"
+  ],
+  "audit": {
+    "verdict": "fail",
+    "decision": "stop",
+    "holdout_eligible": false,
+    "replay_opened": false,
+    "checks": {
+      "lock": "pass",
+      "baseline_replay": "pass",
+      "disjoint_splits": "pass",
+      "paired_encodes": "pass",
+      "aggregate_integrity": "pass",
+      "noise": "pass",
+      "coverage": "pass",
+      "all_window_yield": "fail",
+      "over10": "warn",
+      "paired_regressions": "fail",
+      "improvement": "fail",
+      "fixed_coverage": "pass",
+      "fold_exclusion": "pass",
+      "baseline_controls": "pass",
+      "encode_yield": "fail",
+      "encode_over10": "fail"
+    }
+  }
+}
