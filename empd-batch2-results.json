@@ -1,0 +1,122 @@
+{
+  "selected": 24,
+  "excluded": {
+    "reference": 0,
+    "timing": 2
+  },
+  "results": {
+    "source": {
+      "eligible": 22,
+      "paired": {
+        "n": 5,
+        "mae": {
+          "single": 1.8,
+          "pos": 1.8
+        }
+      },
+      "single": {
+        "outputs": 5,
+        "within5": 5,
+        "over10": 0,
+        "abstained": 17,
+        "reasons_n_ge_3": {
+          "face": 11,
+          "gap": 13,
+          "spatial_correlation": 3
+        },
+        "outputs_ci95": [
+          0.10123,
+          0.4344
+        ],
+        "within5_ci95": [
+          0.10123,
+          0.4344
+        ]
+      },
+      "pos": {
+        "outputs": 8,
+        "within5": 8,
+        "over10": 0,
+        "abstained": 14,
+        "reasons_n_ge_3": {
+          "gap": 10,
+          "insufficient_face": 11,
+          "motion": 3
+        },
+        "outputs_ci95": [
+          0.19733,
+          0.57048
+        ],
+        "within5_ci95": [
+          0.19733,
+          0.57048
+        ]
+      }
+    },
+    "crf28": {
+      "eligible": 22,
+      "paired": {
+        "n": 1,
+        "mae": {
+          "single": null,
+          "pos": null
+        }
+      },
+      "single": {
+        "outputs": 2,
+        "within5": 2,
+        "over10": 0,
+        "abstained": 20,
+        "reasons_n_ge_3": {
+          "face": 11,
+          "gap": 12,
+          "stale_chroma": 3
+        },
+        "outputs_ci95": [
+          0.0253,
+          0.27815
+        ],
+        "within5_ci95": [
+          0.0253,
+          0.27815
+        ]
+      },
+      "pos": {
+        "outputs": 3,
+        "within5": 1,
+        "over10": 2,
+        "abstained": 19,
+        "reasons_n_ge_3": {
+          "compression": 4,
+          "gap": 10,
+          "insufficient_face": 11,
+          "motion": 4
+        },
+        "outputs_ci95": [
+          0.04749,
+          0.33335
+        ],
+        "within5_ci95": [
+          0.00807,
+          0.21798
+        ]
+      }
+    },
+    "across_encodes": {
+      "single": {
+        "n": 1,
+        "mae": {
+          "source": null,
+          "crf28": null
+        }
+      },
+      "pos": {
+        "n": 3,
+        "mae": {
+          "source": 0.0,
+          "crf28": 16.67
+        }
+      }
+    }
+  }
+}
