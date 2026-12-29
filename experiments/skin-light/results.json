@@ -1,0 +1,1073 @@
+{
+  "synthetic_study": {
+    "note": "Synthetic optical-physics simulation only; no human recordings or private data.",
+    "people_per_tone": 8,
+    "total_people": 24,
+    "windows_per_person": 3,
+    "conditions": [
+      "diffuse_300lux",
+      "low_lux_40",
+      "mixed_flicker",
+      "screen_ae_pump",
+      "specular_glare"
+    ],
+    "seed": 202601,
+    "aliasing_check": {
+      "mains_60hz_led_120hz_at_29_6fps_hz": 1.6,
+      "mains_60hz_led_120hz_at_29_6fps_bpm": 96.0,
+      "mains_50hz_led_100hz_at_24_5fps_hz": 2.0,
+      "mains_50hz_led_100hz_at_24_5fps_bpm": 120.0
+    }
+  },
+  "bench_summary": {
+    "schema": "mirrxor-bench/1",
+    "inputs": {
+      "records": 360,
+      "people": 24,
+      "windows": {
+        "fit": 0,
+        "calibration": 0,
+        "test": 72
+      },
+      "conditions": [
+        "diffuse_300lux",
+        "low_lux_40",
+        "mixed_flicker",
+        "screen_ae_pump",
+        "specular_glare"
+      ],
+      "arms": [
+        "pos",
+        "chrom",
+        "pos_linear_guarded"
+      ],
+      "test_windows_without_reference": 0,
+      "test_windows_excluded_in_sample": 0
+    },
+    "held_out_baseline_subgroups": {
+      "tone": {
+        "groups": {
+          "mst_1_3": {
+            "people": 8,
+            "windows": 24,
+            "arms": {
+              "pos": {
+                "n": 24,
+                "scheduled": 24,
+                "coverage": 1.0,
+                "mae": 0.266667,
+                "bias": 0.075,
+                "over_10": 0
+              },
+              "chrom": {
+                "n": 24,
+                "scheduled": 24,
+                "coverage": 1.0,
+                "mae": 0.266667,
+                "bias": 0.033333,
+                "over_10": 0
+              },
+              "pos_linear_guarded": {
+                "n": 24,
+                "scheduled": 24,
+                "coverage": 1.0,
+                "mae": 0.266667,
+                "bias": 0.075,
+                "over_10": 0
+              }
+            },
+            "versus_baseline": {
+              "chrom": {
+                "shared_windows": 24,
+                "delta_mae": 0.0
+              },
+              "pos_linear_guarded": {
+                "shared_windows": 24,
+                "delta_mae": 0.0
+              }
+            }
+          },
+          "mst_4_7": {
+            "people": 8,
+            "windows": 24,
+            "arms": {
+              "pos": {
+                "n": 24,
+                "scheduled": 24,
+                "coverage": 1.0,
+                "mae": 0.258333,
+                "bias": 0.025,
+                "over_10": 0
+              },
+              "chrom": {
+                "n": 24,
+                "scheduled": 24,
+                "coverage": 1.0,
+                "mae": 0.258333,
+                "bias": -0.016667,
+                "over_10": 0
+              },
+              "pos_linear_guarded": {
+                "n": 24,
+                "scheduled": 24,
+                "coverage": 1.0,
+                "mae": 0.258333,
+                "bias": 0.025,
+                "over_10": 0
+              }
+            },
+            "versus_baseline": {
+              "chrom": {
+                "shared_windows": 24,
+                "delta_mae": 0.0
+              },
+              "pos_linear_guarded": {
+                "shared_windows": 24,
+                "delta_mae": 0.0
+              }
+            }
+          },
+          "mst_8_10": {
+            "people": 8,
+            "windows": 24,
+            "arms": {
+              "pos": {
+                "n": 12,
+                "scheduled": 24,
+                "coverage": 0.5,
+                "mae": 12.7,
+                "bias": 12.583333,
+                "over_10": 4
+              },
+              "chrom": {
+                "n": 15,
+                "scheduled": 24,
+                "coverage": 0.625,
+                "mae": 10.686667,
+                "bias": 10.153333,
+                "over_10": 3
+              },
+              "pos_linear_guarded": {
+                "n": 12,
+                "scheduled": 24,
+                "coverage": 0.5,
+                "mae": 12.7,
+                "bias": 12.583333,
+                "over_10": 4
+              }
+            },
+            "versus_baseline": {
+              "chrom": {
+                "shared_windows": 11,
+                "delta_mae": -3.836364
+              },
+              "pos_linear_guarded": {
+                "shared_windows": 12,
+                "delta_mae": 0.0
+              }
+            }
+          }
+        },
+        "unlabelled_windows": 0,
+        "suppressed_groups": 0,
+        "mae_gap": {
+          "pos": {
+            "worst_group": "mst_8_10",
+            "gap": 12.441667
+          },
+          "chrom": {
+            "worst_group": "mst_8_10",
+            "gap": 10.428333
+          },
+          "pos_linear_guarded": {
+            "worst_group": "mst_8_10",
+            "gap": 12.441667
+          }
+        }
+      }
+    },
+    "held_out_conditions": {
+      "diffuse_300lux": {
+        "pos": {
+          "n": 60,
+          "mae": 2.75,
+          "over_10": 4,
+          "scheduled": 72,
+          "coverage": 0.833333,
+          "reasons": {
+            "insufficient_signal": 12
+          }
+        },
+        "chrom": {
+          "n": 63,
+          "mae": 2.744444,
+          "over_10": 3,
+          "scheduled": 72,
+          "coverage": 0.875,
+          "reasons": {
+            "insufficient_signal": 9
+          }
+        },
+        "pos_linear_guarded": {
+          "n": 60,
+          "mae": 2.75,
+          "over_10": 4,
+          "scheduled": 72,
+          "coverage": 0.833333,
+          "reasons": {
+            "insufficient_signal": 12
+          }
+        }
+      },
+      "low_lux_40": {
+        "pos": {
+          "n": 28,
+          "mae": 36.392857,
+          "over_10": 19,
+          "scheduled": 72,
+          "coverage": 0.388889,
+          "reasons": {
+            "insufficient_signal": 44
+          }
+        },
+        "chrom": {
+          "n": 22,
+          "mae": 28.009091,
+          "over_10": 15,
+          "scheduled": 72,
+          "coverage": 0.305556,
+          "reasons": {
+            "insufficient_signal": 50
+          }
+        },
+        "pos_linear_guarded": {
+          "n": 16,
+          "mae": 23.96875,
+          "over_10": 8,
+          "scheduled": 72,
+          "coverage": 0.222222,
+          "reasons": {
+            "illumination_modulation": 25,
+            "insufficient_signal": 31
+          }
+        }
+      },
+      "mixed_flicker": {
+        "pos": {
+          "n": 60,
+          "mae": 4.91,
+          "over_10": 5,
+          "scheduled": 72,
+          "coverage": 0.833333,
+          "reasons": {
+            "insufficient_signal": 12
+          }
+        },
+        "chrom": {
+          "n": 58,
+          "mae": 5.196552,
+          "over_10": 5,
+          "scheduled": 72,
+          "coverage": 0.805556,
+          "reasons": {
+            "insufficient_signal": 14
+          }
+        },
+        "pos_linear_guarded": {
+          "n": 0,
+          "mae": null,
+          "over_10": 0,
+          "scheduled": 72,
+          "coverage": 0.0,
+          "reasons": {
+            "illumination_modulation": 72
+          }
+        }
+      },
+      "screen_ae_pump": {
+        "pos": {
+          "n": 58,
+          "mae": 4.037931,
+          "over_10": 4,
+          "scheduled": 72,
+          "coverage": 0.805556,
+          "reasons": {
+            "insufficient_signal": 14
+          }
+        },
+        "chrom": {
+          "n": 72,
+          "mae": 5.856944,
+          "over_10": 19,
+          "scheduled": 72,
+          "coverage": 1.0,
+          "reasons": {}
+        },
+        "pos_linear_guarded": {
+          "n": 0,
+          "mae": null,
+          "over_10": 0,
+          "scheduled": 72,
+          "coverage": 0.0,
+          "reasons": {
+            "illumination_modulation": 72
+          }
+        }
+      },
+      "specular_glare": {
+        "pos": {
+          "n": 58,
+          "mae": 4.905172,
+          "over_10": 5,
+          "scheduled": 72,
+          "coverage": 0.805556,
+          "reasons": {
+            "insufficient_signal": 14
+          }
+        },
+        "chrom": {
+          "n": 60,
+          "mae": 5.028333,
+          "over_10": 6,
+          "scheduled": 72,
+          "coverage": 0.833333,
+          "reasons": {
+            "insufficient_signal": 12
+          }
+        },
+        "pos_linear_guarded": {
+          "n": 0,
+          "mae": null,
+          "over_10": 0,
+          "scheduled": 72,
+          "coverage": 0.0,
+          "reasons": {
+            "specular_clipping": 72
+          }
+        }
+      }
+    }
+  },
+  "condition_by_tone_audit": {
+    "diffuse_300lux": {
+      "description": "Steady diffuse 300 lux, 5000K, locked AE/AWB, minimal glare",
+      "telemetry": {
+        "mst_1_3": {
+          "mean_min_channel_dn": 171.23,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.00174,
+          "mean_chroma_mod_index": 0.00085,
+          "max_p95_frame_diff_dn": 0.5
+        },
+        "mst_4_7": {
+          "mean_min_channel_dn": 135.53,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.00128,
+          "mean_chroma_mod_index": 0.00046,
+          "max_p95_frame_diff_dn": 0.5
+        },
+        "mst_8_10": {
+          "mean_min_channel_dn": 99.29,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.00122,
+          "mean_chroma_mod_index": 0.00059,
+          "max_p95_frame_diff_dn": 0.5
+        }
+      },
+      "methods": {
+        "pos": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.267,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.258,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 12,
+              "coverage": 0.5,
+              "mae_bpm": 12.7,
+              "over_10_count": 4,
+              "confident_failure_rate": 0.3333,
+              "reasons": {
+                "insufficient_signal": 12
+              }
+            }
+          },
+          "coverage_gap": 0.5,
+          "mae_gap_bpm": 12.442,
+          "total_confident_failures": 4
+        },
+        "chrom": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.267,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.258,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 15,
+              "coverage": 0.625,
+              "mae_bpm": 10.687,
+              "over_10_count": 3,
+              "confident_failure_rate": 0.2,
+              "reasons": {
+                "insufficient_signal": 9
+              }
+            }
+          },
+          "coverage_gap": 0.375,
+          "mae_gap_bpm": 10.429,
+          "total_confident_failures": 3
+        },
+        "pos_linear_guarded": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.267,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.258,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 12,
+              "coverage": 0.5,
+              "mae_bpm": 12.7,
+              "over_10_count": 4,
+              "confident_failure_rate": 0.3333,
+              "reasons": {
+                "insufficient_signal": 12
+              }
+            }
+          },
+          "coverage_gap": 0.5,
+          "mae_gap_bpm": 12.442,
+          "total_confident_failures": 4
+        }
+      }
+    },
+    "low_lux_40": {
+      "description": "Dim room ~40 lux with UVC ISO gain boost and 8-bit floor",
+      "telemetry": {
+        "mst_1_3": {
+          "mean_min_channel_dn": 90.51,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.00596,
+          "mean_chroma_mod_index": 0.00278,
+          "max_p95_frame_diff_dn": 1.983
+        },
+        "mst_4_7": {
+          "mean_min_channel_dn": 69.72,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.00866,
+          "mean_chroma_mod_index": 0.0067,
+          "max_p95_frame_diff_dn": 2.554
+        },
+        "mst_8_10": {
+          "mean_min_channel_dn": 49.88,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0009,
+          "mean_luma_ac_ratio": 0.01711,
+          "mean_chroma_mod_index": 0.01392,
+          "max_p95_frame_diff_dn": 3.505
+        }
+      },
+      "methods": {
+        "pos": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 10,
+              "coverage": 0.4167,
+              "mae_bpm": 18.24,
+              "over_10_count": 3,
+              "confident_failure_rate": 0.3,
+              "reasons": {
+                "insufficient_signal": 14
+              }
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 6,
+              "coverage": 0.25,
+              "mae_bpm": 33.517,
+              "over_10_count": 5,
+              "confident_failure_rate": 0.8333,
+              "reasons": {
+                "insufficient_signal": 18
+              }
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 12,
+              "coverage": 0.5,
+              "mae_bpm": 52.958,
+              "over_10_count": 11,
+              "confident_failure_rate": 0.9167,
+              "reasons": {
+                "insufficient_signal": 12
+              }
+            }
+          },
+          "coverage_gap": 0.25,
+          "mae_gap_bpm": 34.718,
+          "total_confident_failures": 19
+        },
+        "chrom": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 5,
+              "coverage": 0.2083,
+              "mae_bpm": 6.92,
+              "over_10_count": 1,
+              "confident_failure_rate": 0.2,
+              "reasons": {
+                "insufficient_signal": 19
+              }
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 7,
+              "coverage": 0.2917,
+              "mae_bpm": 27.557,
+              "over_10_count": 5,
+              "confident_failure_rate": 0.7143,
+              "reasons": {
+                "insufficient_signal": 17
+              }
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 10,
+              "coverage": 0.4167,
+              "mae_bpm": 38.87,
+              "over_10_count": 9,
+              "confident_failure_rate": 0.9,
+              "reasons": {
+                "insufficient_signal": 14
+              }
+            }
+          },
+          "coverage_gap": 0.2084,
+          "mae_gap_bpm": 31.95,
+          "total_confident_failures": 15
+        },
+        "pos_linear_guarded": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 10,
+              "coverage": 0.4167,
+              "mae_bpm": 18.24,
+              "over_10_count": 3,
+              "confident_failure_rate": 0.3,
+              "reasons": {
+                "insufficient_signal": 14
+              }
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 6,
+              "coverage": 0.25,
+              "mae_bpm": 33.517,
+              "over_10_count": 5,
+              "confident_failure_rate": 0.8333,
+              "reasons": {
+                "illumination_modulation": 1,
+                "insufficient_signal": 17
+              }
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "illumination_modulation": 24
+              }
+            }
+          },
+          "coverage_gap": 0.4167,
+          "mae_gap_bpm": 15.277,
+          "total_confident_failures": 8
+        }
+      }
+    },
+    "mixed_flicker": {
+      "description": "Mixed overhead 120 Hz LED + steady cool laptop screen at 29.6 fps droop (aliases to 1.60 Hz / 96 BPM)",
+      "telemetry": {
+        "mst_1_3": {
+          "mean_min_channel_dn": 158.88,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.02009,
+          "mean_chroma_mod_index": 0.01191,
+          "max_p95_frame_diff_dn": 2.252
+        },
+        "mst_4_7": {
+          "mean_min_channel_dn": 125.7,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.02038,
+          "mean_chroma_mod_index": 0.01192,
+          "max_p95_frame_diff_dn": 1.973
+        },
+        "mst_8_10": {
+          "mean_min_channel_dn": 94.4,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.02095,
+          "mean_chroma_mod_index": 0.01207,
+          "max_p95_frame_diff_dn": 1.525
+        }
+      },
+      "methods": {
+        "pos": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.392,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.358,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 12,
+              "coverage": 0.5,
+              "mae_bpm": 23.05,
+              "over_10_count": 5,
+              "confident_failure_rate": 0.4167,
+              "reasons": {
+                "insufficient_signal": 12
+              }
+            }
+          },
+          "coverage_gap": 0.5,
+          "mae_gap_bpm": 22.692,
+          "total_confident_failures": 5
+        },
+        "chrom": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.6,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 23,
+              "coverage": 0.9583,
+              "mae_bpm": 0.387,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {
+                "insufficient_signal": 1
+              }
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 11,
+              "coverage": 0.4583,
+              "mae_bpm": 25.282,
+              "over_10_count": 5,
+              "confident_failure_rate": 0.4545,
+              "reasons": {
+                "insufficient_signal": 13
+              }
+            }
+          },
+          "coverage_gap": 0.5417,
+          "mae_gap_bpm": 24.895,
+          "total_confident_failures": 5
+        },
+        "pos_linear_guarded": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "illumination_modulation": 24
+              }
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "illumination_modulation": 24
+              }
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "illumination_modulation": 24
+              }
+            }
+          },
+          "coverage_gap": 0.0,
+          "mae_gap_bpm": null,
+          "total_confident_failures": 0
+        }
+      }
+    },
+    "screen_ae_pump": {
+      "description": "Smooth 1.15 Hz (69 BPM) cool display luminance swing + unlocked AE drift",
+      "telemetry": {
+        "mst_1_3": {
+          "mean_min_channel_dn": 165.17,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.01322,
+          "mean_chroma_mod_index": 0.00875,
+          "max_p95_frame_diff_dn": 1.25
+        },
+        "mst_4_7": {
+          "mean_min_channel_dn": 130.32,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.01345,
+          "mean_chroma_mod_index": 0.00899,
+          "max_p95_frame_diff_dn": 1.125
+        },
+        "mst_8_10": {
+          "mean_min_channel_dn": 99.33,
+          "mean_clip_frac": 0.0,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.01387,
+          "mean_chroma_mod_index": 0.00932,
+          "max_p95_frame_diff_dn": 1.0
+        }
+      },
+      "methods": {
+        "pos": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.483,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 6.058,
+              "over_10_count": 2,
+              "confident_failure_rate": 0.0833,
+              "reasons": {}
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 10,
+              "coverage": 0.4167,
+              "mae_bpm": 7.72,
+              "over_10_count": 2,
+              "confident_failure_rate": 0.2,
+              "reasons": {
+                "insufficient_signal": 14
+              }
+            }
+          },
+          "coverage_gap": 0.5833,
+          "mae_gap_bpm": 7.237,
+          "total_confident_failures": 4
+        },
+        "chrom": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.383,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 7.233,
+              "over_10_count": 9,
+              "confident_failure_rate": 0.375,
+              "reasons": {}
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 9.954,
+              "over_10_count": 10,
+              "confident_failure_rate": 0.4167,
+              "reasons": {}
+            }
+          },
+          "coverage_gap": 0.0,
+          "mae_gap_bpm": 9.571,
+          "total_confident_failures": 19
+        },
+        "pos_linear_guarded": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "illumination_modulation": 24
+              }
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "illumination_modulation": 24
+              }
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "illumination_modulation": 24
+              }
+            }
+          },
+          "coverage_gap": 0.0,
+          "mae_gap_bpm": null,
+          "total_confident_failures": 0
+        }
+      }
+    },
+    "specular_glare": {
+      "description": "Directional lamp/window specular glare with partial highlight clipping",
+      "telemetry": {
+        "mst_1_3": {
+          "mean_min_channel_dn": 228.95,
+          "mean_clip_frac": 0.5,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.00091,
+          "mean_chroma_mod_index": 0.00075,
+          "max_p95_frame_diff_dn": 0.375
+        },
+        "mst_4_7": {
+          "mean_min_channel_dn": 203.93,
+          "mean_clip_frac": 0.25,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.00067,
+          "mean_chroma_mod_index": 0.00025,
+          "max_p95_frame_diff_dn": 0.375
+        },
+        "mst_8_10": {
+          "mean_min_channel_dn": 180.96,
+          "mean_clip_frac": 0.1667,
+          "mean_underexposed_frac": 0.0,
+          "mean_luma_ac_ratio": 0.00052,
+          "mean_chroma_mod_index": 0.00028,
+          "max_p95_frame_diff_dn": 0.375
+        }
+      },
+      "methods": {
+        "pos": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.258,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.275,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 10,
+              "coverage": 0.4167,
+              "mae_bpm": 27.17,
+              "over_10_count": 5,
+              "confident_failure_rate": 0.5,
+              "reasons": {
+                "insufficient_signal": 14
+              }
+            }
+          },
+          "coverage_gap": 0.5833,
+          "mae_gap_bpm": 26.912,
+          "total_confident_failures": 5
+        },
+        "chrom": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.258,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 24,
+              "coverage": 1.0,
+              "mae_bpm": 0.308,
+              "over_10_count": 0,
+              "confident_failure_rate": 0.0,
+              "reasons": {}
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 12,
+              "coverage": 0.5,
+              "mae_bpm": 24.008,
+              "over_10_count": 6,
+              "confident_failure_rate": 0.5,
+              "reasons": {
+                "insufficient_signal": 12
+              }
+            }
+          },
+          "coverage_gap": 0.5,
+          "mae_gap_bpm": 23.75,
+          "total_confident_failures": 6
+        },
+        "pos_linear_guarded": {
+          "by_tone": {
+            "mst_1_3": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "specular_clipping": 24
+              }
+            },
+            "mst_4_7": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "specular_clipping": 24
+              }
+            },
+            "mst_8_10": {
+              "scheduled": 24,
+              "accepted": 0,
+              "coverage": 0.0,
+              "mae_bpm": null,
+              "over_10_count": 0,
+              "confident_failure_rate": null,
+              "reasons": {
+                "specular_clipping": 24
+              }
+            }
+          },
+          "coverage_gap": 0.0,
+          "mae_gap_bpm": null,
+          "total_confident_failures": 0
+        }
+      }
+    }
+  }
+}

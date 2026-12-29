@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "experiment_id": "sprint-01-trial-03-skin-light",
+  "status": "proposed_with_synthetic_verification",
+  "scope": "Consumer laptop camera rPPG skin-tone and illumination evaluation",
+  "closest_baselines": {
+    "primary_signal_processing": {
+      "name": "POS",
+      "citation": "Wang et al., IEEE TBME 2017",
+      "doi": "https://doi.org/10.1109/TBME.2016.2609282",
+      "repo_reference": "mirror.py and browser/site/signal.js (1.6 s sliding normalization, 20 s window, 42-180 BPM Hann peak, quality >= 0.18)"
+    },
+    "secondary_signal_processing": {
+      "name": "CHROM",
+      "citation": "de Haan & Jeanne, IEEE TBME 2013",
+      "doi": "https://doi.org/10.1109/TBME.2013.2266196"
+    },
+    "dataset_benchmarks": [
+      {
+        "name": "MMPD",
+        "citation": "Tang et al., 2023",
+        "url": "https://arxiv.org/abs/2302.03840",
+        "coverage": "33 subjects, Fitzpatrick 3-6, 4 lighting types (LED-low, LED-high, incandescent, natural), smartphone 30 fps; academic EULA"
+      },
+      {
+        "name": "VitalVideos-Europe / VitalVideos-Worldwide",
+        "citation": "Toye, arXiv:2306.11891 (2023-2025) and ICCVW 2025; Tang et al., PhysioCHI 2024 arXiv:2404.05003",
+        "url": "https://arxiv.org/abs/2306.11891",
+        "coverage": "850 Europe / ~7,000 worldwide multi-region subjects across diverse skin tones and real-world lighting; academic applications currently restricted"
+      },
+      {
+        "name": "Nowara et al. meta-analysis",
+        "citation": "Nowara, McDuff, Veeraraghavan, CVPRW 2020",
+        "url": "https://openaccess.thecvf.com/content_CVPRW_2020/papers/w41/Nowara_A_Meta-Analysis_of_the_Impact_of_Skin_Tone_and_Gender_on_Non-Contact_Photoplethysmography_Measurements_CVPRW_2020_paper.pdf"
+      },
+      {
+        "name": "Dasari et al. bias evaluation",
+        "citation": "Dasari, Arul Prakash, Jeni, Tucker, npj Digital Medicine 2021",
+        "url": "https://doi.org/10.1038/s41746-021-00462-z"
+      }
+    ]
+  },
+  "paired_measurement_protocol": {
+    "skin_pigmentation": {
+      "objective_primary": {
+        "metric": "Individual Typology Angle (ITA degrees) from CIELAB L* and b*",
+        "formula": "atan2(L* - 50, b*) * 180 / pi",
+        "instrument": "Calibrated contact spectrophotometer or tristimulus colorimeter (D65/10 deg, specular-component-excluded) calibrated against white tile each session",
+        "sites": [
+          "forehead_center",
+          "left_cheek_malar",
+          "right_cheek_malar",
+          "inner_upper_arm_constitutive_control"
+        ],
+        "repeats_per_site": 3,
+        "summary_rule": "Median per site; primary facial ITA is mean of forehead and bilateral cheek medians; never infer from test webcam RGB"
+      },
+      "subjective_co_primary": {
+        "metric": "Monk Skin Tone Scale (MST 1-10)",
+        "anchoring": "Physical printed D65-calibrated MST swatch card matched at forehead under standardized neutral light plus consented self-selection",
+        "fda_2025_alignment": {
+          "notice_url": "https://www.federalregister.gov/d/2024-31540",
+          "strata": [
+            {"id": "mst_1_3", "mst": "1-3", "min_cohort_fraction": 0.25},
+            {"id": "mst_4_7", "mst": "4-7", "min_cohort_fraction": 0.25},
+            {"id": "mst_8_10", "mst": "8-10", "min_cohort_fraction": 0.25, "ita_deep_pigment_rule": "at least 50% of mst_8_10 with forehead ITA <= -50 deg"}
+          ]
+        }
+      },
+      "disallowed_shortcuts": [
+        "Fitzpatrick skin type as sole pigmentation proxy",
+        "Estimating skin tone from uncalibrated test webcam frames",
+        "Inferring race or ethnicity from images"
+      ]
+    },
+    "illumination_and_camera_telemetry": {
+      "external_instruments": [
+        {"field": "face_illuminance_lux", "unit": "lux", "method": "Calibrated lux meter positioned at cheek/forehead plane facing camera before and after block"},
+        {"field": "cct_kelvin", "unit": "K", "method": "Spectrometer or calibrated color meter at face plane"},
+        {"field": "cri_ra", "unit": "index_0_100", "method": "Spectrometer reading; flags narrowband LED gaps around 540-570 nm"},
+        {"field": "flicker_percent_and_hz", "unit": "percent_and_hz", "method": "Optical flicker meter or photodiode check at 100/120 Hz and PWM frequencies"},
+        {"field": "directional_contrast_ratio", "unit": "ratio", "method": "Left-vs-right cheek lux ratio or face-to-background luminance ratio"}
+      ],
+      "camera_isp_logs": [
+        "camera_model_and_os_driver",
+        "pixel_format_and_bit_depth",
+        "codec_and_bitrate_bppf",
+        "ae_locked_bool",
+        "awb_locked_bool",
+        "exposure_time_ms_and_iso_gain",
+        "actual_fps_mean_and_min",
+        "max_timestamp_gap_ms",
+        "display_brightness_percent_and_static_background_bool"
+      ],
+      "roi_image_telemetry_reference_free": [
+        "roi_mean_rgb_dn",
+        "roi_min_channel_dn",
+        "roi_underexposed_frac_le_28dn",
+        "roi_specular_clip_frac_ge_254dn",
+        "roi_luma_ac_ratio",
+        "roi_chroma_mod_index",
+        "roi_p95_frame_diff_dn",
+        "face_detector_coverage_frac"
+      ]
+    },
+    "physiological_reference": {
+      "primary": "Reviewed single-lead chest ECG (e.g. Polar H10 130 Hz) or calibrated raw finger PPG >= 100 Hz with contact quality flags",
+      "clock_gate": "Affine outer-trigger clock fit with held-out midpoint residual + uncertainty <= 100 ms per docs/reference-recorder.md; never align by maximizing pulse agreement",
+      "blinded_review": "Reject contact loss, clipping, gaps > 100 ms, or ambiguous beats blinded to camera predictions",
+      "windowing": "Disjoint 20 s windows matching MirrXor benchmark; 60*(N-1)/(last-first) reviewed peak rate"
+    }
+  },
+  "decisive_test": {
+    "design": "Paired within-person illumination crossover nested inside objective skin-tone strata",
+    "minimum_sample_plan": {
+      "strata": ["mst_1_3", "mst_4_7", "mst_8_10"],
+      "min_evaluable_people_per_stratum": 30,
+      "total_min_evaluable_people": 90,
+      "deep_pigmentation_floor": "At least 15 of 30 people in mst_8_10 with facial ITA <= -50 deg",
+      "conditions_per_person_randomized_order": [
+        "diffuse_300lux_locked_ae_baseline",
+        "low_lux_40_dim_desk",
+        "mixed_ac_led_and_screen_default_uvc",
+        "dynamic_screen_brightness_unlocked_ae",
+        "directional_specular_glare_650lux"
+      ],
+      "duration_per_condition_s": 60,
+      "disjoint_windows_per_condition": 3,
+      "rest_washout_between_conditions_s": 30,
+      "device_coverage": "At least 2 distinct consumer laptop webcams (e.g. Apple Silicon MacBook + Windows UVC 720p/1080p) scored separately"
+    },
+    "primary_endpoints": [
+      "Per-condition and per-stratum scorable coverage (emitted valid / reference-valid)",
+      "Per-condition and per-stratum participant-macro MAE (BPM) and fraction |error| > 10 BPM",
+      "Intersectional tone x condition worst-minus-best MAE gap and coverage gap",
+      "Paired candidate-vs-POS delta MAE on shared windows and at matched 80% quality-ranked coverage"
+    ],
+    "promotion_gates": {
+      "min_reference_valid_fraction": 0.90,
+      "baseline_condition_min_coverage_each_tone": 0.80,
+      "baseline_condition_max_mae_bpm_each_tone": 5.0,
+      "baseline_condition_max_over_10_bpm_fraction": 0.10,
+      "max_tone_excess_mae_upper95_bpm": 2.0,
+      "max_tone_coverage_deficit_upper95": 0.10,
+      "confound_stress_max_confident_failure_rate": 0.05,
+      "bootstrap": {
+        "unit": "whole_participant",
+        "paired": true,
+        "replicates": 10000,
+        "seed": 42,
+        "ci_percentiles": [2.5, 97.5]
+      }
+    },
+    "decision_rules": {
+      "pass": "All promotion gates pass on locked held-out participants across both baseline diffuse lighting and confound-abstention safety (<5% confident >10 BPM errors under flicker/screen/glare/low-lux stress).",
+      "hold": "Reference validity < 90%, fewer than 30 evaluable people per stratum, or 95% CIs span decision boundaries.",
+      "fail": "Any skin-tone stratum exceeds 2.0 BPM excess MAE or 10 pp coverage deficit on baseline lighting, OR any confound stress condition produces >5% confident >10 BPM errors."
+    }
+  },
+  "synthetic_verification": {
+    "script": "experiments/skin-light/sim_skin_light.py",
+    "tests": "experiments/skin-light/test_skin_light.py",
+    "results": "experiments/skin-light/results.json",
+    "epistemic_scope": "Verifies mathematical aliasing, dichromatic SNR collapse, mirror.py motion-gate blind spot, confound-telemetry gating, and mirrxor-bench/1 schema compatibility only. Does NOT establish human accuracy."
+  }
+}
