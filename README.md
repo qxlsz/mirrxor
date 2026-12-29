@@ -12,6 +12,10 @@ tags:
 
 # MirrXor
 
+See the [expanded Pulse v0.3 comparison](pulse/EXPANDED.md) for the latest
+local candidate. CRF 28 yield improved, with more large errors on fresh video.
+Release remains on hold.
+
 **Current research model** — [MirrXor Pulse 0.3](pulse/README.md) is a
 local Python model for consented facial video. The Git branch carries the
 source and aggregate evaluation only. To reproduce, change into `pulse/`,
