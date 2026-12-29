@@ -35,7 +35,9 @@ from macpulse.fixtures import load_synthetic_weights, write_synthetic_model_pair
 from macpulse.verify import FixedFace, synthetic_frames
 from . import app as app_mod, capture, charts, native
 from .app import Dashboard
-from .session import TYPED, Window
+from .comparison import CAMERAS, snapshot
+from .session import Session, TYPED, Window
+from .session_quality import SessionQualityTracker
 from .watch_relay import Receiver
 
 RSS_CAP_MB = 768.0
@@ -431,7 +433,22 @@ class AcceleratedMultiHourSessionSoakTests(_CameraMockedTestCase):
             ui.timer.stop()
             ui.show()
             self.app.processEvents()
+            ui.session = Session(CAMERAS[0], include_signal=False)
             sess = ui.session
+            # Populate realistic multi-category v4 coverage telemetry so charts.coverage() paints full bars.
+            ui.quality.record_start(0.0)
+            for idx, (st, rid, bpm_v) in enumerate((
+                ("collecting", 0, None),
+                ("collecting", 0, None),
+                ("accepted", 1, 72.0),
+                ("accepted", 1, 72.0),
+                ("accepted", 2, 73.0),
+                ("motion", 2, None),
+                ("accepted", 3, 72.5),
+                ("accepted", 3, 72.5),
+            )):
+                ui.quality.record_decoder_result(0.25 * (idx + 1), {"status": st, "reading_id": rid, "bpm": bpm_v})
+            ui.quality.record_stop(2.25)
 
             gc.collect()
             tracemalloc.start()
@@ -440,27 +457,27 @@ class AcceleratedMultiHourSessionSoakTests(_CameraMockedTestCase):
                 for sec in range(1, 43_201):
                     accepted = sec % 5 != 0
                     bpm = round(68.0 + ((sec * 17) % 41) * 0.35, 3) if accepted else None
-                    sess.append(
-                        {
-                            "window_start": sec,
-                            "window_end": 20.0 + sec,
-                            "bpm": bpm,
-                            "status": "accepted" if accepted else "motion",
-                        },
-                        start,
-                    )
+                    res = {
+                        "window_start": sec,
+                        "window_end": 20.0 + sec,
+                        "bpm": bpm,
+                        "status": "accepted" if accepted else "motion",
+                        "quality": 0.35 if accepted else 0.08,
+                        "reading_id": sec,
+                    }
+                    sess.append(res, start)
                     stamp = start + 20.0 + sec - 0.4
                     watch_bpm = round(69.2 + ((sec * 13) % 37) * 0.35, 3)
                     if sec % 600 == 1:
                         sess.pair(start + 20.0 + sec - 0.5, round(watch_bpm + 1.5, 3), TYPED)
                         if sec % 1200 == 1:
-                            sess.pair(stamp, watch_bpm, "Relay")
+                            sess.pair(stamp, watch_bpm, "Relay", received=stamp + 0.5)
                     else:
-                        sess.pair(stamp, watch_bpm, "Relay")
+                        sess.pair(stamp, watch_bpm, "Relay", received=stamp + 0.5)
                         if sec % 151 == 0 and accepted:
-                            sess.pair(stamp, round(watch_bpm + 22.0, 3), "Relay")
+                            sess.pair(stamp, round(watch_bpm + 22.0, 3), "Relay", received=stamp + 0.9)
                         elif sec % 109 == 0 and accepted:
-                            sess.pair(float(int(stamp)), watch_bpm, "CSV", "CSV trunc")
+                            sess.pair(float(int(stamp)), watch_bpm, "CSV", "CSV trunc", received=stamp + 10.0)
                 gc.collect()
                 tm_12h, _ = tracemalloc.get_traced_memory()
                 heap_12h_mb = (tm_12h - base_tm) / (1024 * 1024)
@@ -470,12 +487,39 @@ class AcceleratedMultiHourSessionSoakTests(_CameraMockedTestCase):
             self.assertEqual(len(sess.windows), 43_200)
             self.assertGreater(len(sess.pairs), 34_000)
             self.assertLess(heap_12h_mb, 16.0, f"12h dense session heap too large: {heap_12h_mb:.2f} MiB")
+            self.assertGreater(ui.quality_summary().fresh_reading_seconds, 0.0)
 
-            # Exact parity at 12-hour depth.
+            # Exact parity at 12-hour depth (incremental vs linear math.fsum AND Trace JSON).
             ref_stats, ref_latest, ref_typed = linear_reference(sess)
             self.assertEqual(sess.stats(), ref_stats)
             self.assertIs(sess.latest_pair(), ref_latest)
             self.assertEqual(sess.typed_count(), ref_typed)
+
+            trace_payload = json.loads(snapshot(sess))
+            self.assertEqual(len(trace_payload["windows"]), 43_200)
+            trace_watch_deltas = [
+                w["camera_bpm"] - w["watch"]["bpm"]
+                for w in trace_payload["windows"]
+                if w["watch"] is not None and w["watch"]["source"] != "typed"
+            ]
+            trace_typed_count = sum(
+                1 for w in trace_payload["windows"]
+                if w["watch"] is not None and w["watch"]["source"] == "typed"
+            )
+            self.assertEqual(len(trace_watch_deltas), ref_stats[0])
+            self.assertEqual(trace_typed_count, ref_typed)
+            self.assertAlmostEqual(
+                math.fsum(map(abs, trace_watch_deltas)) / len(trace_watch_deltas),
+                ref_stats[1],
+                places=5,
+            )
+            self.assertAlmostEqual(
+                math.fsum(trace_watch_deltas) / len(trace_watch_deltas),
+                ref_stats[2],
+                places=5,
+            )
+            del trace_payload, trace_watch_deltas
+            gc.collect()
 
             # 30 Hz summary + 1 Hz dense Watch arrivals (10 simulated s = 300 frames): O(1) vs linear scan.
             inc_ms = []
@@ -538,6 +582,9 @@ class AcceleratedMultiHourSessionSoakTests(_CameraMockedTestCase):
             self.assertEqual(ui.session.stats(), (0, None, None))
             self.assertIsNone(ui.session.latest_pair())
             self.assertEqual(ui.session.typed_count(), 0)
+            self.assertIsNone(ui.session.camera_category)
+            self.assertFalse(ui.session.include_signal)
+            self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())
             ui.close()
             self.app.processEvents()
 

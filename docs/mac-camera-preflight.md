@@ -1181,5 +1181,132 @@ Multi-LAN Watch relay selection + Session coverage).
     Trace JSON, any stale accumulator/coverage/trace state after Erase/reset/close/restart,
     any soak-gate bypass or failure to halt under `offline.sb`, any v4/v3 regression, or
     any portability/compile/Swift failure.
-- **Status:** Pre-test risks, rivals, hypotheses, and pass/fail criteria locked before
-  merging `f74916d` or running any verification suite.
+- **Status:** Pre-test risks, rivals, hypotheses, and pass/fail criteria were locked at
+  `483c4b7` before merging `f74916d` (`3b7712d`) or running any verification suite.
+
+### Conflicts resolved and integration adjustments
+
+1. **`mac_app/session.py` (`Session` + Trace fields + deterministic `__repr__`):**
+   - Preserved `Session.__init__(self, camera_category=None, include_signal=False)` by
+     calling `self.reset()` first and then setting `camera_category` and
+     `include_signal`; extended `Session.reset()` to clear `camera_category = None` and
+     `include_signal = False` alongside `_watch`, `_typed`, `_latest_pair`,
+     `_latest_dirty`, `windows`, `pairs`, `disputed`, `overlap`, `usable`, and `imports`.
+   - In `Session.pair(..., *, received=None)`, kept `w.received = None` on conflict
+     cancellation alongside `_latest_pair` dirtying and `_ExactBucket.remove(old_delta)`,
+     and kept `if self.camera_category: w.received = received` after both new pairing and
+     typed→Watch overwrite so Trace `age_at_receipt_s` updates accurately.
+   - Combined suite testing caught a real cross-feature interaction in
+     `mac_app.test_app.SessionQualityUI.test_coverage_only_watches`, which compares
+     `repr(vars(ui.session))` across blinded vs. active coverage runs: default object
+     `<... object at 0x...>` reprs on `ExactSum` and `_ExactBucket` varied by heap
+     address. Added deterministic value-based `__repr__` to both classes so
+     `test_coverage_only_watches` strictly verifies exact internal accumulator parity.
+2. **`mac_app/charts.py`:** Auto-merged cleanly onto v4 `charts.draw()`, replacing both
+   remaining O(N) scans (`max(ui.session.pairs, ...)` and `sum(w.typed for w in s.pairs)`)
+   with `ui.session.latest_pair()` and `s.typed_count()` while preserving v4
+   `charts.coverage(p, ui.quality_summary())` and the `Trace in memory · Reset clears`
+   footer.
+3. **`mac_app/Build.command`, `mac_app/test_portability.py`, `mac_app/test_v4_interactions.py`:**
+   - Kept the complete v4 unit suite line (`test_comparison`, `test_lan`,
+     `test_session_quality`, `test_v4_interactions`, plus all v3 suites) and placed
+     `sandbox-exec -D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb "$py" -m unittest mac_app.test_soak`
+     immediately after it and before `MIRRXOR_REQUIRE_REAL_MODELS=1 ... mac_app.test_real_model_parity`.
+   - Updated `BuildCommandWiringTests` in `mac_app/test_portability.py` to verify all v4
+     modules on step 2 and `mac_app.test_soak` halt-before-parity on step 3, plus the
+     real `sandbox-exec` simulated soak-failure halt test.
+   - Updated `H6` in `mac_app/test_v4_interactions.py` to assert the combined v4 +
+     sandboxed soak gate ordering, extended `H3`/`H4`/`H5` to assert empty incremental
+     accumulators after clock-discontinuity restart, Erase, and window close, and added
+     `test_incremental_stats_parity_with_trace_export_conflicts_reset_and_coverage`.
+4. **`mac_app/test_soak.py`:** Extended `test_12h_dense_watch_pairing_30hz_paint_parity_and_latency`
+   to run with v4 `Session(CAMERAS[0], include_signal=False)`, realistic multi-category
+   v4 `SessionQualityTracker` telemetry painted by `charts.coverage()`, 12-hour
+   `comparison.snapshot()` JSON parity verification against `Session.stats()`, and
+   combined `ui.reset()` verification clearing incremental accumulators, Trace opt-in,
+   and coverage together.
+5. **`mac_app/README.md` & `docs/mac-camera-preflight.md`:** Preserved all v3, v4, and
+   perf-gate decision records in chronological order.
+
+### Verification results
+
+Executed offline in an isolated temporary Python 3.13.18 venv populated strictly from local
+cached pip wheels (`--no-index`, pinned `mac_app/requirements.txt`, removed after testing),
+with `QT_QPA_PLATFORM=offscreen`, zero cameras, zero private weights, and zero external
+network access:
+
+- **Combined sandboxed synthetic suite (`mac_app/offline.sb`, 18 modules):**
+  - **Forward order:** **215 run** (**213 passed**, **2 skipped** — optional `gguf`
+    package not in `mac_app/requirements.txt` and nested-`sandbox-exec` test, `0`
+    failures, `0` errors) in 26.2 s.
+  - **Reverse order:** **215 run** (**213 passed**, **2 skipped**, `0` failures, `0`
+    errors) in 22.5 s.
+  - Per-module counts (`215` total): `macpulse.test_fixtures` (10), `mac_app.test_lan`
+    (10), `mac_app.test_app` (37), `mac_app.test_pairing` (17, including 5
+    `IncrementalStatsParity` tests), `mac_app.test_comparison` (6),
+    `mac_app.test_camera_resume` (10), `mac_app.test_camera_bridge` (6),
+    `mac_app.test_receiver` (7), `mac_app.test_preflight` (18),
+    `mac_app.test_camera_status` (13), `mac_app.test_session_quality` (19),
+    `mac_app.test_v4_interactions` (7, including incremental+Trace+coverage+reset),
+    `mac_app.test_loop` (6), `mac_app.test_close` (2), `mac_app.test_portability` (17),
+    `calibration.test_baseline` (6), `calibration.test_personal` (10),
+    `calibration.test_consent` (14).
+- **Standalone sandboxed soak & MLX timing gate (`mac_app.test_soak`, under
+  `sandbox-exec -D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb`):**
+  **6/6 passed** (`12.2 s`, `0` skipped, `0` failures, `0` errors).
+- **Unsandboxed sandbox & Build.command wiring suite (`mac_app.test_offline` +
+  `mac_app.test_portability`):** **19/19 passed** (`18.8 s`, `0` skipped — `2/2`
+  `offline.sb` rules + `17/17` portability/wiring checks including all 12 `Build.command`
+  step-failure cutoffs and real `sandbox-exec` simulated soak-failure halt with
+  `.private/macpulse` denied).
+- **Real-weight parity gate (`mac_app.test_real_model_parity`, under `mac_app/offline.sb`):**
+  skips cleanly (**3/3 skipped**) when `.private/macpulse` is absent and fails loudly
+  (**3/3 errors**, exit code `1`) when `MIRRXOR_REQUIRE_REAL_MODELS=1`.
+- **Pure-stdlib Qt-free suite (`python3.13`, 8 modules):** **107/107 passed** (`16.0 s`,
+  `0` skipped).
+- **Portability, compilation, and Swift checks:** `python3.13 -m mac_app.portability --source .`
+  reported **`[PASS] source: . (0 errors, 0 warnings)`**;
+  `python3.13 -m compileall -q macpulse mac_app calibration`,
+  `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`, and
+  `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`
+  all exited `0`.
+- **12-hour dense v4 + perf latency & memory verification (under `mac_app/offline.sb`,
+  `43,200` windows, `34,342` pairs, Trace `camera_category` enabled + v4 coverage
+  rendered in `charts.draw()`, latency timed with `tracemalloc` off):**
+  - Bit-exact parity against linear `math.fsum` (`stats()`, `latest_pair()`,
+    `typed_count()`): **0 mismatches** (`exact_ok = True`).
+  - 12-hour `comparison.snapshot()` JSON export (`43,200` windows): **`170.4 ms`**,
+    exact paired count and error parity with `Session.stats()` (`trace_ok = True`).
+  - 30 Hz paint summary + 1 Hz Watch arrival latency (300 frames): incremental
+    **`0.000208 ms` p50 / `0.000583 ms` p99** vs. linear `4.4011 ms` p50 / `4.9675 ms`
+    p99 (**`21,155.6×` p50 / `8,520.5×` p99 speedup**).
+  - Offscreen `Dashboard.grab()` paint latency with v4 `charts.coverage()` + Trace footer
+    at 12-hour depth: **`8.679 ms` p50 / `9.319 ms` p99** (well under `33.3 ms` 30 fps
+    budget).
+  - 12-hour `Session` Python heap (`tracemalloc`, including Trace `quality`/`status`/
+    `received` fields on all 43,200 windows): **`14.662 MiB`** (`<16 MiB` cap), and
+    `ui.reset()` cleared incremental accumulators, Trace opt-in, and coverage together
+    (`reset_cleared = True`).
+
+### Remaining limits and rebuild-readiness decision
+
+- **Remaining limits:**
+  - All checks ran on synthetic windows, synthetic 35-float MLX fixtures, injected
+    clocks/inventories, mocked RFC1918 sockets (real TLS only on `127.0.0.1` loopback),
+    and offscreen Qt (`QT_QPA_PLATFORM=offscreen`). No real frozen Pulse v0.4 weights,
+    real-weight parity execution, physical USB/Continuity camera capture, live WindowServer
+    compositing, macOS sleep/wake transitions, physical USB-C Ethernet multi-LAN pairing
+    with iPhone WatchReference, PyInstaller `.app` rebuild, code signing, or second-Mac
+    Gatekeeper verification ran here.
+  - Incremental `Session` invariants require pair mutations to go through `pair()`,
+    `load()`, or `reset()`; mid-session conflicts retain O(N) `list.remove(w)` and
+    cancel-of-latest triggers one lazy `max(self.pairs)` scan to keep memory overhead
+    O(1).
+  - `mac_app.test_soak` retains a wall-clock real-`QProcess` stall test (`sub_250` <
+    550 ms watchdog), so severe CPU contention during an owner-local `Build.command` run
+    can trigger a fail-closed soak stop (rerun on an idle Mac if triggered by host load).
+- **Decision (ready for single owner-local Pulse v4-perf rebuild):** **Go — integrate and
+  keep, ready for one owner-local `Build.command` rebuild** on the owner's Apple Silicon
+  Mac with authorized `.private/macpulse/model.{safetensors,gguf}`. All pre-locked
+  `H1`–`H5` pass criteria met with wide margin and zero v3/v4 regressions; only real
+  weights, signing, and physical Mac/iPhone hardware gates remain.

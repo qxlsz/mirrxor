@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import gc
 import json
+import math
 import os
 from pathlib import Path
+import random
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -41,6 +43,7 @@ from .camera_status import (
 )
 from .comparison import CAMERAS, snapshot
 from .lan import InterfaceRecord, evaluate_inventory
+from .session import Session, TYPED
 from .session_quality import QualityCategory, SessionQualityTracker, classify_capture_error
 from .test_app import _MockLanSocket, _SyntheticProcess
 from .watch_relay import Receiver
@@ -387,6 +390,12 @@ class MacV4InteractionTests(unittest.TestCase):
         self.assertIsNotNone(worker2)
         self.assertFalse(ui._clock_discontinuity)
         self.assertEqual(ui.session.windows, [])
+        self.assertEqual(ui.session.pairs, [])
+        self.assertEqual(ui.session.stats(), (0, None, None))
+        self.assertIsNone(ui.session.latest_pair())
+        self.assertEqual(ui.session.typed_count(), 0)
+        self.assertEqual(ui.session._watch.sum_delta._partials, [])
+        self.assertEqual(ui.session._typed.sum_delta._partials, [])
         self.assertIsNone(ui.session.camera_category)
         self.assertFalse(ui.session.include_signal)
         self.assertEqual(ui.elapsed, 0)
@@ -445,6 +454,11 @@ class MacV4InteractionTests(unittest.TestCase):
                 self.assertTrue(self.sockets[-1].closed)
                 self.assertEqual(ui.session.windows, [])
                 self.assertEqual(ui.session.pairs, [])
+                self.assertEqual(ui.session.stats(), (0, None, None))
+                self.assertIsNone(ui.session.latest_pair())
+                self.assertEqual(ui.session.typed_count(), 0)
+                self.assertEqual(ui.session._watch.sum_delta._partials, [])
+                self.assertEqual(ui.session._typed.sum_delta._partials, [])
                 self.assertIsNone(ui.session.camera_category)
                 self.assertFalse(ui.session.include_signal)
                 self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())
@@ -499,6 +513,12 @@ class MacV4InteractionTests(unittest.TestCase):
                 self.assertIsNone(ui.receiver)
                 self.assertTrue(lan_sock.closed)
                 self.assertEqual(ui.session.windows, [])
+                self.assertEqual(ui.session.pairs, [])
+                self.assertEqual(ui.session.stats(), (0, None, None))
+                self.assertIsNone(ui.session.latest_pair())
+                self.assertEqual(ui.session.typed_count(), 0)
+                self.assertEqual(ui.session._watch.sum_delta._partials, [])
+                self.assertEqual(ui.session._typed.sum_delta._partials, [])
                 self.assertIsNone(ui.session.camera_category)
                 self.assertFalse(ui.session.include_signal)
                 self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())
@@ -551,9 +571,153 @@ class MacV4InteractionTests(unittest.TestCase):
             self.assertEqual([r() for r in refs], [None, None])
             self.assertEqual([str(w.message) for w in warned if w.category is RuntimeWarning], [])
 
+    def test_incremental_stats_parity_with_trace_export_conflicts_reset_and_coverage(self) -> None:
+        """v4+perf H1/H2: Exact incremental stats agree with linear fsum and Trace JSON across overwrites, conflicts, cancellation, and resets."""
+        def assert_exact_and_trace_parity(sess: Session, label: str) -> dict:
+            deltas = [p.delta for p in sess.pairs if not p.typed] or [p.delta for p in sess.pairs]
+            ref_stats = (
+                (len(deltas), math.fsum(map(abs, deltas)) / len(deltas), math.fsum(deltas) / len(deltas))
+                if deltas
+                else (0, None, None)
+            )
+            ref_latest = max(sess.pairs, key=lambda w: w.end, default=None)
+            ref_typed = sum(w.typed for w in sess.pairs)
+            self.assertEqual(sess.stats(), ref_stats, f"{label}: stats mismatch")
+            self.assertIs(sess.latest_pair(), ref_latest, f"{label}: latest_pair mismatch")
+            self.assertEqual(sess.typed_count(), ref_typed, f"{label}: typed_count mismatch")
+
+            parsed = json.loads(snapshot(sess))
+            trace_watch = [
+                w["camera_bpm"] - w["watch"]["bpm"]
+                for w in parsed["windows"]
+                if w["watch"] is not None and w["watch"]["source"] != "typed"
+            ]
+            trace_typed = [
+                w["camera_bpm"] - w["watch"]["bpm"]
+                for w in parsed["windows"]
+                if w["watch"] is not None and w["watch"]["source"] == "typed"
+            ]
+            trace_deltas = trace_watch or trace_typed
+            if trace_deltas:
+                t_n = len(trace_deltas)
+                t_mae = math.fsum(map(abs, trace_deltas)) / t_n
+                t_bias = math.fsum(trace_deltas) / t_n
+                self.assertEqual(sess.stats()[0], t_n, f"{label}: trace count mismatch")
+                self.assertAlmostEqual(sess.stats()[1], t_mae, places=5, msg=f"{label}: trace MAE mismatch")
+                self.assertAlmostEqual(sess.stats()[2], t_bias, places=5, msg=f"{label}: trace bias mismatch")
+            else:
+                self.assertEqual(sess.stats(), (0, None, None), f"{label}: expected empty stats")
+            self.assertEqual(sess.typed_count(), len(trace_typed), f"{label}: trace typed count mismatch")
+            return parsed
+
+        ui = self._new_dashboard()
+        self.addCleanup(ui.close)
+        ui.find()
+        self._arm_trace(ui, category_index=0, include_signal=True)
+        ui.toggle()
+        worker = ui.proc
+
+        # Feed 4 windows (3 accepted, 1 withheld) with real coverage tracking and signal.
+        feed_plan = [
+            (1000.0, "accepted", 1, 72.25, 1000.0, True),
+            (1000.4, "weak_peak", 2, None, 1000.4, True),
+            (1000.8, "accepted", 3, 75.5, 1000.8, True),
+            (1001.2, "accepted", 4, 78.75, 1001.2, True),
+        ]
+        for t, st, rid, bpm, wend, sig in feed_plan:
+            self.clock[0] = t
+            worker.feed(_frame_payload(t, st, reading_id=rid, bpm=bpm, window_end=wend, include_signal=sig))
+
+        sess = ui.session
+        base_wall = self.wall_offset[0]
+
+        # 1. Typed-only pairs: stats use typed bucket; Trace records age_at_receipt_s=None.
+        self.assertEqual(sess.pair(base_wall + 999.6, 70.0, TYPED, received=base_wall + 1002.0), "Paired")
+        self.assertEqual(sess.pair(base_wall + 1000.5, 73.0, TYPED), "Paired")
+        d1 = assert_exact_and_trace_parity(sess, "typed-only")
+        self.assertIsNone(d1["windows"][0]["watch"]["age_at_receipt_s"])
+
+        # 2. Watch sample overwrites typed pair on window 3: typed_count drops, received propagates.
+        self.assertEqual(
+            sess.pair(base_wall + 1000.6, 74.25, "Relay", received=base_wall + 1001.1),
+            "Paired",
+        )
+        d2 = assert_exact_and_trace_parity(sess, "watch-overwrites-typed")
+        self.assertEqual(d2["windows"][2]["watch"]["source"], "relay")
+        self.assertAlmostEqual(d2["windows"][2]["watch"]["age_at_receipt_s"], 0.5, places=6)
+
+        # 3. Pair latest window 4, then cancel latest via conflict -> dirty latest_pair + watch cleared in Trace.
+        self.assertEqual(
+            sess.pair(base_wall + 1001.0, 77.5, "Relay", received=base_wall + 1001.3),
+            "Paired",
+        )
+        assert_exact_and_trace_parity(sess, "latest-paired")
+        self.assertEqual(
+            sess.pair(base_wall + 1001.0, 99.0, "CSV", "CSV 1", received=base_wall + 1005.0),
+            "Conflicting Watch BPM",
+        )
+        d3 = assert_exact_and_trace_parity(sess, "cancel-latest-conflict")
+        self.assertIsNone(d3["windows"][3]["watch"])
+        self.assertIsNone(sess.windows[3].received)
+
+        # 4. Render offscreen Dashboard with incremental stats + coverage + Trace notice together.
+        with patch.object(charts, "label", wraps=charts.label) as label_spy:
+            pix = ui.grab()
+            self.assertFalse(pix.isNull())
+        drawn = " | ".join(str(call.args[3]) for call in label_spy.call_args_list)
+        n, mae, bias = sess.stats()
+        self.assertIn(f"{n} provisional pair", drawn)
+        self.assertIn(f"MAE   {mae:.1f} BPM", drawn)
+        self.assertIn(f"Bias   {bias:+.1f} BPM", drawn)
+        self.assertIn("1 typed left out", drawn)
+        self.assertIn("Capture coverage (not accuracy)", drawn)
+        self.assertIn("Trace in memory · Reset clears", drawn)
+
+        # 5. Adversarial catastrophic cancellation on a Trace-opted-in Session stays bit-exact.
+        adv = Session(CAMERAS[1], include_signal=False)
+        adv.append({"window_start": 0.0, "window_end": 20.0, "bpm": 72.000001, "status": "accepted", "quality": 0.3}, base_wall)
+        self.assertEqual(adv.pair(base_wall + 19.5, 72.0, "Relay", received=base_wall + 20.0), "Paired")
+        rng = random.Random(404)
+        cancelled = []
+        for idx in range(1, 501):
+            end_rel = 20.0 + idx
+            cam = round(180.0 - rng.random() * 0.01, 6)
+            wat = round(5.0 + rng.random() * 0.01, 6)
+            adv.append({"window_start": end_rel - 20.0, "window_end": end_rel, "bpm": cam, "status": "accepted", "quality": 0.3}, base_wall)
+            stamp = base_wall + end_rel - 0.5
+            self.assertEqual(adv.pair(stamp, wat, "Relay", received=stamp + 0.4), "Paired")
+            cancelled.append((stamp, wat))
+        for stamp, wat in cancelled:
+            self.assertEqual(adv.pair(stamp, wat + 15.0, "CSV", "CSV 1", received=stamp + 5.0), "Conflicting Watch BPM")
+        adv_parsed = assert_exact_and_trace_parity(adv, "trace-adversarial-cancel")
+        self.assertEqual(adv.stats()[0], 1)
+        self.assertEqual(sum(1 for w in adv_parsed["windows"] if w["watch"] is not None), 1)
+
+        # 6. Direct Session.reset() clears incremental accumulators AND Trace opt-in/signal together.
+        adv.reset()
+        self.assertEqual(adv.stats(), (0, None, None))
+        self.assertIsNone(adv.latest_pair())
+        self.assertEqual(adv.typed_count(), 0)
+        self.assertEqual(adv._watch.sum_delta._partials, [])
+        self.assertEqual(adv._typed.sum_delta._partials, [])
+        self.assertIsNone(adv.camera_category)
+        self.assertFalse(adv.include_signal)
+        with self.assertRaises(ValueError):
+            snapshot(adv)
+
+        # 7. Dashboard.reset() clears Session accumulators, Trace opt-in, and Coverage together.
+        ui.reset()
+        self.assertEqual(ui.session.stats(), (0, None, None))
+        self.assertIsNone(ui.session.latest_pair())
+        self.assertEqual(ui.session.typed_count(), 0)
+        self.assertIsNone(ui.session.camera_category)
+        self.assertFalse(ui.session.include_signal)
+        self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())
+
     def test_build_command_and_spec_preserve_v3_and_v4_gates(self) -> None:
-        """H6: Build.command gates all v4 suites + real-weight parity; Pulse.spec omits CI inventory."""
-        build_text = (REPO_ROOT / "mac_app" / "Build.command").read_text(encoding="utf-8")
+        """H6/H4: Build.command gates all v4 suites, sandboxed soak gate, and real-weight parity; Pulse.spec omits CI inventory."""
+        build_lines = (REPO_ROOT / "mac_app" / "Build.command").read_text(encoding="utf-8").splitlines()
+        build_text = "\n".join(build_lines)
         for mod in (
             "macpulse.test_fixtures",
             "mac_app.test_app",
@@ -571,9 +735,16 @@ class MacV4InteractionTests(unittest.TestCase):
             "mac_app.test_close",
         ):
             self.assertIn(mod, build_text)
-        self.assertIn("MIRRXOR_REQUIRE_REAL_MODELS=1 MIRRXOR_REAL_MODEL_DIR=.private/macpulse", build_text)
-        self.assertIn("mac_app.test_real_model_parity", build_text)
-        self.assertNotIn("mac_app.test_soak", build_text)
+        unit_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_v4_interactions" in l)
+        soak_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_soak" in l)
+        parity_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_real_model_parity" in l)
+        self.assertLess(unit_idx, soak_idx)
+        self.assertLess(soak_idx, parity_idx)
+        soak_line = build_lines[soak_idx]
+        self.assertIn("sandbox-exec", soak_line)
+        self.assertIn('-D PRIVATE="$(pwd -P)/.private/macpulse"', soak_line)
+        self.assertIn("-f mac_app/offline.sb", soak_line)
+        self.assertIn("MIRRXOR_REQUIRE_REAL_MODELS=1 MIRRXOR_REAL_MODEL_DIR=.private/macpulse", build_lines[parity_idx])
 
         spec_text = (REPO_ROOT / "mac_app" / "Pulse.spec").read_text(encoding="utf-8")
         self.assertIn("cryptography-51.0.1.dist-info/sboms/cryptography-rust.cyclonedx.json", spec_text)

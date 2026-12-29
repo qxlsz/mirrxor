@@ -552,7 +552,14 @@ case "$call" in *"$FAIL"*) exit 1;; esac
                 self.assertNotEqual(code, 0)
                 self.assertEqual(stopped, calls[:i + 1])  # Nothing after the failed step ran.
         self.assertEqual(build(weights=False)[:2], (1, []))
-        for module in ("mac_app.test_loop", "mac_app.test_close"):  # Both required, on the same line.
+        for module in (
+            "mac_app.test_loop",
+            "mac_app.test_close",
+            "mac_app.test_comparison",
+            "mac_app.test_lan",
+            "mac_app.test_session_quality",
+            "mac_app.test_v4_interactions",
+        ):  # All required on the main unit suite line.
             self.assertEqual(build(fail=module)[1], calls[:2])
         # Simulated failure in mac_app.test_soak stops the build cleanly before parity, swiftc, PyInstaller, and ditto.
         soak_code, soak_stopped, _ = build(fail="mac_app.test_soak")

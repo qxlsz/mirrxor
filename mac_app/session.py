@@ -93,6 +93,9 @@ class ExactSum:
         self._cached = 0.0
         self._dirty = False
 
+    def __repr__(self):
+        return f"ExactSum(partials={self._partials!r}, cached={self._cached!r}, dirty={self._dirty!r})"
+
 
 class _ExactBucket:
     __slots__ = ("count", "sum_delta", "sum_abs_delta")
@@ -124,6 +127,9 @@ class _ExactBucket:
         self.count = 0
         self.sum_delta.reset()
         self.sum_abs_delta.reset()
+
+    def __repr__(self):
+        return f"_ExactBucket(count={self.count!r}, sum_delta={self.sum_delta!r}, sum_abs_delta={self.sum_abs_delta!r})"
 
 
 class Session:
