@@ -172,6 +172,71 @@ python3 temporal_audit/development.py --baseline .private/dev/v04.json \
 
 A development result is a diagnostic. It opens neither replay nor holdout.
 
+## v0.7 development
+
+`v07.py` audits v0.7 on grouped FIT development against frozen
+single-window v0.4, on the same 672 scheduled attempts and 1,300 controls.
+It is locked by `v07.sha256`, which pins [v07-lock.json](v07-lock.json),
+the evaluator, `development.py` and the temporal lock above. The SHA-256
+of that manifest is the v0.7 lock id, printed by
+`python3 temporal_audit/v07.py lock`. A paired file must cite it.
+
+The input is one private file of derived outputs, schema `v07-pairs/1`.
+It holds no frames, traces, features or weights:
+
+```json
+{"schema": "v07-pairs/1",
+ "freeze": {"model": "v0.7", "commit": "<40 hex>", "lock": "<v0.7 lock id>",
+            "start_sha256": "<64 hex or null>",
+            "folds": {"fold0": {"checkpoint_sha256": "<64 hex>", "v04_sha256": "<64 hex>",
+                                "fit_participants": [1, 2, 6]},
+                      "fold1": {}, "fold2": {}, "fold3": {},
+                      "full": {"checkpoint_sha256": "<64 hex>", "v04_sha256": "<64 hex>",
+                               "fit_participants": [1, 2, 4]}}},
+ "windows": [{"participant": 1, "window": 0, "codec": "avi", "label": 96, "fold": "fold1",
+              "usable": true, "v04": 95, "v07": 96}],
+ "controls": [{"kind": "shared", "seed": 0, "fold": "full", "v04": null, "v07": null}]}
+```
+
+* 672 `windows` rows, one per FIT rank, window and encode. `fold` names
+  the rank-modulo model that produced both estimates. `usable` is false
+  for a structural failure, which carries no reading. Abstention is null.
+* 1,300 `controls` rows, 13 kinds on seeds 0–99, both models from the
+  full refit.
+* `checkpoint_sha256` is the SHA-256 of the saved v0.7 checkpoint file of
+  that fold. `v04_sha256` is that of the fold's v0.4 refit, and for `full`
+  must equal the frozen checkpoint in [v04.sha256](../pulse/v04.sha256).
+  `fit_participants` lists every rank used to fit or select either model.
+  `start_sha256` is the pretrained start, or null.
+
+v0.7 accepts on its own. Coverage is not held fixed and is gated by the
+locked 90% retention. Every check in the table above runs unchanged on
+pooled FIT. Seven checks are added:
+
+| Check | Fails when |
+|---|---|
+| `matched_rows` | structural failures per encode differ from 53, 53 and 48, or one carries a reading |
+| `fold_provenance` | a window was not scored by its rank-modulo fold model, a model lists a participant it scores or a rank outside FIT, or the full refit omits a FIT rank. Models sharing a checkpoint share their fit lists |
+| `checkpoint_provenance` | the full v0.4 refit is not the frozen checkpoint, two fold models repeat a checkpoint, a given file or start digest differs from the declaration. Warns for each checkpoint that was declared and not hashed |
+| `baseline_controls` | the v0.4 control outputs do not reproduce the tracked accepts |
+| `encode_yield` | within-5 readings on originals, CRF 28 or CRF 43 fall below v0.4 |
+| `encode_over10` | errors over 10 BPM on originals, CRF 28 or CRF 43 exceed v0.4 |
+| `paired_large` | on readings both models accept, errors over 10 BPM rise on any encode. Warns on errors over 10 on v0.4 abstentions |
+
+```sh
+python3 temporal_audit/v07.py pairs .private/v07/pairs.json \
+  --checkpoint fold0=.private/v07/fold0.npz --checkpoint full=.private/v07/full.npz \
+  --start-sha256 <digest from the pretraining run> --out .private/v07/audit
+```
+
+`report-<tag>.json` is private. `public-<tag>.json` holds counts only.
+`receipts.json` logs each scoring. A candidate with different outputs
+scored later under the same lock gets a `lock` warning. Identical outputs
+from another start count as the same candidate. A pass sets `decision`
+to `may_propose_replay`. Replay and the holdout stay closed either way.
+Fit lists are declarations. Hashing a file shows it is the declared file,
+not what it was fitted on.
+
 ## Gaps
 
 * No candidate exporter exists. The temporal branch must write its rows in

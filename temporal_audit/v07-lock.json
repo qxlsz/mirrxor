@@ -1,0 +1,20 @@
+{
+  "schema": "v07-audit-lock/1",
+  "candidate": "v0.7",
+  "scope": "grouped FIT development",
+  "pairs_schema": "v07-pairs/1",
+  "baseline": "single",
+  "folds": 4,
+  "control_seeds": [0, 99],
+  "structural": {"avi": 53, "28": 53, "43": 48},
+  "v04_full_sha256": "bb462c2e874836ea2586222c3cbe80c4e6b9f4c6714c86438db1c4b128d1531a",
+  "gates": {
+    "fold_leaks": 0,
+    "repeated_checkpoints": 0,
+    "structural_outputs": 0,
+    "encode_within5_decrease": 0,
+    "encode_over10_increase": 0,
+    "matched_over10_increase": 0
+  },
+  "opens": {"replay": false, "holdout": false}
+}
