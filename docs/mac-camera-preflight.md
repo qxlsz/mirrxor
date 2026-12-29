@@ -1311,6 +1311,180 @@ network access:
   `H1`–`H5` pass criteria met with wide margin and zero v3/v4 regressions; only real
   weights, signing, and physical Mac/iPhone hardware gates remain.
 
+
+## Production MLX decoder fail-closed guardrails (item 397)
+
+29 December 2026, `qxlsz/sprint-mlx-failclosed` (based on `origin/qxlsz/sprint-mac-v4-merge`,
+`24a38e0`, implementing the four production recommendations from item 397 / commit `8fa5833`
+on `origin/qxlsz/sprint-mlx-precision`).
+
+### Pre-edit hypotheses, regression cases, and pass/fail criteria
+
+- **Claim and gap.** Commit `8fa5833` (`origin/qxlsz/sprint-mlx-precision`) established four
+  production numerical safety requirements in an isolated benchmark harness while leaving
+  `macpulse/decoder.py` untouched: (1) reduced-precision Metal (`float16`, `bfloat16`)
+  breaks score parity, candidate ranking, dynamic range (`float16` overflows to `NaN`
+  `> 65,504` and flushes `<= 6e-8`), and is ~2× slower than `float32`, while `mx.cpu`
+  `float32` matches `mx.gpu` `float32` within `<= 5.96e-8` with `0` flips; (2) periodic
+  `mx.clear_cache()` during streaming adds post-clear tail latency with `0 B` memory gain;
+  (3) raw `mx.array()` on non-contiguous views crashes MLX 0.33.0+ with `ValueError` on
+  negative-stride slices and introduces `1.49e-8..4.47e-8` Fortran-order GEMV drift; and
+  (4) unmodified `PulseDecoder.estimate()` / `decide()` accepts `12/24` direct `NaN`/`±Inf`
+  matrix-injection cases (confirmed pre-edit on `24a38e0` under MLX 0.29.3: `12/24` raw
+  false accepts across `nan_at_bpm90_peak -> 90`, `pos_inf_at_bpm90_peak -> 90`,
+  `neg_inf_at_bpm90_peak -> 91` on `canonical_fixture` and `dense_signed` × `.safetensors`
+  and `.gguf`) because Python `nan < threshold` evaluates to `False`.
+- **Closest rival.**
+  1. *Leaving `macpulse/decoder.py` unmodified and relying solely on upstream `resample()`
+     and `RepeatGuard`:* fails closed on bulk RGB `NaN`/`Inf` frames, but leaves `rank()`,
+     `estimate()`, and `_evaluate()` exposed to direct non-finite matrix/score propagation,
+     non-JSON-safe `NaN`/`Inf` reading payloads (`capture.send(..., allow_nan=False)`),
+     MLX 0.33.0+ negative-stride `ValueError` crashes, and hard `RuntimeError` crashes when
+     Metal is unavailable or returns non-finite scores.
+  2. *Enabling `float16`/`bfloat16` or periodic `mx.clear_cache()` during streaming:*
+     refuted by `8fa5833` (worse accuracy, worse dynamic range, worse latency, zero memory
+     benefit).
+  3. *Guarding only `decide()` without `np.ascontiguousarray` or deterministic `cpu_float32`
+     fallback:* blocks `NaN`/`Inf` false accepts, but leaves negative-stride DLPack crashes,
+     Fortran-order rounding drift, and Metal-unavailable/Metal-fault failures unaddressed.
+- **Pre-edit hypotheses (`G1`–`G5`, locked before editing `macpulse/decoder.py`):**
+  - **`G1` (`float32` lock + deterministic `cpu_float32` fallback):** Locking `PulseDecoder`
+    to `mx.float32` rejects reduced-precision dtypes (`float16`, `bfloat16`, `np.float16`)
+    and non-`float32`/non-finite weights with `ValueError`; defaults to `mx.gpu`
+    (`metal_float32`) when Metal is available; deterministically falls back to `mx.cpu`
+    (`cpu_float32`) when Metal is unavailable, Metal init fails, or Metal `rank()` raises
+    or emits non-finite scores on a finite input; and keeps `metal_float32` vs.
+    `cpu_float32` parity `<= 1e-6` with `0` BPM/abstention/reason flips and bitwise
+    `.safetensors`-vs-`.gguf` identity (`0.0` diff).
+  - **`G2` (Streaming cache policy):** Steady-state streaming (`push`, `rank`, `estimate`,
+    `estimate_from_data`, `_evaluate`) never invokes `mx.clear_cache()` (`0` calls during
+    streaming, flat Metal active/cache memory); cache reclamation runs strictly on explicit
+    session stop/reset (`reset()`) and teardown (`close()`).
+  - **`G3` (Contiguity & negative-stride normalization):** Materializing weights and ranker
+    inputs via `np.ascontiguousarray(..., dtype=np.float32)` before `mx.array()` guarantees
+    every NumPy array crossing into MLX is C-contiguous, positive-stride, `float32`, and
+    finite—achieving `0.0` bitwise equality across strided `[::2, ::2]`, negative-stride
+    `[::-1, ::-1]`, Fortran-order, strided weights `[::3]`, and reversed weights `[::-1]`,
+    even under a strict MLX 0.33.0+ negative-stride DLPack guard.
+  - **`G4` (Strict finite input & finite score fail-closed checks):** Across all **24**
+    `NaN`/`+Inf`/`-Inf` adversarial matrix-injection cases (`6` injection loci
+    `nan_at_bpm90_peak`, `nan_at_bpm60`, `nan_at_bpm42_edge`, `pos_inf_at_bpm90_peak`,
+    `neg_inf_at_bpm90_peak`, `pos_inf_at_bpm72` × `4` configurations:
+    `{canonical_fixture, dense_signed} × {.safetensors, .gguf}`, tested on both
+    `metal_float32` and `cpu_float32`), plus RGB `NaN`/`±Inf` injection, float64-to-float32
+    overflow (`1e300`), extreme finite score overflow (`1e38`), and non-finite `values`
+    diagnostics, `PulseDecoder` produces **0/24 false accepts** (down from **12/24** raw
+    before editing), returns `bpm=None` with explicit `non_finite_input` /
+    `non_finite_score` reasons, and `_evaluate()` emits strictly JSON-safe (`allow_nan=False`)
+    reading dicts (`bpm=None`, `scores=[]`, `bpm_axis=[]`).
+  - **`G5` (Mac v4 preservation & build gates):** All Mac v4 invariants (mandatory
+    `MIRRXOR_REQUIRE_REAL_MODELS=1` real-weight parity gate in `Build.command`,
+    Trace/Coverage/Multi-LAN/Close/Erase behavior, `profile_ui.PAUSED is True`, zero
+    real-weight modification, `Pulse.spec` CI-inventory omission, `mac_app.test_soak` kept
+    out of `Build.command`) remain intact with zero regressions across the full Mac v4
+    synthetic suite forward and reverse under `mac_app/offline.sb`.
+- **Pass/fail criteria (fixed before editing):**
+  - *Pass:* `G1`–`G5` all pass; `0/24` NaN/Inf false accepts on both `metal_float32` and
+    `cpu_float32` (vs. `12/24` before); `0.0` bitwise equality on all non-contiguous and
+    negative-stride slices; `<= 1e-6` Metal-vs-CPU `float32` parity with `0` decision flips;
+    `0` streaming `mx.clear_cache()` calls; `mac_app.test_mlx_guardrails` wired into
+    `mac_app/Build.command`; full Mac v4 synthetic suite passes 100% forward and reverse
+    under `mac_app/offline.sb` plus unsandboxed `mac_app.test_offline`, `mac_app.test_soak`,
+    `mac_app.portability --source .` (`0` errors, `0` warnings), `compileall`, and `swiftc`.
+  - *Fail:* Any false accept (`> 0/24`), any negative-stride crash or non-contiguous drift,
+    any `float16`/`bfloat16` acceptance, any streaming cache clear, any Metal/CPU parity
+    violation, or any Mac v4 regression.
+- **Status:** Pre-edit hypotheses, regression cases, and pass/fail criteria were locked at
+  `6a5bb00` prior to editing `macpulse/decoder.py`.
+
+### Implementation summary
+
+- **`macpulse/decoder.py`:**
+  - Locked `float32`-only execution (`DTYPE = mx.float32`, rejecting `float16`/`bfloat16`/
+    non-`float32`/non-finite weights and runtime dtype tampering with `ValueError`).
+  - Added deterministic `cpu_float32` fallback (`mx.cpu`): defaults to `mx.gpu`
+    (`metal_float32`) when Metal is available, and falls back deterministically to
+    `cpu_float32` when Metal is unavailable, Metal init fails, or Metal `rank()` raises or
+    emits non-finite scores on a finite input.
+  - Disabled periodic Metal cache clearing during streaming (`PERIODIC_CACHE_CLEAR = False`;
+    `0` cache clears during `push`/`rank`/`estimate`/`_evaluate`); cache reclamation runs
+    strictly on explicit `reset()` / `close()` when running on `mx.gpu`.
+  - Normalized weights and ranker inputs via `np.ascontiguousarray(..., dtype=np.float32)`
+    before `mx.array()`, eliminating negative-stride DLPack `ValueError` crashes on MLX
+    0.33.0+ and Fortran-order GEMV rounding drift.
+  - Enforced strict finite input (`rgb`, `matrix`, float64→float32 cast) and finite output
+    (`scores`, `peak`, `margin`, `values`) fail-closed checks in `rank()`,
+    `estimate_from_data()`, `estimate()`, and `_evaluate()`, returning `bpm=None`,
+    `reasons=["non_finite_input"]` or `["non_finite_score"]`, and JSON-safe (`allow_nan=False`)
+    reading dicts (`scores=[]`, `bpm_axis=[]`).
+- **`mac_app/session_quality.py` & `mac_app/test_session_quality.py`:** Registered
+  `non_finite_input` and `non_finite_score` explicitly under
+  `QualityCategory.QUALITY_ABSTENTION` so coverage classifies fail-closed numerical
+  abstentions under **Withheld** instead of `unknown_abstention` (**Unknown**).
+- **`mac_app/test_mlx_guardrails.py` & `mac_app/Build.command`:** Added 8 focused offline
+  guardrail regression tests and wired `mac_app.test_mlx_guardrails` into the required
+  pre-packaging unittest gate in `mac_app/Build.command` alongside all Mac v4 suites and
+  the mandatory `MIRRXOR_REQUIRE_REAL_MODELS=1` real-weight parity gate.
+
+### Before / after verification results
+
+Executed offline in an isolated temporary Python 3.13.18 venv populated strictly from local
+cached pip wheels (`--no-index`, pinned `mac_app/requirements.txt`: `mlx==0.29.3`,
+`numpy==2.6.0`, `PySide6-Essentials==6.8.3`, removed after testing), with
+`QT_QPA_PLATFORM=offscreen`, zero private weights, zero cameras, and zero network access:
+
+| Check | Before (`24a38e0`) | After (`qxlsz/sprint-mlx-failclosed`) | Verdict |
+| --- | --- | --- | --- |
+| 24 `NaN`/`±Inf` matrix-injection cases (`6` loci × `4` configs: `{canonical, dense_signed} × {.safetensors, .gguf}`) | **12/24 raw false accepts** (`nan_at_bpm90_peak -> 90`, `pos_inf_at_bpm90_peak -> 90`, `neg_inf_at_bpm90_peak -> 91`) | **0/24 false accepts** on `metal_float32` AND **0/24 false accepts** on `cpu_float32` (`bpm=None`, `reasons=["non_finite_input"]`) | **Pass (`G4`)** |
+| Direct RGB `NaN`/`±Inf`, `1e300` f64→f32 cast overflow, `3e38` f32 score overflow, non-finite `values`, `_evaluate()` strict JSON | Emitted `RuntimeWarning`s and non-finite `scores` (unsafe for `json.dumps(..., allow_nan=False)`) | `0` `RuntimeWarning`s, `bpm=None`, `scores=[]`, `bpm_axis=[]`, valid `json.dumps(..., allow_nan=False)` | **Pass (`G4`)** |
+| Non-contiguous & negative-stride slices (`[::2, ::2]`, `[::-1, ::-1]`, Fortran, weights `[::3]`, `[::-1]`, both) | Raw views passed directly to `mx.array()` (crashes MLX 0.33.0+ on negative strides; Fortran GEMV drift) | `0.0` bitwise diff across all 6 view cases × `gpu`/`cpu`; strict `mx.array` boundary guard confirms C-contiguous, positive-stride, `float32`, finite inputs only | **Pass (`G3`)** |
+| `float32` lock & deterministic `cpu_float32` fallback | Hard `RuntimeError` if Metal unavailable; no dtype rejection | Rejects `float16`/`bfloat16`/`None`/non-f32/non-finite weights; auto-falls back to `cpu_float32` on Metal unavailable, Metal runtime error, or Metal non-finite score | **Pass (`G1`)** |
+| Metal vs. CPU `float32` parity (10-window synthetic corpus × 2 formats × 2 regimes) | N/A (CPU path absent) | `canonical_fixture`: `max_diff = 0.000e+00`, `0` flips; `dense_signed`: `max_diff = 2.980e-08` (`<= 1e-6`), `0` flips; `.safetensors` vs. `.gguf`: `0.0` on both devices | **Pass (`G1`)** |
+| Periodic Metal cache clearing during streaming | Not enforced | `0` cache clears across 60 `rank()` calls and 640-frame streaming `push()`; `reset()`/`close()` reclaims Metal cache to `0 B` | **Pass (`G2`)** |
+
+- **Focused guardrail suite (`mac_app.test_mlx_guardrails`, under `mac_app/offline.sb`):**
+  **8/8 passed** in forward method order (1.13 s) and **8/8 passed** in reverse method
+  order (1.17 s).
+- **Combined sandboxed Mac v4 synthetic suite (`mac_app/offline.sb`, 19 modules):**
+  - **Forward order:** **216 run** (**215 passed**, **1 skipped** optional `gguf` package
+    not in `mac_app/requirements.txt`, `0` failures, `0` errors) in 26.1 s.
+  - **Reverse order:** **216 run** (**215 passed**, **1 skipped** optional `gguf`, `0`
+    failures, `0` errors) in 22.9 s.
+- **Unsandboxed sandbox-verification suite (`mac_app.test_offline`):** **2/2 passed**.
+- **Bounded offline soak & MLX timing suite (`mac_app.test_soak`, under `mac_app/offline.sb`):**
+  **5/5 passed** (8.6 s).
+- **Pure-stdlib suite (`python3.13`, no Qt/MLX/numpy):** **106/106 passed** (10.4 s).
+- **Real-weight parity gate (`mac_app.test_real_model_parity`, under `mac_app/offline.sb`):**
+  **3/3 skipped** cleanly when `.private/macpulse` is absent and **3/3 errors**
+  (`FileNotFoundError`) when `MIRRXOR_REQUIRE_REAL_MODELS=1`.
+- **Portability, compilation, and Swift checks:** `python3.13 -m mac_app.portability --source .`
+  passed with **0 errors, 0 warnings**; `python3.13 -m compileall -q macpulse mac_app calibration`,
+  `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`, and
+  `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`
+  all exited `0`.
+
+### Limits and integration decision
+
+- **Limits:**
+  - Verified strictly offline with synthetic fixtures (`canonical_fixture` and isolated
+    `dense_signed`), synthetic RGB/feature windows, and pinned `mlx==0.29.3` on a single
+    Apple Silicon host. Negative-stride MLX 0.33.0+ DLPack protection is proven at the
+    `mx.array()` call boundary (asserting C-contiguous positive-stride `float32` finite
+    arrays before `mx.array()`), while live runtime execution on MLX 0.33.0+ was verified
+    in item 397 (`8fa5833`).
+  - No owner-local frozen Pulse v0.4 weights (`.private/macpulse/model.{safetensors,gguf}`),
+    real-weight parity (`macpulse/verify.py` or `MIRRXOR_REQUIRE_REAL_MODELS=1` with real
+    weights), physical cameras, app rebuilds, or code signing were executed here.
+- **Integration decision:** **Integrate into the Mac v4 candidate prior to the owner-local
+  Pulse v4 rebuild.** All five pre-declared `G1`–`G5` criteria passed with zero regressions
+  across the entire Mac v4 synthetic suite (216 run, 215 passed, 1 optional `gguf` skip in
+  both forward and reverse order), eliminating all `12/24 -> 0/24` raw `NaN`/`Inf` false
+  accepts and enforcing `float32`-only execution, deterministic `cpu_float32` fallback,
+  C-contiguous input normalization, and zero streaming cache clears. The next gate remains
+  the single owner-local `Build.command` rebuild with authorized `.private/macpulse/`
+  weights (which now also runs `mac_app.test_mlx_guardrails` before real-weight parity and
+  packaging).
+
 ## Mac v4 unified release-candidate integration (`research-value-loop`)
 
 29 December 2026, `qxlsz/sprint-mac-v4-unified`. Unifies the two Go-verified Mac v4
