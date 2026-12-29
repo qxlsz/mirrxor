@@ -22,7 +22,7 @@ The rules were fixed in commit `b4c0a7b`, before any code existed. Measured valu
 | G4 Refusal | Pass | 0 of 128 attack payloads accepted |
 | G5 No echo | Pass | Errors hold one fixed code and no chained parser error |
 | G6 Fuzzing | Pass | 0 of 20,000 payloads with inserted text accepted |
-| G7 Capacity | Pass | At most 33.5 bits per minute for breathing, 52.7 for voice |
+| G7 Capacity | Pass | At most 32.1 bits per payload for breathing (exact 25.6; locked ceiling 33.5), 52.7 for voice (exact 43.7). `WindowGate` caps emission to one payload per 60 s window |
 | G8 Null behavior | Pass | Silence, clipping, steady noise and short input give nulls and a reason |
 | G9 Imports | Pass | Standard library only, no file, network or audio access in the extractor |
 
@@ -71,16 +71,15 @@ The contract is a finite grammar: fixed names, closed lists, and each number wri
 
 The ten that survive parsing hide a message in places such as a repeated key, an escape, extra digits, spacing or field order. For example `130.104101108112` is a valid number that spells "help".
 
-## Independent audit
+## Independent audit and contract hardening
 
-[test_contract_audit.py](test_contract_audit.py) attacks the contract with a second reader of the format that shares no code with it. **No bypass was found**, and 0 of 128 and 0 of 20,000 repeat. `contract.py` is unchanged, so these gaps are open. Details and fixes are in [section 11 of the brief](../../docs/voice-acoustic-evidence.md#11-independent-audit).
+[test_contract_audit.py](test_contract_audit.py) attacks the contract with a second reader of the format that shares no code with it. **No bypass was found**, and 0 of 128 attacks, 0 of 20,000 fuzzed payloads, and 0 of 115 rebuilt valid-byte attacks hold under both default `CLEARED` and opt-in `TASKS` (72 tests total across Python 3.9, 3.12, and 3.15 single-threaded). All five contract gaps pinned in [section 11g](../../docs/voice-acoustic-evidence.md#11g-open-gaps-and-fixes) are now closed in `contract.py` and verified as strict passing assertions ([section 12](../../docs/voice-acoustic-evidence.md#12-contract-hardening-and-branch-unification)):
 
-- **The bits above are per payload, not per minute.** Nothing in the format or in `check` limits how often a payload is sent.
-- **`check` accepts all three profiles.** Refuse anything but `quiet_breathing` yourself. One accepted voice payload can spell "chest pain" in its numbers.
-- **`export` can fail outside `ContractError`.** The largest floats overflow. An unknown task name is repeated in a `KeyError`.
-- **A reason need not fit its null**, and 150 pauses of 20 s in one minute pass.
-- **Store the bytes.** Parsing a payload and writing it again turns 0.60 into 0.6, which is refused.
-- **115 of the 128 attacks prove less than intended.** They also carry that number spelling, which is refused on its own. Rebuilt on valid bytes, all 115 are still refused.
+- **Uncleared profiles rejected by default.** `check` and `export` default to `allowed=CLEARED` (`("quiet_breathing",)`). `speech` and `sustained_vowel` payloads (including the legacy `"chest pain"` numeric-encoding payload) raise `ContractError("task_not_allowed")`.
+- **Per-payload bit budget and 60 s cadence gate.** Capacity is stated accurately per payload (`<= 32.1` bits/payload upper bound, exact `25.6` bits/payload for `quiet_breathing`; 6 letters no longer fit, max 5 letters over 27 symbols). `WindowGate` enforces at most one accepted payload per non-overlapping 60 s window (`ContractError("rate_limited")` otherwise).
+- **No overflow and no echoed task names in `export`.** `±sys.float_info.max` and `±10**400` cleanly become `null` + `"out_of_range"` (no `OverflowError`). Unknown task names raise `ContractError("unknown_task")` with no `KeyError` and no echoed input.
+- **Strict null-reason consistency and physical 60 s windows.** Task-invalid reasons are excluded from the grammar; partial reasons must match their exact null fields; impossible pause durations (>86% of `(pause_count, pause_median_s)` pairs), >100% sound, and contradictory sound+pause totals raise `ContractError("impossible_window")`.
+- **Remaining operational rules.** Store the raw payload bytes (parsing and re-serializing turns `0.60` into `0.6`, which is refused). Enforce `WindowGate` or receiver-side rate limiting across processes, because stateless `check` cannot bound send frequency alone.
 
 ## What it gets wrong
 
@@ -95,17 +94,17 @@ So no field is called a breathing rate. The second row is a confident wrong answ
 ## Limits
 
 - Accuracy on generated signals says nothing about people, rooms or microphones.
-- A hostile extractor can still hide up to 33.5 bits per minute in valid numbers, less than one second of speech at [39 bits per second](https://doi.org/10.1126/sciadv.aaw2594). Recomputing from the sound exposes a changed number, but only for someone who holds the sound.
-- The contract limits what leaves. It does not anonymize, and sound still exists in memory before it is summarized.
+- A hostile extractor can still hide up to 32.1 bits per payload (exact 25.6 bits/payload, at most 5 letters over 27 symbols) in valid breathing numbers — less than one second of speech at [39 bits per second](https://doi.org/10.1126/sciadv.aaw2594) when gated to one payload per 60 s window via `WindowGate`. Recomputing from the sound exposes a changed number, but only for someone who holds the sound.
+- The contract limits what leaves. It does not anonymize, `source="synthetic"` is a schema label rather than hardware provenance, `WindowGate` is per-instance (cross-process rate limiting requires receiver/transport enforcement), and sound still exists in memory before it is summarized.
 
 ## Synthetic quiet-breath bench (`breath_bench/`)
 
 Following [voice-acoustic-evidence.md](../../docs/voice-acoustic-evidence.md), [`breath_bench/`](breath_bench/PROTOCOL.md) prospectively evaluates three pure-stdlib quiet-breath estimators across 94 seeded 60 s synthetic scenarios (8 kHz mono, no recordings, no ASR, microphone permissions OFF in all apps), exporting every summary strictly through `contract.py` (`quiet_breathing` profile).
 
-Run from the project root (capped at 2 workers):
+Run from the project root (single-process by default; `MIRRXOR_WORKERS=1`):
 
 ```sh
-OMP_NUM_THREADS=1 python3 -m unittest discover -s experiments/voice_acoustic -t .
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 python3 -m unittest discover -s experiments/voice_acoustic -t .
 OMP_NUM_THREADS=1 python3 -m experiments.voice_acoustic.breath_bench.bench
 OMP_NUM_THREADS=1 python3 -m experiments.voice_acoustic.breath_bench.bench --write
 ```
@@ -120,7 +119,7 @@ Locked pass thresholds: **G-ACC** `<= 1.0` breaths/min MAE at `>= 80%` coverage 
 | `bandpass_rms_peaks` | 1.998 | 1.248 | 95.0% (38/40) | 0.155 / 100.0% | 22.2% (8/36) | 80.0% (8/10) | 100.0% (6/6) | 1.114 / 3.025 / 83.3% | 0 / 282 | **Fail** (G-ACC, G-ABST) |
 | `spectral_flux_veto` | **0.846** | **0.060** | **95.0% (38/40)** | **0.136 / 100.0%** | **0.0% (0/36)** | **0.0% (0/10)** | **100.0% (6/6)** | 0.743 / 2.025 / 83.3% | **0 / 282** | **Pass** (G-ACC, G-ABST, G-CONT) |
 
-All three estimators rejected `14/14` spontaneous voiced speech-pause decoys as `voice_present`, `12/12` pure fan/HVAC decoys (`no_slow_cycle` or `voice_present`), and `4/4` edge cases (`silence`, `clipped`, `window_length`, `no_slow_cycle`), with `0/128` contract attacks accepted and `33.5` bits/min capacity. On `breath_plus_clicks` (2 windows), `spectral_flux_veto` achieved `0.067` bpm MAE at `100%` coverage.
+All three estimators rejected `14/14` spontaneous voiced speech-pause decoys as `voice_present`, `12/12` pure fan/HVAC decoys (`no_slow_cycle` or `voice_present`), and `4/4` edge cases (`silence`, `clipped`, `window_length`, `no_slow_cycle`), with `0/128` contract attacks accepted and `32.1` bits per payload upper bound (exact `25.6` bits/payload; locked ceiling `<= 33.5`). On `breath_plus_clicks` (2 windows), `spectral_flux_veto` achieved `0.067` bpm MAE at `100%` coverage.
 
 ### Failure modes and limits discovered
 

@@ -269,15 +269,15 @@ These limits are engineering choices. Published resting errors run from 0.2 to 2
 - **Treat breath sound as biometric health data.** China's Personal Information Protection Law lists biometric and medical information as sensitive in [Article 28 and requires separate consent in Article 29](https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm). Check local law before recruiting anyone.
 - **Record alone in a room.** A window that contains a voice is rejected and its sound deleted.
 - **Keep raw sound** encrypted on the device, outside Git and cloud sync. Delete it after belt review, on request, or within 30 days.
-- **Export only** the breathing profile of the [word-free summary](../experiments/voice_acoustic/README.md): five numbers, at most 33.5 bits per payload‡. The contract does not enforce this. The sender has to refuse the other profiles and send one payload per minute‡.
+- **Export only** the breathing profile of the [word-free summary](../experiments/voice_acoustic/README.md): five numbers, at most 32.1 bits per payload (exact 25.6 bits/payload; below the locked 33.5 ceiling)‡. `contract.check` and `contract.export` now reject uncleared voice profiles by default, and `WindowGate` enforces at most one payload per 60 s window within a gate instance (transport/receiver enforcement is still needed across processes)‡.
 - **Pace gently.** Adults only, 8 to 20 breaths/min, no breath holding, stop at any discomfort. Obtain ethics review before including anyone beyond the operator.
 
 ## 8. What the harness shows
 
-[experiments/voice_acoustic](../experiments/voice_acoustic/README.md) checks the export format on generated sound, with 21 tests and 34 from the audit‡.
+[experiments/voice_acoustic](../experiments/voice_acoustic/README.md) checks the export format on generated sound, with 72 tests total (21 harness, 17 `breath_bench`, and 34 audit)‡.
 
 - **Words cannot enter as text.** A payload must match a finite list of byte strings. It refused 128 of 128 attacks and all 20,000 fuzzed payloads. 115 of the 128 also carried a number spelling that is refused on its own, so they proved less than intended. Rebuilt on valid bytes, they are still refused‡. A check that parses first let 10 through, and a list of forbidden names let 96 through.
-- **Numbers can still hide a message on purpose**, up to 33.5 bits per payload‡. Speech carries about [39 bits per second](https://doi.org/10.1126/sciadv.aaw2594)†.
+- **Numbers can still hide a message on purpose**, up to 32.1 bits per payload upper bound (exact 25.6 bits/payload; 5 letters over 27 symbols, down from 30.7 after closing impossible windows)‡. Speech carries about [39 bits per second](https://doi.org/10.1126/sciadv.aaw2594)†.
 - **Failed locked gates stay failed.** Shimmer missed in 3 of 12 cases, first formant in 4 of 18 and second formant in 2 of 18. Rising and falling glides matched in 9 of 12 pairs. Only the breathing profile is cleared.
 - **It repeats two published failures.** Equal inhalation and exhalation doubled the rate. A rate moving from 10 to 20 was reported as a confident 10.
 
@@ -289,7 +289,7 @@ These limits are engineering choices. Published resting errors run from 0.2 to 2
 
 ### 9a. Offline synthetic quiet-breath bench (`9b15d87` lock -> `breath_bench/results.json`)
 
-Before running any physical loudspeaker or human test, three pure-stdlib quiet-breath estimators were evaluated prospectively across 94 seeded 60 s synthetic windows (8 kHz mono, room `RT60` 0.2–0.6 s, microphone high-pass roll-off 80–200 Hz, laptop fan/HVAC colored noise `0` to `+20 dB` SNR, keyboard typing clicks, spontaneous voiced speech-pause decoys, and unvoiced whispered speech), with all summaries strictly validated through `experiments/voice_acoustic/contract.py` (`quiet_breathing` profile, `0/282` leaks, `0/128` contract attacks accepted, `33.5` bits/min capacity).
+Before running any physical loudspeaker or human test, three pure-stdlib quiet-breath estimators were evaluated prospectively across 94 seeded 60 s synthetic windows (8 kHz mono, room `RT60` 0.2–0.6 s, microphone high-pass roll-off 80–200 Hz, laptop fan/HVAC colored noise `0` to `+20 dB` SNR, keyboard typing clicks, spontaneous voiced speech-pause decoys, and unvoiced whispered speech), with all summaries strictly validated through `experiments/voice_acoustic/contract.py` (`quiet_breathing` profile, `0/282` leaks, `0/128` contract attacks accepted, `32.1` bits per payload upper bound / `25.6` exact bits per payload, below the locked `33.5` ceiling).
 
 | Estimator | Primary MAE (40 windows, 8–24 bpm) | Primary MAE excl. 2 strict 1:1 | Primary coverage | Changing rate MAE / cov | Primary decoys FA (36 windows) | Whisper probe FA (6 unvoiced) | 0 dB fan/HVAC MAE / max / cov | Locked primary gates |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
@@ -666,3 +666,43 @@ The fixes for `check` and `export` took 7 lines on a scratch copy. 53 of 55 test
 | **K6** | Experimental voice harness tests in `test_voice_acoustic.py` and `verify.py` will require explicit `allowed=contract.TASKS`, and `test_grammar_is_exactly_the_grid` will need `0.00` base sound fractions so sweeping either fraction to `1.00` stays within `<= 100%` sound. | 85% |
 
 </details>
+
+### 12b. Verification results
+
+All five contract gaps from Section 11g are closed in [contract.py](../experiments/voice_acoustic/contract.py) (imports unchanged: `itertools`, `json`, `math`, `re`), unified with `breath_bench/` (`b6d2a1d`), and verified single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MIRRXOR_WORKERS=1`) across all three installed Python versions with zero microphone access, zero real audio, and zero network calls.
+
+| Gap | Status | Verified behavior |
+|---|---|---|
+| Gap 1: Uncleared voice profiles | **Closed** | `CLEARED = ("quiet_breathing",)`. Default `check` and `export` reject `speech` and `sustained_vowel` with `ContractError("task_not_allowed")`. The legacy `"chest pain"` numeric-encoding payload (47.5 bits) is doubly blocked (`task_not_allowed` by default, `impossible_window` even with opt-in `TASKS`), and physically valid 8-letter voice payloads are rejected by default. |
+| Gap 2: Per-payload vs per-minute bit budget | **Closed** | All docs, `verify.py`, `results.json`, `breath_bench/PROTOCOL.md`, `bench.py`, and `breath_bench/results.json` report capacity per payload (`32.1` bits/payload upper bound, `25.6` exact bits/payload for `quiet_breathing`; `52.7` upper bound / `43.7` exact for voice). `WindowGate` enforces at most one accepted payload per non-overlapping 60 s interval (`ContractError("rate_limited")`). |
+| Gap 3: `OverflowError` in `export` | **Closed** | `±sys.float_info.max` and `±10**400` become `null` + `"out_of_range"` without float conversion or division overflow. |
+| Gap 4: Unknown task echoed in `KeyError` | **Closed** | Unknown/non-string tasks in `export`, `capacity_bits`, `check(allowed=...)`, and `WindowGate(allowed=...)` raise `ContractError("unknown_task")` with zero echoed input and no chained exception. |
+| Gap 5: Null-reason & physical-minute consistency | **Closed** | Task-invalid reasons (`voice_present` on voice; `no_voicing`/`no_fast_cycle` on breathing) are removed from the grammar. Partial reasons match exact null sets; `"out_of_range"` requires unexplained nulls. Impossible 60 s windows (>86.6% of `(pause_count, pause_median_s)` pairs, >100% sound, contradictory sound+pause totals) raise `ContractError("impossible_window")`. |
+
+**Single-threaded cross-version test runs** (`python3 -m unittest discover -s experiments/voice_acoustic -t .`):
+
+| Python | Binary | Total tests | Breakdown (`voice_acoustic` + `breath_bench` + `contract_audit`) | Peak RSS | Result |
+|---|---|---:|---|---:|---|
+| 3.9.6 | `/usr/bin/python3` | 72 | 21 + 17 + 34 | 333.6 MB (`< 500 MB`) | **Pass** (99.3 s) |
+| 3.12.16 | `/opt/homebrew/bin/python3.12` | 72 | 21 + 17 + 34 | 344.7 MB (`< 500 MB`) | **Pass** (70.0 s) |
+| 3.15.3 | `/opt/homebrew/bin/python3.15` | 72 | 21 + 17 + 34 | 350.3 MB (`< 500 MB`) | **Pass** (74.8 s) |
+
+- **Preserved security & benchmark invariants:** `0/128` attacks accepted (under both `CLEARED` and `TASKS`), `0/20,000` fuzzed payloads accepted (plus `0/50,000` seed-1000 check), `0/115` rebuilt valid-byte attacks accepted, `0/40,000` disagreements against the independent second reader under both `CLEARED` and `TASKS`, `python3 -O` refusals unchanged, and all `282/282` `breath_bench` payloads pass `contract.check` with `0` leaks and unchanged estimator MAE/coverage/FA (`spectral_flux_veto`: `0.846` bpm MAE, `95.0%` coverage, `0.0%` primary decoy FA).
+
+### 12c. Predictions checked against Section 12a
+
+| ID | Outcome |
+|---|---|
+| K1 (95%) | **Supported.** All 5 gap tests pass as strict assertions; all 38 `voice_acoustic` + `breath_bench` tests and all 282 `breath_bench` payloads pass with unchanged metrics. |
+| K2 (95%) | **Supported.** 0/128, 0/20,000, and 0/115 rebuilt attacks under both `CLEARED` and `TASKS`. |
+| K3 (95%) | **Supported.** Exact `quiet_breathing` capacity dropped from 30.7 to **25.6** bits/payload (6 letters no longer fit; max 5 letters) and `capacity_bits("quiet_breathing")` dropped from 33.5 to **32.1** bits/payload. Even `speech` exact capacity dropped from 50.6 to **43.7** bits/payload (10-letter `"chest pain"` no longer fits in any valid payload). |
+| K4 (90%) | **Supported.** 0 disagreements in 40,000 structured mutations under both `CLEARED` and `TASKS`. |
+| K5 (95%) | **Supported.** 72/72 pass single-threaded across Python 3.9.6, 3.12.16, and 3.15.3 with peak RSS 333.6–350.3 MB (`< 500 MB`) and `python3 -O` unchanged. |
+| K6 (85%) | **Supported.** Experimental voice tests in `verify.py` and `test_voice_acoustic.py` required `allowed=contract.TASKS`, and `test_grammar_is_exactly_the_grid` needed `0.00` base sound fractions. |
+
+### 12d. Remaining limits and integration decision
+
+- **Per-payload vs cross-process rate limiting:** Stateless `contract.check` bounds capacity per payload (`25.6` exact / `32.1` upper bound bits/payload). `WindowGate` enforces one payload per 60 s within one gate instance, but cross-process or transport-level cadence enforcement still belongs to the receiver/transport layer.
+- **Schema provenance and Python runtime:** `source="synthetic"` is a schema label, not hardware provenance. A crash reporter that sets `capture_locals=True` in Python can still expose raw input bytes from stack frames.
+- **Acoustic and empirical limits unchanged:** Unvoiced whispered speech (`6/6` false accepts), strict 1:1 symmetric inhale/exhale doubling (`2/2`), sub-`0 dB` noise floors, and 60/120 Hz HVAC hum abstentions remain open acoustic limits; no real audio, loudspeaker playback, or human recording has been tested.
+- **Integration decision:** Merge `qxlsz/sprint-voice-contract-fix` as the unified, hardened research baseline combining the evidence audit (`6e99583`), the synthetic quiet-breath bench (`21b40f5`), and all five contract fixes. Keep microphone permissions **OFF** in all apps. Next required steps before any human test remain: (1) read Doheny 2023 in full, and (2) run the zero-human SPL-calibrated loudspeaker bench at 30 cm and 60 cm under the Section 9b stop rules. **Correctness** of the hardened contract is supported by 72/72 single-threaded tests across Python 3.9, 3.12, and 3.15; **novelty** is not claimed; **utility** remains bounded to offline synthetic verification until loudspeaker and real-room tests run.
