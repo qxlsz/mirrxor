@@ -37,3 +37,45 @@ losses, coverage and large misses per encode against frozen v0.4. Require
 no lower coverage or accurate yield, no extra large misses per encode,
 and a strict pooled accuracy gain to justify further development.
 Reused FIT results are descriptive only.
+
+## Reproduction and fields
+
+Use a fresh checkout, local CPU, pinned pulse dependencies and ffmpeg.
+Read the [dataset terms](../pulse/README.md) and obtain authorization
+before running. Preparation reads only the pinned FIT pairs and inventory.
+Keep the generated directory private and remove it after checking outputs.
+
+```sh
+umask 077
+export PYTHONPATH=pulse:temporal VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+mkdir .private
+python -m unittest temporal.test_signal_fit
+python temporal/prepare_fit.py > .private/log 2>&1
+python temporal/regions_fit.py --consent
+python temporal/signal_fit.py --consent > .private/aggregate.json
+```
+
+Use CPython with assertions enabled. The diagnostic reads the suspended
+frozen frame generator to recover exact frame pixels and floating boxes.
+It checks LFS digests, packet counts, frame shape and time, every baseline
+crop and flag union against the independent caches, and original crop
+parity. Shared boxes carry source missing frames and flags through
+resampling, including source quality flags. Color jumps are assessed on
+the actual sampled colors. Thus coverage changes include flag effects.
+The grouped fits use the frozen recipe. Only the digest check fits all
+development participants together. Inference uses the excluded fold.
+
+In the aggregate, `fixed` denotes shared source tracks. `full` keeps the
+entire schedule. `common` requires successful resampling in every arm.
+Hits and mass are computed before acceptance on usable windows only.
+The shifted vectors give mass, then counts at k = 1, 3, 5, averaged
+or maximized across 27 shifts. Controls reuse the same scored windows
+and rotate labels from all FIT participants. Shift maxima are descriptive,
+not significance tests. Hits at higher k include the lower ranks.
+Rescues count top-one errors with a top-five hit, including rejected
+windows unless marked accepted. Paired gains and losses compare the
+first arm to the second in order of usable, top-one hit, top-five hit,
+accepted, accurate accepted, and accepted over ten. Lower and higher
+count participants by direction of mean reference mass change on common
+intervals. Tracking overlap is mean intersection over union on frames
+where both detectors supply a box.
