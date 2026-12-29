@@ -1,0 +1,41 @@
+namespace v07
+
+fn read_matrix(file: str, shape: [u64], count: u64) -> bloodtorch.Tensor needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, bloodtorch.TensorError } {
+    let raw = std.sys.Fs.read(file)?
+    if raw.len() != count*4 { fail std.Malformed { at: raw.len() } }
+    let buf = std.bytes.Reader.new(raw.view_of())
+    let data = Vec.with_capacity<f32>(count)
+    for _ in 0..count { data.push(std.f32.from_bits(buf.u32_le() ?? 0)) }
+    bloodtorch.Tensor.from_vec(move data,shape)?
+}
+
+pub fn main() fails { std.Malformed, std.sys.IoError, bloodtorch.TapeError, bloodtorch.TensorError } {
+    provide { std.sys.Host } {
+        let params = bloodtorch.ParamSet.new()
+        let w = params.add(read_matrix("w",[217,16],217*16)?)?
+        let v = params.add(read_matrix("v",[16,1],16)?)?
+        for i in 0..100 {
+            params.zero_grad()
+            let t = bloodtorch.GradTape.new(true)
+            let a = t.input(read_matrix("x",[8192,217],8192*217)?)
+            let b = t.input(read_matrix("negative",[8192,1],8192)?)
+            let f = t.input(read_matrix("scale",[],1)?)
+            let u = t.param(params,w)?
+            let z = t.param(params,v)?
+            let h = t.matmul(params,a,u)?
+            let act = t.mul(params,h,h)?
+            let pred = t.matmul(params,act,z)?
+            let err = t.add(params,pred,b)?
+            let sq = t.mul(params,err,err)?
+            let ss = t.sum(params,sq,[0,1],false)?
+            let loss = t.mul(params,ss,f)?
+            let host = t.value(params,loss).at([]).to_bits()
+            t.backward(mut params,loss)?
+            t.clear()
+            params.step_sgd(0.025)
+            std.sys.Stdio.write_out("loss,${host}\n")?
+        }
+        for item in params.value(w).values() { std.sys.Stdio.write_out("w,${item.to_bits()}\n")? }
+        for item in params.value(v).values() { std.sys.Stdio.write_out("v,${item.to_bits()}\n")? }
+    }
+}
