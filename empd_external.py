@@ -13,11 +13,16 @@ from prepare_v02 import header, advance
 
 ROOT = Path(__file__).resolve().parent
 ARCHIVES = [('18765701', 46350755840), ('18766031', 46173265920)]
+EXTENDED = ARCHIVES + [
+    ('18767005', 41584793600), ('18794932', 44539719680),
+    ('18774420', 47704842240), ('18794936', 47434772480),
+    ('18794938', 47011686400),
+]
 META = 'b633e5505da203dc69f1c3b357cb17ada604dbaa572d9b2fc4eb175a51b811e5'
 
 
 def fetch(part, offset, size):
-    record, total = ARCHIVES[part-1]
+    record, total = EXTENDED[part-1]
     url = f'https://zenodo.org/records/{record}/files/EPMD_Part_{part:02}.tar'
     end = offset + size - 1
     with tempfile.TemporaryFile() as dest:
@@ -33,20 +38,20 @@ def fetch(part, offset, size):
     return data
 
 
-def inventory(metadata):
+def inventory(metadata, archives=ARCHIVES):
     if hashlib.sha256(metadata.read_bytes()).hexdigest() != META:
         raise ValueError('Unexpected metadata')
     with metadata.open() as stream:
         subjects = {r['Filename']: r['Participants'] for r in csv.DictReader(stream)}
-    for part, (_, total) in enumerate(ARCHIVES, 1):
+    for part, (_, total) in enumerate(archives, 1):
         offset = 0
         while offset + 512 <= total:
-            packet = fetch(part, offset, min(65536, total-offset))
+            packet = fetch(part, offset, 512)
             if not any(packet[:512]):
                 break
             label = header(packet)
             key = Path(label.name).stem
-            event = header(packet[advance(label.size):])
+            event = header(fetch(part, offset + advance(label.size), 512))
             video_at = offset + advance(label.size) + advance(event.size)
             video = header(fetch(part, video_at, 512))
             if (not label.name.endswith('.csv') or label.size > 64000
@@ -177,7 +182,7 @@ def verify(folder):
     return v04.load_model(folder)
 
 
-def errors(path, weights, target):
+def errors(path, weights, target, with_reasons=False):
     import mirror
     import v04
     row = next(v04.predict(path, weights))
@@ -186,7 +191,8 @@ def errors(path, weights, target):
         raise ValueError('Unexpected window')
     features, _, flags = mirror.analyze(start, end, batch)
     pos = None if flags else int(mirror.BPM[features[:, 0].argmax()])
-    return tuple(None if v is None else abs(v-target) for v in (row['bpm'], pos))
+    pair = tuple(None if v is None else abs(v-target) for v in (row['bpm'], pos))
+    return (pair, (row['reasons'], flags)) if with_reasons else pair
 
 
 def paired(rows, keys):
