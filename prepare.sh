@@ -2,8 +2,10 @@
 # Run only after reviewing MCD-rPPG terms and arranging private storage.
 set -eu
 umask 077
-mkdir -p .private
-cd .private
+dest=.private
+if [ "${1:-}" = transfer ]; then dest=.private/transfer; fi
+mkdir -p "$dest"
+cd "$dest"
 base=https://huggingface.co/datasets/kyegorov/mcd_rppg/resolve/bf59b3cd1414c2a510d83c3125f16bb87d469ebb
 fetch() {
     if [ ! -f "$2" ]; then
@@ -15,7 +17,7 @@ revision=${base##*/}
 curl -fsSL "https://huggingface.co/api/datasets/kyegorov/mcd_rppg/revision/$revision" -o inventory.json
 ids=$(python -c 'import json,re
 files = json.load(open("inventory.json"))["siblings"]
-ids = sorted(m[1] for f in files if (m := re.fullmatch(r"video/([0-9]+)_FullHDwebcam_after.avi", f["rfilename"])))
+ids = sorted(m[1] for f in files if (m := re.fullmatch(r"video/([0-9]+)_FullHDwebcam_after\.avi", f["rfilename"])))
 assert len(ids) == len(set(ids)) == 600
 print(" ".join(ids[:5]))')
 set -- $ids

@@ -20,7 +20,7 @@ The [release modules](https://recola.human-ist.ch/modules.html) include individu
 
 [Park et al., Tables 2–3 and Data Records](https://ic.kaist.ac.kr/publications/papers/park2020kemocon.pdf) report 32 adults aged 19–36 (20 men, 12 women), each in one roughly ten-minute debate. Written participation and identifiable disclosure consents were separate. The release describes **16 paired WAVs but only 21 individual MP4s**. Identify the visible speaker and exclude partner-only and overlapping speech. Align to UTC debate boundaries in `subjects.csv`, trimming earlier sensor baseline and preparation. Verify video offsets independently.
 
-Four people lack E4 data (64 Hz wrist blood volume pulse, 1 Hz heart rate, filtered interbeat intervals and 4 Hz wrist temperature). P26 lacks intervals. Seven lack Polar heart rate and two have partial loss. `Polar_HR.csv` contains ECG-derived rates, insufficient to reconstruct ECG beats. [Zenodo](https://zenodo.org/records/3931963) restricts files. The [user agreement](https://forms.gle/qmK8TcEDtw56Nqev5) requires advance permission for commercial training or testing and limits redistribution.
+Four people lack E4 data (64 Hz wrist blood volume pulse, 1 Hz heart rate, filtered interbeat intervals and 4 Hz wrist temperature). One additional record lacks intervals. Seven lack Polar heart rate and two have partial loss. `Polar_HR.csv` contains ECG-derived rates, insufficient to reconstruct ECG beats. [Zenodo](https://zenodo.org/records/3931963) restricts files. The [user agreement](https://forms.gle/qmK8TcEDtw56Nqev5) requires advance permission for commercial training or testing and limits redistribution.
 
 ### 3. StressID — prompted speech with ECG and respiration
 
