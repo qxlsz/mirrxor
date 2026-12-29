@@ -19,12 +19,19 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+_LAN = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+
+
+def _private(host):
+    address = ipaddress.IPv4Address(host)
+    return any(address in network for network in _LAN)
+
 
 def _address():
     for interface in ("en0", "en1", "en2"):
         result = subprocess.run(["/usr/sbin/ipconfig", "getifaddr", interface],
                                 capture_output=True, text=True, timeout=2)
-        if result.returncode == 0 and result.stdout.strip():
+        if result.returncode == 0 and result.stdout.strip() and _private(result.stdout.strip()):
             return result.stdout.strip()
     raise OSError("No LAN address available")
 
@@ -60,7 +67,7 @@ def _sample(line):
     if not isinstance(stamp, str) or not re.fullmatch(
             r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", stamp):
         raise ValueError
-    if type(bpm) not in (int, float) or not math.isfinite(bpm) or bpm <= 0:
+    if type(bpm) not in (int, float) or not math.isfinite(bpm) or not 0 < bpm <= 300:
         raise ValueError
     return datetime.datetime.fromisoformat(stamp[:-1] + "+00:00").timestamp(), float(bpm)
 
@@ -78,6 +85,8 @@ class Receiver:
         if self._listener or self._stop.is_set():
             raise RuntimeError("Use a fresh Receiver for each session")
         host = str(ipaddress.IPv4Address(self._host or _address()))
+        if host != "127.0.0.1" and not _private(host):
+            raise ValueError("Expected a private LAN address")
         context, pin = _context()
         token = secrets.token_hex(16)
         listener = socket.socket()

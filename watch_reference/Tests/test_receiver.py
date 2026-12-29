@@ -5,10 +5,16 @@ import time
 import unittest
 import urllib.parse
 
-from watch_relay import Receiver
+from watch_relay import Receiver, _sample
 
 
 class RelayTest(unittest.TestCase):
+    def test_restrictions(self):
+        with self.assertRaises(ValueError):
+            Receiver("0.0.0.0").start()
+        with self.assertRaises(ValueError):
+            _sample(b'{"timestamp_utc":"2026-01-02T03:04:05.125Z","bpm":301}')
+
     def setUp(self):
         self.receiver = Receiver("127.0.0.1")
         self.addCleanup(self.receiver.close)
