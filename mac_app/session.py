@@ -25,6 +25,11 @@ class Window:
     source: str = ""
     delivery: str = ""  # The relay, or one imported file.
 
+    quality: float | None = None
+    status: str = ""
+    signal: tuple | None = None
+    received: float | None = None
+
     @property
     def delta(self):
         return self.camera - self.watch
@@ -41,7 +46,9 @@ class Window:
 
 
 class Session:
-    def __init__(self):
+    def __init__(self, camera_category=None, include_signal=False):
+        self.camera_category = camera_category
+        self.include_signal = bool(camera_category and include_signal)
         self.windows = []
         self.pairs = []
         self.disputed = set()
@@ -61,10 +68,15 @@ class Session:
         bpm = result["bpm"] if result["status"] == "accepted" else None
         self.usable += int(bpm is not None)
         row = Window(start, end, bpm)
+        if self.camera_category:
+            row.quality = result.get("quality")
+            row.status = result["status"]
+            if self.include_signal and result.get("green_ac"):
+                row.signal = tuple(result["green_ac"])
         self.windows.append(row)
         return row
 
-    def pair(self, stamp, bpm, source, delivery=""):
+    def pair(self, stamp, bpm, source, delivery="", *, received=None):
         """Place one reading for comparison only.
 
         A Watch sample is used once, whichever link or file carries it. A typed reading
@@ -91,7 +103,7 @@ class Session:
             # One sample, two values. Keep neither, whichever arrived first.
             self.disputed.add(stamp)
             self.pairs.remove(w)
-            w.watch = w.observed = None
+            w.watch = w.observed = w.received = None
             w.source = w.delivery = ""
             return "Conflicting Watch BPM"
         # An export can cut times to whole seconds, which may move a copy one window over.
@@ -104,6 +116,8 @@ class Session:
         if w.watch is None:
             self.pairs.append(w)
         w.watch, w.observed, w.source, w.delivery = bpm, stamp, source, delivery
+        if self.camera_category:
+            w.received = received
         return "Paired"
 
     def stats(self):
@@ -111,7 +125,7 @@ class Session:
         d = [p.delta for p in self.pairs if not p.typed] or [p.delta for p in self.pairs]
         return (len(d), sum(map(abs, d)) / len(d), sum(d) / len(d)) if d else (0, None, None)
 
-    def load(self, filename):
+    def load(self, filename, *, received=None):
         path = Path(filename)
         if not path.is_file() or path.stat().st_size > 4_000_000:
             raise ValueError("Expected a small local CSV")
@@ -130,7 +144,7 @@ class Session:
         self.imports += 1
         name = f"CSV {self.imports}"
         for t, b in sorted(rows, reverse=True):
-            self.pair(t, b, "CSV", name)
+            self.pair(t, b, "CSV", name, received=received)
         n = sum(w.delivery == name for w in self.pairs)
         return n, len(rows) - n
 

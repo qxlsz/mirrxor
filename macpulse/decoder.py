@@ -62,7 +62,8 @@ class PulseDecoder:
                                for x, y, w, h in rois])
         return colors, flags, rois
 
-    def __init__(self, model_path, *, weight_loader=load_weights):
+    def __init__(self, model_path, *, weight_loader=load_weights, include_signal=False):
+        self.include_signal = include_signal
         weights = weight_loader(model_path)
         if not mx.metal.is_available():
             raise RuntimeError("PulseDecoder requires MLX Metal")
@@ -120,7 +121,12 @@ class PulseDecoder:
         self.reading = dict(reading_id=self.sequence,
                             window_start=start, window_end=start+WINDOW,
                             bpm=bpm, status="+".join(reasons) or "accepted",
-                            bpm_axis=axis, scores=scores)
+                            bpm_axis=axis, scores=scores,
+                            quality=None if rgb is None else float(row["quality"]))
+        if rgb is not None and self.include_signal:
+            # Pool regions and average each 100 ms bin. Discard the DC level.
+            green = rgb[:, :, 1].reshape(200, 9).mean(axis=1)
+            self.reading["green_ac"] = np.round(green - green.mean(), 4).tolist()
 
     def _invalidate(self, reason):
         self._clear()

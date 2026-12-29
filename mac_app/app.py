@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QLineEdit,
 from . import charts, native
 from .camera_status import (CAMERA_CHANGED_NOTE, CLOCK_CHANGED_NOTE, CameraStatusController,
                             make_host_environment)
+from .comparison_ui import comparison
 from .preflight import PermissionStatus
 from .session import TYPED, Session
 
@@ -69,10 +70,13 @@ class Dashboard(QWidget):
         self.entry.returnPressed.connect(self.submit)
         self.add = self.button("Pair", self.submit, 819, 245, 73)
         self.relay = self.button("Link iPhone", self.link, 900, 245, 136)
-        self.load = self.button("Import CSV", self.import_csv, 506, 648, 130)
-        self.save = self.button("Export pairs", self.export_csv, 646, 648, 133)
-        self.train = self.button("Personalize", self.personalize, 789, 648, 149)
-        self.button("Reset", self.reset, 949, 648, 107)
+        self.trace_dialog = None
+        self.trace = self.button("Trace…", self.comparison, 506, 648, 98)
+        self.load = self.button("Import CSV", self.import_csv, 610, 648, 111)
+        self.save = self.button("Pairs UTC", self.export_csv, 727, 648, 102)
+        self.save.setToolTip("Private CSV includes absolute dates. Use Trace for research.")
+        self.train = self.button("Personalize", self.personalize, 835, 648, 122)
+        self.button("Reset", self.reset, 963, 648, 93)
         self.reset()
         self.timer = QTimer(self, interval=100)
         self.timer.timeout.connect(self.tick)
@@ -171,6 +175,10 @@ class Dashboard(QWidget):
         else:
             self.action.setEnabled(self.camera_status.can_start())
         self.model.setEnabled(not live and not self.session.windows)
+        collecting = bool(self.session.camera_category)
+        preview = collecting and bool(self.session.windows)
+        self.trace.setText("Preview…" if preview else "Trace on" if collecting else "Trace…")
+        self.trace.setEnabled(not live and (preview or (not collecting and not self.session.windows)))
         self.save.setEnabled(not live and bool(self.session.pairs))
         self.train.setText("Profile on" if self.profile else "Personalize")
         self.update()
@@ -289,7 +297,7 @@ class Dashboard(QWidget):
         args = [] if getattr(sys, "frozen", False) else ["-m", "mac_app"]
         proc.start(sys.executable, args + ["--fixture" if getattr(self, "synthetic", False) else "--capture"])
         proc.write(json.dumps(dict(model=self.model.currentData(),
-                                   uid=selected_uid)).encode() + b"\n")
+                                   uid=selected_uid, include_signal=self.session.include_signal)).encode() + b"\n")
         self.controls()
 
     def failed(self, proc):
@@ -319,7 +327,12 @@ class Dashboard(QWidget):
         self.note = reason
         self.controls()
 
+    def comparison(self):
+        comparison(self)
+
     def reset(self):
+        if self.trace_dialog:
+            self.trace_dialog.reject()
         self.session = Session()
         self._session_device_uid = None
         self._last_selected_device_uid = None
@@ -496,7 +509,7 @@ class Dashboard(QWidget):
         if time.monotonic() + self.offset - self.edit_time > 8:
             self.note = "Entry expired. Read the Watch again."
         else:
-            self.pending.append((self.edit_time, bpm, TYPED))
+            self.pending.append((self.edit_time, bpm, TYPED, None))
             self.note = "Waiting for the matching window…"
         self.entry.clear()
         self.edit_time = None
@@ -528,15 +541,16 @@ class Dashboard(QWidget):
                     continue
                 if self.watch_stamp is None or t > self.watch_stamp:
                     self.watch_stamp = t
-                self.pending.append((t, bpm, "Relay"))
+                self.pending.append((t, bpm, "Relay", now))
             if self.receiver.status == "disconnected":
                 self.unlink()
         pending, self.pending = self.pending, []
-        for t, bpm, source in sorted(pending):
-            status = self.session.pair(t, bpm, source)
+        for t, bpm, source, *receipt in sorted(pending):
+            received = receipt[0] if receipt else None
+            status = self.session.pair(t, bpm, source, received=received)
             if status == "Pending":
                 if now-t < 1.6:
-                    self.pending.append((t, bpm, source))
+                    self.pending.append((t, bpm, source, received))
                     continue
                 status = "No matching camera window"
             if source == "Relay" and now-t > 15:
@@ -553,7 +567,7 @@ class Dashboard(QWidget):
             return
         try:
             earlier = len(self.session.disputed)
-            n, skipped = self.session.load(path)
+            n, skipped = self.session.load(path, received=time.time())
             clashes = len(self.session.disputed) - earlier
             self.note = (f"Watch import   ·   {n} matched   ·   {skipped} skipped   ·   Provisional"
                          + (f"   ·   {clashes} with conflicting BPM" if clashes else ""))
@@ -562,7 +576,7 @@ class Dashboard(QWidget):
         self.controls()
 
     def export_csv(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Save only paired measurements locally",
+        path, _ = QFileDialog.getSaveFileName(self, "Private pairs with absolute dates — local use only",
                                               "pulse-pairs.csv", "CSV (*.csv)")
         if path:
             try:

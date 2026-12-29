@@ -157,7 +157,10 @@ def main():
             send(dict(permission="pending"))
         return Camera(selection["uid"], stop)
 
-    run(ROOT / "macpulse" / selection["model"], stop, open_camera)
+    def decoder(path):
+        return PulseDecoder(path, include_signal=selection.get("include_signal") is True)
+
+    run(ROOT / "macpulse" / selection["model"], stop, open_camera, decoder)
 
 
 if __name__ == "__main__":
