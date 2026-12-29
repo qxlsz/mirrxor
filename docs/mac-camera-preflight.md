@@ -1051,3 +1051,124 @@ one thing already looked up is that Git does not ignore `comparison.json` (C4).
 - A Medium in A, B or C holds both kinds of copy. A Medium in D holds only the research copy,
   because a local copy stays with the person who saw the session.
 - With only Low findings, Trace ships and the limits are listed.
+
+### Verdict
+
+**Hold both kinds of copy until B2 and C3 are fixed. Research copies also wait for D3.** That
+follows from the ship rule above, with no High, three Medium and six Low findings.
+
+Nothing that names a person, camera, account or network reached a file. No research copy was
+made without its own tick, and nothing was sent.
+
+B2 and C3 are older than Trace, and also affect sessions without it. After the clock was set back,
+such a session kept 2 of 62 readings. A full disk leaves part of a **Pairs UTC** file behind.
+
+### Findings
+
+Each has at least one failing test marked `@finding`, which passes once the defect is fixed.
+
+| | Severity | What happens | What a fix has to do |
+| --- | --- | --- | --- |
+| C3 | Medium | If the disk fills up during a save, the first part of the trace stays there, 4,096 bytes in the test. The app only says "Save failed. Choose a new writable filename", so nobody knows that there is something to delete. **Pairs UTC** does the same, and its rows carry absolute dates | Delete the file again when writing fails, for both exports |
+| B2 | Medium | Sleep while paused goes unnoticed. The next Start keeps the old opt-in, asks for the signal and adds to the same trace. If the clock was set back instead, 60 readings appeared on the screen and none reached the file | At Start, compare the clocks with the last ones the session saw. If they jumped, begin a new session |
+| D3 | Medium, research copy only | Time lost before the first window or after the last leaves no sign. Five minutes without a face and then 60 readings give the same file, byte for byte, as 60 readings alone. The dashboard shows "Fresh" for 60 of 360 seconds. Sleep that ends a capture leaves no sign either, and a gap in the middle gives no cause | Add the capture time and causes that the Session card already has. Include counts, because a stop by sleep lasts no time |
+| C4 | Low | Run from source, the save dialog starts in this public repository and suggests `comparison.json`, which Git would take | Ignore that name, and suggest a private folder |
+| C2 | Low | In a shared folder that passes its access list on, macOS gives the file the same entry. The mode says 0600, yet "everyone" may read it | Remove inherited entries from the new file |
+| D4 | Low | A rejected Watch sample looks like none, whether it came from the future, had two values, or fell on a withheld window or on none. In one rare order, a value that conflicts with another is still exported as a pair | Count rejected samples by reason. Remember every value seen for a timestamp |
+| B3 | Low | After a clock change before the first window, the app says "Trace on for this session", and Start then drops it. It collects less than it said, never more | Let a new opt-in clear the old clock change |
+| C5 | Low | Qt keeps the folder of the copy in its own settings, even after Cancel. Reset and close leave it there | Remove the folder from those settings when the dialog closes |
+| B5 | Low, next to Trace | **Pairs UTC** writes a file with only a header if Reset comes while its save panel is open | Check that the session is still the same, as Trace does |
+
+All 18 predictions that took a side were right. That is what reading the code first should
+give. B7 and B8 were open, and both hold. Four things were not predicted: the readings lost
+after the clock is set back, the partial **Pairs UTC** file, the conflicting value in D4, and
+that Cancel stores the folder too.
+
+### What held
+
+- **Contents (A1 to A3).** Markers in the camera name and ID, worker messages, Watch link and CSV
+  name never reached a file. Nor did the account, computer or folder names, or any frames, face
+  positions, scores or full-rate trace. The 10 Hz signal is there only if its box was ticked,
+  with the real decoder as well. The same session on two dates gives the same bytes.
+- **Consent (B1, B2, B4, B5).** Trace is off at launch, after each of eight ways to end a session,
+  and after sleep during a capture. Ending a session in any of those eight ways while any of the
+  three dialogs was open wrote nothing, in all 24 combinations. The research box starts empty
+  every time, and the file is exactly the text shown.
+- **No upload (B6).** The whole flow ran to its end under sandbox rules that kill the process at
+  the first other write, program launch, name lookup or connection. So did the real capture loop
+  and decoder, apart from a system folder that MLX writes to while it loads. They left no file.
+  Settings that macOS stores for an app go through another process. C5 covers those.
+- **Memory and review (B7, B8).** Reset frees the session and the preview at once. An hour with
+  signal opened in 1.8 seconds.
+- **The file (C1, C2, C3).** Links, existing files, hard links, pipes, folders and names in
+  another case were refused and left alone. The mode was 0600 under every umask tried. Missing,
+  locked and invalid places left nothing behind.
+- **Provenance (D1 to D4).** Every reason that the decoder can give arrives by name, without
+  a BPM. No window held more than 0.55 seconds of a loop, a still picture or a second face.
+  Time lost between two windows shows as a gap. Every pair says provisional and gives its
+  source and doubt.
+
+### Why these tests can be trusted
+
+- **They notice faults.** 47 faults were put into the app one at a time, such as a box that is
+  ticked already, a hidden draft or an upload on save. Each one failed at least one test that
+  passes now. Without a fault, none failed.
+- **They can be satisfied.** With small trial fixes in a temporary copy, all 13 finding tests
+  passed and the other 22 still did. The trial fixes are not in this branch.
+- **They fail for the right reason.** unittest accepts any error as an expected failure, even a
+  typo. The marker checks the reason, and any other error fails the run.
+- **They disturb nothing.** Under `offline.sb`, 19 modules in one process ran 243 tests: 228
+  passed, 12 failed as expected and 3 were skipped. Backwards gave the same. All 208 existing
+  tests were among those that passed.
+
+| Run | Result |
+| --- | --- |
+| This module, under `offline.sb` | 35 run: 20 passed, 12 expected failures, 3 skipped |
+| This module, outside, where `OwnSandbox` can run | 35 run: 22 passed, 13 expected failures |
+| `mac_app.test_offline`, outside | 2 of 2 passed |
+| `mac_app.test_soak`, under `offline.sb` | 5 of 5 passed |
+| `mac_app.test_real_model_parity`, no weights here | 3 of 3 skipped |
+| Without Qt, MLX or numpy | 106 of 106 passed |
+| `mac_app.portability --source .` | 0 errors, 0 warnings |
+
+```sh
+QT_QPA_PLATFORM=offscreen sandbox-exec -D PRIVATE="$(pwd -P)/.private" -f mac_app/offline.sb \
+  <venv>/bin/python -m unittest mac_app.test_trace_privacy_audit
+<venv>/bin/python -m unittest mac_app.test_trace_privacy_audit.OwnSandbox
+```
+
+### Limits
+
+- **Stand-ins.** Frames, readings, clocks, the camera list and the Watch link were synthetic, and
+  Qt ran offscreen. Sleep was a moved clock, and a full disk was a kernel limit on file size. For
+  C2 the access list was read, not tried from a second account. The Mac's own save panel, real
+  sleep and the packaged app were not tested. C4 and C5 were seen in Qt's own dialog, and C5
+  was read back from Qt's settings before they reached the disk.
+- **The file system adds a date.** Nothing in the file says when it was recorded, but its
+  modification date shows when it was saved.
+- **"Private, unsynced folder" is only advice.** The app does not notice a synced folder, or a
+  disk that ignores file owners.
+- **A preview is not a review.** That hour with signal is 760,000 lines long.
+- **The app cannot tell who presses Start.** After a pause, a second person's readings join
+  the first person's trace unless someone presses Reset.
+- **The purpose line is a label.** Nothing stops anyone from editing it or handing over a local copy.
+- **Accepted does not mean live.** Loops of 20 seconds or more can pass the
+  [replay check](../mac_app/LOOP.md), and the file does not say so.
+
+### Next decision
+
+Whether to fix B2 and C3 before the one planned rebuild. That is better than rebuilding with
+Trace held, because it also repairs ordinary sessions, and the other option needs a second build.
+D3 can follow, as long as nobody hands over a research copy before then.
+
+For the branch that fixes these:
+
+- Delete the `@finding` marker in the same commit as each fix. The run fails while a marker is
+  left on a test that passes.
+- D3 and D4 add fields to the file. The fixed lists at the top of the audit module must name them.
+- If both exports share one writer, `test_pairing.Provisional` has to follow. It replaces `open`
+  inside `mac_app.session`.
+- Keep a fix for C5 away from the settings of whoever runs the tests. macOS ignores a test's
+  `HOME` there. The trial fix left an empty `com.qtproject.plist` in the real account, which
+  has been removed.
+- Add the audit module to `Build.command` once its markers are gone.
