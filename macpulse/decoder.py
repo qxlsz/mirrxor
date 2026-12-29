@@ -50,17 +50,17 @@ class PulseDecoder:
             if min(h, w) < 120 or blockiness(gray) > 6:
                 flags.add("compression_or_low_resolution")
         colors = None
+        rois = []
         if self.box is not None:
             x, y, a, b = self.box
             if a < 64:
                 flags.add("compression_or_low_resolution")
-            rois = []
             for i, j, k, l in REGIONS:
                 left, top = int(x+i*a), int(y+j*b)
                 rois.append((left, top, min(w, int(x+k*a))-left, min(h, int(y+l*b))-top))
             colors = np.array([cv2.mean(frame_bgr[y:y+h, x:x+w])[2::-1]
                                for x, y, w, h in rois])
-        return colors, flags, rois if colors is not None else []
+        return colors, flags, rois
 
     def __init__(self, model_path):
         weights = load_weights(model_path)
@@ -78,6 +78,7 @@ class PulseDecoder:
         self.prev = self.box = self.origin = self.last = None
         self.detect_at = 0
         self.batch = deque()
+        self.green = deque()
         self.reading = dict(reading_id=0, bpm=None, status="collecting",
                             window_start=None, window_end=None, bpm_axis=[], scores=[])
 
@@ -126,11 +127,14 @@ class PulseDecoder:
         gap = self.last is not None and t-self.last > .55
         self.last = t
         self.batch.append((t, colors, flags))
+        if colors is not None:
+            self.green.append(float(colors[:, 1].mean()))
         # Use the frozen video convention for the final sample's duration.
         end = t + 1/30
         start = max(self.origin, end-WINDOW)
         while self.batch[0][0] < start - 1e-8:
-            self.batch.popleft()
+            if self.batch.popleft()[1] is not None:
+                self.green.popleft()
         progress = min(1., (end-self.origin)/WINDOW)
         last_end = self.reading["window_end"]
         if progress >= 1.-1e-9 and (last_end is None or end-last_end >= 1.-1e-8):
@@ -140,5 +144,4 @@ class PulseDecoder:
             self.reading.update(bpm=None, status=reason, scores=[], bpm_axis=[])
         elif not self.reading["reading_id"]:
             self.reading["status"] = "collecting"
-        trace = [float(c[:, 1].sum()/3) for _, c, _ in self.batch if c is not None]
-        return dict(self.reading, progress=progress, rois=rois, trace=trace)
+        return dict(self.reading, progress=progress, rois=rois, trace=list(self.green))
