@@ -206,7 +206,9 @@ class Isolation(unittest.TestCase):
     ALLOWED = {"__init__.py": set(), "waves.py": {"math", "operator", "random"},
                "acoustic.py": {"itertools", "math", "operator"}, "contract.py": {"itertools", "json", "math", "re"},
                "verify.py": {"concurrent.futures", "json", "math", "os", "pathlib", "random", "sys"},
-               "test_voice_acoustic.py": {"ast", "json", "os", "pathlib", "re", "subprocess", "sys", "unittest"}}
+               "test_voice_acoustic.py": {"ast", "json", "os", "pathlib", "re", "subprocess", "sys", "unittest"},
+               "test_contract_audit.py": {"itertools", "json", "math", "random", "re", "subprocess", "sys", "time",
+                                          "traceback", "unicodedata", "unittest"}}
 
     def test_standard_library_only_and_no_file_or_network_access(self):
         self.assertEqual({p.name for p in HERE.glob("*.py")}, set(self.ALLOWED))

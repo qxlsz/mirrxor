@@ -71,6 +71,17 @@ The contract is a finite grammar: fixed names, closed lists, and each number wri
 
 The ten that survive parsing hide a message in places such as a repeated key, an escape, extra digits, spacing or field order. For example `130.104101108112` is a valid number that spells "help".
 
+## Independent audit
+
+[test_contract_audit.py](test_contract_audit.py) attacks the contract with a second reader of the format that shares no code with it. **No bypass was found**, and 0 of 128 and 0 of 20,000 repeat. `contract.py` is unchanged, so these gaps are open. Details and fixes are in [section 11 of the brief](../../docs/voice-acoustic-evidence.md#11-independent-audit).
+
+- **The bits above are per payload, not per minute.** Nothing in the format or in `check` limits how often a payload is sent.
+- **`check` accepts all three profiles.** Refuse anything but `quiet_breathing` yourself. One accepted voice payload can spell "chest pain" in its numbers.
+- **`export` can fail outside `ContractError`.** The largest floats overflow. An unknown task name is repeated in a `KeyError`.
+- **A reason need not fit its null**, and 150 pauses of 20 s in one minute pass.
+- **Store the bytes.** Parsing a payload and writing it again turns 0.60 into 0.6, which is refused.
+- **115 of the 128 attacks tested less than they claim.** They were refused for that same number spelling. Rebuilt on valid bytes, all 115 are still refused.
+
 ## What it gets wrong
 
 | Generated minute | True breaths | `slow_cycles_per_min` | `pause_count` |
