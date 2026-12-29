@@ -966,3 +966,88 @@ network access:
   `.private/macpulse/model.{safetensors,gguf}`. Every pre-declared `H1`–`H6` pass criterion
   met, all v3 safety invariants remain intact, and the only remaining gates require real
   weights, signing, and physical Apple Silicon / iPhone hardware.
+
+## Production MLX decoder fail-closed guardrails (item 397)
+
+29 December 2026, `qxlsz/sprint-mlx-failclosed` (based on `origin/qxlsz/sprint-mac-v4-merge`,
+`24a38e0`, implementing the four production recommendations from item 397 / commit `8fa5833`
+on `origin/qxlsz/sprint-mlx-precision`).
+
+### Pre-edit hypotheses, regression cases, and pass/fail criteria
+
+- **Claim and gap.** Commit `8fa5833` (`origin/qxlsz/sprint-mlx-precision`) established four
+  production numerical safety requirements in an isolated benchmark harness while leaving
+  `macpulse/decoder.py` untouched: (1) reduced-precision Metal (`float16`, `bfloat16`)
+  breaks score parity, candidate ranking, dynamic range (`float16` overflows to `NaN`
+  `> 65,504` and flushes `<= 6e-8`), and is ~2× slower than `float32`, while `mx.cpu`
+  `float32` matches `mx.gpu` `float32` within `<= 5.96e-8` with `0` flips; (2) periodic
+  `mx.clear_cache()` during streaming adds post-clear tail latency with `0 B` memory gain;
+  (3) raw `mx.array()` on non-contiguous views crashes MLX 0.33.0+ with `ValueError` on
+  negative-stride slices and introduces `1.49e-8..4.47e-8` Fortran-order GEMV drift; and
+  (4) unmodified `PulseDecoder.estimate()` / `decide()` accepts `12/24` direct `NaN`/`±Inf`
+  matrix-injection cases (confirmed pre-edit on `24a38e0` under MLX 0.29.3: `12/24` raw
+  false accepts across `nan_at_bpm90_peak -> 90`, `pos_inf_at_bpm90_peak -> 90`,
+  `neg_inf_at_bpm90_peak -> 91` on `canonical_fixture` and `dense_signed` × `.safetensors`
+  and `.gguf`) because Python `nan < threshold` evaluates to `False`.
+- **Closest rival.**
+  1. *Leaving `macpulse/decoder.py` unmodified and relying solely on upstream `resample()`
+     and `RepeatGuard`:* fails closed on bulk RGB `NaN`/`Inf` frames, but leaves `rank()`,
+     `estimate()`, and `_evaluate()` exposed to direct non-finite matrix/score propagation,
+     non-JSON-safe `NaN`/`Inf` reading payloads (`capture.send(..., allow_nan=False)`),
+     MLX 0.33.0+ negative-stride `ValueError` crashes, and hard `RuntimeError` crashes when
+     Metal is unavailable or returns non-finite scores.
+  2. *Enabling `float16`/`bfloat16` or periodic `mx.clear_cache()` during streaming:*
+     refuted by `8fa5833` (worse accuracy, worse dynamic range, worse latency, zero memory
+     benefit).
+  3. *Guarding only `decide()` without `np.ascontiguousarray` or deterministic `cpu_float32`
+     fallback:* blocks `NaN`/`Inf` false accepts, but leaves negative-stride DLPack crashes,
+     Fortran-order rounding drift, and Metal-unavailable/Metal-fault failures unaddressed.
+- **Pre-edit hypotheses (`G1`–`G5`, locked before editing `macpulse/decoder.py`):**
+  - **`G1` (`float32` lock + deterministic `cpu_float32` fallback):** Locking `PulseDecoder`
+    to `mx.float32` rejects reduced-precision dtypes (`float16`, `bfloat16`, `np.float16`)
+    and non-`float32`/non-finite weights with `ValueError`; defaults to `mx.gpu`
+    (`metal_float32`) when Metal is available; deterministically falls back to `mx.cpu`
+    (`cpu_float32`) when Metal is unavailable, Metal init fails, or Metal `rank()` raises
+    or emits non-finite scores on a finite input; and keeps `metal_float32` vs.
+    `cpu_float32` parity `<= 1e-6` with `0` BPM/abstention/reason flips and bitwise
+    `.safetensors`-vs-`.gguf` identity (`0.0` diff).
+  - **`G2` (Streaming cache policy):** Steady-state streaming (`push`, `rank`, `estimate`,
+    `estimate_from_data`, `_evaluate`) never invokes `mx.clear_cache()` (`0` calls during
+    streaming, flat Metal active/cache memory); cache reclamation runs strictly on explicit
+    session stop/reset (`reset()`) and teardown (`close()`).
+  - **`G3` (Contiguity & negative-stride normalization):** Materializing weights and ranker
+    inputs via `np.ascontiguousarray(..., dtype=np.float32)` before `mx.array()` guarantees
+    every NumPy array crossing into MLX is C-contiguous, positive-stride, `float32`, and
+    finite—achieving `0.0` bitwise equality across strided `[::2, ::2]`, negative-stride
+    `[::-1, ::-1]`, Fortran-order, strided weights `[::3]`, and reversed weights `[::-1]`,
+    even under a strict MLX 0.33.0+ negative-stride DLPack guard.
+  - **`G4` (Strict finite input & finite score fail-closed checks):** Across all **24**
+    `NaN`/`+Inf`/`-Inf` adversarial matrix-injection cases (`6` injection loci
+    `nan_at_bpm90_peak`, `nan_at_bpm60`, `nan_at_bpm42_edge`, `pos_inf_at_bpm90_peak`,
+    `neg_inf_at_bpm90_peak`, `pos_inf_at_bpm72` × `4` configurations:
+    `{canonical_fixture, dense_signed} × {.safetensors, .gguf}`, tested on both
+    `metal_float32` and `cpu_float32`), plus RGB `NaN`/`±Inf` injection, float64-to-float32
+    overflow (`1e300`), extreme finite score overflow (`1e38`), and non-finite `values`
+    diagnostics, `PulseDecoder` produces **0/24 false accepts** (down from **12/24** raw
+    before editing), returns `bpm=None` with explicit `non_finite_input` /
+    `non_finite_score` reasons, and `_evaluate()` emits strictly JSON-safe (`allow_nan=False`)
+    reading dicts (`bpm=None`, `scores=[]`, `bpm_axis=[]`).
+  - **`G5` (Mac v4 preservation & build gates):** All Mac v4 invariants (mandatory
+    `MIRRXOR_REQUIRE_REAL_MODELS=1` real-weight parity gate in `Build.command`,
+    Trace/Coverage/Multi-LAN/Close/Erase behavior, `profile_ui.PAUSED is True`, zero
+    real-weight modification, `Pulse.spec` CI-inventory omission, `mac_app.test_soak` kept
+    out of `Build.command`) remain intact with zero regressions across the full Mac v4
+    synthetic suite forward and reverse under `mac_app/offline.sb`.
+- **Pass/fail criteria (fixed before editing):**
+  - *Pass:* `G1`–`G5` all pass; `0/24` NaN/Inf false accepts on both `metal_float32` and
+    `cpu_float32` (vs. `12/24` before); `0.0` bitwise equality on all non-contiguous and
+    negative-stride slices; `<= 1e-6` Metal-vs-CPU `float32` parity with `0` decision flips;
+    `0` streaming `mx.clear_cache()` calls; `mac_app.test_mlx_guardrails` wired into
+    `mac_app/Build.command`; full Mac v4 synthetic suite passes 100% forward and reverse
+    under `mac_app/offline.sb` plus unsandboxed `mac_app.test_offline`, `mac_app.test_soak`,
+    `mac_app.portability --source .` (`0` errors, `0` warnings), `compileall`, and `swiftc`.
+  - *Fail:* Any false accept (`> 0/24`), any negative-stride crash or non-contiguous drift,
+    any `float16`/`bfloat16` acceptance, any streaming cache clear, any Metal/CPU parity
+    violation, or any Mac v4 regression.
+- **Status:** Pre-edit hypotheses, regression cases, and pass/fail criteria locked prior to
+  editing `macpulse/decoder.py`.
