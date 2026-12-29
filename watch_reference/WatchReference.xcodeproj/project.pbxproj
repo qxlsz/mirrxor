@@ -45,7 +45,7 @@
       productType = "com.apple.product-type.application";
     };
     A00000000000000000000003 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000011, A00000000000000000000012); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-    A00000000000000000000004 = { isa = PBXGroup; children = (A00000000000000000000020, A00000000000000000000021, A00000000000000000000022, A00000000000000000000023, A00000000000000000000024, A00000000000000000000044, A00000000000000000000045, A00000000000000000000046, A00000000000000000000047, A00000000000000000000015, A00000000000000000000005); sourceTree = "<group>"; };
+    A00000000000000000000004 = { isa = PBXGroup; children = (A00000000000000000000020, A00000000000000000000021, A00000000000000000000022, A00000000000000000000023, A00000000000000000000024, A00000000000000000000044, A00000000000000000000045, A00000000000000000000046, A00000000000000000000047, A00000000000000000000015, A00000000000000000000060, A00000000000000000000005); sourceTree = "<group>"; };
     A00000000000000000000005 = { isa = PBXGroup; children = (A00000000000000000000010, A00000000000000000000048); name = Products; sourceTree = "<group>"; };
     A00000000000000000000006 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000013, A00000000000000000000014); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
     A00000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000030, A00000000000000000000031, A00000000000000000000032, A00000000000000000000033, A00000000000000000000034, A00000000000000000000049, A00000000000000000000050); runOnlyForDeploymentPostprocessing = 0; };
@@ -53,6 +53,7 @@
     A00000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A00000000000000000000010 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = WatchReference.app; sourceTree = BUILT_PRODUCTS_DIR; };
     A00000000000000000000015 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WatchReference.entitlements; sourceTree = "<group>"; };
+    A00000000000000000000060 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Watch/IndoorWalk.entitlements; sourceTree = "<group>"; };
     A00000000000000000000020 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchReference.swift; sourceTree = "<group>"; };
     A00000000000000000000030 = { isa = PBXBuildFile; fileRef = A00000000000000000000020; };
     A00000000000000000000021 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reference.swift; sourceTree = "<group>"; };
@@ -169,7 +170,7 @@
       isa = XCBuildConfiguration;
       name = Debug;
       buildSettings = {
-        CODE_SIGN_ENTITLEMENTS = WatchReference.entitlements;
+        CODE_SIGN_ENTITLEMENTS = Watch/IndoorWalk.entitlements;
         CODE_SIGN_STYLE = Automatic;
         CURRENT_PROJECT_VERSION = 1;
         GENERATE_INFOPLIST_FILE = YES;
@@ -189,7 +190,7 @@
       isa = XCBuildConfiguration;
       name = Release;
       buildSettings = {
-        CODE_SIGN_ENTITLEMENTS = WatchReference.entitlements;
+        CODE_SIGN_ENTITLEMENTS = Watch/IndoorWalk.entitlements;
         CODE_SIGN_STYLE = Automatic;
         CURRENT_PROJECT_VERSION = 1;
         GENERATE_INFOPLIST_FILE = YES;

@@ -2,18 +2,44 @@
 
 A foreground iPhone companion for pulse-mac with two separate sources. **Desk · Health sync** is the default. It reads Watch heart rate synced to the phone with read-only permission. It starts no workout and needs no Watch app running. Readings can be minutes apart and arrive late. **Watch workout** is optional for genuine indoor walks. Both use the same paired Mac connection, without a cloud backend or app-owned measurement logs.
 
-## Build and sign
+## Build, sign and first launch
 
-1. Open `WatchReference.xcodeproj` in Xcode 16 or later with both iOS and watchOS platforms installed. Use iOS 17+ and watchOS 10+.
-2. In project Build Settings, set the user-defined `PHONE_BUNDLE_ID` for both configurations to a unique ID. The embedded IndoorWalk app adds `.watchkitapp` and uses the same base ID for its companion reference. In Signing & Capabilities select the same HealthKit-enabled team for both targets. Keep automatic signing, HealthKit on both, and Workout processing background mode only on IndoorWalk.
-3. Run WatchReference on the iPhone. For workouts, install the embedded IndoorWalk app on its paired Watch or run that target on the Watch from Xcode. Allow Local Network on the phone for pairing. Desk reads request heart rate on the phone. Only the explicit Watch action requests workout authorization and heart rate on Watch.
+### 1. MacBook SDK preflight (read-only, offline)
 
-For an unsigned compile from this directory with full Xcode:
+Before opening Xcode or connecting a device, run the read-only preflight from this directory (Python 3 stdlib only, no network or account access):
+
+```sh
+python3 preflight.py            # exit 0 = ready, 1 = project defect, 2 = MacBook SDKs missing
+python3 preflight.py --mode project
+```
+
+If the MacBook has only Command Line Tools (`xcode-select -p` is `/Library/Developer/CommandLineTools`), install full Xcode 16 or later, switch the active developer directory (`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`), and install both **iOS** and **watchOS** platforms in **Xcode > Settings > Components** (or `xcodebuild -downloadPlatform iOS` and `xcodebuild -downloadPlatform watchOS`, per [Apple's component guide](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)). Re-run `python3 preflight.py` until it exits `0`.
+
+### 2. Unsigned simulator compile (no Apple Account or signing)
+
+From this directory with full Xcode 16+ and both simulator SDKs installed:
 
 ```sh
 xcodebuild -project WatchReference.xcodeproj -scheme WatchReference \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project WatchReference.xcodeproj -scheme IndoorWalk \
+  -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
+
+Both shared schemes live in `WatchReference.xcodeproj/xcshareddata/xcschemes/`. If Xcode rewrites scheme metadata on first open, `-target WatchReference` and `-target IndoorWalk` are equivalent build targets.
+
+### 3. Signing prerequisites for physical iPhone + Apple Watch
+
+1. **Paid Apple Developer Program team required for HealthKit on device.** Both `WatchReference` (`WatchReference.entitlements`) and `IndoorWalk` (`Watch/IndoorWalk.entitlements`) declare `com.apple.developer.healthkit`. Per [Apple's iOS capability matrix](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) and Xcode signing rules, free Personal Teams do not support provisioning the HealthKit capability on physical devices. Sign into Xcode with a HealthKit-enabled Apple Developer Program team and select the **same** team on both targets under **Signing & Capabilities**. Keep `CODE_SIGN_STYLE = Automatic` (never commit `DEVELOPMENT_TEAM` or profile names).
+2. **Change `PHONE_BUNDLE_ID` at the Project level, not only on one target.** In `WatchReference` **Project > Build Settings** (both Debug and Release), replace `org.example.WatchReference` with a globally unique reverse-DNS ID (for example `com.<your-handle>.WatchReference`). `WatchReference` uses `$(PHONE_BUNDLE_ID)`, `IndoorWalk` uses `$(PHONE_BUNDLE_ID).watchkitapp`, and `Watch/Info.plist` sets `WKCompanionAppBundleIdentifier = $(PHONE_BUNDLE_ID)`. Editing only the iPhone target's Bundle Identifier in Signing & Capabilities desynchronizes the Watch bundle prefix and companion pairing.
+3. **Keep capabilities minimal.** Keep only **HealthKit** on `WatchReference` (no Background Modes, no HealthKit write description, no background delivery). Keep **HealthKit** and **Background Modes > Workout processing** (`WKBackgroundModes = ["workout-processing"]`) on `IndoorWalk`. Do not add Clinical Health Records, Background Delivery, or App Groups.
+
+### 4. First launch on your own paired devices
+
+1. **Enable Developer Mode on both devices.** Connect the unlocked iPhone to the Mac, tap **Trust This Computer**, then turn on **Settings > Privacy & Security > Developer Mode** on both iPhone and paired Apple Watch (each device restarts and asks for passcode confirmation; see [Apple Developer Mode docs](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)). Confirm both device UDIDs register with Xcode automatic signing.
+2. **Install and verify desk mode first (no workout).** Select the `WatchReference` scheme and your iPhone run destination, then run. Verify the app opens to **Desk · Health sync**. Tap **Read heart rate from Health**, grant read-only Heart Rate access, and confirm no workout indicator appears on Apple Watch.
+3. **Verify private LAN relay.** Start `Receiver` on the Mac on the same private IPv4 Wi-Fi, paste the private pairing link on iPhone, allow the one-time **Local Network** prompt (`NSLocalNetworkUsageDescription`; see [TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)), confirm `Connected`, and tap **Stop sharing** to verify clean teardown.
+4. **Install and verify optional Indoor Walk only when walking indoors.** Because `WatchReference` embeds `IndoorWalk.app` (`Embed Watch Content` -> `$(CONTENTS_FOLDER_PATH)/Watch`), install it via the Watch app or run the `IndoorWalk` scheme targeting your paired Apple Watch. Pair iPhone in **Watch workout** mode first, open **Indoor Walk** on Watch, tap **Indoor walk…** -> **Start & share**, grant Workout + Heart Rate access on Watch, confirm samples arrive, then tap **Stop & discard** and confirm no workout record was saved in Apple Health.
 
 ## Share a recent interval
 
@@ -47,9 +73,11 @@ Each listener creates a new self-signed P-256 identity in a private temporary di
 
 ## Synthetic checks
 
-Run from this directory on macOS. The integration test uses loopback only. No Health access is involved.
+Run from this directory on macOS. The project preflight and its mutation suite use only the Python standard library and run offline without Xcode or `cryptography`. The relay integration test uses loopback only. No Health access is involved.
 
 ```sh
+python3 preflight.py --mode project
+python3 -m unittest -v Tests/test_preflight.py
 d=$(mktemp -d)
 python3 -m venv "$d/venv"
 "$d/venv/bin/python" -m pip install 'cryptography>=42'
@@ -100,3 +128,36 @@ To repeat the 6f8d2db column, run `mkdir "$d/old" && git archive 6f8d2db | tar -
 - **Clocks apart.** With Watch clocks up to 5 seconds off, a finished walk was still accepted 149 times in 56,000 schedules. Its stop had overtaken its start and arrived outside the current pairing. No reading followed.
 
 **Next decision: how early may a start or check be?** The gate refuses one stamped later than the phone's clock, and the Watch then ends the walk. With modelled message delays of 20 to 300 ms and walks under a minute, every walk finished with the Watch clock 20 ms ahead, 54% at 50 ms and 21% at 100 ms. Longer walks would fare worse. Build with Xcode and measure clock offset and message delay on one device pair before choosing a tolerance. Readings can keep the strict rule. This record supports the relay rules only. It claims no novelty, accuracy or device behavior.
+
+## Build preflight record
+
+Subject: commit `68f110b` and the current Xcode project files, checked offline against Apple primary documentation with no account changes or device interaction.
+
+- **Claim and gap.** `WatchReference.xcodeproj` is meant to build an iOS 17+ companion app (`WatchReference`) embedding a single-target watchOS 10+ app (`IndoorWalk`) with minimal HealthKit entitlements, clean source separation, and documented `xcodebuild` simulator compilation. Prior commits never compiled against iOS or watchOS SDKs, never checked whether the documented `xcodebuild -scheme WatchReference` command works on a clean checkout, and never checked host SDK or HealthKit team prerequisites systematically.
+- **Closest alternative.** Running `xcodebuild` directly inside full Xcode 16+ with iOS and watchOS platforms installed (the authoritative check this preflight does not replace), or generating the project from a declarative spec such as XcodeGen. A generator adds a third-party dependency and still does not inspect a MacBook's installed SDKs or catch hand-edited plist, entitlement, or signing-prerequisite drift when full Xcode is absent.
+- **Value.** Separates repo-side project defects that can be fixed and regression-tested offline now from host-side Xcode/SDK or Apple Developer Program signing prerequisites that block first launch on this MacBook.
+- **Decisive test.** Audit target membership, single-target watchOS metadata ([watchOS apps](https://developer.apple.com/documentation/watchos-apps), [`WKCompanionAppBundleIdentifier`](https://developer.apple.com/documentation/bundleresources/information-property-list/wkcompanionappbundleidentifier), [`WKBackgroundModes`](https://developer.apple.com/documentation/bundleresources/information-property-list/wkbackgroundmodes)), HealthKit setup and entitlements ([Setting up HealthKit](https://developer.apple.com/documentation/healthkit/setting-up-healthkit), [`com.apple.developer.healthkit`](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.healthkit)), Local Network privacy ([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)), capability signing tiers ([Supported capabilities (iOS)](https://developer.apple.com/help/account/reference/supported-capabilities-ios/)), and [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device). Encode all invariants in read-only offline `preflight.py`, verify it flags commit `68f110b`'s defects and passes after fixes without modifying any file, and run 28 single-fault project mutations, 1 Swift syntax mutation, and 7 synthetic MacBook SDK scenarios in `Tests/test_preflight.py`.
+
+**Outcome: 3 repo/doc gaps found and fixed; host MacBook is blocked on missing full Xcode 16+ and iOS/watchOS SDKs.**
+
+| Check | 68f110b | Now |
+|---|---|---|
+| Shared schemes for documented `xcodebuild -scheme` CLI | Missing (`WatchReference.xcscheme`, `IndoorWalk.xcscheme` absent; `xcuserdata/` gitignored) | Both shared schemes committed and validated against target IDs |
+| Target entitlements isolation | Both iOS and watchOS pointed to `WatchReference.entitlements` | Separate `WatchReference.entitlements` and `Watch/IndoorWalk.entitlements` (`com.apple.developer.healthkit = true` only) |
+| Target membership, `Embed Watch Content`, `Watch/Info.plist`, usage strings | Clean (7 iOS sources, 2 watchOS sources, `dstSubfolderSpec = 16`, `$(CONTENTS_FOLDER_PATH)/Watch`, `RemoveHeadersOnCopy` only, `WKApplication = true`, `SKIP_INSTALL = YES`, `workout-processing`) | Retained and locked by `preflight.py` |
+| Signing prerequisites & first launch | Team tier and dual-device Developer Mode undocumented | Documented: paid Apple Developer Program team required for HealthKit on device (Personal Teams cannot provision `com.apple.developer.healthkit`), project-level `PHONE_BUNDLE_ID`, dual-device Developer Mode, Desk-first launch order |
+| MacBook SDKs observed on this host (macOS 27.3, Swift 6.4.4) | Untested | Blocked (`exit 2`): active developer dir is `/Library/Developer/CommandLineTools`, no `Xcode*.app` in `/Applications`, no `xcodebuild`/`simctl`, only `MacOSX` SDKs installed |
+
+To repeat the `68f110b` check, run `d=$(mktemp -d) && git archive 68f110b watch_reference | tar -x -C "$d" && python3 preflight.py --root "$d/watch_reference" --mode project; rm -rf "$d"` from this directory.
+
+- **Can the test fail?** `Tests/test_preflight.py` passed 10 of 10 test methods: unmodified project passed with SHA-256 read-only invariance, all 28 single-fault project mutations and 1 Swift syntax mutation failed with the expected diagnostic, all 7 synthetic MacBook SDK scenarios (CLT-only, CLT with Xcode bundle present, Xcode 15.4, Xcode 16.2 missing watchOS, Xcode 16.2 missing runtimes, Xcode 16.2 ready, exit-code precedence) matched expected status, and `68f110b` failed with all 3 pre-fix findings (`exit 1`).
+- **Observed CLT compiler limit.** All 8 Swift files pass `swiftc -parse -swift-version 5`. Six non-view iOS files (`Reference.swift`, `HealthReader.swift`, `Relay.swift`, `Pairing.swift`, `WorkoutWire.swift`, `PhoneBridge.swift`) typecheck against the Mac Catalyst SDK, whereas `WatchReference.swift` fails Mac Catalyst typecheck in Command Line Tools because the `SwiftUIMacros` plugin is absent from CLT.
+
+**Limits**
+
+- **Not compiled for iOS or watchOS.** Offline `plutil` and `swiftc -parse` checks cannot prove Swift typechecking, SwiftUI macro expansion, HealthKit/WatchConnectivity API availability, linking, or `Embed Watch Content` packaging/signing under real `xcodebuild`.
+- **Hand-authored shared schemes.** `WatchReference.xcscheme` and `IndoorWalk.xcscheme` match Xcode's XML schema and target `BlueprintIdentifier`s, but have not been opened in Xcode 16 or checked with `xcodebuild -list`; `-target` commands remain documented fallbacks.
+- **Doc-verified signing only.** No Apple ID, Keychain, provisioning profile, or physical iPhone/Watch was touched. Account policy details and Xcode UI labels must be confirmed on the actual developer account.
+- **Device behavior unchanged.** Real HealthKit permission prompts, Watch Connectivity reachability, `HKWorkoutSession` discard side effects, and the clock-offset tolerance from the lifecycle stress record still require a real device pair.
+
+**Next decision: install full Xcode 16+ with iOS and watchOS platforms on the MacBook and run the unsigned simulator build first.** Re-run `python3 preflight.py` until exit code `0`, then run both unsigned simulator `xcodebuild` commands (`CODE_SIGNING_ALLOWED=NO`). Only after both targets compile cleanly on iOS and watchOS simulators decide whether to configure a paid Apple Developer Program team and unique `PHONE_BUNDLE_ID` for a physical iPhone + Apple Watch test.
