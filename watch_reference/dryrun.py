@@ -24,6 +24,7 @@ import os
 import pathlib
 import platform
 import re
+import select
 import socket
 import ssl
 import subprocess
@@ -49,6 +50,7 @@ SWIFT_PHONE_FILES = (
     "WorkoutWire.swift",
     "PhoneBridge.swift",
 )
+WATCH_EXTRACT_FILES = (*SWIFT_PHONE_FILES, "Pairing.swift", "watch_relay.py")
 
 # Actionable first-installation troubleshooting reference keyed by symptom / contract check.
 DIAGNOSTICS_GUIDE = [
@@ -99,6 +101,12 @@ DIAGNOSTICS_GUIDE = [
         "symptom": "Watch sample arrives ('Connected · Latest sample') but History shows 'No matched reference'.",
         "cause": "Camera is still in its 20 s warmup, camera abstained/froze on that window, or sample did not fall within 1.6 s before an accepted window end.",
         "action": "Wait for an accepted 20 s camera window (steady light, one face centered, non-frozen camera), or import delayed Watch CSV after Stop.",
+    },
+    {
+        "id": "desk_cancellation",
+        "symptom": "Desk session leaks readings after Stop or past the 20 s heartbeat timeout, or calls HealthKit after consent withdrawal.",
+        "cause": "Pre-1b9a41d Relay.swift lacked Task.isCancelled guards before requestAuthorization / query.results and lacked an in-loop <20 s lastResponse check.",
+        "action": "Use WatchReference 1b9a41d or later (commit c39ae1c+ desk cancellation guards) before physical-device installation.",
     },
 ]
 
@@ -563,6 +571,309 @@ Thread.detachNewThread {
 dispatchMain()
 """
 
+SYNTHETIC_HEALTHKIT_SWIFT = r"""
+@_exported import Foundation
+
+public let HKMetadataKeyWasUserEntered = "HKWasUserEntered"
+
+public class HKObjectType: NSObject, @unchecked Sendable {}
+public class HKSampleType: HKObjectType, @unchecked Sendable {}
+
+public struct HKQuantityTypeIdentifier: Hashable, Sendable {
+    public let rawValue: String
+    public init(_ rawValue: String) { self.rawValue = rawValue }
+    public static let heartRate = HKQuantityTypeIdentifier("HKQuantityTypeIdentifierHeartRate")
+}
+
+public final class HKQuantityType: HKSampleType, @unchecked Sendable {
+    public let identifier: HKQuantityTypeIdentifier
+    public init(_ identifier: HKQuantityTypeIdentifier) {
+        self.identifier = identifier
+        super.init()
+    }
+}
+
+public final class HKUnit: @unchecked Sendable {
+    public static func count() -> HKUnit { HKUnit() }
+    public static func minute() -> HKUnit { HKUnit() }
+    public func unitDivided(by unit: HKUnit) -> HKUnit { self }
+}
+
+public final class HKQuantity: @unchecked Sendable {
+    public let bpm: Double
+    public init(bpm: Double) { self.bpm = bpm }
+    public func doubleValue(for unit: HKUnit) -> Double { bpm }
+}
+
+public final class HKSource: @unchecked Sendable {
+    public let bundleIdentifier: String
+    public init(bundleIdentifier: String) { self.bundleIdentifier = bundleIdentifier }
+}
+
+public final class HKSourceRevision: @unchecked Sendable {
+    public let source: HKSource
+    public let productType: String?
+    public init(bundle: String, product: String?) {
+        self.source = HKSource(bundleIdentifier: bundle)
+        self.productType = product
+    }
+}
+
+public class HKSample: NSObject, @unchecked Sendable {
+    public let startDate: Date
+    public let sourceRevision: HKSourceRevision
+    public let metadata: [String: Any]?
+    public init(startDate: Date, sourceRevision: HKSourceRevision, metadata: [String: Any]?) {
+        self.startDate = startDate
+        self.sourceRevision = sourceRevision
+        self.metadata = metadata
+    }
+}
+
+public final class HKQuantitySample: HKSample, @unchecked Sendable {
+    public let quantity: HKQuantity
+    public init(startDate: Date, bpm: Double, bundle: String, product: String?, manual: Bool) {
+        self.quantity = HKQuantity(bpm: bpm)
+        let meta: [String: Any]? = manual ? [HKMetadataKeyWasUserEntered: true] : nil
+        super.init(startDate: startDate, sourceRevision: HKSourceRevision(bundle: bundle, product: product), metadata: meta)
+    }
+}
+
+public struct HKQueryOptions: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let strictStartDate = HKQueryOptions(rawValue: 1 << 0)
+}
+
+public enum HKQuery {
+    public static func predicateForSamples(withStart startDate: Date?, end endDate: Date?, options: HKQueryOptions = []) -> NSPredicate {
+        NSPredicate(value: true)
+    }
+}
+
+public struct HKSamplePredicate<SampleType: HKSample>: @unchecked Sendable {
+    public static func quantitySample(type: HKQuantityType, predicate: NSPredicate? = nil) -> HKSamplePredicate<HKQuantitySample> {
+        HKSamplePredicate<HKQuantitySample>()
+    }
+}
+
+public struct HKSampleQueryDescriptor<Sample: HKSample>: @unchecked Sendable {
+    public init(predicates: [HKSamplePredicate<Sample>], sortDescriptors: [SortDescriptor<Sample>]) {}
+    public func result(for store: HKHealthStore) async throws -> [Sample] { [] }
+}
+
+public final class HKQueryAnchor: @unchecked Sendable {}
+
+public final class FakeHealthController: @unchecked Sendable {
+    public static let shared = FakeHealthController()
+    private let lock = NSLock()
+    private var nextQueryId = 0
+    private var authRequests = 0
+    private var queryStarts = 0
+    private var continuations: [Int: AsyncThrowingStream<HKAnchoredObjectQueryDescriptor<HKQuantitySample>.Result, Error>.Continuation] = [:]
+    private var stoppedIds: Set<Int> = []
+
+    public func reset() {
+        lock.lock()
+        let old = Array(continuations.values)
+        continuations.removeAll()
+        stoppedIds.removeAll()
+        authRequests = 0
+        queryStarts = 0
+        lock.unlock()
+        for c in old { c.finish() }
+    }
+
+    public func recordAuth() {
+        lock.lock()
+        authRequests += 1
+        lock.unlock()
+    }
+
+    public func registerQuery(_ cont: AsyncThrowingStream<HKAnchoredObjectQueryDescriptor<HKQuantitySample>.Result, Error>.Continuation) -> Int {
+        lock.lock()
+        nextQueryId += 1
+        let qid = nextQueryId
+        queryStarts += 1
+        continuations[qid] = cont
+        lock.unlock()
+        return qid
+    }
+
+    public func markStopped(_ qid: Int) {
+        lock.lock()
+        stoppedIds.insert(qid)
+        continuations.removeValue(forKey: qid)
+        lock.unlock()
+    }
+
+    public func deliver(_ qid: Int, samples: [HKQuantitySample]) -> Bool {
+        lock.lock()
+        let cont = continuations[qid]
+        lock.unlock()
+        guard let cont else { return false }
+        cont.yield(HKAnchoredObjectQueryDescriptor<HKQuantitySample>.Result(addedSamples: samples))
+        return true
+    }
+
+    public func snapshot() -> [String: Any] {
+        lock.lock()
+        defer { lock.unlock() }
+        return [
+            "auth_requests": authRequests,
+            "query_starts": queryStarts,
+            "last_query_id": nextQueryId,
+            "stopped_ids": Array(stoppedIds).sorted(),
+        ]
+    }
+}
+
+public final class HKHealthStore: @unchecked Sendable {
+    public init() {}
+    public static func isHealthDataAvailable() -> Bool { true }
+    public func requestAuthorization(toShare: Set<HKSampleType>, read: Set<HKObjectType>) async throws {
+        FakeHealthController.shared.recordAuth()
+    }
+}
+
+public struct HKAnchoredObjectQueryDescriptor<Sample: HKSample>: @unchecked Sendable {
+    public struct Result: @unchecked Sendable {
+        public let addedSamples: [Sample]
+        public init(addedSamples: [Sample]) { self.addedSamples = addedSamples }
+    }
+    public init(predicates: [HKSamplePredicate<Sample>], anchor: HKQueryAnchor?) {}
+    public func results(for store: HKHealthStore) -> AsyncThrowingStream<Result, Error> {
+        AsyncThrowingStream { continuation in
+            if let qCont = continuation as? AsyncThrowingStream<HKAnchoredObjectQueryDescriptor<HKQuantitySample>.Result, Error>.Continuation {
+                let qid = FakeHealthController.shared.registerQuery(qCont)
+                qCont.onTermination = { _ in
+                    FakeHealthController.shared.markStopped(qid)
+                }
+            } else {
+                continuation.finish()
+            }
+        }
+    }
+}
+"""
+
+DESK_SWIFT_MAIN = r"""
+import Combine
+import Foundation
+import HealthKit
+
+@MainActor
+enum DeskRehearsal {
+    static let relay = Relay()
+    static var stopSink: AnyCancellable?
+
+    static func state() -> [String: Any] {
+        var out: [String: Any] = [
+            "active": relay.active,
+            "status": relay.status,
+            "sent": relay.sent,
+            "skipped": relay.skipped,
+            "health": FakeHealthController.shared.snapshot(),
+        ]
+        if let latest = relay.latest {
+            out["latest_utc"] = utcTimestamp(latest)
+        }
+        return out
+    }
+
+    static func handle(_ cmd: [String: Any]) async -> [String: Any] {
+        let op = cmd["op"] as? String ?? ""
+        var extra: [String: Any] = [:]
+        switch op {
+        case "reset_health":
+            stopSink = nil
+            relay.stop()
+            FakeHealthController.shared.reset()
+        case "rapid_start_stop_auth":
+            let link = cmd["link"] as! String
+            FakeHealthController.shared.reset()
+            relay.start(link, workout: false)
+            relay.stop()
+            try? await Task.sleep(for: .milliseconds(100))
+        case "rapid_stop_on_ok":
+            let link = cmd["link"] as! String
+            FakeHealthController.shared.reset()
+            stopSink = relay.$status.sink { value in
+                if value == "Connected · waiting for Watch samples" {
+                    stopSink = nil
+                    relay.stop()
+                }
+            }
+            relay.start(link, workout: false)
+            let limit = Date().addingTimeInterval(3.0)
+            while (relay.active || stopSink != nil) && Date() < limit {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            stopSink = nil
+            try? await Task.sleep(for: .milliseconds(120))
+        case "pair_desk":
+            let link = cmd["link"] as! String
+            FakeHealthController.shared.reset()
+            relay.start(link, workout: false)
+            let limit = Date().addingTimeInterval(5.0)
+            while relay.active, !relay.status.hasPrefix("Connected"), Date() < limit {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            // Wait briefly for anchored query registration
+            let qLimit = Date().addingTimeInterval(1.5)
+            while ((FakeHealthController.shared.snapshot()["query_starts"] as? Int ?? 0) == 0) && Date() < qLimit {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        case "deliver":
+            let qid = cmd["query_id"] as! Int
+            let age = cmd["age"] as? Double ?? 0.01
+            let bpm = cmd["bpm"] as! Double
+            let date = Date().addingTimeInterval(-age)
+            let sample = HKQuantitySample(
+                startDate: date,
+                bpm: bpm,
+                bundle: "com.apple.health.synthetic",
+                product: "Watch7,1",
+                manual: false
+            )
+            let delivered = FakeHealthController.shared.deliver(qid, samples: [sample])
+            try? await Task.sleep(for: .milliseconds(120))
+            extra["delivered"] = delivered
+            extra["epoch"] = date.timeIntervalSince1970
+            extra["utc"] = utcTimestamp(date)
+        case "tick":
+            relay.tick()
+            try? await Task.sleep(for: .milliseconds(30))
+        case "stop":
+            relay.stop()
+            try? await Task.sleep(for: .milliseconds(50))
+        default:
+            break
+        }
+        var out = state()
+        for (k, v) in extra { out[k] = v }
+        return out
+    }
+}
+
+Thread.detachNewThread {
+    while let line = readLine() {
+        let sem = DispatchSemaphore(value: 0)
+        let cmd = (try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]) ?? [:]
+        Task { @MainActor in
+            let answer = await DeskRehearsal.handle(cmd)
+            let data = try! JSONSerialization.data(withJSONObject: answer)
+            print(String(decoding: data, as: UTF8.self))
+            fflush(stdout)
+            sem.signal()
+        }
+        sem.wait()
+    }
+    exit(0)
+}
+dispatchMain()
+"""
+
 
 def _sha256_bytes(data):
     return hashlib.sha256(data).hexdigest()
@@ -575,8 +886,8 @@ def _parse_version_tuple(text):
     return (parts[0], parts[1] if len(parts) > 1 else 0)
 
 
-def _check_prerequisites(root, mac_ref, mac_override_dir=None):
-    """Check local offline prerequisites (cryptography>=42, swiftc, git ref)."""
+def _check_prerequisites(root, mac_ref, mac_override_dir=None, watch_ref=None):
+    """Check local offline prerequisites (cryptography>=42, swiftc, git refs)."""
     missing = []
     info = {
         "python": sys.version.split()[0],
@@ -638,14 +949,51 @@ def _check_prerequisites(root, mac_ref, mac_override_dir=None):
             "action": "Run on macOS with Xcode Command Line Tools installed.",
         })
 
-    # 3. WatchReference sources
-    for fname in (*SWIFT_PHONE_FILES, "Pairing.swift", "watch_relay.py"):
-        if not (pathlib.Path(root) / fname).is_file():
+    # 3. WatchReference sources (either local worktree or git ref)
+    if watch_ref is not None:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--verify", f"{watch_ref}^{{commit}}"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        if proc.returncode != 0:
             missing.append({
-                "dependency": f"watch_reference/{fname}",
-                "detail": f"Missing required source file: {pathlib.Path(root) / fname}",
-                "action": "Pass --root pointing to a complete watch_reference directory.",
+                "dependency": f"git ref {watch_ref}",
+                "detail": (proc.stderr or proc.stdout).strip() or f"Cannot resolve WatchReference ref {watch_ref}",
+                "action": f"Ensure commit {watch_ref} is present in local git objects, or pass --watch-ref.",
             })
+        else:
+            wcommit = proc.stdout.strip()
+            info["watch_commit"] = wcommit
+            for fname in WATCH_EXTRACT_FILES:
+                chk = subprocess.run(
+                    ["git", "-C", str(root), "cat-file", "-e", f"{wcommit}:watch_reference/{fname}"],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                if chk.returncode != 0:
+                    missing.append({
+                        "dependency": f"{watch_ref}:watch_reference/{fname}",
+                        "detail": f"File watch_reference/{fname} missing in commit {wcommit[:7]}",
+                        "action": "Pass --watch-ref pointing to a commit with watch_reference/ Swift sources.",
+                    })
+    else:
+        head_proc = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        info["watch_commit"] = head_proc.stdout.strip() if head_proc.returncode == 0 else None
+        for fname in WATCH_EXTRACT_FILES:
+            if not (pathlib.Path(root) / fname).is_file():
+                missing.append({
+                    "dependency": f"watch_reference/{fname}",
+                    "detail": f"Missing required source file: {pathlib.Path(root) / fname}",
+                    "action": "Pass --root pointing to a complete watch_reference directory.",
+                })
 
     # 4. Mac v2 source ref (git show <mac_ref>:mac_app/...) or override dir
     if mac_override_dir is not None:
@@ -1085,6 +1433,209 @@ def _charts_history_detail(mac, ui):
     return detail, delta_text
 
 
+def _prepare_watch_sources(root, work_dir, watch_ref=None):
+    """Return (watch_src_dir, file_hashes) from either git ref or local root."""
+    root = pathlib.Path(root)
+    hashes = {}
+    if watch_ref is not None:
+        dest = pathlib.Path(work_dir) / "watch_src"
+        dest.mkdir(parents=True, exist_ok=True)
+        for fname in WATCH_EXTRACT_FILES:
+            raw = subprocess.check_output(
+                ["git", "-C", str(root), "show", f"{watch_ref}:watch_reference/{fname}"],
+                timeout=15,
+            )
+            (dest / fname).write_bytes(raw)
+            hashes[f"watch_reference/{fname}"] = _sha256_bytes(raw)
+        return dest, hashes
+    for fname in WATCH_EXTRACT_FILES:
+        hashes[f"watch_reference/{fname}"] = _sha256_bytes((root / fname).read_bytes())
+    return root, hashes
+
+
+def _compile_desk_harness(watch_src, work_dir):
+    """Compile WatchReference Swift sources against a temporary synthetic HealthKit module."""
+    watch_src = pathlib.Path(watch_src)
+    work_dir = pathlib.Path(work_dir)
+    sdk = subprocess.check_output(["xcrun", "--show-sdk-path"], text=True, timeout=15).strip()
+    support = sdk + "/System/iOSSupport"
+    sdk_flags = [
+        "-target",
+        f"{platform.machine()}-apple-ios17.0-macabi",
+        "-sdk",
+        sdk,
+        "-Fsystem",
+        support + "/System/Library/Frameworks",
+        "-I",
+        support + "/usr/lib/swift",
+        "-L",
+        support + "/usr/lib/swift",
+    ]
+    hk_dir = work_dir / "hkmod"
+    hk_dir.mkdir(exist_ok=True)
+    hk_src = hk_dir / "HealthKit.swift"
+    hk_src.write_text(SYNTHETIC_HEALTHKIT_SWIFT)
+    subprocess.run(
+        [
+            "swiftc",
+            "-swift-version",
+            "5",
+            "-suppress-warnings",
+            "-module-name",
+            "HealthKit",
+            "-emit-module",
+            "-emit-library",
+            "-parse-as-library",
+            str(hk_src),
+            "-o",
+            str(hk_dir / "libHealthKit.dylib"),
+            "-emit-module-path",
+            str(hk_dir / "HealthKit.swiftmodule"),
+            *sdk_flags,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    desk_dir = work_dir / "desk"
+    desk_dir.mkdir(exist_ok=True)
+    pairing_src = (watch_src / "Pairing.swift").read_text()
+    if "octets[0] == 10 ||" in pairing_src:
+        loopback_pairing = pairing_src.replace(
+            "octets[0] == 10 ||",
+            'host == "127.0.0.1" || octets[0] == 10 ||',
+            1,
+        )
+    else:
+        loopback_pairing = pairing_src
+    pairing_tmp = desk_dir / "PairingLoopback.swift"
+    pairing_tmp.write_text(loopback_pairing)
+    desk_main = desk_dir / "main.swift"
+    desk_main.write_text(DESK_SWIFT_MAIN)
+    desk_bin = work_dir / "desk_swift"
+    subprocess.run(
+        [
+            "swiftc",
+            "-swift-version",
+            "5",
+            "-suppress-warnings",
+            *(str(watch_src / f) for f in SWIFT_PHONE_FILES),
+            str(pairing_tmp),
+            str(desk_main),
+            "-I",
+            str(hk_dir),
+            "-L",
+            str(hk_dir),
+            "-lHealthKit",
+            "-Xlinker",
+            "-rpath",
+            "-Xlinker",
+            str(hk_dir),
+            *sdk_flags,
+            "-o",
+            str(desk_bin),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    return desk_bin
+
+
+class _LoopbackProxy:
+    """Loopback-only proxy supporting asymmetric Mac->Phone drops (PONG loss)."""
+
+    def __init__(self, pairing):
+        url = urllib.parse.urlsplit(pairing)
+        self.lock = threading.Lock()
+        self.drop_to_phone = False
+        self.stop_event = threading.Event()
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        listener.settimeout(0.5)
+        self._listener = listener
+        self.pairing = pairing.replace(f":{url.port}/", f":{listener.getsockname()[1]}/")
+        self._thread = threading.Thread(
+            target=self._run, args=(listener, (url.hostname, url.port)), daemon=True
+        )
+        self._thread.start()
+
+    def _run(self, listener, target):
+        try:
+            while not self.stop_event.is_set():
+                try:
+                    phone, _ = listener.accept()
+                    break
+                except socket.timeout:
+                    continue
+            else:
+                return
+            with phone, socket.create_connection(target, timeout=3) as mac:
+                while not self.stop_event.is_set():
+                    for ready in select.select([phone, mac], [], [], 0.05)[0]:
+                        data = ready.recv(65536)
+                        if not data:
+                            return
+                        with self.lock:
+                            drop = (ready is mac and self.drop_to_phone)
+                        if drop:
+                            continue
+                        (mac if ready is phone else phone).sendall(data)
+        except OSError:
+            pass
+        finally:
+            try:
+                listener.close()
+            except OSError:
+                pass
+
+    def set_drop_to_phone(self, drop):
+        with self.lock:
+            self.drop_to_phone = bool(drop)
+
+    def close(self):
+        self.stop_event.set()
+        try:
+            self._listener.close()
+        except OSError:
+            pass
+
+
+class _DeskProcess:
+    def __init__(self, binary):
+        self.proc = subprocess.Popen(
+            [str(binary)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+
+    def cmd(self, op, **kwargs):
+        payload = {"op": op, **kwargs}
+        self.proc.stdin.write(json.dumps(payload) + "\n")
+        self.proc.stdin.flush()
+        line = self.proc.stdout.readline()
+        if not line:
+            err = self.proc.stderr.read()
+            raise RuntimeError(f"desk_swift exited unexpectedly: {err}")
+        return json.loads(line)
+
+    def close(self):
+        try:
+            self.proc.kill()
+        except OSError:
+            pass
+        try:
+            self.proc.communicate(timeout=5)
+        except Exception:
+            pass
+
+
 def _compile_swift_harnesses(root, work_dir):
     root = pathlib.Path(root)
     work_dir = pathlib.Path(work_dir)
@@ -1285,6 +1836,7 @@ def _diag(check_id):
         "stale_freshness_and_historical_match": "stale_watch_display",
         "csv_fallback_and_private_export": "stale_watch_display",
         "clean_teardown_and_history_retention": "reused_or_closed_port",
+        "desk_cancellation_stop_and_timeout": "desk_cancellation",
     }
     key = mapping.get(check_id)
     for item in DIAGNOSTICS_GUIDE:
@@ -1304,18 +1856,23 @@ def _record(checks, check_id, category, ok, observed, failures=None):
     })
 
 
-def run_rehearsal(root=None, mac_ref=DEFAULT_MAC_REF, mac_override_dir=None, only=""):
+def run_rehearsal(root=None, mac_ref=DEFAULT_MAC_REF, mac_override_dir=None, watch_ref=None, only=""):
     """Run the full isolated offline rehearsal and return a structured result dictionary."""
     root = pathlib.Path(root) if root else pathlib.Path(__file__).resolve().parent
-    missing, host_info = _check_prerequisites(root, mac_ref, mac_override_dir=mac_override_dir)
+    missing, host_info = _check_prerequisites(
+        root, mac_ref, mac_override_dir=mac_override_dir, watch_ref=watch_ref
+    )
     if missing:
         return {
             "ok": False,
             "exit_code": 2,
+            "watch_ref": watch_ref,
+            "watch_commit": host_info.get("watch_commit"),
             "mac_ref": mac_ref,
             "mac_commit": host_info.get("mac_commit"),
             "root": str(root),
             "host": host_info,
+            "provenance": None,
             "prerequisites_missing": missing,
             "checks": [],
             "diagnostics_guide": DIAGNOSTICS_GUIDE,
@@ -1328,16 +1885,29 @@ def run_rehearsal(root=None, mac_ref=DEFAULT_MAC_REF, mac_override_dir=None, onl
 
     with tempfile.TemporaryDirectory(prefix="watch_dryrun_") as tmp:
         work = pathlib.Path(tmp)
+        watch_src, watch_hashes = _prepare_watch_sources(root, work, watch_ref=watch_ref)
         try:
-            contract_bin, relay_bin = _compile_swift_harnesses(root, work)
+            contract_bin, relay_bin = _compile_swift_harnesses(watch_src, work)
+            desk_bin = _compile_desk_harness(watch_src, work) if want("desk_cancellation_stop_and_timeout") else None
         except subprocess.CalledProcessError as exc:
             return {
                 "ok": False,
                 "exit_code": 1,
+                "watch_ref": watch_ref,
+                "watch_commit": host_info.get("watch_commit"),
                 "mac_ref": mac_ref,
                 "mac_commit": host_info.get("mac_commit"),
                 "root": str(root),
                 "host": host_info,
+                "provenance": {
+                    "watch_source": f"git:{watch_ref}" if watch_ref else "worktree",
+                    "watch_ref": watch_ref,
+                    "watch_commit": host_info.get("watch_commit"),
+                    "watch_files_sha256": watch_hashes,
+                    "mac_source": f"override:{mac_override_dir}" if mac_override_dir else f"git:{mac_ref}",
+                    "mac_ref": mac_ref,
+                    "mac_commit": host_info.get("mac_commit"),
+                },
                 "prerequisites_missing": [],
                 "checks": [{
                     "id": "swift_compile",
@@ -1354,11 +1924,22 @@ def run_rehearsal(root=None, mac_ref=DEFAULT_MAC_REF, mac_override_dir=None, onl
             Receiver = mac.watch_relay.Receiver
             Session = mac.session.Session
             host_info["isolated_hashes"] = dict(mac.hashes)
+            host_info["watch_hashes"] = dict(watch_hashes)
             host_info["used_headless_qt_stub"] = mac.used_qt_stub
+            provenance = {
+                "watch_source": f"git:{watch_ref}" if watch_ref else "worktree",
+                "watch_ref": watch_ref,
+                "watch_commit": host_info.get("watch_commit"),
+                "watch_files_sha256": dict(watch_hashes),
+                "mac_source": f"override:{mac_override_dir}" if mac_override_dir else f"git:{mac_ref}",
+                "mac_ref": mac_ref,
+                "mac_commit": host_info.get("mac_commit"),
+                "mac_files_sha256": dict(mac.hashes),
+            }
 
             # 1. Mac v2 receiver parity & host address restrictions
             if want("mac_v2_receiver_parity"):
-                local_bytes = (root / "watch_relay.py").read_bytes()
+                local_bytes = (watch_src / "watch_relay.py").read_bytes()
                 local_hash = _sha256_bytes(local_bytes)
                 mac_hash = mac.hashes["mac_app/watch_relay.py"]
                 failures = []
@@ -2095,14 +2676,127 @@ def run_rehearsal(root=None, mac_ref=DEFAULT_MAC_REF, mac_override_dir=None, onl
                     failures,
                 )
 
+            # 13. Desk-mode cancellation after rapid stop and past 20 s heartbeat timeout (before tick)
+            if want("desk_cancellation_stop_and_timeout"):
+                failures = []
+                obs = {}
+                desk = _DeskProcess(desk_bin)
+                try:
+                    # (a) Rapid desk start -> stop before auth Task runs
+                    dummy_link = f"watchref://127.0.0.1:53218/{'a' * 64}/{'b' * 32}"
+                    st_auth = desk.cmd("rapid_start_stop_auth", link=dummy_link)
+                    auth_after_stop = st_auth["health"]["auth_requests"]
+                    obs["auth_requests_after_rapid_stop"] = auth_after_stop
+                    if auth_after_stop != 0 or st_auth.get("active"):
+                        failures.append(
+                            f"Rapid start->stop invoked requestAuthorization {auth_after_stop} time(s) after stop"
+                        )
+
+                    # (b) Rapid desk stop immediately on OK\n before anchored query Task runs
+                    rec_b = Receiver("127.0.0.1")
+                    try:
+                        link_b = rec_b.start()
+                        st_ok = desk.cmd("rapid_stop_on_ok", link=link_b)
+                        query_after_stop = st_ok["health"]["query_starts"]
+                        obs["query_starts_after_stop_on_ok"] = query_after_stop
+                        if query_after_stop != 0 or st_ok.get("active") or rec_b.poll():
+                            failures.append(
+                                f"Rapid stop on OK still started {query_after_stop} HealthKit query(s) after stop"
+                            )
+                    finally:
+                        rec_b.close()
+
+                    # (c) Desk provisional comparison + post-stop queued batch cancellation
+                    rec_c = Receiver("127.0.0.1")
+                    ui_c = _make_dashboard(mac)
+                    try:
+                        link_c = rec_c.start()
+                        ui_c.receiver = rec_c
+                        st_pair = desk.cmd("pair_desk", link=link_c)
+                        qid_c = st_pair["health"]["last_query_id"]
+                        if not st_pair.get("active") or st_pair["health"]["query_starts"] != 1:
+                            failures.append(f"Desk pairing failed before cancellation check: {st_pair}")
+                        time.sleep(0.05)
+                        d1 = desk.cmd("deliver", query_id=qid_c, age=0.01, bpm=72.5)
+                        deadline = time.monotonic() + 2.0
+                        while not rec_c._queue and time.monotonic() < deadline:
+                            time.sleep(0.01)
+                        _feed_window(ui_c, d1["epoch"] + 0.4, bpm=74.0, reading_id=1, status="accepted")
+                        ui_c.tick()
+                        obs["desk_provisional_stats"] = list(ui_c.session.stats())
+                        if ui_c.session.stats() != (1, 1.5, 1.5):
+                            failures.append(f"Desk provisional comparison unexpected: {ui_c.session.stats()}")
+                        desk.cmd("stop")
+                        desk.cmd("deliver", query_id=qid_c, age=0.01, bpm=95.0)
+                        time.sleep(0.15)
+                        leaked_stop = rec_c.poll()
+                        obs["post_stop_leaked_readings"] = len(leaked_stop)
+                        if leaked_stop:
+                            failures.append(f"Desk leaked {len(leaked_stop)} reading(s) after stop")
+                    finally:
+                        rec_c.close()
+
+                    # (d) Asymmetric PONG loss past 20 s heartbeat timeout, HealthKit batch arrives BEFORE tick()
+                    rec_d = Receiver("127.0.0.1")
+                    proxy_d = None
+                    try:
+                        link_d = rec_d.start()
+                        proxy_d = _LoopbackProxy(link_d)
+                        st_d = desk.cmd("pair_desk", link=proxy_d.pairing)
+                        qid_d = st_d["health"]["last_query_id"]
+                        if not st_d.get("active") or st_d["health"]["query_starts"] != 1:
+                            failures.append(f"Desk timeout setup failed to pair: {st_d}")
+                        proxy_d.set_drop_to_phone(True)
+                        t0 = time.monotonic()
+                        for _ in range(4):
+                            time.sleep(4.0)
+                            st_t = desk.cmd("tick")
+                            if not st_t.get("active"):
+                                failures.append(f"Desk dropped prematurely before 20 s timeout: {st_t}")
+                                break
+                        rem = 20.6 - (time.monotonic() - t0)
+                        if rem > 0:
+                            time.sleep(rem)
+                        st_late = desk.cmd("deliver", query_id=qid_d, age=0.01, bpm=84.0)
+                        time.sleep(0.3)
+                        leaked_timeout = rec_d.poll()
+                        obs["timeout_elapsed_s"] = round(time.monotonic() - t0, 1)
+                        obs["post_timeout_relay_active"] = st_late.get("active")
+                        obs["post_timeout_relay_status"] = st_late.get("status")
+                        obs["post_timeout_relay_sent"] = st_late.get("sent")
+                        obs["post_timeout_leaked_readings"] = len(leaked_timeout)
+                        if st_late.get("active") is not False:
+                            failures.append(f"Post-timeout desk batch left Relay active (status={st_late.get('status')!r})")
+                        if st_late.get("sent") != 0 or leaked_timeout:
+                            failures.append(
+                                f"Post-timeout desk batch leaked {len(leaked_timeout)} reading(s) (sent={st_late.get('sent')})"
+                            )
+                    finally:
+                        if proxy_d:
+                            proxy_d.close()
+                        rec_d.close()
+                finally:
+                    desk.close()
+                _record(
+                    checks,
+                    "desk_cancellation_stop_and_timeout",
+                    "desk_cancellation",
+                    not failures,
+                    obs,
+                    failures,
+                )
+
     failed_count = sum(1 for c in checks if not c["ok"])
     return {
         "ok": failed_count == 0 and len(checks) > 0,
         "exit_code": 0 if (failed_count == 0 and len(checks) > 0) else 1,
+        "watch_ref": watch_ref,
+        "watch_commit": host_info.get("watch_commit"),
         "mac_ref": mac_ref,
         "mac_commit": host_info.get("mac_commit"),
         "root": str(root),
         "host": host_info,
+        "provenance": provenance,
         "prerequisites_missing": [],
         "checks": checks,
         "diagnostics_guide": DIAGNOSTICS_GUIDE,
@@ -2111,16 +2805,27 @@ def run_rehearsal(root=None, mac_ref=DEFAULT_MAC_REF, mac_override_dir=None, onl
 
 def format_report(result, show_guide=False):
     lines = []
-    commit = (result.get("mac_commit") or result.get("mac_ref") or "")[:12]
+    mac_commit = (result.get("mac_commit") or result.get("mac_ref") or "")[:12]
+    watch_label = (result.get("watch_commit") or result.get("watch_ref") or "worktree")[:12]
+    if not result.get("watch_ref"):
+        watch_label = f"worktree@{watch_label}"
     host = result.get("host", {})
     lines.append(
-        f"Mac v2 ({commit}) × WatchReference offline pairing rehearsal  "
+        f"Mac v2 ({mac_commit}) × WatchReference ({watch_label}) offline pairing rehearsal  "
         f"[loopback only · synthetic fixtures · read-only]"
     )
     lines.append(
         f"  Python {host.get('python')}  ·  cryptography {host.get('cryptography') or 'MISSING'}  ·  "
         f"{host.get('swiftc') or 'swiftc MISSING'}"
     )
+    prov = result.get("provenance")
+    if prov:
+        relay_sha = (prov.get("watch_files_sha256") or {}).get("watch_reference/Relay.swift", "")[:12]
+        mac_relay_sha = (prov.get("mac_files_sha256") or {}).get("mac_app/watch_relay.py", "")[:12]
+        lines.append(
+            f"  Provenance: watch={prov.get('watch_source')} ({str(prov.get('watch_commit') or '')[:12]}, Relay.swift={relay_sha})  ·  "
+            f"mac={prov.get('mac_source')} ({str(prov.get('mac_commit') or '')[:12]}, watch_relay.py={mac_relay_sha})"
+        )
 
     missing = result.get("prerequisites_missing") or []
     if missing:
@@ -2171,6 +2876,11 @@ def main(argv=None):
         help=f"Git ref for Mac v2 mac_app sources (default: {DEFAULT_MAC_REF})",
     )
     parser.add_argument(
+        "--watch-ref",
+        default=None,
+        help="Optional Git ref for WatchReference sources (e.g. 1b9a41d or 2475354); defaults to --root worktree",
+    )
+    parser.add_argument(
         "--only",
         default="",
         help="Run only scenarios whose ID contains this substring",
@@ -2186,7 +2896,12 @@ def main(argv=None):
         help="Emit full machine-readable JSON report",
     )
     args = parser.parse_args(argv)
-    result = run_rehearsal(root=args.root, mac_ref=args.mac_ref, only=args.only)
+    result = run_rehearsal(
+        root=args.root,
+        mac_ref=args.mac_ref,
+        watch_ref=args.watch_ref,
+        only=args.only,
+    )
     if args.json:
         print(json.dumps(result, indent=2))
     else:

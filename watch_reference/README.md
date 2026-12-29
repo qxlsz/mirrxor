@@ -83,14 +83,15 @@ python3 -m venv "$d/venv"
 "$d/venv/bin/python" -m pip install 'cryptography>=42'
 swiftc Reference.swift Pairing.swift WorkoutWire.swift Tests/main.swift -o "$d/tests"
 "$d/tests"
-"$d/venv/bin/python" dryrun.py --guide   # exit 0 = pass, 1 = contract defect, 2 = prerequisite missing
+"$d/venv/bin/python" dryrun.py --watch-ref 1b9a41d --mac-ref 77ecb4a --guide   # exit 0 = pass, 1 = contract defect, 2 = prerequisite missing
+"$d/venv/bin/python" dryrun.py --watch-ref 2475354 --mac-ref 77ecb4a           # distinct original-baseline comparison (fails desk stop/timeout guard)
 "$d/venv/bin/python" -m unittest -v Tests/test_dryrun.py
 "$d/venv/bin/python" -m unittest discover -s Tests
 PYTHONPATH=. "$d/venv/bin/python" Tests/interop.py "$d/tests"
 "$d/venv/bin/python" Tests/lifecycle.py
 ```
 
-If Mac v2's private runtime (`.private/package/bin/python`) already has `cryptography>=42`, you can run `dryrun.py` directly in one command with that interpreter instead of creating a temporary venv. `dryrun.py` extracts the exact Mac v2 (`77ecb4a`) Python modules into an isolated temporary directory, runs unmodified WatchReference Swift encoding and loopback TLS checks, never enumerates cameras or modifies repo files, and exits `2` with an actionable diagnostic if `cryptography>=42`, `swiftc`, or git ref `77ecb4a` is unavailable. Its results and limits are in the [pairing rehearsal record](#first-installation-pairing-rehearsal-record).
+If Mac v2's private runtime (`.private/package/bin/python`) already has `cryptography>=42`, you can run `dryrun.py` directly in one command with that interpreter instead of creating a temporary venv. `dryrun.py` extracts the exact Mac v2 (`--mac-ref 77ecb4a`) Python modules and, when `--watch-ref` is passed, the exact WatchReference Swift/receiver sources from local Git objects into an isolated temporary directory, records 40-char commit SHAs and file SHA-256 provenance, runs unmodified WatchReference Swift encoding, desk-cancellation, and loopback TLS checks, never enumerates cameras or modifies repo files, and exits `2` with an actionable diagnostic if `cryptography>=42`, `swiftc`, or a requested Git ref is unavailable. Its results and limits are in the [pairing rehearsal record](#first-installation-pairing-rehearsal-record).
 
 Checks cover source and interval filtering, gaps, duplicates, byte-for-byte CSV, pairing validation, wrong certificate and token, malformed input, encrypted sample delivery and disconnect. The loopback test uses the actual Watch message encoder and iPhone session filter with synthetic times, then sends the accepted sample through pinned TLS to Python. It substitutes memory for the Watch Connectivity radio link. The synthetic tests also check stale samples, session mismatch, timeout and post-stop rejection. `lifecycle.py` takes about 40 seconds and covers repeats, delays, reordering, stops, outages and a second pairing. Its results and limits are in the [stress record](#lifecycle-stress-record).
 
@@ -210,3 +211,44 @@ Two empirically noted first-installation UX limits (documented in `dryrun.py --g
 - **Host `cryptography` dependency.** Executing the unmodified `77ecb4a:mac_app/watch_relay.py` requires `cryptography>=42` in the active Python environment; `dryrun.py` exits `2` rather than mocking TLS when absent.
 
 **Next decision: keep the pairing contract unchanged and proceed to full Xcode 16+ installation and unsigned simulator compilation.** After the first real device-pair smoke test on private Wi-Fi, decide whether to (1) treat `.waiting(.posix(.ECONNREFUSED))` as an immediate connection failure in `Relay.swift` to remove the 20 s hang on reused/expired links, and (2) choose a Watch-start clock-skew tolerance based on real device measurements (see [Lifecycle stress record](#lifecycle-stress-record)).
+
+### Replacement WatchReference (`1b9a41d`) × Mac v2 (`77ecb4a`) verification & desk cancellation
+
+The baseline comparison above remains pinned to original WatchReference `24753540ef87`. This follow-up rehearses the exact replacement WatchReference (`1b9a41df452c`, which includes commit `c39ae1c`'s desk-mode stop and timeout guards plus `1b9a41d`'s `preflight.py` synthetic HealthKit stub exclusion) against the exact same Mac v2 (`77ecb4a7085a`), both extracted directly from local Git objects into isolated temporary directories with zero production edits to this branch.
+
+- **Verified version provenance.**
+  - Replacement WatchReference: `1b9a41df452cf6afe6d06e24ff367b4aaf248fb5` (`Relay.swift` SHA-256 `bf55b5935158…`).
+  - Original WatchReference: `24753540ef877f14f007010a9c288c4ef1b87832` (`Relay.swift` SHA-256 `13d8de5dc0f8…`).
+  - Mac v2: `77ecb4a7085a0cc1878ced4c37cd178f12611803` (`mac_app/watch_relay.py` SHA-256 `2466762cf212…`, byte-identical to `watch_reference/watch_relay.py` on both `2475354` and `1b9a41d`; `session.py` `96b15f5a3083…`, `app.py` `6ab139d63f4f…`, `charts.py` `9a65f8d84aa3…`).
+  - All other 6 WatchReference runtime files (`Reference.swift`, `HealthReader.swift`, `WorkoutWire.swift`, `PhoneBridge.swift`, `Pairing.swift`, `watch_relay.py`) are byte-identical between `2475354` and `1b9a41d`.
+- **Distinct comparison (`2475354` vs `1b9a41d` against `77ecb4a`).** `dryrun.py` adds scenario 13 (`desk_cancellation_stop_and_timeout`), compiling the extracted WatchReference Swift files against an isolated in-temp synthetic `HealthKit` module over loopback pinned TLS + asymmetric `PONG`-loss proxy (`drop_to_phone=True`) into `77ecb4a:Receiver` and `77ecb4a:Dashboard`:
+
+| Scenario / desk-cancellation check | Original `2475354` × `77ecb4a` | Replacement `1b9a41d` × `77ecb4a` |
+|---|---|---|
+| Core 12 pairing, stale-display, provisional comparison, CSV & teardown checks | 12/12 PASS | 12/12 PASS |
+| Desk rapid `start -> stop` before auth Task executes | **FAIL:** `requestAuthorization` called `1` time after stop | **PASS:** `0` calls after stop |
+| Desk rapid `stop` immediately on `OK\n` before query Task executes | **FAIL:** `1` HealthKit anchored query started after stop | **PASS:** `0` queries started after stop |
+| Desk provisional comparison (`74.0` cam vs `72.5` Watch) + post-stop batch drop | **FAIL:** leaked query from prior stop ended the new session (`"Health stream ended."`, missing `connection === client` guard) | **PASS:** `(n=1, MAE=1.5, Bias=+1.5)`, `0` readings leaked after stop |
+| Desk batch arriving past 20 s asymmetric `PONG` timeout (before `tick()`) | **FAIL:** `1` reading leaked to Mac (`sent=1`), Relay stayed `active=True` (`"Connected"`) | **PASS:** `0` readings leaked (`sent=0`), Relay stopped (`active=False`, `"Connection timed out. Pair again."`) |
+| **Overall rehearsal exit code** | **`1` (12/13 passed, 1 failed)** | **`0` (13/13 passed, 0 failed)** |
+
+- **Can the replacement test fail?** `Tests/test_dryrun.py` passed 7 of 7 test methods offline against local Git objects (`cryptography 51.0.1`, Python 3.13.18, Apple Swift 6.4.4):
+  - Replacement `1b9a41d` × `77ecb4a` passed 13/13 with SHA-256 read-only invariance on `watch_reference/` and verified commit/file provenance.
+  - Original `2475354` × `77ecb4a` stayed distinct: passed 12/12 core checks and failed scenario 13 on all pre-fix desk stop/timeout leaks.
+  - All 8 single-fault Swift mutations on `1b9a41d` (the 5 core pairing/encoding/CSV mutations plus removing each of `1b9a41d`'s 3 `Relay.swift` desk cancellation guards: pre-auth `!Task.isCancelled`, pre-query `!Task.isCancelled, connection === client`, and in-loop `now.timeIntervalSince(lastResponse) < 20`) failed with `exit 1` on their exact target scenario.
+  - All 6 single-fault Mac v2 (`77ecb4a`) mutations failed with `exit 1` against `1b9a41d`.
+  - All 3 host prerequisite checks (missing `cryptography>=42`, invalid `--mac-ref`, invalid `--watch-ref`) exited `2` with actionable diagnostics.
+- **Additional limit for desk cancellation.** Scenario 13 substitutes an in-temp synthetic `HealthKit` Swift module and loopback asymmetric proxy for real iOS HealthKit `HKAnchoredObjectQueryDescriptor` callbacks and real Wi-Fi packet loss; real HealthKit authorization UI and background scheduling still require a physical iPhone + Apple Watch test.
+- **Updated next decision:** Use WatchReference **`1b9a41d` or later** (not `2475354`) as the installation candidate for the MacBook Xcode 16+ unsigned simulator compile and first device-pair smoke test, keeping `77ecb4a` unchanged on the Mac side; after the first device test, decide whether to make `Relay.swift` fail fast on `.waiting(.posix(.ECONNREFUSED))` for stale/reused links and whether to tune Watch-start clock-skew tolerance.
+
+### User-facing recovery for stale links
+
+Each Mac v2 pairing link (`watchref://<private-ipv4>:<port>/<64-hex-pin>/<32-hex-token>`) is **ephemeral, single-use, and expires after 120 seconds**. A link becomes stale as soon as it is used once, expires, or the Mac restarts **Link iPhone** with a new TLS certificate.
+
+| What you see on iPhone or Mac | What happened | Recovery steps |
+|---|---|---|
+| iPhone immediately shows **`Connection failed. Pair again.`** | **Stale certificate pin.** You pasted an older link from a previous Mac **Link iPhone** session (new ephemeral cert/pin was generated), or the link points to a different host. Your bearer token was **not** sent. | 1. On Mac, click **End link** (if active) and click **Link iPhone** again to open a fresh single-use listener.<br>2. Copy the new complete link via Universal Clipboard.<br>3. Paste into Watch Reference within 2 minutes and tap **Pair and share for 15 minutes**.<br>4. Overwrite the clipboard immediately afterward. |
+| iPhone stays on **`Connecting securely…`** for ~20 s, then shows **`Connection timed out. Pair again.`** | **Expired (>120 s), already-used single-use link, closed Mac listener, or blocked port.** `Relay.swift` waits on `NWConnection` `.waiting(ECONNREFUSED)` until its 20 s heartbeat timeout. | 1. Tap **Stop sharing** on iPhone immediately (no need to wait 20 s once you know the link is old).<br>2. On Mac, verify the session is running and click **Link iPhone** to generate a brand-new link (never reuse an earlier link after disconnecting).<br>3. If a brand-new link still times out after 20 s, confirm both devices share the same private Wi-Fi (no guest/client isolation), allow macOS Firewall for Pulse, and enable **Settings > Privacy & Security > Local Network** for Watch Reference on iPhone. |
+| iPhone immediately shows **`Paste a fresh pairing link from a Mac on a private IPv4 network.`** or **`Disconnected. Pair again.`** | **Mangled/truncated link or corrupted token** (for example, partial copy-paste, uppercase hex, trailing slash, or non-private IP). | Re-copy the entire link from the open Mac dialog without manual edits, paste fresh, and clear the clipboard after pairing. |
+| Mac shows **`No private LAN available. Use manual entry or CSV.`** | Mac has no RFC1918 IPv4 on `en0`, `en1`, or `en2` (for example Wi-Fi is off and Ethernet is on `en3+`). | Connect Mac and iPhone to the same private Wi-Fi (`10/8`, `172.16–31/12`, or `192.168/16`), or record without live relay and use Watch Reference **Share CSV** -> Mac **Import CSV** after Stop. |
+| Mac Watch line shows **`Connected · Stale · N s ago`** (and note says **`Historical pair`** or **`Delayed sample skipped`**) | **Not a stale pairing link.** The TLS link is still connected, and the Watch sample itself is `>15 s` old (normal for sparse Desk Health sync). | Do **not** re-pair unless the link disconnects. Keep iPhone unlocked for Desk sync, use **Import CSV** after Stop for delayed readings, or switch to **Watch workout** mode only during an actual indoor walk. |
