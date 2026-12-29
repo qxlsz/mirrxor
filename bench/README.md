@@ -20,6 +20,7 @@ python3 -m unittest discover -s bench -t .
 python3 -m bench aggregate --format markdown
 python3 -m bench validate bench/fixtures/synthetic_windows.jsonl
 python3 -m bench score bench/fixtures/synthetic_windows.jsonl --min-group-people 3 --format markdown
+python3 -m bench change-gates --synthetic --cohorts 200 --people 60 --seed 0 --format markdown
 python3 -m bench fairness-gates --synthetic --cohorts 200 --people-per-stratum 15 --windows-per-person 12 --seed 0 --format markdown
 ```
 
@@ -29,6 +30,7 @@ python3 -m bench fairness-gates --synthetic --cohorts 200 --people-per-stratum 1
 | `aggregate` | `results.json`, `results-v02.json` (override with `--v01`, `--v02`) | Report to standard output or `--out` |
 | `validate FILE` | Window file | One confirmation line, or an error with exit status 2 |
 | `score FILE` | Window file | JSON or Markdown report |
+| `change-gates [FILE \| --synthetic]` | Window file or built-in synthetic cohorts | JSON or Markdown pulse-change gate report (G2–G4) |
 | `fairness-gates [FILE \| --synthetic]` | Window file or built-in 6-profile synthetic cohorts | JSON or Markdown dual-metric skin-tone fairness gate report (G1–G6) |
 
 `score` and `validate` accept `--baseline` and `--baseline-condition`.
@@ -201,6 +203,93 @@ faulty model is rejected in at least **190/200 (95%)** and
 `clean_change_tracker` passes all gates in at least **180/200 (90%)**. Over
 static low-variance cohorts, **0/200** pass for every model including
 `clean_change_tracker`.
+
+## Within-person pulse-change gate results, limits, and integration decision
+
+Added after implementation (`e5ba327`) without altering the locked section
+above. Run single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`) via:
+
+```sh
+python3 -m bench change-gates --synthetic --cohorts 200 --people 60 --seed 0 --format json
+```
+
+Runtime: **27.1 s** single-threaded, peak RSS **31.0 MB** (25.3 MB peak
+memory footprint), pure Python standard library. **All synthetic numbers
+describe the generator and say nothing about any real camera.**
+
+### Observed results (200 cohorts × 60 people, `original` + `crf28`)
+
+| Simulated model | Dynamic pass all | G2 pass | G3 pass | G4 pass | Mean slope | Mean `r` | Within-act / rec slope | Change MAE (BPM) | Skill vs. rest | Skill vs. maneuver | Missed ≥10 BPM | Tone MAE gap (BPM) | CRF28 Δ MAE (BPM) | Static pass all |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `resting_mean_memorizer` | **0/200** | 0 | 0 | 0 | 0.000 | n/a | 0.000 / 0.000 | 16.97 | 0.000 | −1.983 | 100.0% | 2.21 | 0.00 | **0/200** |
+| `maneuver_only_predictor` | **0/200** | 0 | 0 | 0 | 0.344 | 0.581 | 0.000 / 0.000 | 5.71 | 0.663 | 0.000 | 0.0% | 1.11 | 0.00 | **0/200** |
+| `lagged_damped_tracker` | **0/200** | 0 | 0 | 0 | 0.200 | 0.439 | 0.323 / 0.448 | 9.66 | 0.431 | −0.699 | 7.3% | 1.19 | 0.10 | **0/200** |
+| `weak_dark_skin_tracker` | **0/200** | 187 | 22 | 0 | 0.797 | 0.759 | 0.798 / 0.797 | 4.70 | 0.723 | 0.173 | 3.8% | 7.64 | 0.28 | **0/200** |
+| `weak_crf28_tracker` | **0/200** | 200 | 200 | 0 | 0.983 | 0.952 | 0.989 / 0.985 | 2.19 | 0.871 | 0.616 | 0.0% | 0.33 | 7.74 | **0/200** |
+| `clean_change_tracker` | **200/200** | 200 | 200 | 200 | 0.984 | 0.952 | 0.989 / 0.987 | 2.19 | 0.871 | 0.615 | 0.0% | 0.31 | 0.40 | **0/200** |
+
+### Comparison against locked predictions
+
+- **Success rule met with margin:** Every faulty model failed **200/200**
+  dynamic cohorts (100% rejected vs. ≥95% required), `clean_change_tracker`
+  passed **200/200** (100% vs. ≥90% required), and every model failed
+  **200/200** static low-variance cohorts as not evaluable (0/200).
+- **Two informative calibration notes against pre-run expectations:**
+  1. For `weak_dark_skin_tracker`, pooled G2 passed in 187/200 cohorts as
+     expected, while pooled G3 passed in 22/200 (fewer than "most") because
+     the stricter leave-one-person-out `skill_vs_maneuver >= 0.25` rule
+     already catches much of the 1/3-cohort attenuation (mean 0.173) even
+     when `skill_vs_rest` is high (mean 0.723). In all 22 cohorts where
+     pooled G2 and G3 both passed, G4 caught the dark-skin failure (mean
+     subgroup gap 7.64 BPM > 3.0 BPM).
+  2. For `maneuver_only_predictor` on `activity` (+22 BPM) and `recovery`
+     (+12 BPM), regression attenuation reduced overall slope to 0.344 even
+     before within-state G2. A dedicated hand-worked unit test with
+     high-contrast states (+30 BPM vs. −25 BPM) confirms that when overall
+     slope, overall `r`, and `skill_vs_rest` all pass, within-state G2 and
+     G3 `skill_vs_maneuver` still reject the maneuver-only predictor cleanly.
+- **Verification:** All 94 tests (41 existing `bench` + 15 new
+  `bench.test_change_gates` + 38 existing `experiments.spo2_bp_audit`) pass
+  in both forward and reverse order on Python 3.9.6, 3.12.16, and 3.15.3,
+  with hash-seed determinism verified across distinct `PYTHONHASHSEED` values.
+
+### Pulse-change gate limits
+
+- **Synthetic generator only:** Clean-tracker noise (2.0 BPM original /
+  2.5 BPM crf28) and between-person shift spreads (7.5 BPM activity, ~6.0 BPM
+  recovery) are assumed. No camera pipeline has yet demonstrated these
+  numbers on real paired-block recordings.
+- **Dependence on between-person variance:** Within-state slope and
+  `skill_vs_maneuver` require real individual spread (`between_ref_sd >= 3.0`
+  BPM). Uniform physiological responses or tiny pilot cohorts will fail
+  evaluability and require larger or more varied protocols.
+- **Independent normal window noise:** Synthetic errors are i.i.d. per
+  window; real motion artifacts, exposure shifts, and subharmonic locks occur
+  in correlated bursts.
+- **Existing published aggregates remain unscored on change:** `results.json`
+  and `results-v02.json` lack per-window `state` labels and paired
+  resting-to-activity blocks, so change gates do not retroactively score them.
+- **Engineering thresholds only:** All limits are engineering gates for
+  regression screening, not clinical or regulatory standards.
+
+### Integration decision
+
+**Adopt as a standalone `bench` subcommand (`python3 -m bench change-gates`)
+operating on the unchanged `mirrxor-bench/1` schema.**
+
+- `bench score`, `bench validate`, `bench aggregate`, `bench export-v02`,
+  `window.schema.json`, and `fixtures/synthetic_report.json` stay 100%
+  backward-compatible with zero schema breaking changes and zero regressions
+  on all 41 existing `bench` tests.
+- Any real window file carrying `subgroups.state` (with `rest` plus active
+  states such as `activity` / `recovery`) and `subgroups.tone` and/or
+  multiple `condition` encodes can be gated immediately via
+  `python3 -m bench change-gates FILE` without collecting new recordings or
+  adding external dependencies.
+- `ratchet/`, `temporal_audit/`, and production `mac_app/` remain untouched;
+  integration into production promotion pipelines should await real
+  paired-block recordings from the [calibration pilot](../docs/calibration-pilot.md).
 
 ## Dual-metric skin-tone fairness gates G1–G6 (locked before implementation)
 
