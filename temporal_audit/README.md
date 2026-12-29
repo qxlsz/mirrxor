@@ -406,3 +406,77 @@ subtraction across additive subgroup partitions):
   should adopt `prospective_coverage_guard` + `complementary_k5` as a
   non-retroactive check alongside the pooled gates before any new candidate
   is frozen.
+
+## Challenge of the participant coverage audit
+
+An independent check of `coverage_audit.py` at a922a0b on new synthetic
+panels. That file, the locked judges, the ratchet rules, the evidence and
+the ledger stay unchanged.
+
+### Plan, committed before the runs
+
+No gate had been run on a new panel when this plan was committed. One thing
+was already known from reading the code: the public report of its own
+`small_subgroup_disclosure` scenario gives back hidden values by
+arithmetic, for example a hidden group size as 96 attempts / 24 per person.
+
+**Question.** Should a later lock adopt `prospective_coverage_guard` as a
+gate and the `complementary_k5` tables as public output?
+
+**Rival for the tables.** The standard audit of a suppressed table solves
+for the smallest and largest value each hidden cell can take given
+everything published. Equal bounds mean the cell is disclosed
+([FCSM Working Paper 22](https://apps.bea.gov/icsp/fcsm/assets/docs/SPWP22_rev.pdf),
+2005, pages 66–67 and Recommendation 11). `audit_disclosure` instead looks
+for the patterns that `apply_suppression` removes.
+
+**Rivals for the gate**, each on the whole panel, originals and CRF 28:
+
+* **A.** `prospective_coverage_guard` as written, folds as subgroups.
+* **B.** Smallest repair. Count only people who lose every reading within
+  5 BPM. Fail at 20% of the people who had one, and at least 3. Not
+  evaluable below 10 such people.
+* **C.** Bound from the baseline alone. Suppose each accurate baseline
+  reading is withheld independently with probability 0.20. Fail at the
+  smallest number of people losing every accurate reading that has
+  probability at most 0.05/3 under that assumption. Not evaluable when that
+  number exceeds half the people who had one.
+
+B and C cannot pass a panel on which one of the three scopes is not
+evaluable.
+
+**Panels.** 28 people, 8 windows and 3 encodes at the tracked v0.4 counts.
+Readings are spread over people by a normal score with standard deviation
+0, 1, 1.5 or 2. Zero is even scatter. Published people-with-output counts
+of earlier releases fit best near 1.5. 1,000 seeded panels per cell:
+
+* *Harmless churn:* 5, 10, 20 or 35% of accepted readings per encode move
+  to other usable windows. Every pooled count is unchanged. Accepted
+  updates on record withheld 8% of readings on originals and 13% at CRF 28.
+* *Dropout:* 4 or 8 covered people lose every reading, others gain them,
+  with 10% churn. Every pooled count is unchanged.
+* *Safer:* the baseline has 24 errors over 10 BPM, mostly on low-coverage
+  people. The candidate withholds 90% of them and gains as many accurate
+  readings, with 10% churn.
+* *Clustered churn:* as harmless, with person-level rates at intraclass
+  correlation 0.3. Reported, not a criterion.
+
+**Criteria.** A gate is acceptable only if all of these hold:
+
+1. Harmless churn up to 20% fails at most 5% of panels at every spread.
+2. An 8-person dropout fails at least 90% of panels at every spread.
+3. The safer candidate fails at most 5% of panels at every spread.
+4. Withholding a candidate error over 10 BPM, or making a reading
+   accurate, never raises the severity.
+5. It never passes when at least half of the people with accurate readings
+   on the whole panel or a gated encode, and at least two, lose them all.
+
+Public tables are acceptable only if the min/max audit finds no exactly
+recoverable cell that the k = 5 rule hides, on any panel.
+
+**Decision.** If A misses a criterion, it is not recommended. If B or C
+meets all five, its thresholds are recommended for private review only. If
+both do, take the one that catches more 4-person dropouts. Gating would
+still wait for person-level clustering measured on private rows of an
+accepted update, which synthetic panels cannot supply. If none does,
+abstain. If the tables miss their criterion, publish status only.
