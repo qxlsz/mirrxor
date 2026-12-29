@@ -932,6 +932,106 @@ def randomized_multisession_stress(case, seed=20261229, steps=120):
                 case.check(f"final stale handle {h} refuses export", not exp["ok"])
 
 
+def cancelled_and_invalidated_previews_hide_old_data_and_exclusions(case):
+    """Cancelled or invalidated previews cannot share old CSV bytes or retain old exclusion counts."""
+    start = BASE_EPOCH
+    end = start + 60.0
+    mixed_samples = [
+        sample(offset=10.0, bpm=72),  # eligible Watch HR
+        sample(offset=12.0, bpm=73, manual=True),  # excluded: manualEntry
+        sample(offset=14.0, bpm=74, bundle="com.huawei.health"),  # excluded: nonWatchSource
+        sample(offset=16.0, bpm=75, device_manufacturer="Polar Electro Oy",
+               device_model="Polar H10", device_hardware="3.1", sensor_location=1),  # excluded: otherDeviceOrSensor
+        sample(offset=18.0, bpm=76, device_nil=True),  # unknown: missingOrPartialDevice
+        sample(offset=20.0, bpm=77, product=None, device_nil=True),  # unknown: missingSourceOrProduct
+        sample(offset=22.0, bpm=78, bundle="com.apple.HeartRate"),  # unknown: unverifiedAppleSource
+    ]
+    expected_mixed_csv = expected_csv([f"{fmt_utc(start + 10.0)},72"])
+
+    def load_mixed():
+        case.cmd("config", hold_auth=False, hold_query=False, available=True,
+                 base_epoch=start, default_samples=mixed_samples)
+        st = case.cmd("load_interval", start_epoch=start, end_epoch=end, wait_ms=40)
+        p = st.get("preview") or {}
+        ex = p.get("exclusions") or {}
+        case.check("mixed preview exports only eligible Watch reading",
+                   p.get("csv") == expected_mixed_csv
+                   and ex.get("excluded") == 3
+                   and ex.get("unknown") == 3
+                   and ex.get("total") == 6)
+        for line in ex.get("lines") or []:
+            case.check("aggregate exclusion line hides identifying metadata",
+                       "Polar" not in line and "huawei" not in line and "com.apple." not in line)
+        cap = case.cmd("capture_share")
+        h = cap["handle"]
+        exp = case.cmd("export_handle", handle=h)["export"]
+        case.check("active mixed handle exports exact CSV", exp["ok"] and exp["text"] == expected_mixed_csv)
+        return h
+
+    # 1. Clear, background, interval change, and relay activation all drop preview + exclusions + share handle
+    for op_name, kwargs in (
+        ("clear", {}),
+        ("background", {}),
+        ("select_minutes", {"minutes": 10}),
+        ("relay_active", {"active": True}),
+    ):
+        if op_name == "select_minutes":
+            case.cmd("select_minutes", minutes=5)
+        if op_name == "relay_active":
+            case.cmd("relay_active", active=False)
+        h = load_mixed()
+        st = case.cmd(op_name, **kwargs)
+        case.check(f"{op_name} clears preview and exclusion counts",
+                   not st["has_preview"] and "preview" not in st and not st["has_share"])
+        exp = case.cmd("export_handle", handle=h)["export"]
+        case.check(f"{op_name} revokes previous CSVFile handle", not exp["ok"])
+    case.cmd("relay_active", active=False)
+
+    # 2. Stop during pending query + delayed arrival of mixed exclusions must not populate preview or exclusions
+    case.cmd("config", hold_auth=False, hold_query=True, cooperative=False, available=True)
+    st = case.cmd("load_interval", start_epoch=start, end_epoch=end, wait_ms=30)
+    qid = st["health"]["queries"][-1]["id"]
+    st = case.cmd("stop")
+    case.check("stop clears loading and preview immediately", not st["loading"] and not st["has_preview"])
+    st = case.cmd("resolve_query", id=qid, base_epoch=start, samples=mixed_samples, wait_ms=40)
+    case.check("delayed mixed batch after stop leaves no preview, share, or exclusion counts",
+               not st["has_preview"] and "preview" not in st and not st["has_share"])
+
+    # 3. Superseded slow mixed request resolving after a clean Watch-only request must not overwrite exclusions
+    case.cmd("config", hold_auth=False, hold_query=True, cooperative=False, available=True)
+    st_a = case.cmd("load_interval", start_epoch=start, end_epoch=end, wait_ms=30)
+    qid_a = st_a["health"]["queries"][-1]["id"]
+    st_b = case.cmd("load_interval", start_epoch=start + 120.0, end_epoch=end + 120.0, wait_ms=30)
+    qid_b = st_b["health"]["queries"][-1]["id"]
+    clean_b = [sample(offset=15.0, bpm=65)]
+    expected_b_csv = expected_csv([f"{fmt_utc(start + 135.0)},65"])
+    st_b_done = case.cmd("resolve_query", id=qid_b, base_epoch=start + 120.0, samples=clean_b, wait_ms=40)
+    h_b = case.cmd("capture_share")["handle"]
+    case.check("newer clean preview has zero exclusions",
+               (st_b_done.get("preview") or {}).get("exclusions", {}).get("total") == 0)
+    # Now resolve superseded slow request A with 6 excluded/unknown samples
+    st_after_a = case.cmd("resolve_query", id=qid_a, base_epoch=start, samples=mixed_samples, wait_ms=40)
+    p_after = st_after_a.get("preview") or {}
+    case.check("superseded slow mixed batch cannot bleed exclusion counts or CSV into active preview",
+               p_after.get("csv") == expected_b_csv
+               and p_after.get("exclusions", {}).get("total") == 0
+               and p_after.get("exclusions", {}).get("lines") == [])
+    exp_b = case.cmd("export_handle", handle=h_b)["export"]
+    case.check("active clean handle still exports exact newer CSV", exp_b["ok"] and exp_b["text"] == expected_b_csv)
+
+    # 4. Permission loss (empty query result) clears prior preview exclusions and revokes old handle
+    h_old = load_mixed()
+    case.cmd("config", hold_auth=False, hold_query=False, available=True, base_epoch=start, default_samples=[])
+    st_empty = case.cmd("load_interval", start_epoch=start, end_epoch=end, wait_ms=40)
+    p_empty = st_empty.get("preview") or {}
+    case.check("empty permission-loss preview has zero rows, zero exclusions, and no share handle",
+               p_empty.get("rows") == []
+               and p_empty.get("exclusions", {}).get("total") == 0
+               and not st_empty["has_share"])
+    exp_old = case.cmd("export_handle", handle=h_old)["export"]
+    case.check("permission-loss empty preview revokes prior CSVFile handle", not exp_old["ok"])
+
+
 CASES = [
     ("direct_load_undisturbed_filtering", direct_load_undisturbed_filtering),
     ("direct_load_pre_cancelled", direct_load_pre_cancelled),
@@ -946,6 +1046,8 @@ CASES = [
     ("retry_and_clear_semantics", retry_and_clear_semantics),
     ("relay_isolation_and_identical_sessions", relay_isolation_and_identical_sessions),
     ("dealloc_revokes_share_file", dealloc_revokes_share_file),
+    ("cancelled_and_invalidated_previews_hide_old_data_and_exclusions",
+     cancelled_and_invalidated_previews_hide_old_data_and_exclusions),
     ("randomized_multisession_stress", randomized_multisession_stress),
 ]
 
