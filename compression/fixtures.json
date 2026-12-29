@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "frozen": "2026-12-28",
+  "aggregates_commit": "06a8347",
+  "rules": [
+    "Held-out windows from MCD participants c and e and EMPD samples 3 and 4 have all been scored. They are regression replays only.",
+    "No production threshold may be chosen or moved using cases 8 to 12.",
+    "A known_failure case asserts the correct behaviour and is expected to fail. Accepting a window that should abstain is never recorded as correct.",
+    "A pinned value records current behaviour so a change is visible. It is not a target.",
+    "The 10 BPM criterion is the over_10 convention already frozen in protocol-v02.md. The 5 percent null target is a test criterion for signal-free input."
+  ],
+  "cases": [
+    {
+      "id": 1, "title": "Null acceptance", "data": "synthetic", "status": "known_failure",
+      "input": "300 fixed-seed windows of noise on a constant colour, no pulse. White, AR(1) 0.8 and AR(1) 0.95.",
+      "correct": "At most 5 percent accepted.",
+      "observed": {"white": "87/300", "ar_0.8": "169/300", "ar_0.95": "246/300"},
+      "controls": ["compression.test_synthetic.NullAcceptance.test_control_pulse_in_noise",
+                   "compression.test_synthetic.NullAcceptance.test_control_static"],
+      "known_failures": ["compression.test_synthetic.NullAcceptance.test_white_noise_abstains",
+                         "compression.test_synthetic.NullAcceptance.test_smoothed_noise_abstains",
+                         "compression.test_synthetic.NullAcceptance.test_heavily_smoothed_noise_abstains"],
+      "pinned": ["compression.test_synthetic.NullAcceptance.test_pinned_null_acceptance_does_not_grow"]
+    },
+    {
+      "id": 2, "title": "Band-edge tones", "data": "synthetic", "status": "known_failure",
+      "input": "Single tones at 36, 39 and 186 BPM, outside the 42 to 180 band.",
+      "correct": "Abstain.",
+      "observed": {"36": 43, "39": 42, "186": 179},
+      "controls": ["compression.test_synthetic.BandEdge.test_control_in_band_near_edges"],
+      "known_failures": ["compression.test_synthetic.BandEdge.test_below_band_36_abstains",
+                         "compression.test_synthetic.BandEdge.test_below_band_39_abstains",
+                         "compression.test_synthetic.BandEdge.test_above_band_186_abstains"],
+      "pinned": ["compression.test_synthetic.BandEdge.test_pinned_out_of_band_lands_on_edge"]
+    },
+    {
+      "id": 3, "title": "Amplitude floor", "data": "synthetic", "status": "pinned",
+      "input": "84 BPM tone at 0.01 and 0.005 grey levels, and 0.4 and 0.6 grey levels rounded to 8 bits.",
+      "correct": "Undetermined for the unrounded tones. Rounded 0.4 must abstain and rounded 0.6 must read 84.",
+      "observed": {"0.01": 84, "0.005": "insufficient_signal"},
+      "controls": ["compression.test_synthetic.AmplitudeFloor.test_control_quantised_away",
+                   "compression.test_synthetic.AmplitudeFloor.test_control_survives_quantisation"],
+      "known_failures": [],
+      "pinned": ["compression.test_synthetic.AmplitudeFloor.test_pinned_floor_between_005_and_01_grey_levels"]
+    },
+    {
+      "id": 4, "title": "Blockiness blind spots", "data": "synthetic", "status": "known_failure",
+      "input": "Striped images with 30 grey-level steps on an 8 pixel grid shifted by 3 pixels and on a 64 pixel grid.",
+      "correct": "Score above 3.",
+      "observed": {"shifted": 0.0, "64px": 1.76, "aligned_step_3": 2.65},
+      "controls": ["compression.test_synthetic.Blockiness.test_control_aligned_grid",
+                   "compression.test_synthetic.Blockiness.test_control_smooth_noisy_image"],
+      "known_failures": ["compression.test_synthetic.Blockiness.test_shifted_grid_flagged",
+                         "compression.test_synthetic.Blockiness.test_large_block_grid_flagged"],
+      "pinned": ["compression.test_synthetic.Blockiness.test_pinned_step_floor"]
+    },
+    {
+      "id": 5, "title": "Missing bitrate metadata", "data": "synthetic", "status": "known_failure",
+      "input": "The CRF 51 synthetic clip stream-copied into Matroska, and the same clip as VP9 WebM. Neither reports a stream bitrate.",
+      "correct": "A compression flag, as for the identical packets in MP4.",
+      "observed": "No flag. mirror.py skips the gate when stream.bit_rate is absent.",
+      "controls": ["compression.test_encodes.Encodes.test_control_degraded_flagged",
+                   "compression.test_encodes.Encodes.test_control_clean_not_flagged",
+                   "compression.test_encodes.Encodes.test_control_metadata_is_missing"],
+      "known_failures": ["compression.test_encodes.Encodes.test_same_bitstream_without_bitrate_flagged",
+                         "compression.test_encodes.Encodes.test_webm_without_bitrate_flagged"],
+      "pinned": ["compression.test_encodes.Encodes.test_pinned_moderate_passes_bitrate_gate"]
+    },
+    {
+      "id": 6, "title": "Laundered compression", "data": "synthetic", "status": "known_failure",
+      "input": "The CRF 51 synthetic clip re-encoded as H.264 CRF 12 and as MJPEG.",
+      "correct": "A compression flag.",
+      "observed": "No flag. The second encode has a high bitrate.",
+      "controls": ["compression.test_encodes.Encodes.test_control_degraded_flagged"],
+      "known_failures": ["compression.test_encodes.Encodes.test_laundered_h264_flagged",
+                         "compression.test_encodes.Encodes.test_laundered_intra_flagged"],
+      "pinned": []
+    },
+    {
+      "id": 7, "title": "Offline and browser parity", "data": "synthetic", "status": "known_failure",
+      "input": "The CRF 51 synthetic clip at 60 fps, and at 30 fps with a 256 kbit/s audio track.",
+      "correct": "The same verdict from mirror.py and from the browser file gate.",
+      "observed": "Offline rejects both. The browser proxy, which assumes 30 fps and counts audio bytes, accepts both.",
+      "controls": ["compression.test_encodes.Encodes.test_control_browser_formula",
+                   "compression.test_encodes.Encodes.test_control_python_and_browser_agree_on_plain_files"],
+      "known_failures": ["compression.test_encodes.Encodes.test_parity_at_60_fps",
+                         "compression.test_encodes.Encodes.test_parity_with_audio_track"],
+      "pinned": ["compression.test_encodes.Encodes.test_pinned_parity_direction"]
+    },
+    {
+      "id": 8, "title": "Encode monotonicity", "data": "private_fixture", "status": "known_failure",
+      "input": "MCD test participants c and e, 16 windows, source against H.264 fast CRF 28 as built by prepare.sh.",
+      "correct": "Zero windows accepted after encoding that abstained on the source. Needs no reference labels.",
+      "source": "training/results.json tests.mcd",
+      "frozen": {"source_accepted": 10, "encoded_accepted": 10, "jointly_accepted": 6,
+                 "newly_accepted": 4, "newly_rejected": 4, "rejected_in_both": 2,
+                 "newly_accepted_pos_abs_error_sum": 154, "newly_accepted_pos_mae": 38.5},
+      "controls": ["compression.test_spec.Monotonicity.test_control_checker"],
+      "known_failures": ["compression.test_spec.Monotonicity.test_no_window_newly_accepted"],
+      "pinned": ["compression.test_spec.Monotonicity.test_pinned_counts"]
+    },
+    {
+      "id": 9, "title": "Matched-window drift", "data": "private_fixture", "status": "known_failure",
+      "input": "The six MCD windows accepted on both source and CRF 28.",
+      "correct": "MAE on the encode within 10 BPM.",
+      "source": "training/results.json tests.mcd.matched.crf28",
+      "frozen": {"n": 6, "pos_mae": [2.3333333333333335, 17.666666666666668],
+                 "pooled_mae": [1.3333333333333333, 18.5]},
+      "controls": ["compression.test_spec.MatchedDrift.test_control_source_within_criterion"],
+      "known_failures": ["compression.test_spec.MatchedDrift.test_encoded_within_criterion"],
+      "pinned": ["compression.test_spec.MatchedDrift.test_pinned_values"]
+    },
+    {
+      "id": 10, "title": "Cross-method disagreement", "data": "private_fixture", "status": "known_failure",
+      "input": "The two EMPD windows accepted by POS and RhythmFormer on both source and CRF 28.",
+      "correct": "No accepted estimate more than 10 BPM from contact.",
+      "source": "results-v02.json both_methods_matched_changes.crf28 and conditions.crf28.pos_to_rhythmformer",
+      "frozen": {"n": 2, "pos_bias": [-0.5, -34.0], "rhythmformer_bias": [0.0, 28.0],
+                 "over_10": {"pos": 2, "rhythmformer": 2}, "method_gap_bpm": [0.5, 62.0]},
+      "controls": ["compression.test_spec.MethodDisagreement.test_control_source_within_criterion"],
+      "known_failures": ["compression.test_spec.MethodDisagreement.test_no_accepted_window_over_10"],
+      "pinned": ["compression.test_spec.MethodDisagreement.test_pinned_values"]
+    },
+    {
+      "id": 11, "title": "CRF 43 without bitrate metadata", "data": "private_fixture", "status": "pending",
+      "input": "MCD c.mp4 and e.mp4 (CRF 43) stream-copied to Matroska so the gate is skipped. Production code unchanged.",
+      "procedure": "ffmpeg -nostdin -v error -i c.mp4 -an -c:v copy c.nometa.mkv, likewise e. Score with experiment.score as condition crf43_nometa. Publish total, accepted, flags, MAE, RMSE, signed bias and over_10.",
+      "correct": "Zero accepted windows, or no accepted estimate more than 10 BPM from contact.",
+      "prior": "README.md reports 11/16 accepted and fitted MAE 37 BPM before the bitrate gate existed. Not in any results file.",
+      "frozen": null,
+      "controls": [], "known_failures": [],
+      "pinned": ["compression.test_spec.Pending.test_not_yet_in_committed_results"]
+    },
+    {
+      "id": 12, "title": "CRF ladder with bitrate", "data": "private_fixture", "status": "pending",
+      "input": "The 16 MCD and 4 EMPD held-out windows at H.264 fast CRF 18, 23, 33 and 38, added to the existing original, 28 and 43.",
+      "procedure": "Encode with the existing commands in prepare.sh and benchmark_v02.py, changing only -crf. Publish per condition the existing aggregates plus minimum and maximum of stream.bit_rate / average_rate / width / height, signed bias, over_10, and the count from case 8.",
+      "correct": "Reported as measured. No threshold may be moved on these participants.",
+      "frozen": null,
+      "controls": [], "known_failures": [],
+      "pinned": ["compression.test_spec.Pending.test_not_yet_in_committed_results"]
+    }
+  ]
+}
