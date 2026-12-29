@@ -1,5 +1,8 @@
 # MirrXor browser study
 
+**Deprecated.** This historical study is retained for reproducibility.
+See the [local Pulse research model](../pulse/README.md) for current work.
+
 Run commands from the project root. With the prepared local build, start with
 
 ```sh

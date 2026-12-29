@@ -1,0 +1,45 @@
+{
+  "flat": {
+    "total": 100,
+    "accepted": 0
+  },
+  "white": {
+    "total": 100,
+    "accepted": 0
+  },
+  "smooth": {
+    "total": 100,
+    "accepted": 0
+  },
+  "shared": {
+    "total": 100,
+    "accepted": 21
+  },
+  "36": {
+    "total": 100,
+    "accepted": 0
+  },
+  "39": {
+    "total": 100,
+    "accepted": 0
+  },
+  "186": {
+    "total": 100,
+    "accepted": 0
+  },
+  "60": {
+    "total": 100,
+    "accepted": 100,
+    "mae": 0.0
+  },
+  "90": {
+    "total": 100,
+    "accepted": 100,
+    "mae": 0.0
+  },
+  "120": {
+    "total": 100,
+    "accepted": 100,
+    "mae": 0.0
+  }
+}
