@@ -1,0 +1,148 @@
+Part 2 of 4. Five additions to the proposal, and tests for what a first version of them broke.
+
+1. Keep the audit's output only if it parses and its verdict agrees with the exit code.
+2. Write the evidence under a temporary name and rename it. If that fails, record a loss without evidence.
+3. Treat a checkpoint that is missing or cannot be read as one that changed. An audit that cannot start is a loss.
+4. Give each trial its own audit directory, trial-<id>, with the shared receipts.json linked into it.
+5. In verify, compare earlier_candidates with every candidate recorded, not only with the ones before.
+
+diff --git a/ratchet/ratchet.py b/ratchet/ratchet.py
+index 9e5783b..a27e869 100644
+--- a/ratchet/ratchet.py
++++ b/ratchet/ratchet.py
+@@ -612,8 +612,9 @@ def verify(root, lock, ledger, anchor=None):
+         done.add(subject)
+         if entry['kind'] == 'outcome':
+             cited |= {i['path'] for i in entry['evidence']}
++            others = prior(entries)-(entry['trial']['kind'] == 'candidate')   # recorded later counts too
+             if any((read_evidence(i, root)[0] or {}).get('earlier_candidates', 0)
+-                   not in range(entry['prior_candidates']+1) for i in entry['evidence']):
++                   not in range(others+1) for i in entry['evidence']):
+                 problems.append(f'entry {n}: the audit scored earlier candidates that are not recorded')
+             if entry['prior_candidates'] != prior(entries[:n]):
+                 problems.append(f'entry {n}: prior candidate count is wrong')
+@@ -744,20 +745,38 @@ def prepare_run(trial, work, source, root):
+ 
+ def audit_stage(trial, work, out, target, lock, run, before):
+     """Have the locked audit score the private paired file and keep its public counts."""
+-    files = checkpoint_files(work, lock)
++    out = Path(out)/f'trial-{trial["id"]}'   # the private reports of one trial
+     command = [sys.executable, str(REPO/'temporal_audit'/'v07.py'), 'pairs', str(work/'pairs.json'),
+                '--out', str(out)]
+-    for name, path in files.items():
+-        command += ['--checkpoint', f'{name}={path}']
+     if trial['start_sha256'] is not None:
+         command += ['--start-sha256', trial['start_sha256']]
+-    done = subprocess.run(command, capture_output=True)
++    try:
++        for name, path in checkpoint_files(work, lock).items():
++            command += ['--checkpoint', f'{name}={path}']
++        out.mkdir(parents=True, exist_ok=True)
++        if not (out/'receipts.json').is_symlink():
++            (out/'receipts.json').symlink_to('../receipts.json')   # one log of scorings per root
++        done = subprocess.run(command, capture_output=True)
++    except (Missing, OSError):
++        return run   # no audit ran. The run is not clean, so this is a recorded loss
+     run['audit_exit'] = done.returncode
+-    run['checkpoints_frozen'] = {n: audit.digest(p) for n, p in checkpoint_files(work, lock).items()} == before
+-    # A crash exits 1 like a scored loss, and prints nothing. A public-<tag>.json may be an earlier trial's.
+-    if run['audit_exit'] in (0, 1) and run['checkpoints_frozen'] and done.stdout:
+-        target.parent.mkdir(parents=True, exist_ok=True)
+-        target.write_bytes(done.stdout)
++    try:
++        run['checkpoints_frozen'] = {n: audit.digest(p) for n, p in checkpoint_files(work, lock).items()} == before
++    except (Missing, OSError):
++        run['checkpoints_frozen'] = False
++    # A crash exits 1 like a scored loss, and prints no whole report. A public-<tag>.json may be an earlier trial's.
++    try:
++        expected = int(json.loads(done.stdout)['verdict'] != 'pass')
++    except (ValueError, KeyError, TypeError):
++        expected = None
++    if run['checkpoints_frozen'] and run['audit_exit'] == expected:
++        part = target.with_name(target.name+'.part')
++        try:
++            target.parent.mkdir(parents=True, exist_ok=True)
++            part.write_bytes(done.stdout)
++            os.replace(part, target)
++        except OSError:
++            part.unlink(missing_ok=True)
+     return run
+ 
+ 
+@@ -777,7 +796,7 @@ def run_adapter(trial, argv, work, source, lock, root):
+         return run
+     try:
+         before = {n: audit.digest(p) for n, p in checkpoint_files(work, lock).items()}
+-    except Missing:
++    except (Missing, OSError):
+         run['checkpoints_frozen'] = False
+         return run
+     if (work/'pairs.json').exists():
+@@ -786,7 +805,7 @@ def run_adapter(trial, argv, work, source, lock, root):
+     run['eval_exit'] = subprocess.run([*argv, 'eval', *tail], cwd=source, env=env).returncode
+     try:
+         run['checkpoints_frozen'] = {n: audit.digest(p) for n, p in checkpoint_files(work, lock).items()} == before
+-    except Missing:
++    except (Missing, OSError):
+         run['checkpoints_frozen'] = False
+     if run['eval_exit'] != 0 or not run['checkpoints_frozen'] or not (work/'pairs.json').is_file():
+         return run
+@@ -803,7 +822,7 @@ def adopt(trial, work, source, lock, root):
+                checkpoints_frozen=None, audit_exit=None)
+     try:
+         before = {n: audit.digest(p) for n, p in checkpoint_files(work, lock).items()}
+-    except Missing:
++    except (Missing, OSError):
+         run['checkpoints_frozen'] = False
+         return run
+     if not (work/'pairs.json').is_file():
+diff --git a/ratchet/test_ratchet.py b/ratchet/test_ratchet.py
+index ab976aa..fc0d591 100644
+--- a/ratchet/test_ratchet.py
++++ b/ratchet/test_ratchet.py
+@@ -3,6 +3,7 @@ import contextlib
+ import copy
+ import io
+ import json
++import os
+ from pathlib import Path
+ import subprocess
+ import sys
+@@ -427,6 +428,29 @@ class Adapter(Case):
+         self.assertEqual(out['scorecard']['pooled']['candidate']['within5'], 151)
+         self.assertEqual(ratchet.verify(self.root, LOCK, self.ledger)['verdict'], 'pass')
+ 
++    def test_no_trial_id_can_replace_the_shared_audit_log(self):
++        self.run_trial('receipts.json', 'copy')
++        self.assertEqual(self.run_trial('later', 'better')[1]['verdict'], 'eligible')
++        report = json.loads((self.root/'ratchet'/'evidence'/'later.json').read_text())
++        self.assertEqual(report['earlier_candidates'], 1)
++
++    @unittest.skipIf(os.geteuid() == 0, 'root ignores file modes')
++    def test_a_checkpoint_that_cannot_be_read_is_a_recorded_loss(self):
++        path, work = self.trial('blind', commit=self.commit, start_sha256=None), self.root/'.private'/'blind'
++        blind = ['sh', '-c', f'"$0" "$@" && chmod 000 "{work}/checkpoints/full.bin"', sys.executable,
++                 str(HERE/'example_adapter.py'), '--variant', 'better']
++        code, out = self.cli('run', path, '--work', work, '--source', self.source, '--', *blind)
++        self.assertEqual((code, out['verdict'], out['run']['checkpoints_frozen']), (1, 'rejected', False))
++
++    @unittest.skipIf(os.geteuid() == 0, 'root ignores file modes')
++    def test_an_audit_directory_that_cannot_be_written_is_a_recorded_loss(self):
++        self.run_trial('first', 'copy')
++        audit = ratchet.receipts_dir(self.root)
++        audit.chmod(0o500)
++        self.addCleanup(audit.chmod, 0o700)
++        self.assertEqual(self.run_trial('later', 'better')[1]['verdict'], 'rejected')
++        self.assertIsNone(ratchet.read_ledger(self.ledger)[-1]['run']['audit_exit'])
++
+     def test_a_dirty_or_other_source_is_refused_and_nothing_is_recorded(self):
+         path = self.trial('t', commit='b'*40, start_sha256=None)
+         code, out = self.cli('run', path, '--work', self.root/'.private'/'t', '--source', self.source,
+@@ -443,7 +467,6 @@ class Adapter(Case):
+         self.assertEqual(code, 2)
+ 
+     def test_adapter_environment_drops_credentials_and_goes_offline(self):
+-        import os
+         os.environ.update(HF_TOKEN='x', VAST_API_KEY='y', MY_SECRET='z')
+         self.addCleanup(lambda: [os.environ.pop(k) for k in ('HF_TOKEN', 'VAST_API_KEY', 'MY_SECRET')])
+         env = ratchet.scrubbed(self.root, LOCK)

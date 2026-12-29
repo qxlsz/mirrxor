@@ -1,0 +1,117 @@
+Part 3 of 4. A candidate is eligible only through a run this ratchet witnessed.
+
+A candidate that was scored, recorded or adopted by hand is rejected and lists `run` as failed. The baseline
+needs no run. Tests that scored by hand now pass a witnessed run record.
+
+diff --git a/ratchet/ratchet.py b/ratchet/ratchet.py
+index a27e869..a75010b 100644
+--- a/ratchet/ratchet.py
++++ b/ratchet/ratchet.py
+@@ -7,9 +7,11 @@ It runs no model itself and reads no recordings, labels or estimates. The
+ `run` mode starts a local train/eval adapter, has the locked audit score its
+ private paired file and keeps the public counts.
+ 
+-A trial is `eligible` only when every gate passes on evidence that is present
+-and well formed. Anything missing counts against the trial. Moving the
+-baseline takes a separate review entry by someone other than the trial author.
++A candidate is `eligible` only when every gate passes on evidence that is
++present and well formed, and only through `run`, where the ratchet witnessed
++how the evidence was made. Anything missing counts against the trial. Moving
++the baseline takes a separate review entry by someone other than the trial
++author.
+ 
+ Modes
+   lock     verify ratchet.sha256 and print the ratchet lock id
+@@ -471,7 +473,8 @@ def outcome(trial, trial_sha, root, lock, run=None):
+         gates.append(dict(gate='parent', status='fail', detail='trial does not build on the standing baseline'))
+     if baseline != (trial['version'] == lock['baseline']['version']):
+         gates.append(dict(gate='parent', status='fail', detail='only the baseline trial carries the baseline version'))
+-    clean = all(g['status'] == 'pass' for g in gates) and (run is None or run_clean(run))
++    witnessed = baseline if run is None else run_clean(run)   # a candidate needs a run seen by the ratchet
++    clean = all(g['status'] == 'pass' for g in gates) and witnessed
+     verdict = 'rejected' if not clean else 'reproduced' if baseline else 'eligible'
+     audits = sorted({str(r.get('verdict')) for r in reports})
+     body = dict(schema=ENTRY, kind='outcome', ratchet_lock=lock['id'], audit_lock=lock['audit']['lock'],
+@@ -480,7 +483,7 @@ def outcome(trial, trial_sha, root, lock, run=None):
+                 evidence=[{k: i[k] for k in ('path', 'run', 'sha256')} for i in items],
+                 verdict=verdict, gates=gates,
+                 failed=[g['gate'] for g in gates if g['status'] != 'pass']
+-                + (['run'] if run is not None and not run_clean(run) else []),
++                + ([] if witnessed else ['run']),
+                 audit_verdicts=audits, scorecard=cards[0],
+                 baseline=lock['baseline']['version'], advances=False, opens=lock['opens'])
+     if run is not None:
+diff --git a/ratchet/test_ratchet.py b/ratchet/test_ratchet.py
+index fc0d591..fbee048 100644
+--- a/ratchet/test_ratchet.py
++++ b/ratchet/test_ratchet.py
+@@ -19,6 +19,7 @@ import v07  # noqa: E402
+ LOCK = ratchet.load_lock()
+ AL = LOCK['al']
+ START = test_v07.START
++RUN = dict(witnessed=True, source_verified=True, train_exit=0, eval_exit=0, checkpoints_frozen=True, audit_exit=0)
+ PRIVATE = ('participant', 'participants', 'people', 'label', 'bpm', 'window', 'seed', 'mae', 'fold0')
+ 
+ 
+@@ -70,11 +71,11 @@ class Case(unittest.TestCase):
+         path.write_text(json.dumps(trial))
+         return path
+ 
+-    def score(self, path):
+-        return ratchet.outcome(*ratchet.load_trial(path), self.root, LOCK)
++    def score(self, path, run=RUN):
++        return ratchet.outcome(*ratchet.load_trial(path), self.root, LOCK, run)
+ 
+-    def record(self, path):
+-        return ratchet.record(*ratchet.load_trial(path), self.root, LOCK, self.ledger)
++    def record(self, path, run=RUN):
++        return ratchet.record(*ratchet.load_trial(path), self.root, LOCK, self.ledger, run)
+ 
+     def failed(self, data=None, report=None, name='t'):
+         return self.score(self.trial(name, public(data) if report is None else report))['failed']
+@@ -114,7 +115,7 @@ class Tracked(Case):
+         out = ratchet.outcome(*ratchet.load_trial(HERE/'trials'/'v07.json'), ratchet.REPO, LOCK)
+         self.assertEqual(out['verdict'], 'rejected')
+         self.assertEqual(out['failed'], ['audit_checks', 'overall_yield_gain', 'encode_yield', 'encode_coverage',
+-                                         'over10', 'matched_regressions', 'noise'])
++                                         'over10', 'matched_regressions', 'noise', 'run'])
+         self.assertEqual(out['scorecard']['pooled']['candidate']['within5'], 128)
+         self.assertEqual(out['scorecard']['controls']['negative']['candidate_failures'], 46)
+         self.assertFalse(out['advances'])
+@@ -149,6 +150,20 @@ class Gates(Case):
+         self.assertEqual((out['verdict'], out['failed'], out['advances']), ('eligible', [], False))
+         self.assertEqual(out['scorecard']['pooled']['candidate']['within5'], 151)
+ 
++    def test_a_candidate_without_a_witnessed_run_is_never_eligible(self):
++        path = self.trial('t', public(better()))
++        self.assertEqual(self.score(path)['verdict'], 'eligible')
++        for run in (None, {}, dict(RUN, witnessed=False), dict(RUN, train_exit=None), dict(RUN, eval_exit=1),
++                    dict(RUN, checkpoints_frozen=False), dict(RUN, source_verified=False), dict(RUN, audit_exit=2)):
++            out = self.score(path, run)
++            self.assertEqual((out['verdict'], out['failed']), ('rejected', ['run']), run)
++        entry, _ = self.record(path, run=None)
++        self.assertEqual((entry['verdict'], entry['failed']), ('rejected', ['run']))
++        with self.assertRaises(ratchet.Refusal):
++            ratchet.review(self.note(entry), LOCK, self.ledger)
++        base = self.trial('base', public(test_v07.pairs()), kind='baseline', version='v0.4')
++        self.assertEqual(self.score(base, None)['verdict'], 'reproduced')
++
+     def test_an_encode_yield_loss_is_rejected_despite_a_pooled_gain(self):
+         data = better()
+         for row in [r for r in data['windows'] if r['codec'] == '28' and r['usable'] and good(r)
+@@ -360,12 +375,12 @@ class Ledger(Case):
+         self.assertEqual(self.cli('score', lost)[0], 1)
+         self.assertFalse(self.ledger.exists())
+         self.assertEqual(self.cli('record', lost)[0], 1)
+-        code, out = self.cli('record', won)
+-        self.assertEqual((code, out['verdict'], out['appended']), (0, 'eligible', True))
++        code, out = self.cli('record', won)   # by hand, so it cannot be eligible
++        self.assertEqual((code, out['verdict'], out['failed'], out['appended']), (1, 'rejected', ['run'], True))
+         self.assertEqual(self.cli('record', self.trial('bad', extra=1))[0], 2)
+         self.assertEqual(self.cli('verify')[0], 0)
+         code, out = self.cli('status')
+-        self.assertEqual((out['baseline'], out['outcomes']), ('v0.4', dict(reproduced=0, eligible=1, rejected=1)))
++        self.assertEqual((out['baseline'], out['outcomes']), ('v0.4', dict(reproduced=0, eligible=0, rejected=2)))
+ 
+ 
+ class Adapter(Case):

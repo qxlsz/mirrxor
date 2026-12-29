@@ -344,11 +344,11 @@ class Verify(Trials):
 
 
 class Recorded(unittest.TestCase):
-    """The tracked ledger was written under the defective lock."""
+    """The ledger written under the defective lock. It stays at this path when a later lock starts another."""
 
     def test_no_recorded_trial_repeats_the_checkpoints_and_commit_of_another(self):
         seen = {}
-        for entry in ratchet.read_ledger(ratchet.REPO/ratchet.LEDGER):
+        for entry in ratchet.read_ledger(HERE/'ledger.jsonl'):
             if entry['kind'] != 'outcome' or entry['trial']['kind'] != 'candidate' \
                     or entry['ratchet_lock'] != DEFECTIVE:
                 continue

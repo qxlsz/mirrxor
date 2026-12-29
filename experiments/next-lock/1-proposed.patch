@@ -1,0 +1,206 @@
+diff --git a/ratchet/ratchet.py b/ratchet/ratchet.py
+index bf18b2d..9e5783b 100644
+--- a/ratchet/ratchet.py
++++ b/ratchet/ratchet.py
+@@ -76,6 +76,15 @@ def sha(data):
+     return hashlib.sha256(data).hexdigest()
+ 
+ 
++def parse(raw):
++    """JSON whose objects do not repeat a name. json.loads alone keeps the last one and hides the others."""
++    def unique(pairs):
++        if len({k for k, _ in pairs}) != len(pairs):
++            raise ValueError('a JSON object repeats a name')
++        return dict(pairs)
++    return json.loads(raw, object_pairs_hook=unique)
++
++
+ def canonical(obj):
+     return json.dumps(obj, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+ 
+@@ -249,6 +258,8 @@ def g_attempts(ctx):
+         if {cell['baseline']['total'], cell['candidate']['total']} != {lock['controls_per_kind']}:
+             out.append(f'controls/{kind}: not {lock["controls_per_kind"]} seeds for both models')
+     out += _status(report, ['paired_encodes', 'matched_rows', 'aggregate_integrity'], {'pass'})
++    out += [f'{f["where"]}: {f["detail"]}' for f in audit.check_tables(
++        get(report, 'groups'), get(report, 'controls'), development.config(al['base']), ['single'])]
+     n = lock['attempts_per_encode']*len(lock['codecs'])
+     return out, f'both models on the same {n} scheduled attempts and {len(card["controls"]["kinds"])*lock["controls_per_kind"]} controls'
+ 
+@@ -284,6 +295,8 @@ def g_audit(ctx):
+     report = ctx['report']
+     out = _status(report, STRICT, {'pass'}) + _status(report, SOFT, {'pass', 'warn'})
+     get(report, 'checks', 'improvement', 'status')
++    if not out and get(report, 'verdict') not in ('pass', 'no_improvement'):
++        out.append('the report gives another verdict than its checks')
+     return out, f'audit verdict {get(report, "verdict")}, decision {get(report, "decision")}'
+ 
+ 
+@@ -356,7 +369,12 @@ def g_positives(ctx):
+ def g_consistent(ctx):
+     n = len(ctx['cards'])
+     same = all(c is not None and c == ctx['cards'][0] for c in ctx['cards'])
+-    return ([] if same else [f'{n} runs of one trial gave different counts']), f'{n} runs gave the same counts'
++    out = [] if same else [f'{n} runs of one trial gave different counts']
++    if len({canonical(r) for r in ctx['reports']}) != n:
++        out.append('one run is listed more than once')
++    if ctx['unlisted']:
++        out.append(f'{ctx["unlisted"]} runs in the evidence files are not listed')
++    return out, f'{n} runs gave the same counts'
+ 
+ 
+ RUN = dict(evidence=g_evidence, provenance=g_provenance, boundaries=g_boundaries,
+@@ -381,7 +399,7 @@ def gate(name, ctx):
+ def load_trial(path):
+     path = Path(path)
+     raw = path.read_bytes()
+-    trial = json.loads(raw)
++    trial = parse(raw)
+     if not isinstance(trial, dict) or trial.get('schema') != TRIAL or set(trial) != TRIAL_KEYS:
+         raise Refusal(f'expected a {TRIAL} object with exactly {sorted(TRIAL_KEYS)}')
+     if (any(not isinstance(trial[k], str) or not trial[k].strip() for k in ('id', 'version', 'parent', 'author'))
+@@ -404,27 +422,29 @@ def load_trial(path):
+ 
+ 
+ def read_evidence(item, root):
+-    """One public report. Returns (report or None, digest or None)."""
++    """One public report. Returns (report or None, digest or None, run names in the file)."""
+     path = Path(root)/item['path']
+     if not path.is_file():
+-        return None, None
+-    raw = path.read_bytes()
++        return None, None, ()
++    raw, names = path.read_bytes(), ()
+     try:
+-        data = json.loads(raw)
++        data = parse(raw)
+         if item.get('run') is not None:
++            names = tuple(data['runs'])
+             data = data['runs'][item['run']]
+     except (ValueError, KeyError, TypeError):
+         data = None
+-    return (data if isinstance(data, dict) else None), sha(raw)
++    return (data if isinstance(data, dict) else None), sha(raw), names
+ 
+ 
+ def outcome(trial, trial_sha, root, lock, run=None):
+     """The outcome body of one trial. Deterministic in the manifest, evidence and lock."""
+     baseline = trial['kind'] == 'baseline'
+     frozen = development.published()
+-    cards, reports, items, errors = [], [], [], []
++    cards, reports, items, errors, runs = [], [], [], [], set()
+     for item in trial['evidence']:
+-        report, digest = read_evidence(item, root)
++        report, digest, names = read_evidence(item, root)
++        runs |= {(item['path'], name) for name in names}
+         items.append(dict(path=item['path'], run=item.get('run'), sha256=digest, declared=item.get('sha256'),
+                           start=item.get('start_sha256', trial['start_sha256'])))
+         try:
+@@ -437,18 +457,20 @@ def outcome(trial, trial_sha, root, lock, run=None):
+             cards.append(None)
+             errors.append(str(error))
+         reports.append(report or {})
++    unlisted = len(runs-{(i['path'], i['run']) for i in items})
+     names = BASELINE_GATES if baseline else GATES
+     gates = []
+     for name in names:
+         results = [gate(name, dict(report=r, card=c, card_error=e, cards=cards, items=items, trial=trial,
++                                   reports=reports, unlisted=unlisted,
+                                    lock=lock, baseline=baseline, frozen=frozen, start=i['start']))
+                    for r, c, e, i in zip(reports, cards, errors, items)]
+         worst = next((r for s in ('missing', 'fail') for r in results if r['status'] == s), results[0])
+         gates.append(worst)
+     if trial['parent'] != lock['baseline']['version'] and not baseline:
+         gates.append(dict(gate='parent', status='fail', detail='trial does not build on the standing baseline'))
+-    if baseline and trial['version'] != lock['baseline']['version']:
+-        gates.append(dict(gate='parent', status='fail', detail='baseline trial is not the locked baseline'))
++    if baseline != (trial['version'] == lock['baseline']['version']):
++        gates.append(dict(gate='parent', status='fail', detail='only the baseline trial carries the baseline version'))
+     clean = all(g['status'] == 'pass' for g in gates) and (run is None or run_clean(run))
+     verdict = 'rejected' if not clean else 'reproduced' if baseline else 'eligible'
+     audits = sorted({str(r.get('verdict')) for r in reports})
+@@ -562,6 +584,10 @@ def record(trial, trial_sha, root, lock, ledger, run=None):
+                 return old, False
+             raise Refusal(f'trial {trial["id"]} is already recorded with another manifest, evidence or lock. '
+                           'A new attempt needs a new trial id')
++        if (run is None and old['kind'] == 'outcome' and old['trial']['kind'] == trial['kind'] == 'candidate'
++                and {(i['sha256'], i['run']) for i in body['evidence'] if i['sha256']}
++                & {(i['sha256'], i['run']) for i in old['evidence']}):
++            raise Refusal(f'this report is already recorded as trial {old["trial"]["id"]}')
+     return append(ledger, entries, dict(body, prior_candidates=prior(entries))), True
+ 
+ 
+@@ -577,10 +603,18 @@ def verify(root, lock, ledger, anchor=None):
+     entries = open_ledger(ledger, lock, create=False)
+     if not entries:
+         raise Refusal('no ledger')
+-    seen, recomputed, stale, problems = {}, 0, 0, []
++    seen, recomputed, stale, problems, done, cited = {}, 0, 0, [], set(), set()
+     for n, entry in enumerate(entries):
+         seen[entry['hash']] = entry
++        subject = (entry['kind'], entry['trial']['id'] if entry['kind'] == 'outcome' else entry.get('entry'))
++        if subject in done:
++            problems.append(f'entry {n}: a second {entry["kind"]} of the same subject')
++        done.add(subject)
+         if entry['kind'] == 'outcome':
++            cited |= {i['path'] for i in entry['evidence']}
++            if any((read_evidence(i, root)[0] or {}).get('earlier_candidates', 0)
++                   not in range(entry['prior_candidates']+1) for i in entry['evidence']):
++                problems.append(f'entry {n}: the audit scored earlier candidates that are not recorded')
+             if entry['prior_candidates'] != prior(entries[:n]):
+                 problems.append(f'entry {n}: prior candidate count is wrong')
+             if entry['ratchet_lock'] != lock['id']:
+@@ -606,6 +640,13 @@ def verify(root, lock, ledger, anchor=None):
+                     or review.get('entry') != entry['entry'] or entry['to'] != target['trial']['version']
+                     or entry['from'] != standing(entries[:n], lock)):
+                 problems.append(f'entry {n}: advance lacks an eligible outcome and its approving review')
++            if entry.get('opens') != lock['opens']:
++                problems.append(f'entry {n}: advance claims to open replay, the holdout or publication')
++        elif entry['kind'] != 'genesis':
++            problems.append(f'entry {n}: unknown kind')
++    loose = {f'ratchet/evidence/{p.name}' for p in (Path(root)/'ratchet'/'evidence').glob('*.json')}-cited
++    if loose:
++        problems.append(f'{len(loose)} reports under ratchet/evidence/ belong to no recorded outcome')
+     if anchor is not None:
+         old = subprocess.run(['git', '-C', str(root), 'show', f'{anchor}:{LEDGER}'], capture_output=True)
+         lines = Path(ledger).read_bytes().splitlines()
+@@ -613,14 +654,14 @@ def verify(root, lock, ledger, anchor=None):
+             problems.append(f'ledger at {anchor} is missing or is not a prefix of this ledger')
+     return dict(entries=len(entries), head=entries[-1]['hash'], baseline=standing(entries, lock),
+                 recomputed=recomputed, other_lock=stale, problems=problems,
+-                verdict='fail' if problems else 'pass')
++                verdict='fail' if problems else 'incomplete' if stale else 'pass')
+ 
+ 
+ def review(note_path, lock, ledger):
+     """Append a review. An approval of an eligible outcome by another party appends the advance."""
+     entries = open_ledger(ledger, lock, create=False)
+     raw = Path(note_path).read_bytes()
+-    note = json.loads(raw)
++    note = parse(raw)
+     if (not isinstance(note, dict) or note.get('schema') != REVIEW
+             or set(note) != {'schema', 'entry', 'reviewer', 'decision', 'ratchet_lock', 'checked'}
+             or not isinstance(note['reviewer'], str) or not note['reviewer'].strip()
+@@ -710,16 +751,13 @@ def audit_stage(trial, work, out, target, lock, run, before):
+         command += ['--checkpoint', f'{name}={path}']
+     if trial['start_sha256'] is not None:
+         command += ['--start-sha256', trial['start_sha256']]
+-    run['audit_exit'] = subprocess.run(command, capture_output=True).returncode
++    done = subprocess.run(command, capture_output=True)
++    run['audit_exit'] = done.returncode
+     run['checkpoints_frozen'] = {n: audit.digest(p) for n, p in checkpoint_files(work, lock).items()} == before
+-    try:
+-        freeze = json.loads((work/'pairs.json').read_text())['freeze']
+-        public = Path(out)/f'public-{v07.tag(freeze)}.json'
+-        if run['audit_exit'] in (0, 1) and run['checkpoints_frozen'] and public.is_file():
+-            target.parent.mkdir(parents=True, exist_ok=True)
+-            target.write_bytes(public.read_bytes())
+-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+-        pass
++    # A crash exits 1 like a scored loss, and prints nothing. A public-<tag>.json may be an earlier trial's.
++    if run['audit_exit'] in (0, 1) and run['checkpoints_frozen'] and done.stdout:
++        target.parent.mkdir(parents=True, exist_ok=True)
++        target.write_bytes(done.stdout)
+     return run
+ 
+ 

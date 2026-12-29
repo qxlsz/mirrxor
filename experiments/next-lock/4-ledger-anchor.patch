@@ -1,0 +1,244 @@
+Part 4 of 4. Close ratchet/ledger.jsonl and start ratchet/ledger-2.jsonl after it.
+
+The old ledger keeps its path and bytes. ratchet.sha256 pins it, the first new entry names its head and lock, and
+its ids, reports and candidates still count. Nothing is created until something is recorded.
+
+diff --git a/ratchet/ratchet.py b/ratchet/ratchet.py
+index a75010b..00579ec 100644
+--- a/ratchet/ratchet.py
++++ b/ratchet/ratchet.py
+@@ -13,6 +13,10 @@ how the evidence was made. Anything missing counts against the trial. Moving
+ the baseline takes a separate review entry by someone other than the trial
+ author.
+ 
++The ledger written before this lock is closed. ratchet.sha256 pins it, the
++first entry of the new ledger names its head, and its trials still count. Only
++the ratchet that wrote it can recompute its outcomes.
++
+ Modes
+   lock     verify ratchet.sha256 and print the ratchet lock id
+   score    score a trial manifest and print the outcome, writing nothing
+@@ -47,8 +51,9 @@ LOCK_SCHEMA = 'ratchet-lock/1'
+ TRIAL = 'ratchet-trial/1'
+ ENTRY = 'ratchet-entry/1'
+ REVIEW = 'ratchet-review/1'
+-LOCKED = ('ratchet-lock.json', 'ratchet.py', '../temporal_audit/v07.sha256')
+-LEDGER = 'ratchet/ledger.jsonl'
++LOCKED = ('ratchet-lock.json', 'ratchet.py', 'ledger.jsonl', '../temporal_audit/v07.sha256')
++CLOSED = 'ratchet/ledger.jsonl'
++LEDGER = 'ratchet/ledger-2.jsonl'
+ ZERO = '0'*64
+ HEX40, HEX64 = r'[0-9a-f]{40}', r'[0-9a-f]{64}'
+ COUNTS = ('total', 'accepted', 'abstained', 'within5', 'over10')
+@@ -505,10 +510,19 @@ def seal(body, seq, prev):
+     return dict(entry, hash=sha(canonical(entry)))
+ 
+ 
+-def genesis(lock):
++def closed(ledger):
++    """Entries of the closed ledger kept beside this one. None in a throwaway root."""
++    return read_ledger(Path(ledger).with_name(Path(CLOSED).name))
++
++
++def genesis(lock, past):
+     frozen = development.published()
++    if past and standing(past, lock) != lock['baseline']['version']:
++        raise Refusal('the closed ledger ends on another baseline than this lock')
++    closes = dict(ledger=CLOSED, entries=len(past), head=past[-1]['hash'],
++                  ratchet_lock=past[-1]['ratchet_lock']) if past else None
+     return dict(schema=ENTRY, kind='genesis', ratchet_lock=lock['id'], audit_lock=lock['audit']['lock'],
+-                baseline=dict(lock['baseline'], counts=frozen['groups']), opens=lock['opens'])
++                baseline=dict(lock['baseline'], counts=frozen['groups']), closes=closes, opens=lock['opens'])
+ 
+ 
+ def read_ledger(path):
+@@ -555,12 +569,12 @@ def standing(entries, lock):
+ 
+ 
+ def open_ledger(path, lock, create=True):
+-    entries = read_ledger(path)
++    entries, start = read_ledger(path), genesis(lock, closed(path))
+     if not entries and create:
+-        append(path, entries, genesis(lock))
++        append(path, entries, start)
+     if entries and {k: v for k, v in entries[0].items() if k not in ('seq', 'prev', 'hash', 'ratchet_lock')} != \
+-            {k: v for k, v in genesis(lock).items() if k != 'ratchet_lock'}:
+-        raise Refusal('ledger genesis names another baseline or audit lock')
++            {k: v for k, v in start.items() if k != 'ratchet_lock'}:
++        raise Refusal('ledger genesis names another baseline, audit lock or closed ledger')
+     return entries
+ 
+ 
+@@ -574,14 +588,14 @@ def prior(entries):
+ 
+ def record(trial, trial_sha, root, lock, ledger, run=None):
+     """Append the outcome once. The same trial with the same evidence is a no-op."""
+-    entries = open_ledger(ledger, lock)
++    entries, past = open_ledger(ledger, lock), closed(ledger)
+     if standing(entries, lock) != lock['baseline']['version']:
+         raise Refusal('the ledger baseline has advanced. Commit a new audit and ratchet lock naming it '
+                       'before scoring another trial')
+     if Path(root).resolve() == REPO and trial['id'].lower().startswith('synthetic'):
+         raise Refusal('synthetic trials are not recorded in the tracked ledger. Use --root')
+     body = outcome(trial, trial_sha, root, lock, run)
+-    for old in entries:
++    for old in [*past, *entries]:
+         if old['kind'] == 'outcome' and old['trial']['id'] == trial['id']:
+             if body_of(old) == body:
+                 return old, False
+@@ -591,7 +605,7 @@ def record(trial, trial_sha, root, lock, ledger, run=None):
+                 and {(i['sha256'], i['run']) for i in body['evidence'] if i['sha256']}
+                 & {(i['sha256'], i['run']) for i in old['evidence']}):
+             raise Refusal(f'this report is already recorded as trial {old["trial"]["id"]}')
+-    return append(ledger, entries, dict(body, prior_candidates=prior(entries))), True
++    return append(ledger, entries, dict(body, prior_candidates=prior([*past, *entries]))), True
+ 
+ 
+ def find_trial(root, entry):
+@@ -603,10 +617,12 @@ def find_trial(root, entry):
+ 
+ def verify(root, lock, ledger, anchor=None):
+     """Chain, baseline, reviews and advances, and every outcome recomputed from tracked evidence."""
+-    entries = open_ledger(ledger, lock, create=False)
++    entries, past = open_ledger(ledger, lock, create=False), closed(ledger)
+     if not entries:
+         raise Refusal('no ledger')
+-    seen, recomputed, stale, problems, done, cited = {}, 0, 0, [], set(), set()
++    seen, recomputed, stale, problems = {}, 0, 0, []
++    done = {('outcome', e['trial']['id']) for e in past if e['kind'] == 'outcome'}
++    cited = {i['path'] for e in past if e['kind'] == 'outcome' for i in e['evidence']}
+     for n, entry in enumerate(entries):
+         seen[entry['hash']] = entry
+         subject = (entry['kind'], entry['trial']['id'] if entry['kind'] == 'outcome' else entry.get('entry'))
+@@ -615,11 +631,11 @@ def verify(root, lock, ledger, anchor=None):
+         done.add(subject)
+         if entry['kind'] == 'outcome':
+             cited |= {i['path'] for i in entry['evidence']}
+-            others = prior(entries)-(entry['trial']['kind'] == 'candidate')   # recorded later counts too
++            others = prior([*past, *entries])-(entry['trial']['kind'] == 'candidate')   # recorded later counts too
+             if any((read_evidence(i, root)[0] or {}).get('earlier_candidates', 0)
+                    not in range(others+1) for i in entry['evidence']):
+                 problems.append(f'entry {n}: the audit scored earlier candidates that are not recorded')
+-            if entry['prior_candidates'] != prior(entries[:n]):
++            if entry['prior_candidates'] != prior([*past, *entries[:n]]):
+                 problems.append(f'entry {n}: prior candidate count is wrong')
+             if entry['ratchet_lock'] != lock['id']:
+                 stale += 1
+@@ -656,8 +672,8 @@ def verify(root, lock, ledger, anchor=None):
+         lines = Path(ledger).read_bytes().splitlines()
+         if old.returncode or old.stdout.splitlines() != lines[:len(old.stdout.splitlines())]:
+             problems.append(f'ledger at {anchor} is missing or is not a prefix of this ledger')
+-    return dict(entries=len(entries), head=entries[-1]['hash'], baseline=standing(entries, lock),
+-                recomputed=recomputed, other_lock=stale, problems=problems,
++    return dict(entries=len(entries), head=entries[-1]['hash'], closes=entries[0]['closes'],
++                baseline=standing(entries, lock), recomputed=recomputed, other_lock=stale, problems=problems,
+                 verdict='fail' if problems else 'incomplete' if stale else 'pass')
+ 
+ 
+@@ -889,7 +905,7 @@ def main(argv=None):
+         elif args.mode in ('run', 'adopt'):
+             trial, digest = load_trial(args.trial)
+             entries = open_ledger(ledger, lock)
+-            if any(e['kind'] == 'outcome' and e['trial']['id'] == trial['id'] for e in entries):
++            if any(e['kind'] == 'outcome' and e['trial']['id'] == trial['id'] for e in [*closed(ledger), *entries]):
+                 raise Refusal(f'trial {trial["id"]} is already recorded. A new attempt needs a new trial id')
+             if standing(entries, lock) != lock['baseline']['version']:
+                 raise Refusal('the ledger baseline has advanced. Commit a new lock before another trial')
+diff --git a/ratchet/relock.sh b/ratchet/relock.sh
+index ace04af..463d471 100644
+--- a/ratchet/relock.sh
++++ b/ratchet/relock.sh
+@@ -1,3 +1,3 @@
+ #!/bin/sh
+-# Rewrite ratchet.sha256. Run only before a trial exists under the new lock, and commit the result.
+-cd "$(dirname "$0")" && shasum -a 256 ratchet-lock.json ratchet.py ../temporal_audit/v07.sha256 > ratchet.sha256
++# Rewrite ratchet.sha256, which also pins the closed ledger.jsonl. Run only before a trial exists under the new lock, and commit the result.
++cd "$(dirname "$0")" && shasum -a 256 ratchet-lock.json ratchet.py ledger.jsonl ../temporal_audit/v07.sha256 > ratchet.sha256
+diff --git a/ratchet/test_ratchet.py b/ratchet/test_ratchet.py
+index fbee048..e001bdf 100644
+--- a/ratchet/test_ratchet.py
++++ b/ratchet/test_ratchet.py
+@@ -121,17 +121,22 @@ class Tracked(Case):
+         self.assertFalse(out['advances'])
+ 
+     def test_tracked_ledger_verifies_and_keeps_the_baseline(self):
+-        result = ratchet.verify(ratchet.REPO, LOCK, ratchet.REPO/ratchet.LEDGER)
+-        self.assertEqual((result['verdict'], result['problems'], result['baseline']), ('pass', [], 'v0.4'))
+-        entries = ratchet.read_ledger(ratchet.REPO/ratchet.LEDGER)
++        """The closed ledger is whole and holds no win. The ratchet that wrote it recomputes its outcomes."""
++        ledger = ratchet.REPO/ratchet.LEDGER
++        entries = ratchet.closed(ledger)
+         verdicts = {e['trial']['id']: e['verdict'] for e in entries if e['kind'] == 'outcome'}
+         self.assertEqual((verdicts['v0.4'], verdicts['v0.7']), ('reproduced', 'rejected'))
+         self.assertNotIn('eligible', verdicts.values())
+         self.assertFalse([e for e in entries if e['kind'] in ('advance', 'review')])
+-        self.assertEqual(result['recomputed'], len(verdicts))
++        self.assertEqual(ratchet.genesis(LOCK, entries)['closes'],
++                         dict(ledger='ratchet/ledger.jsonl', entries=len(entries), head=entries[-1]['hash'],
++                              ratchet_lock=entries[-1]['ratchet_lock']))
++        if ledger.exists():
++            result = ratchet.verify(ratchet.REPO, LOCK, ledger)
++            self.assertEqual((result['verdict'], result['problems'], result['baseline']), ('pass', [], 'v0.4'))
+ 
+     def test_tracked_files_hold_counts_only(self):
+-        tracked = [ratchet.REPO/ratchet.LEDGER, *sorted((HERE/'evidence').glob('*.json'))]
++        tracked = [*sorted(HERE.glob('ledger*.jsonl')), *sorted((HERE/'evidence').glob('*.json'))]
+         for path in tracked:
+             rows = [json.loads(line) for line in path.read_text().splitlines()] \
+                 if path.suffix == '.jsonl' else [json.loads(path.read_text())]
+@@ -383,6 +388,55 @@ class Ledger(Case):
+         self.assertEqual((out['baseline'], out['outcomes']), ('v0.4', dict(reproduced=0, eligible=0, rejected=2)))
+ 
+ 
++class Closed(Case):
++    """A second ledger that follows a closed one, both invented."""
++
++    def setUp(self):
++        super().setUp()
++        self.past = self.root/ratchet.CLOSED
++        self.record(self.trial('lost', public(test_v07.pairs())))
++
++    def close(self):
++        self.ledger.rename(self.past)
++        return ratchet.read_ledger(self.past)
++
++    def test_the_next_ledger_names_the_closed_one_and_goes_on_counting(self):
++        old = self.close()
++        entry, _ = self.record(self.trial('won', public(better())))
++        self.assertEqual((entry['seq'], entry['verdict'], entry['prior_candidates']), (1, 'eligible', 1))
++        result = ratchet.verify(self.root, LOCK, self.ledger)   # the report of `lost` is still in ratchet/evidence
++        self.assertEqual((result['verdict'], result['problems'], result['entries']), ('pass', [], 2))
++        self.assertEqual(result['closes'], dict(ledger=ratchet.CLOSED, entries=2, head=old[-1]['hash'],
++                                                ratchet_lock=old[-1]['ratchet_lock']))
++
++    def test_the_closed_ledger_cannot_change_afterwards(self):
++        self.close()
++        won = self.trial('won', public(better()))
++        self.record(won)
++        whole = self.past.read_text()
++        for text in (whole.splitlines(True)[0], whole.replace('"rejected"', '"eligible"'), None):   # cut, edited, gone
++            self.past.unlink() if text is None else self.past.write_text(text)
++            for argv in (['verify'], ['status'], ['record', won]):
++                self.assertEqual(self.cli(*argv)[0], 2)
++        self.past.write_text(whole)
++        self.assertEqual(self.cli('verify')[0], 0)
++
++    def test_ids_and_reports_of_the_closed_ledger_are_not_used_again(self):
++        self.close()
++        with self.assertRaisesRegex(ratchet.Refusal, 'already recorded as trial lost'):
++            self.record(self.trial('again', evidence=[dict(path='ratchet/evidence/lost.json')]), run=None)
++        with self.assertRaisesRegex(ratchet.Refusal, 'trial lost is already recorded'):
++            self.record(self.trial('lost', public(better())))
++        self.assertEqual([e['kind'] for e in ratchet.read_ledger(self.ledger)], ['genesis'])
++
++    def test_a_closed_ledger_that_advanced_needs_a_lock_with_its_baseline(self):
++        entry, _ = self.record(self.trial('won', public(better())))
++        ratchet.review(self.note(entry), LOCK, self.ledger)
++        self.close()
++        with self.assertRaises(ratchet.Refusal):
++            self.record(self.trial('next', public(better())))
++
++
+ class Adapter(Case):
+     """The example adapter through `run` and `adopt`, in a throwaway repository."""
+ 

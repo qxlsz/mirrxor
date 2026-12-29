@@ -266,7 +266,9 @@ file differs. `relock.sh` rewrites the manifest for a new lock commit.
 
 A review of the ratchet at 657ffef, lock `9a56a409…`, and of the patch
 proposed on `qxlsz/sprint-freeze` at 2f1915c. Invented rows only. Nothing
-locked or recorded has changed, and the patch is not applied here.
+locked or recorded has changed. The complete patch, with everything settled
+below, waits for a separate review in
+[experiments/next-lock](../experiments/next-lock/README.md). It is not applied.
 
 **Decision: put the proposed patch into the next lock with the five additions
 below, not as it stands. Until then approve nothing.**
@@ -333,38 +335,37 @@ pass.
 | A checkpoint disappears during the audit | the ratchet crashes, no ledger entry | the same |
 | A later trial has the same checkpoints | the earlier private report is overwritten | the same |
 
-**Five additions**, 23 lines added and 7 removed on top of the patch:
+**Five additions:**
 
 1. Keep the audit's output only if it parses and its verdict agrees with the
    exit code.
 2. Write the evidence under a temporary name and
    [rename it](https://docs.python.org/3/library/os.html#os.replace). If that
    fails, record a loss without evidence.
-3. Treat a checkpoint that is missing after the audit as one that changed.
-4. Give each trial its own audit directory, with the shared `receipts.json`
-   linked into it.
+3. Treat a checkpoint that is missing or cannot be read as one that changed.
+4. Give each trial its own audit directory, `trial-<id>`, with the shared
+   `receipts.json` linked into it.
 5. In `verify`, compare `earlier_candidates` with every candidate in the
    ledger, not only the ones before. Recording a missed trial then clears
    the alarm.
 
-The extended copy passes all 21 tests, the 25 of the proposal and 41 of the
-42 in `test_ratchet.py`. The other one expects the tracked outcomes under the
-current lock and fails after any relock. Tests marked `known_defect` must
-fail under the current lock and must pass under every other.
+With these the copy passes all 21 tests and the 25 of the proposal. Tests
+marked `known_defect` must fail under the current lock and must pass under
+every other.
 
-**To decide before relocking:**
+**Settled since.** This holds in the complete patch, not in this tree:
 
+* *Reports recorded by hand.* The proposal refuses a report it has seen, by
+  file digest. The same report with other spacing was still `eligible`. The
+  complete patch rejects any candidate without a witnessed run.
 * *The old ledger.* Under a new ratchet lock `verify` recomputes none of the
-  seven outcomes, and with the patch it answers `incomplete` and exits 1 from
-  then on. Recommended: close this ledger at head `07a43b15…`, name that head
-  and lock in the next genesis, and check the old file with an export of
-  657ffef, which still recomputes all seven.
-* *Reports recorded by hand.* The patch refuses a report it has seen, by file
-  digest. The same report with other spacing is still `eligible`. Requiring a
-  witnessed run closes this. The digest rule does not.
-* *The audit lock.* The public report does not name the paired file it
-  scored. Adding its SHA-256, and another exit code for a crash, would tie
-  evidence to its rows however the file is moved.
+  seven outcomes. The complete patch closes this ledger at its last entry,
+  today `07a43b15…`, and starts another whose first entry names that head and
+  lock. An export of 657ffef still recomputes all seven.
+
+**Still to decide:** the audit lock. The public report does not name the
+paired file it scored. Adding its SHA-256, and another exit code for a crash,
+would tie evidence to its rows however the file is moved.
 
 **Until then**, run one trial at a time. Before relying on an outcome, repeat
 the audit on the trial's own paired file in an empty directory:
@@ -396,8 +397,8 @@ and v0.10 have already had it.
 * With the patch, two runs that agree to the last bit cannot be recorded from
   one evidence file. Listing both counts as one run twice, and listing one
   counts as hiding the other. This has no test and needs a decision.
-* One Mac. The tests pass on Python 3.9.6, 3.12.16, 3.13.18 and 3.15.3. The
-  patched copies ran on 3.9.6 only.
+* One Mac. The tests, and the complete patch, pass on Python 3.9.6, 3.12.16,
+  3.13.18 and 3.15.3.
 * Not tested: two ledger entries written at the same instant, power loss, and
   file systems without symbolic links, which addition 4 needs.
 
