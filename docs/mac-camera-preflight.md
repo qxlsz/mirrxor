@@ -1310,3 +1310,100 @@ network access:
   Mac with authorized `.private/macpulse/model.{safetensors,gguf}`. All pre-locked
   `H1`–`H5` pass criteria met with wide margin and zero v3/v4 regressions; only real
   weights, signing, and physical Mac/iPhone hardware gates remain.
+
+## Mac v4 unified release-candidate integration (`research-value-loop`)
+
+29 December 2026, `qxlsz/sprint-mac-v4-unified`. Unifies the two Go-verified Mac v4
+branches onto a single clean release-candidate branch starting from
+`origin/qxlsz/sprint-mac-v4-perf` (`5adc1e2`: Pulse v3 + Trace export + Multi-LAN +
+Session coverage + Shewchuk `ExactIncrementalSession` + sandboxed `Build.command` soak
+gate) and merging `origin/qxlsz/sprint-mlx-failclosed` (`5c975dc`: MLX `float32`-only
+lock, deterministic `cpu_float32` fallback, disabled streaming Metal cache clearing,
+`np.ascontiguousarray` normalization, and strict finite input/score fail-closed checks
+eliminating `12/24` NaN/Inf false accepts).
+
+### Pre-merge risks, closest rivals, hypotheses, and pass/fail criteria
+
+- **Claim and gap.** `5adc1e2` and `5c975dc` each diverged from `24a38e0`
+  (`qxlsz/sprint-mac-v4-merge`) and passed their own Go gates independently, but neither
+  branch verified six concrete cross-feature unification risks:
+  1. **NaN/Inf fail-closed × `SessionQualityTracker` × Trace export × `ExactIncrementalSession` (`U1`):**
+     When `PulseDecoder` fails closed on non-finite RGB/features (`non_finite_input`) or
+     non-finite scores/diagnostics (`non_finite_score`), `Dashboard.accept()` routes the
+     reading to both `SessionQualityTracker` and `Session.append()`. Without explicit
+     allowlisting in `mac_app/comparison.py` (`REASONS`), Trace export collapses both
+     fail-closed causes to `"other"`. Additionally, fail-closed windows must be counted
+     under `QUALITY_ABSTENTION` with exact causes (`0` `unknown_abstention`), exported as
+     `status="withheld"` in strictly finite `allow_nan=False` Trace JSON (omitting
+     non-finite `green_ac_10hz`), and rejected from `Session.pair()` (`"Camera abstained"`)
+     without corrupting `ExactSum` `_watch`/`_typed` accumulators, `stats()`,
+     `latest_pair()`, or `typed_count()` (including a defensive non-finite `bpm` guard in
+     `Session.append()`).
+  2. **MLX streaming guardrails × `mac_app.test_soak` under `mac_app/offline.sb` (`U2`):**
+     `5c975dc` disabled periodic streaming Metal cache clearing (`PERIODIC_CACHE_CLEAR = False`),
+     added `np.ascontiguousarray` normalization on every `rank()` call, and bound Metal
+     cache reclamation to `PulseDecoder.reset()`/`close()`. Combining these changes with
+     `5adc1e2`'s wired `mac_app.test_soak` gate must keep MLX Metal memory flat across 41
+     streaming evaluations (`mem_eval_1 == mem_eval_last`), median `rank()` well below
+     `20 ms`, and 12-hour dense v4+perf parity/paint/heap metrics within all pre-locked caps.
+  3. **Unified `Build.command` step ordering and cutoff contracts (`U3`):**
+     `5adc1e2` wired sandboxed `mac_app.test_soak` between the unit suite and real-weight
+     parity, whereas `5c975dc` wired `mac_app.test_mlx_guardrails` on the unit suite line
+     and explicitly asserted `mac_app.test_soak` absent (`assertNotIn`) in
+     `test_mlx_guardrails.py`. The unified `Build.command` must enforce BOTH
+     `mac_app.test_mlx_guardrails` (in the unit suite line) AND sandboxed
+     `mac_app.test_soak` (under `mac_app/offline.sb` with `-D PRIVATE="$(pwd -P)/.private/macpulse"`)
+     strictly before `MIRRXOR_REQUIRE_REAL_MODELS=1 ... mac_app.test_real_model_parity`,
+     `swiftc`, `PyInstaller`, `portability --relocate`, `codesign`, `Pulse --check`, and
+     `ditto`, with all three wiring tests (`test_mlx_guardrails.py`,
+     `test_v4_interactions.py`, `test_portability.py`) enforcing the exact unified order
+     and halt-on-first-failure semantics.
+  4. **Preservation of every Mac v3/v4 safety invariant (`U4`):** Mandatory real-weight
+     parity gate (`skip` by default when `.private/macpulse` is absent, fail loudly when
+     `MIRRXOR_REQUIRE_REAL_MODELS=1`), `mac_app/offline.sb` loopback-only sandbox, camera
+     interruption/sleep/clock-discontinuity recovery, window-close finality, paused
+     Personalize (`PAUSED = True`), Erase clearing coverage + traces + incremental
+     accumulators + provisional pairs, no automatic upload, and portability clean of
+     CI/Studio paths must remain 100% intact.
+  5. **Zero regression across the full combined synthetic verification matrix (`U5`):**
+     Complete combined synthetic suite forward AND reverse under `mac_app/offline.sb`
+     (including `test_mlx_guardrails`, `test_v4_interactions`, `test_comparison`,
+     `test_lan`, `test_session_quality`, `test_close`, `test_loop`, `test_soak`),
+     unsandboxed `test_offline` + `test_portability`, `Build.command` step-failure dry
+     checks, `test_real_model_parity` skip/fail-loud checks, pure-stdlib suite,
+     `portability --source .` (`0` errors / `0` warnings), `compileall`, and `swiftc`
+     (`-typecheck` and `-emit-object`) must all pass with `0` failures and `0` errors.
+  6. **Git lineage and attribution (`U6`):** Preserve merge lineage from both `5adc1e2`
+     and `5c975dc` on `qxlsz/sprint-mac-v4-unified` with BOTH Git author and committer
+     verified as `qxlsz <qxlsz@users.noreply.github.com>` on every commit.
+- **Closest rivals evaluated:**
+  1. *Ship `sprint-mac-v4-perf` (`5adc1e2`) without `sprint-mlx-failclosed` (`5c975dc`)*:
+     leaves `12/24` raw NaN/Inf false accepts unguarded, lacks `float32`-only dtype
+     enforcement, lacks deterministic `cpu_float32` fallback, and passes raw/strided
+     views directly to `mx.array()`. Rejected.
+  2. *Ship `sprint-mlx-failclosed` (`5c975dc`) without `sprint-mac-v4-perf` (`5adc1e2`)*:
+     leaves O(N) per-paint scans over `Session.pairs` in v4 and leaves `mac_app.test_soak`
+     ungated in `Build.command`. Rejected.
+  3. *Keep `non_finite_input` / `non_finite_score` out of `comparison.REASONS`*:
+     causes Trace exports to emit `["other"]` for NaN/Inf fail-closed windows even though
+     `session_quality.py` already names both exact abstention causes. Rejected in favor
+     of allowlisting both exact decoder reasons in `mac_app/comparison.py`.
+- **Value:** Produces a single verified release-candidate branch (`qxlsz/sprint-mac-v4-unified`)
+  ready for one owner-local Pulse v4 `Build.command` rebuild (instead of rebuilding twice
+  or choosing between performance/soak gating and MLX fail-closed safety), or exposes any
+  concrete cross-feature regression before real-weight packaging.
+- **Decisive evidence and fixed pass/fail criteria (locked prior to merge/testing):**
+  - *Pass (Go for one owner-local Pulse v4 rebuild):* `U1`–`U6` all pass with `0` failures
+    and `0` errors across the complete forward/reverse sandboxed matrix, standalone
+    sandboxed `test_soak`, unsandboxed `test_offline` + `test_portability`,
+    `test_real_model_parity` skip/fail-loud checks, pure-stdlib suite, portability
+    (`0` errors / `0` warnings), `compileall`, and `swiftc`, with a new focused
+    cross-feature interaction test verifying `U1` end to end and zero temp venvs left
+    behind.
+  - *Fail (No-Go / hold rebuild):* Any NaN/Inf false accept or `ExactSum`/Trace/Coverage
+    corruption, any `test_soak` timing/memory/parity regression, any `Build.command`
+    gate omission or cutoff failure, any safety/privacy invariant regression, or any
+    portability/compile/Swift/attribution failure.
+- **Status:** Pre-merge risks, rivals, hypotheses, and pass/fail criteria locked on
+  `qxlsz/sprint-mac-v4-unified` before merging `origin/qxlsz/sprint-mlx-failclosed`
+  (`5c975dc`) or running any verification suite.
