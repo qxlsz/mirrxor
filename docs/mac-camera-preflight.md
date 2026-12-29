@@ -619,3 +619,134 @@ mocked camera/permissions before `Dashboard()` init, and explicit single-process
     rebuilds, or code signing were touched.
 - **Next decision.** Whether dense multi-hour Watch pairing (>10k pairs) warrants
   incremental `Session` statistics caching in a future UI-performance pass.
+
+## Cross-device VFR, burst-drop, colorspace, and AWB step evaluation
+
+29 December 2026, `qxlsz/sprint-vfr-colorspace` (based on `origin/qxlsz/sprint-mac-v3`
+`b017d59`). Isolated offline benchmark and prototype preprocessing module in
+[`experiments/vfr_colorspace/`](../experiments/vfr_colorspace/) importing
+`macpulse.features` and `macpulse.fixtures` read-only (`mac_app/` and `macpulse/`
+untouched). Zero external downloads, zero physical cameras, zero participant files,
+and zero paid compute.
+
+### Research-value-loop decision record
+
+- **Claim and gap.** Primary-source inspection of `mac_app/Camera.swift`,
+  `mac_app/native.py`, `mac_app/capture.py`, `macpulse/decoder.py`, and
+  `macpulse/features.py` (`b017d59`) established that production Mac capture already
+  uses monotonic-timestamp linear resampling (`np.interp` onto 600-point 30 Hz `GRID`)
+  and a `0.55 s` single-gap cutoff, **not** uniform-index windowing. However, four
+  cross-device gaps remained unquantified across MacBook FaceTime HD, USB UVC webcams,
+  and iPhone Continuity Camera:
+  1. `Camera.swift` validates `CMSampleBufferGetPresentationTimeStamp` (`pts`) for
+     `<= 0.55 s` gaps internally, but forwards host callback `systemUptime` age
+     (`native.py: time.monotonic() - age`) rather than sensor `pts`.
+  2. `macpulse/features.py:resample` uses piecewise-linear `np.interp`, allows mean
+     cadence down to 15 fps (`len(times) >= 300`), and has no cumulative budget for
+     repeated sub-threshold (`<= 0.55 s`) burst drops.
+  3. `Camera.swift` requests `kCVPixelFormatType_32BGRA` across `vga640x480` /
+     `hd1280x720` presets without locking YCbCr-to-RGB matrix (BT.601 vs BT.709) or
+     limited-vs-full range conversion.
+  4. `resample`'s `color_jump` gate (`np.percentile(abs(np.diff(smooth, axis=0)), 95) > 3`)
+     structurally ignores any abrupt step shorter than 5% of the window (`~30` samples
+     = `1.0 s`), leaving mid-window AWB gain steps dependent on downstream
+     `spatial_correlation` (`common > 0.90`) and spectral gates.
+- **Closest rival.**
+  1. Unmodified production preprocessing (`mac_linear`, direct read-only call to
+     `macpulse.features.resample`).
+  2. Naive 600-frame uniform-index windowing (`uniform_index`, timestamp-free baseline
+     quantifying what monotonic resampling already buys).
+  3. Monotone cubic Hermite / Fritsch-Carlson PCHIP resampling (`mono_cubic`),
+     stricter gap-budget abstention (`gap_aware_linear`, `gap_aware_cubic`:
+     `max_gap <= 0.35 s`, excess gap sum `<= 0.80 s`, max 2 bursts `> 0.20 s`),
+     log-channel-ratio AWB step detection (`awb_guard_linear`, `awb_guard_cubic`), and
+     static channel-mean normalization (`awb_guard_color_norm`).
+- **Pre-registration.** Hypotheses H1–H6, all 8 candidate pipelines, the 16-scenario
+  stress matrix (960 windows per pipeline), thresholds, and pass/fail integration
+  criteria were locked and committed in
+  [`experiments/vfr_colorspace/PROTOCOL.md`](../experiments/vfr_colorspace/PROTOCOL.md)
+  (`e2a8c8f`) before running any benchmark. Six post-primary boundary probes (`B1`–`B6`,
+  360 additional windows per pipeline in
+  [`experiments/vfr_colorspace/boundary_probes.py`](../experiments/vfr_colorspace/boundary_probes.py))
+  were then added explicitly as an adversarial objection check without modifying the
+  locked primary protocol or primary numbers.
+- **Decisive evidence.**
+  - Primary benchmark ([`benchmark.py`](../experiments/vfr_colorspace/benchmark.py),
+    [`results.json`](../experiments/vfr_colorspace/results.json)): 16 scenarios × 60
+    windows (`HR_GRID = (60, 72, 84, 96, 114, 138)` BPM × 10 seeds) on public
+    `synthetic_ranker_weights()` plus secondary balanced multi-channel ranker check
+    (POS + regional POS + CHROM + color differences).
+  - Post-primary boundary probes ([`boundary_probes.py`](../experiments/vfr_colorspace/boundary_probes.py),
+    [`boundary_results.json`](../experiments/vfr_colorspace/boundary_results.json)):
+    dim-room low-SNR VFR (`B1`), low-SNR 4× 420–530 ms burst drops (`B2`), single
+    3%–8% AWB step with realistic independent per-ROI drift (`B3`), no-pulse periodic
+    2.5%–5.5% R/B AWB hunting with realistic per-ROI drift (`B4`), severe 0–80 ms
+    bursty host callback-clock jitter (`B5`), and low-SNR specular interference under
+    BT.601 limited → BT.709 full range mismatch (`B6`).
+
+### Measured results
+
+*Primary locked benchmark (`synthetic_ranker_weights()`, 60 windows/scenario; cells show `MAE / unconditional within-5% / bad-accept%` or `FAR%` on no-pulse controls):*
+
+| Scenario | `uniform_index` | `mac_linear` (current) | `mono_cubic` (PCHIP) | `gap_aware_linear` | `awb_guard_linear` | `awb_guard_color_norm` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `control_30fps` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` |
+| `vfr_drift_18_30` | `4.23 / 20% / 1.7%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` |
+| `vfr_low_steady_20` | `39.00 / 0% / 66.7%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` |
+| `jitter_periodic` (±12 ms) | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` |
+| `jitter_random` (±10 ms) | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` |
+| `jitter_callback_clock` (0–25 ms) | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` |
+| `burst_drop_sub_200_500ms` (3× 300–480 ms) | `3.95 / 78.3% / 13.3%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `-- / 0% / 0%` (`burst_gap`) | `-- / 0% / 0%` | `-- / 0% / 0%` |
+| `burst_drop_severe_600_800ms` | `1.32 / 96.7% / 1.7%` (59/60 acc) | `-- / 0% / 0%` (`gap`) | `-- / 0% / 0%` | `-- / 0% / 0%` | `-- / 0% / 0%` | `-- / 0% / 0%` |
+| `color_bt709_to_bt601` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` |
+| `color_bt601_to_bt709_range` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` |
+| `awb_step_mild_moderate` (3–12% R/B) | `-- / 0% / 0%` (`spatial_corr`) | `-- / 0% / 0%` (`spatial_corr`) | `-- / 0% / 0%` | `-- / 0% / 0%` | `-- / 0% / 0%` (`awb_step`) | `-- / 0% / 0%` |
+| `awb_step_severe` (15–30% R/B) | `-- / 0% / 0%` (`spatial_corr`) | `-- / 0% / 0%` (`spatial_corr`) | `-- / 0% / 0%` | `-- / 0% / 0%` | `-- / 0% / 0%` (`awb_step`) | `-- / 0% / 0%` |
+| `device_composite_usb_iphone` | `5.62 / 21.7% / 13.3%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` | `0.00 / 100% / 0%` |
+| `neg_awb_step_noise` (no pulse) | `FAR 0.0%` | `FAR 0.0%` | `FAR 0.0%` | `FAR 0.0%` | `FAR 0.0%` | `FAR 0.0%` |
+| `neg_burst_drop_corrupted` (no pulse) | `FAR 0.0%` | `FAR 0.0%` | `FAR 0.0%` | `FAR 0.0%` | `FAR 0.0%` | `FAR 0.0%` |
+| `neg_awb_plus_burst_severe` | `-- / 0% / 0%` | `-- / 0% / 0%` | `-- / 0% / 0%` | `-- / 0% / 0%` | `-- / 0% / 0%` | `-- / 0% / 0%` |
+
+*(Secondary balanced multichannel ranker reproduced identical `0.00` MAE / `100%` within-5 / `0.0%` FAR across all primary scenarios.)*
+
+*Post-primary adversarial boundary probes (60 windows/scenario, `synthetic_ranker_weights()` unless noted):*
+
+| Boundary Probe | `uniform_index` | `mac_linear` (current) | `mono_cubic` (PCHIP) | `awb_guard_linear` | Key Mechanism |
+| --- | --- | --- | --- | --- | --- |
+| `b1_low_snr_vfr_18_30` (dim room, σ=0.65) | `0.0%` w5 (`0/60`) | `6.7%` w5 (`4/60`, MAE `0.00`) | `1.7%` w5 (`1/60`) | `6.7%` w5 (`4/60`, 3 `awb_step` false triggers on high white noise) | Linear smoothing preserves higher `common` than PCHIP; 1-sample `instant_ratio_limit=0.025` is sensitive to σ=0.65 noise. |
+| `b2_low_snr_sub_burst_420_530ms` (4× drops) | `0.0%` (`0/60`) | `0.0%` (`0/60`, 0% bad) | `0.0%` (`0/60`) | `0.0%` (`0/60`, `burst_gap`) | Existing downstream gates already abstain `60/60` at low SNR. |
+| `b3_awb_step_with_roi_drift` (3–8% step + ROI drift) | `88.3%` w5 (`53/60`, MAE `0.00`) | `88.3%` w5 (`53/60`, MAE `0.00`) | `88.3%` w5 (`53/60`) | `0.0%` (`60/60` `awb_step`) | Independent ROI drift keeps `common <= 0.90` on `53/60`; `color_jump` catches `0/60`, but winsorization survives a single mild step on strong pulse. |
+| `b4_neg_awb_hunting_roi_drift` (**no pulse**, 2.5–5.5% periodic AWB) | **`FAR 13.3%` (`8/60`)** | **`FAR 13.3%` (`8/60`)** | **`FAR 13.3%` (`8/60`)** | **`FAR 0.0%` (`0/60`, `awb_step`)** | `color_jump` catches `0/60` and `spatial_correlation` catches only `23/60`; `37/60` reach the ranker, causing `13.3%` FAR on public synthetic weights (`0.0%` on secondary balanced weights). |
+| `b5_severe_callback_jitter_80ms` (0–80 ms delivery bursts) | `20.0%` w5 (`12/60`, MAE `0.08`) | `86.7%` w5 (`52/60`, MAE `0.08`, 0% bad) | `65.0%` w5 (`39/60`, MAE `0.05`) | `86.7%` w5 (`52/60`, MAE `0.08`) | PCHIP amplifies high-frequency jitter noise (`20` `spatial_correlation` rejects vs `7` for linear). |
+| `b6_low_snr_specular_color_range` | `0.0%` (`60/60` `spatial_corr`) | `0.0%` (`60/60` `spatial_corr`) | `0.0%` (`60/60`) | `0.0%` (`60/60`) | Strong common specular interference cleanly rejected by `common > 0.90`. |
+
+*Per-window compute latency (120 control+VFR windows, Apple Silicon, GC-isolated process CPU time p50 / p95):*
+
+| Pipeline | Preprocessing CPU p50 / p95 (ms) | Full Window CPU p50 / p95 (ms) | Delta vs `mac_linear` (p50) |
+| --- | ---: | ---: | ---: |
+| `uniform_index` | `0.113 / 0.182` | `3.601 / 4.577` | `-0.042 ms` |
+| `mac_linear` (current `mac_app`) | `0.155 / 0.222` | `3.511 / 4.296` | `0.000 ms` |
+| `mono_cubic` (PCHIP) | `0.220 / 0.340` | `3.529 / 4.181` | `+0.065 ms` |
+| `gap_aware_linear` | `0.148 / 0.196` | `3.427 / 3.801` | `-0.007 ms` |
+| `gap_aware_cubic` | `0.204 / 0.288` | `3.423 / 4.049` | `+0.049 ms` |
+| `awb_guard_linear` | `0.278 / 0.387` | `3.647 / 4.280` | `+0.123 ms` |
+| `awb_guard_cubic` | `0.335 / 0.465` | `3.702 / 4.356` | `+0.180 ms` |
+| `awb_guard_color_norm` | `0.292 / 0.396` | `3.678 / 4.329` | `+0.137 ms` |
+
+### Hypothesis outcomes, limits, and integration decision
+
+- **Hypothesis scorecard.**
+  - **H1 (Supported):** `uniform_index` fails catastrophically under steady 20 fps (`39.00` MAE, `0%` within-5, `66.7%` bad-accept) and 18–30 fps VFR drift (`4.23` MAE, `20%` within-5), while `mac_linear` achieves `0.00` MAE / `100%` within-5.
+  - **H2 (Supported and sharpened):** Cubic Hermite (`mono_cubic`) adds `+42%` preprocessing CPU (`0.220` vs `0.155 ms`) with **zero** MAE benefit on clean/VFR streams and **worse** coverage under severe jitter (`b5`: `65.0%` vs `86.7%`) and low SNR (`b1`: `1.7%` vs `6.7%`) because piecewise-linear interpolation mildly low-passes white sensor noise while PCHIP preserves it.
+  - **H3 (Refined):** Mild 0–25 ms callback-clock jitter caused zero loss (`100%` within-5, `0.00` MAE); extreme 0–80 ms bursty host queueing (`b5`) reduced `mac_linear` coverage to `86.7%` (`0.08` MAE, `0.0%` bad-accept).
+  - **H4 (Refuted for sub-threshold tightening; confirmed for >0.55 s):** Existing `0.55 s` gap rejection already blocks `100%` of `600–800 ms` burst drops (`0.0%` FAR). Tightening to `0.35 s` / max-2-bursts discarded `60/60` clean sub-threshold burst windows that `mac_linear` decoded at `0.00` MAE, while low-SNR multi-burst windows (`b2`) already abstained `60/60` in `mac_linear`.
+  - **H5 (Supported):** Static BT.709→BT.601 and limited-range BT.601→BT.709 shifts produced `0.00` MAE / `100%` within-5 in `mac_linear` under both rankers; static channel-mean normalization (`awb_guard_color_norm`) produced `0.00` delta.
+  - **H6 (Partially confirmed in primary; confirmed in boundary probe `B4`):** `color_jump` (`p95`) caught `0/120` primary AWB steps and `0/120` boundary AWB windows. Under clean primary noise, `spatial_correlation` (`common > 0.90`) caught `100%`, but under realistic per-ROI slow drift + periodic AWB hunting (`b4`), `37/60` bypassed both gates and `mac_linear` suffered **`13.3%` FAR (`8/60`)** on the public synthetic ranker, whereas `awb_guard_linear` achieved **`0.0%` FAR (`0/60`)** at `+0.123 ms` CPU overhead.
+- **Limits.**
+  - All evaluations used synthetic 3-ROI RGB traces and public analytic ranker weights (`synthetic_ranker_weights()` + secondary balanced multichannel ranker), not private trained `v0.4` weights, Haar cascade box jitter on real faces, H.264/HEVC codec macroblocking, or physical MacBook/USB/iPhone camera hardware.
+  - On `b1_low_snr_vfr_18_30` (zero AWB step, σ=0.65 noise), the pre-registered single-sample `instant_ratio_limit = 0.025` caused `3/60` false `awb_step` rejections in `awb_guard_linear` (`10/60` in `awb_guard_cubic`); any production integration should smooth the margin diff over 3 samples or raise the instantaneous margin threshold to `>= 0.04`.
+  - Rejecting single mild AWB steps (`b3`) trades away `88.3%` accurate recovery on strong-pulse windows (`53/60` at `0.00` MAE), whereas periodic/repeated AWB hunting (`b4`) is the true false-accept risk; real-camera recordings are needed to calibrate whether single-step vs multi-step / larger-step (`>= 3%`–`5%`) thresholds give the best field operating point.
+- **Integration recommendation (clear go/no-go before cross-device testing).**
+  1. **Timestamp-based resampling:** **Do NOT replace `mac_app`'s existing linear monotonic resampling (`macpulse/features.py:resample`).** Monotonic linear resampling is already implemented, recovers `100%` within-5 at `0.00` MAE across 18–30 fps VFR and jitter, and outperforms cubic/Hermite (`mono_cubic`) on noisy/jittered feeds. Forwarding `CMSampleBuffer` `pts` from `Camera.swift` (instead of `systemUptime`) is a clean optional follow-up for busy Continuity/USB hosts, **not** a prerequisite for initial cross-device testing.
+  2. **Burst-drop & static color-matrix normalization:** **Do NOT tighten the `0.55 s` gap cutoff and do NOT add static BT.601/BT.709 color-matrix normalization** — neither improves accuracy or safety over current `mac_app`.
+  3. **AWB step rejection:** **Safe to begin controlled-lighting cross-device testing now; add a smoothed log-channel-ratio AWB step guard before uncontrolled-lighting / multi-device field testing** (after validating threshold calibration against the frozen real `v0.4` weights and real MacBook/USB/iPhone camera traces) to close the `b4` periodic AWB-hunting false-accept path (`13.3%` → `0.0%` FAR at `+0.123 ms` p50 CPU).

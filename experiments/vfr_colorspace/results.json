@@ -1,0 +1,2519 @@
+{
+  "config": {
+    "hr_grid": [
+      60,
+      72,
+      84,
+      96,
+      114,
+      138
+    ],
+    "seeds_per_hr": 10,
+    "scenarios": [
+      "control_30fps",
+      "vfr_drift_18_30",
+      "vfr_low_steady_20",
+      "jitter_periodic",
+      "jitter_random",
+      "jitter_callback_clock",
+      "burst_drop_sub_200_500ms",
+      "burst_drop_severe_600_800ms",
+      "color_bt709_to_bt601",
+      "color_bt601_to_bt709_range",
+      "awb_step_mild_moderate",
+      "awb_step_severe",
+      "device_composite_usb_iphone",
+      "neg_awb_step_noise",
+      "neg_burst_drop_corrupted",
+      "neg_awb_plus_burst_severe"
+    ],
+    "windows_per_scenario": 60,
+    "total_windows_per_pipeline": 960
+  },
+  "primary_synthetic_ranker": {
+    "uniform_index": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 13,
+          "accept_rate": 0.216667,
+          "mae_bpm": 4.2308,
+          "within_5_cond": 0.923077,
+          "within_5_uncond": 0.2,
+          "bad_accept_rate": 0.016667,
+          "reasons": {
+            "accepted": 13,
+            "edge": 5,
+            "unstable": 37,
+            "weak_peak": 5
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 40,
+          "accept_rate": 0.666667,
+          "mae_bpm": 39.0,
+          "within_5_cond": 0.0,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.666667,
+          "reasons": {
+            "accepted": 40,
+            "edge": 10,
+            "outside_band": 10
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 55,
+          "accept_rate": 0.916667,
+          "mae_bpm": 3.9455,
+          "within_5_cond": 0.854545,
+          "within_5_uncond": 0.783333,
+          "bad_accept_rate": 0.133333,
+          "reasons": {
+            "accepted": 55,
+            "competing_peak": 5
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 59,
+          "accept_rate": 0.983333,
+          "mae_bpm": 1.322,
+          "within_5_cond": 0.983051,
+          "within_5_uncond": 0.966667,
+          "bad_accept_rate": 0.016667,
+          "reasons": {
+            "accepted": 59,
+            "competing_peak": 1
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 21,
+          "accept_rate": 0.35,
+          "mae_bpm": 5.619,
+          "within_5_cond": 0.619048,
+          "within_5_uncond": 0.216667,
+          "bad_accept_rate": 0.133333,
+          "reasons": {
+            "accepted": 21,
+            "edge": 2,
+            "unstable": 35,
+            "weak_peak": 2
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "edge": 9,
+            "spatial_correlation": 51
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "edge": 11,
+            "temporal_noise": 49
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 0.0,
+        "clean_vfr_mean_within5_uncond": 0.569445,
+        "clean_vfr_max_mae_bpm": 39.0,
+        "severe_pulse_max_bad_accept": 0.133333,
+        "severe_pulse_mean_bad_accept": 0.03,
+        "severe_pulse_mean_accept": 0.38,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      },
+      "latency": {
+        "cpu_prep_p50_ms": 0.1815,
+        "cpu_prep_p95_ms": 0.269,
+        "cpu_total_p50_ms": 4.7765,
+        "cpu_total_p95_ms": 5.3364,
+        "wall_prep_p50_ms": 0.1867,
+        "wall_prep_p95_ms": 0.3248,
+        "wall_total_p50_ms": 4.9729,
+        "wall_total_p95_ms": 8.2633
+      }
+    },
+    "mac_linear": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "edge": 9,
+            "spatial_correlation": 51
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "gap": 58,
+            "temporal_noise": 2
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "gap": 51,
+            "spatial_correlation": 9
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.2,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      },
+      "latency": {
+        "cpu_prep_p50_ms": 0.2735,
+        "cpu_prep_p95_ms": 0.3443,
+        "cpu_total_p50_ms": 4.835,
+        "cpu_total_p95_ms": 5.3834,
+        "wall_prep_p50_ms": 0.2809,
+        "wall_prep_p95_ms": 0.4661,
+        "wall_total_p50_ms": 4.9623,
+        "wall_total_p95_ms": 11.6538
+      }
+    },
+    "mono_cubic": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "edge": 9,
+            "spatial_correlation": 51
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "gap": 58,
+            "temporal_noise": 2
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "gap": 51,
+            "spatial_correlation": 9
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.2,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      },
+      "latency": {
+        "cpu_prep_p50_ms": 0.3965,
+        "cpu_prep_p95_ms": 0.5071,
+        "cpu_total_p50_ms": 4.973,
+        "cpu_total_p95_ms": 5.4589,
+        "wall_prep_p50_ms": 0.4032,
+        "wall_prep_p95_ms": 0.5446,
+        "wall_total_p50_ms": 5.0825,
+        "wall_total_p95_ms": 6.3481
+      }
+    },
+    "gap_aware_linear": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "edge": 9,
+            "spatial_correlation": 51
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.0,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      },
+      "latency": {
+        "cpu_prep_p50_ms": 0.2605,
+        "cpu_prep_p95_ms": 0.371,
+        "cpu_total_p50_ms": 4.6245,
+        "cpu_total_p95_ms": 5.438,
+        "wall_prep_p50_ms": 0.2644,
+        "wall_prep_p95_ms": 0.5303,
+        "wall_total_p50_ms": 5.2446,
+        "wall_total_p95_ms": 24.2087
+      }
+    },
+    "gap_aware_cubic": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "edge": 9,
+            "spatial_correlation": 51
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.0,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      },
+      "latency": {
+        "cpu_prep_p50_ms": 0.367,
+        "cpu_prep_p95_ms": 0.544,
+        "cpu_total_p50_ms": 4.854,
+        "cpu_total_p95_ms": 5.5907,
+        "wall_prep_p50_ms": 0.3713,
+        "wall_prep_p95_ms": 0.6448,
+        "wall_total_p50_ms": 5.0416,
+        "wall_total_p95_ms": 26.7716
+      }
+    },
+    "awb_guard_linear": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.0,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      },
+      "latency": {
+        "cpu_prep_p50_ms": 0.396,
+        "cpu_prep_p95_ms": 0.5533,
+        "cpu_total_p50_ms": 4.627,
+        "cpu_total_p95_ms": 5.3644,
+        "wall_prep_p50_ms": 0.4029,
+        "wall_prep_p95_ms": 2.1068,
+        "wall_total_p50_ms": 5.2855,
+        "wall_total_p95_ms": 29.6181
+      }
+    },
+    "awb_guard_cubic": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.0,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      },
+      "latency": {
+        "cpu_prep_p50_ms": 0.4955,
+        "cpu_prep_p95_ms": 0.7347,
+        "cpu_total_p50_ms": 4.882,
+        "cpu_total_p95_ms": 5.5343,
+        "wall_prep_p50_ms": 0.5063,
+        "wall_prep_p95_ms": 1.3301,
+        "wall_total_p50_ms": 6.0756,
+        "wall_total_p95_ms": 19.2639
+      }
+    },
+    "awb_guard_color_norm": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.0,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      },
+      "latency": {
+        "cpu_prep_p50_ms": 0.424,
+        "cpu_prep_p95_ms": 0.6166,
+        "cpu_total_p50_ms": 4.773,
+        "cpu_total_p95_ms": 5.4146,
+        "wall_prep_p50_ms": 0.4264,
+        "wall_prep_p95_ms": 1.5011,
+        "wall_total_p50_ms": 5.1905,
+        "wall_total_p95_ms": 21.9987
+      }
+    }
+  },
+  "secondary_multichannel_ranker": {
+    "mac_linear": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "edge": 7,
+            "spatial_correlation": 53
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "gap": 58,
+            "temporal_noise": 2
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "gap": 51,
+            "spatial_correlation": 9
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.2,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      }
+    },
+    "mono_cubic": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "spatial_correlation": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "edge": 7,
+            "spatial_correlation": 53
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "gap": 58,
+            "temporal_noise": 2
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "gap": 51,
+            "spatial_correlation": 9
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.2,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      }
+    },
+    "awb_guard_linear": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.0,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      }
+    },
+    "awb_guard_color_norm": {
+      "scenarios": {
+        "control_30fps": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_drift_18_30": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "vfr_low_steady_20": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_periodic": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_random": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "jitter_callback_clock": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "burst_drop_sub_200_500ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "burst_drop_severe_600_800ms": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "color_bt709_to_bt601": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "color_bt601_to_bt709_range": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "awb_step_mild_moderate": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "awb_step_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "device_composite_usb_iphone": {
+          "total": 60,
+          "accepted": 60,
+          "accept_rate": 1.0,
+          "mae_bpm": 0.0,
+          "within_5_cond": 1.0,
+          "within_5_uncond": 1.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "accepted": 60
+          }
+        },
+        "neg_awb_step_noise": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "awb_step": 60
+          }
+        },
+        "neg_burst_drop_corrupted": {
+          "total": 60,
+          "accepted": 0,
+          "false_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        },
+        "neg_awb_plus_burst_severe": {
+          "total": 60,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "mae_bpm": null,
+          "within_5_cond": null,
+          "within_5_uncond": 0.0,
+          "bad_accept_rate": 0.0,
+          "reasons": {
+            "burst_gap": 60
+          }
+        }
+      },
+      "summary": {
+        "clean_vfr_min_within5_uncond": 1.0,
+        "clean_vfr_mean_within5_uncond": 1.0,
+        "clean_vfr_max_mae_bpm": 0.0,
+        "severe_pulse_max_bad_accept": 0.0,
+        "severe_pulse_mean_bad_accept": 0.0,
+        "severe_pulse_mean_accept": 0.0,
+        "nopulse_max_far": 0.0,
+        "nopulse_mean_far": 0.0
+      }
+    }
+  }
+}
