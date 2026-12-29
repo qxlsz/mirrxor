@@ -114,9 +114,9 @@ def timeline(p, session):
     else:
         label(p, 527, 519, "Accepted camera estimates will appear here.", 15, SOFT)
     n, mae, bias = session.stats()
-    label(p, 527, 606, f"{n} pairs", 16, bold=True)
-    label(p, 668, 606, f"MAE   {mae:.1f} BPM" if n else "MAE   —", 15, SOFT)
-    label(p, 865, 606, f"Bias   {bias:+.1f} BPM" if n else "Bias   —", 15, SOFT)
+    label(p, 527, 606, f"{n} provisional pair{'s' * (n != 1)}", 16, bold=True)
+    label(p, 712, 606, f"MAE   {mae:.1f} BPM" if n else "MAE   —", 15, SOFT)
+    label(p, 885, 606, f"Bias   {bias:+.1f} BPM" if n else "Bias   —", 15, SOFT)
 
 
 def draw(ui):
@@ -162,7 +162,7 @@ def draw(ui):
     box(p, 527, 310, 508, 1, LINE)
     pair = max(ui.session.pairs, key=lambda w: w.end, default=None)
     detail = (f"History   {local(pair.start)} – {local(pair.end)}    /    Watch {local(pair.observed)}"
-              f"   ·   {pair.source}") if pair else "History   /   No matched reference"
+              f"   ·   {pair.source}   ·   Provisional") if pair else "History   /   No matched reference"
     label(p, 527, 334, detail, 13, SOFT)
     for x, name, color, value in [
         (527, "Camera", MINT, f"{pair.camera:g}" if pair else "—"),
@@ -173,8 +173,10 @@ def draw(ui):
     timeline(p, ui.session)
     elapsed = int(ui.elapsed + (time.monotonic() - ui.started if ui.proc else 0))
     s = ui.session
+    typed = sum(w.typed for w in s.pairs)
+    apart = f"   ·   {typed} typed left out" if 0 < typed < len(s.pairs) else ""
     label(p, 527, 627, f"{elapsed//60:02d}:{elapsed%60:02d}   ·   {s.usable}/{len(s.windows)} usable windows   ·   "
-          f"{len(s.overlap)} Watch overlaps   ·   {s.usable-len(s.pairs)} unlabeled", 12, SOFT)
+          f"{len(s.overlap)} Watch overlaps   ·   {s.usable-len(s.pairs)} unlabeled{apart}", 12, SOFT, width=520)
     if ui.active and ui.personal is not None and bpm is not None:
         label(p, 530, 193, f"Personal   {ui.personal:.1f}", 12, BLUE)
     privacy = "Profile saves numeric summaries" if ui.profile else "Hide or reset clears session"

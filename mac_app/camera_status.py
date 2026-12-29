@@ -45,7 +45,7 @@ BRIDGE_READ_DISCONTINUITY = -2
 DEFAULT_IDLE_NOTE = "Refresh to list cameras. Start only when alone and with consent."
 DEFAULT_READY_NOTE = "Check the selected camera. Start only when alone."
 DEFAULT_EMPTY_NOTE = "No camera. Connect USB or lock and mount your iPhone, then Refresh."
-DEFAULT_LIVE_NOTE = "Type current Watch BPM. Timing is approximate from first keystroke."
+DEFAULT_LIVE_NOTE = "Type current Watch BPM. Timed from your first key, so pairs stay provisional."
 DEFAULT_BRIDGE_MISSING_NOTE = "Camera bridge missing. Rebuild or reinstall the app."
 
 

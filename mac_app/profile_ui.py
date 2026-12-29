@@ -5,6 +5,11 @@ from PySide6.QtCore import QProcess
 from PySide6.QtWidgets import QMessageBox
 from calibration.personal import PersonalCalibration
 
+# No current Watch reading can prove which window it was measured in. The dashboard passes
+# none to the profile, and this holds any saved correction. Changing it alone does not
+# resume training. See "Mac matching review" in docs/webcam-learning.md.
+PAUSED = True
+
 
 def exclude_from_backups(ui, folder):
     """Keep later backups from outliving an erase. tmutil can take seconds, so do not wait."""
@@ -69,16 +74,18 @@ def settings(ui):
         box.setText(f"Local profile   /   {r['mode']}\n"
                     f"{r['train_n']} training pairs   ·   {r['test_n']} usable of "
                     f"{r['attempts']} checks over {r['test_days']} days\n{error}")
+        earlier = ("\n\nThis profile also holds Watch labels from an earlier version, with the same "
+                   "doubt. Erase it before training resumes." if r["train_n"] or r["attempts"] else "")
         box.setInformativeText(
-            "Opt in to store future window times, accepted camera BPM, missing results "
-            "and matched Watch labels locally across sessions. No frames. One owner per Mac account. "
+            "Opt in to store future window times, accepted camera BPM and missing results "
+            "locally across sessions. No frames or Watch readings. One owner per Mac account. "
             "Reset clears the dashboard. Erase deletes the profile files, but traces can remain "
             "on the disk and in backups.\n\n"
-            "Use 10 disjoint training pairs, then at least 20 usable checks, including 5 on each of 3 later UTC dates. "
-            "Only a passing correction can be enabled. Start with a fresh session.")
+            "Training is paused. Typed, CSV and relayed readings cannot prove which 20-second window "
+            "they were measured in. They stay provisional, for comparison and export only." + earlier)
         toggle = box.addButton("Turn off" if ui.profile else "Opt in and save", QMessageBox.AcceptRole)
         activate = box.addButton("Enable correction", QMessageBox.ActionRole)
-        activate.setEnabled(r["eligible"] and r["mode"] != "active")
+        activate.setEnabled(not PAUSED and r["eligible"] and r["mode"] != "active")
         rollback = box.addButton("Rollback", QMessageBox.ActionRole)
         rollback.setEnabled(r["mode"] == "active")
         erase = box.addButton("Erase profile", QMessageBox.DestructiveRole)
@@ -96,7 +103,7 @@ def settings(ui):
             profile.rollback()
         elif action == erase:
             ask_erase(ui, profile)
-        ui.active = bool(ui.profile and ui.profile.report()["mode"] == "active")
+        ui.active = bool(not PAUSED and ui.profile and ui.profile.report()["mode"] == "active")
     except Exception:
         ui.profile = None
         ui.note = "Profile unavailable. Check local storage."

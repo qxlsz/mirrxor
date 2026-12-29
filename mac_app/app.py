@@ -1,5 +1,4 @@
 """Desktop UI. No camera discovery until refresh and no capture until consent."""
-from collections import deque
 import csv
 import json
 import sys
@@ -13,7 +12,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QLineEdit,
 from . import charts, native
 from .camera_status import CameraStatusController, make_host_environment
 from .preflight import PermissionStatus
-from .session import Session
+from .session import TYPED, Session
 
 
 class Dashboard(QWidget):
@@ -25,7 +24,6 @@ class Dashboard(QWidget):
         self.items = []
         self.proc = self.receiver = self.profile = None
         self.active = False
-        self.labels = deque()
         self.link_dialog = None
         self.watch_stamp = None
         self.watch_state = "Offline"
@@ -111,10 +109,7 @@ class Dashboard(QWidget):
             w.setEnabled(live)
         for w in (self.devices, self.refresh, self.train, self.load):
             w.setEnabled(not live)
-        if self.labels:
-            for w in (self.action, self.train, self.load):
-                w.setEnabled(False)
-        elif live or getattr(self, "synthetic", False):
+        if live or getattr(self, "synthetic", False):
             self.action.setEnabled(True)
         else:
             self.action.setEnabled(self.camera_status.can_start())
@@ -164,7 +159,7 @@ class Dashboard(QWidget):
             if not self.devices.currentData():
                 self.find()
                 return
-            start_note = "Type current Watch BPM. Timing is approximate from first keystroke."
+            start_note = "Type current Watch BPM. Timed from your first key, so pairs stay provisional."
         self.offset = time.time() - time.monotonic()
         self.started = time.monotonic()
         self.last_frame = None
@@ -208,7 +203,6 @@ class Dashboard(QWidget):
         self.controls()
 
     def reset(self):
-        self.labels.clear()
         self.session = Session()
         self.elapsed = 0
         self.camera_status.on_reset()
@@ -345,7 +339,7 @@ class Dashboard(QWidget):
         if time.monotonic() + self.offset - self.edit_time > 8:
             self.note = "Entry expired. Read the Watch again."
         else:
-            self.pending.append((self.edit_time, bpm, "Manual ≈"))
+            self.pending.append((self.edit_time, bpm, TYPED))
             self.note = "Waiting for the matching window…"
         self.entry.clear()
         self.edit_time = None
@@ -386,58 +380,26 @@ class Dashboard(QWidget):
                     self.pending.append((t, bpm, source))
                     continue
                 status = "No matching camera window"
-            if status in ("Paired", "Camera abstained"):
-                self.attach(t, bpm, source)
             if source == "Relay" and now-t > 15:
                 status = "Historical pair" if status == "Paired" else "Delayed sample skipped · " + status
+            if status in ("Paired", "Historical pair"):
+                # Never handed to the profile. A timestamp cannot prove its window, however fresh.
+                status += "   ·   Provisional"
             self.note = f"{source}   ·   {charts.local(t)}   ·   {status}"
         self.update()
-
-    def attach(self, t, bpm, source):
-        if self.profile:
-            try:
-                consumed = self.profile.pair(str(t), t, bpm, source.split()[0].lower())
-                if self.active and consumed and self.profile.report()["mode"] != "active":
-                    self.active = False
-                    self.personal = None
-                    self.train.setText("Rolled back")
-            except Exception:
-                self.profile = self.personal = None
-                self.labels.clear()
-                self.active = False
-                self.note = "Profile unavailable. Training disabled."
 
     def import_csv(self):
         path, _ = QFileDialog.getOpenFileName(self, "Local Watch samples", "", "CSV (*.csv)")
         if not path:
             return
         try:
-            def queue(t, bpm, source):
-                self.labels.append((t, bpm, source))
-            n, skipped = self.session.load(path, queue if self.profile else None)
-            self.summary = f"Watch import   ·   {n} matched   ·   {skipped} skipped"
-            self.consume_labels()
+            earlier = len(self.session.disputed)
+            n, skipped = self.session.load(path)
+            clashes = len(self.session.disputed) - earlier
+            self.note = (f"Watch import   ·   {n} matched   ·   {skipped} skipped   ·   Provisional"
+                         + (f"   ·   {clashes} with conflicting BPM" if clashes else ""))
         except (OSError, csv.Error, ValueError, OverflowError):
             self.note = "Invalid file. Use timestamp_utc,bpm with ISO 8601 UTC times."
-        self.controls()
-
-    def consume_labels(self):
-        # Yield to the GUI between short SQLite batches. Reset cancels the queue.
-        if not self.labels:
-            self.note = self.summary
-            return
-        for _ in range(16):
-            if not self.labels:
-                break
-            self.attach(*self.labels.popleft())
-            if not self.profile:
-                self.controls()
-                return
-        if self.labels:
-            self.note = f"Updating profile   ·   {len(self.labels)} references remaining"
-            QTimer.singleShot(10, lambda: self.consume_labels() if self.labels else None)
-        else:
-            self.note = self.summary
         self.controls()
 
     def export_csv(self):
