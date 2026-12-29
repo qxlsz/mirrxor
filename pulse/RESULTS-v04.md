@@ -46,8 +46,9 @@ CRF 43 rejection supplies no evidence of accurate recovery. The
 new accepts, dropped readings and matched errors. MAE requires five
 contributing participants in that subset. Counts stay at group level.
 
-Both variants and v0.3 rejected all flat, white, smooth, shared and
-30/50/60% mixed noise, and 36/39/186 BPM inputs. All recovered 60/90/120
+Both v0.4 variants rejected all flat, white, smooth, shared and
+30/50/60% mixed noise, and 36/39/186 BPM inputs. Expanded v0.3 accepted one of 100 independent smoothed-noise
+inputs and rejected all other negatives. All recovered 60/90/120
 BPM exactly. Each kind used 100 seeds per group. Seeds 9000–9099 and
 10000–10099 are replay, 11000–11099 independent. The first replay seed
 block was added during audit. Controls bypass face detection. Repeated
