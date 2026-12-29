@@ -1,0 +1,309 @@
+{
+  "schema": "mirrxor-respiration-synthetic/1",
+  "seed": 20261229,
+  "fps": 15.0,
+  "synthetic_only": true,
+  "conditions": {
+    "quiet_rest": {
+      "trials": 12,
+      "duration_s": 60.0,
+      "reference_range_bpm": [
+        10.0,
+        24.0
+      ],
+      "methods": {
+        "vertical_profile_fft": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 0.0,
+          "rmse_bpm": 0.0,
+          "signed_bias_bpm": 0.0,
+          "fraction_over_2_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 5.333,
+          "abstention_reasons": {}
+        },
+        "compensated_onset_hybrid": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 0.025,
+          "rmse_bpm": 0.04,
+          "signed_bias_bpm": 0.01,
+          "fraction_over_2_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 5.34,
+          "abstention_reasons": {}
+        }
+      },
+      "constant_control_bpm": 15.0,
+      "constant_control_mae_bpm": 3.667
+    },
+    "quiet_20s_window": {
+      "trials": 12,
+      "duration_s": 20.0,
+      "reference_range_bpm": [
+        10.0,
+        24.0
+      ],
+      "methods": {
+        "vertical_profile_fft": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 0.042,
+          "rmse_bpm": 0.102,
+          "signed_bias_bpm": -0.042,
+          "fraction_over_2_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 4.375,
+          "abstention_reasons": {}
+        },
+        "compensated_onset_hybrid": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 0.097,
+          "rmse_bpm": 0.113,
+          "signed_bias_bpm": 0.049,
+          "fraction_over_2_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 4.388,
+          "abstention_reasons": {}
+        }
+      },
+      "constant_control_bpm": 15.0,
+      "constant_control_mae_bpm": 3.667
+    },
+    "speech_20s_window": {
+      "trials": 12,
+      "duration_s": 20.0,
+      "reference_range_bpm": [
+        7.94,
+        15.89
+      ],
+      "methods": {
+        "vertical_profile_fft": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 2.253,
+          "rmse_bpm": 3.021,
+          "signed_bias_bpm": -0.938,
+          "fraction_over_2_bpm": 0.333,
+          "shuffled_reference_mae_bpm": 4.268,
+          "abstention_reasons": {}
+        },
+        "compensated_onset_hybrid": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 0.177,
+          "rmse_bpm": 0.538,
+          "signed_bias_bpm": 0.144,
+          "fraction_over_2_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.209,
+          "abstention_reasons": {}
+        }
+      },
+      "constant_control_bpm": 12.06,
+      "constant_control_mae_bpm": 2.726
+    },
+    "speech_clean": {
+      "trials": 12,
+      "duration_s": 60.0,
+      "reference_range_bpm": [
+        8.6,
+        15.46
+      ],
+      "methods": {
+        "vertical_profile_fft": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 1.328,
+          "rmse_bpm": 1.837,
+          "signed_bias_bpm": 0.738,
+          "fraction_over_2_bpm": 0.333,
+          "shuffled_reference_mae_bpm": 3.718,
+          "abstention_reasons": {}
+        },
+        "compensated_onset_hybrid": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 0.37,
+          "rmse_bpm": 0.631,
+          "signed_bias_bpm": -0.367,
+          "fraction_over_2_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.225,
+          "abstention_reasons": {}
+        }
+      },
+      "constant_control_bpm": 12.06,
+      "constant_control_mae_bpm": 2.285
+    },
+    "speech_rigid_sway": {
+      "trials": 12,
+      "duration_s": 60.0,
+      "reference_range_bpm": [
+        8.31,
+        15.98
+      ],
+      "methods": {
+        "vertical_profile_fft": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 7.686,
+          "rmse_bpm": 8.524,
+          "signed_bias_bpm": 7.678,
+          "fraction_over_2_bpm": 0.917,
+          "shuffled_reference_mae_bpm": 7.678,
+          "abstention_reasons": {}
+        },
+        "compensated_onset_hybrid": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 0.396,
+          "rmse_bpm": 0.638,
+          "signed_bias_bpm": -0.384,
+          "fraction_over_2_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.218,
+          "abstention_reasons": {}
+        }
+      },
+      "constant_control_bpm": 12.06,
+      "constant_control_mae_bpm": 2.178
+    },
+    "speech_gestures_mild": {
+      "trials": 12,
+      "duration_s": 60.0,
+      "reference_range_bpm": [
+        7.63,
+        17.49
+      ],
+      "methods": {
+        "vertical_profile_fft": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 1.662,
+          "rmse_bpm": 1.904,
+          "signed_bias_bpm": -0.492,
+          "fraction_over_2_bpm": 0.333,
+          "shuffled_reference_mae_bpm": 4.502,
+          "abstention_reasons": {}
+        },
+        "compensated_onset_hybrid": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 1.343,
+          "rmse_bpm": 1.479,
+          "signed_bias_bpm": -1.341,
+          "fraction_over_2_bpm": 0.25,
+          "shuffled_reference_mae_bpm": 3.269,
+          "abstention_reasons": {}
+        }
+      },
+      "constant_control_bpm": 12.06,
+      "constant_control_mae_bpm": 2.473
+    },
+    "speech_heavy_motion": {
+      "trials": 12,
+      "duration_s": 60.0,
+      "reference_range_bpm": [
+        9.56,
+        16.08
+      ],
+      "methods": {
+        "vertical_profile_fft": {
+          "accepted": 0,
+          "coverage": 0.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "shuffled_reference_mae_bpm": null,
+          "abstention_reasons": {
+            "excessive_motion": 12
+          }
+        },
+        "compensated_onset_hybrid": {
+          "accepted": 0,
+          "coverage": 0.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "shuffled_reference_mae_bpm": null,
+          "abstention_reasons": {
+            "excessive_motion": 12
+          }
+        }
+      },
+      "constant_control_bpm": 12.06,
+      "constant_control_mae_bpm": 1.352
+    },
+    "speech_quantized_codec": {
+      "trials": 12,
+      "duration_s": 60.0,
+      "reference_range_bpm": [
+        7.53,
+        15.73
+      ],
+      "methods": {
+        "vertical_profile_fft": {
+          "accepted": 12,
+          "coverage": 1.0,
+          "mae_bpm": 2.321,
+          "rmse_bpm": 2.9,
+          "signed_bias_bpm": 0.167,
+          "fraction_over_2_bpm": 0.5,
+          "shuffled_reference_mae_bpm": 3.856,
+          "abstention_reasons": {}
+        },
+        "compensated_onset_hybrid": {
+          "accepted": 11,
+          "coverage": 0.917,
+          "mae_bpm": 2.472,
+          "rmse_bpm": 2.906,
+          "signed_bias_bpm": -2.059,
+          "fraction_over_2_bpm": 0.727,
+          "shuffled_reference_mae_bpm": 2.072,
+          "abstention_reasons": {
+            "out_of_band_rate": 1
+          }
+        }
+      },
+      "constant_control_bpm": 12.06,
+      "constant_control_mae_bpm": 2.132
+    },
+    "null_rejection": {
+      "trials": 8,
+      "duration_s": 60.0,
+      "reference_range_bpm": null,
+      "methods": {
+        "vertical_profile_fft": {
+          "accepted": 0,
+          "coverage": 0.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "shuffled_reference_mae_bpm": null,
+          "abstention_reasons": {
+            "low_roi_contrast": 2,
+            "frozen_video": 4,
+            "timestamp_gap": 2,
+            "insufficient_motion": 2
+          }
+        },
+        "compensated_onset_hybrid": {
+          "accepted": 0,
+          "coverage": 0.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "shuffled_reference_mae_bpm": null,
+          "abstention_reasons": {
+            "low_roi_contrast": 2,
+            "frozen_video": 4,
+            "timestamp_gap": 2,
+            "insufficient_motion": 2
+          }
+        }
+      },
+      "constant_control_bpm": null,
+      "constant_control_mae_bpm": null
+    }
+  }
+}

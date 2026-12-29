@@ -1,0 +1,249 @@
+{
+  "schema": "mirrxor-respiration-benchmarks/1",
+  "verified_date": "2026-12-29",
+  "verification_scope": "Public primary pages, API manifests, READMEs, and license texts only. Zero participant media files or model weights downloaded.",
+  "summary": {
+    "open_permissive_video_belt_speech_count": 0,
+    "closest_existing_speech_belt_video": [
+      "bp4d_plus_v4v",
+      "stressid"
+    ],
+    "critical_verification_catches": [
+      "justchugh/MPSC-RR (CC BY 4.0, HF) claims Vernier belt ground truth on its card, but the live HF file tree and metadata.json contain 31 videos and zero belt waveform or rate label files, with no speech tasks.",
+      "StressID official sensors/composition pages state 720p at 5 fps and 54 video subjects (56 audio, 65 physio), whereas the NeurIPS 2023 paper Section 3.2 cites 15 fps and 62 video subjects; verify exact archive files if ever licensed.",
+      "Vernier Go Direct Respiration Belt (GDX-RB, $149) has native macOS USB/BLE Python support via godirect-py, but Vernier terms restrict it to educational use and prohibit commercial, industrial, or medical processes."
+    ]
+  },
+  "datasets": [
+    {
+      "id": "bp4d_plus_v4v",
+      "name": "BP4D+ (MMSE) and Vision for Vitals (V4V)",
+      "primary_urls": [
+        "https://www.cs.binghamton.edu/~lijun/Research/3DFE/3DFE_Analysis.html",
+        "https://vision4vitals.github.io/"
+      ],
+      "verification_status": "http_200_metadata_only",
+      "subjects": "140 (BP4D+) / 179 (V4V; 1,358 clips)",
+      "video_spec": "25 fps, 1040x1392 portrait Di3D RGB; head, neck, and upper shoulders/chest visible depending on posture",
+      "belt_reference": "Biopac MP150 respiration transducer (1000 Hz raw in BP4D+; frame-aligned RR in V4V)",
+      "speech_coverage": "Spontaneous emotion-elicitation tasks including interview/conversation, joke-telling, and speech",
+      "access_and_terms": "Non-profit academic research EULA signed by full-time faculty or permanent researcher (Binghamton/CMU); commercial product development and redistribution prohibited.",
+      "commercial_weight_rights": "prohibited_academic_only",
+      "fit_for_question": "closest_gated_benchmark_for_speech_plus_belt"
+    },
+    {
+      "id": "stressid",
+      "name": "StressID (Inria / EURECOM)",
+      "primary_urls": [
+        "https://project.inria.fr/stressid/",
+        "https://project.inria.fr/stressid/sensors/",
+        "https://project.inria.fr/stressid/dataset-composition-details/",
+        "https://project.inria.fr/stressid/files/2025/02/License_StressID_Academic_final.pdf",
+        "https://papers.nips.cc/paper_files/paper/2023/file/5f09bfe6730e9627a9f800d01a8ad5cd-Paper-Datasets_and_Benchmarks.pdf"
+      ],
+      "verification_status": "http_200_metadata_only",
+      "subjects": "65 physiology, 54 video, 56 audio on official site (62 video in NeurIPS paper)",
+      "video_spec": "Logitech QuickCam Pro 9000, 720p upper-body/face RGB; official sensors page lists 5 fps (NeurIPS paper Section 3.2 lists 15 fps); 5 fps still satisfies Nyquist for 0.1-0.5 Hz respiration",
+      "belt_reference": "BioSignalsPlux piezoelectric chest belt at 500 Hz (16-bit)",
+      "speech_coverage": "Seven 1-minute interactive/speaking tasks (Speaking, Reading, Counting 1/2, Stroop, Math, etc.) plus 3-min breathing and 5-min relaxation",
+      "access_and_terms": "Permanent academic signatory required via Inria; academic research license excludes commercial model training.",
+      "commercial_weight_rights": "prohibited_academic_only",
+      "fit_for_question": "strong_gated_benchmark_verify_fps_and_chest_crop"
+    },
+    {
+      "id": "cohface",
+      "name": "COHFACE (Idiap)",
+      "primary_urls": [
+        "https://www.idiap.ch/en/dataset/cohface/",
+        "https://zenodo.org/records/4081054"
+      ],
+      "verification_status": "http_200_and_zenodo_api_restricted",
+      "subjects": "40 subjects (160 one-minute clips)",
+      "video_spec": "Logitech HD C525, 640x480, 20 fps, heavily compressed frontal head-and-shoulders webcam framing",
+      "belt_reference": "Thought Technologies BioGraph Infiniti respiratory belt (256 Hz)",
+      "speech_coverage": "None documented (quiet seated rest under studio and natural lighting)",
+      "access_and_terms": "Idiap research-only EULA; Zenodo 4081054 verified restricted with 0 public files.",
+      "commercial_weight_rights": "prohibited_academic_only",
+      "fit_for_question": "quiet_rest_and_compression_control_only_no_speech"
+    },
+    {
+      "id": "mahnob_hci",
+      "name": "MAHNOB-HCI Tagging Database",
+      "primary_urls": [
+        "https://mahnob-db.eu/"
+      ],
+      "verification_status": "http_200_root_page",
+      "subjects": "27-30 subjects",
+      "video_spec": "Multi-camera RGB including frontal 61 fps face and upper torso/shoulders",
+      "belt_reference": "BioSemi chest respiration belt (256 Hz)",
+      "speech_coverage": "Minimal/none for sustained speech breathing (passive multimedia viewing and tagging)",
+      "access_and_terms": "Academic-only signed EULA; commercial use and redistribution prohibited.",
+      "commercial_weight_rights": "prohibited_academic_only",
+      "fit_for_question": "quiet_affect_control_only_no_sustained_speech"
+    },
+    {
+      "id": "phyrec",
+      "name": "PhyRec (NJUST)",
+      "primary_urls": [
+        "https://github.com/xizimi/PhyRec-dataset"
+      ],
+      "verification_status": "http_200_readme_verified",
+      "subjects": "17 subjects",
+      "video_spec": "30 fps AVI (1920x1080 front, right, top, hand views); upper-chest crop unverified",
+      "belt_reference": "50 Hz respiratory belt (Respi-COM5_sig.npy) + 50 Hz contact PPG",
+      "speech_coverage": "None documented (spontaneous quiet and metronome-paced breathing only)",
+      "access_and_terms": "Reviewed research-only EULA (repo Apache tag does not cover participant media).",
+      "commercial_weight_rights": "prohibited_academic_only",
+      "fit_for_question": "paced_vs_spontaneous_quiet_control_no_speech"
+    },
+    {
+      "id": "ladh",
+      "name": "LADH / FusionVitals (Tsinghua)",
+      "primary_urls": [
+        "https://github.com/McJackTang/FusionVitals",
+        "https://arxiv.org/pdf/2506.09718"
+      ],
+      "verification_status": "http_200_metadata_only",
+      "subjects": "21 subjects (11 across 10 consecutive days)",
+      "video_spec": "30 fps RGB and IR frontal video",
+      "belt_reference": "50 Hz abdominal respiration belt + 20 Hz finger PPG",
+      "speech_coverage": "None documented (rest, care, and recovery conditions)",
+      "access_and_terms": "Faculty institutional release agreement; internal research only; commercial use requires written permission; deletion clause.",
+      "commercial_weight_rights": "prohibited_without_written_permission",
+      "fit_for_question": "multi_day_quiet_rest_only_no_speech"
+    },
+    {
+      "id": "mpsc_rr",
+      "name": "MPSC-RR (UMBC; CHASE 2025 RRPIPs)",
+      "primary_urls": [
+        "https://huggingface.co/datasets/justchugh/MPSC-RR",
+        "https://github.com/mxahan/RRPIPS"
+      ],
+      "verification_status": "hf_api_tree_verified_missing_labels",
+      "subjects": "24 adults (31 videos, 5.18 GB; only 6 frontal views)",
+      "video_spec": "304x304 to 1602x1080, 24-30.1 fps multi-position (6 front, 16 side, 4 back, 5 lying)",
+      "belt_reference": "Card claims Vernier Go Direct Respiration Belt ground truth, BUT live HF file tree and metadata.json contain zero belt waveform or RR label files.",
+      "speech_coverage": "None documented (regular, slow, and fast breathing only)",
+      "access_and_terms": "Ungated Hugging Face CC BY 4.0 (identifiable human video privacy rights remain separate from copyright).",
+      "commercial_weight_rights": "unusable_as_hosted_missing_ground_truth",
+      "fit_for_question": "excluded_missing_belt_files_and_no_speech"
+    },
+    {
+      "id": "scamps",
+      "name": "SCAMPS Synthetic Camera Physiology (Microsoft)",
+      "primary_urls": [
+        "https://github.com/danmcduff/scampsdataset",
+        "https://raw.githubusercontent.com/danmcduff/scampsdataset/main/LICENSE.txt"
+      ],
+      "verification_status": "http_200_license_verified",
+      "subjects": "2,800 synthetic avatars (20 s / 600 frames at 30 fps)",
+      "video_spec": "30 fps synthetic head-and-shoulders renders",
+      "belt_reference": "Exact synthetic respiratory waveform (no physical belt)",
+      "speech_coverage": "Synthetic facial action units only; no human speech-breathing biomechanics, loose clothing, or conversational gesturing",
+      "access_and_terms": "Research Use of Data Agreement v1.0 (R-UDA): Sections 2.1 and 5.5 classify trained AI models as Results and prohibit commercial use of Data or Results.",
+      "commercial_weight_rights": "prohibited_commercial_results",
+      "fit_for_question": "research_only_synthetic_too_short_20s_no_speech_kinematics"
+    },
+    {
+      "id": "columbia_icsl_cardio",
+      "name": "Columbia ICSL Speech After Cardio (Boundary Check)",
+      "primary_urls": [
+        "https://github.com/Columbia-ICSL/data_after_cardio"
+      ],
+      "verification_status": "verified_in_repo_registry",
+      "subjects": "59 adults (250 runs; 47 min spontaneous speech)",
+      "video_spec": "None (audio + watch HR + belt only)",
+      "belt_reference": "Respiratory belt force and rate",
+      "speech_coverage": "Spontaneous speech during post-cardio recovery",
+      "access_and_terms": "MIT repo tag; participant recording and commercial weight scope unconfirmed.",
+      "commercial_weight_rights": "unclear_no_video",
+      "fit_for_question": "excluded_no_video_stream"
+    },
+    {
+      "id": "air_400",
+      "name": "AIR-400 Infant Respiration (WACV 2026 Boundary Check)",
+      "primary_urls": [
+        "https://github.com/michaelwwan/air-400",
+        "https://arxiv.org/abs/2512.06888"
+      ],
+      "verification_status": "http_200_github_api_verified",
+      "subjects": "Infants (400 video clips)",
+      "video_spec": "Natural RGB infant footage",
+      "belt_reference": "Human-annotated visual respiration waveforms (no adult belt)",
+      "speech_coverage": "None (infants)",
+      "access_and_terms": "MIT code repo; infant media rights separate.",
+      "commercial_weight_rights": "out_of_domain_infants",
+      "fit_for_question": "excluded_infant_domain_no_adult_speech_or_belt"
+    }
+  ],
+  "mac_belt_hardware": [
+    {
+      "id": "plux_bitalino_pzt",
+      "name": "PLUX BITalino BLE Hub + Piezo-Electric Respiration (PZT) Sensor",
+      "primary_urls": [
+        "https://www.pluxbiosignals.com/products/respiration-pzt",
+        "https://www.pluxbiosignals.com/products/psychobit",
+        "https://github.com/BITalinoWorld/revolution-python-api"
+      ],
+      "approx_hardware_price": "EUR 140 PZT sensor + EUR 195-395 BITalino BLE / PsychoBIT kit (before tax/shipping)",
+      "macos_access": "BLE + OpenSignals macOS + open-source Python API; verify BLE vs BT Classic variant in writing before purchase",
+      "terms_and_compliance": "Research and raw-data commercial prototyping permitted upon hardware ownership (separate OEM agreement only if redistributing PLUX proprietary SDK/OpenSignals); not a medical device.",
+      "recommendation": "preferred_commercially_clearable_mac_belt"
+    },
+    {
+      "id": "vernier_gdx_rb",
+      "name": "Vernier Go Direct Respiration Belt (GDX-RB)",
+      "primary_urls": [
+        "https://www.vernier.com/product/go-direct-respiration-belt/",
+        "https://github.com/VernierST/godirect-py"
+      ],
+      "approx_hardware_price": "USD 149 (before tax/shipping)",
+      "macos_access": "Native macOS USB HID and BLE via open-source godirect-py (bleak + hidapi)",
+      "terms_and_compliance": "RESTRICTED: Vernier manuals and terms explicitly limit hardware to educational use and prohibit commercial, industrial, or medical processes.",
+      "recommendation": "educational_noncommercial_feasibility_only"
+    },
+    {
+      "id": "polar_h10_excluded",
+      "name": "Polar H10 Chest Strap (Excluded as Belt Replacement)",
+      "primary_urls": [
+        "https://www.polar.com/us-en/sensors/h10-heart-rate-sensor",
+        "https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/products/PolarH10.md"
+      ],
+      "approx_hardware_price": "USD 104.95",
+      "macos_access": "130 Hz ECG + 100 Hz 3-axis accel via BLE",
+      "terms_and_compliance": "Consumer fitness sensor; not a medical device.",
+      "recommendation": "excluded_indirect_proxy_ecg_and_accel_confounded_by_speech_motion"
+    }
+  ],
+  "primary_literature": [
+    {
+      "citation": "Boccignone et al. (2025/2026), Remote Respiration Measurement with RGB Cameras: A Review and Benchmark, ACM Computing Surveys 58(5), resPyre",
+      "url": "https://dl.acm.org/doi/10.1145/3771763",
+      "code_url": "https://github.com/phuselab/resPyre"
+    },
+    {
+      "citation": "Bae et al. (2022), Prospective validation of smartphone-based heart rate and respiratory rate measurement algorithms, Communications Medicine (0.78 +/- 0.61 breaths/min MAE at quiet rest, N=50)",
+      "url": "https://doi.org/10.1038/s43856-022-00102-x"
+    },
+    {
+      "citation": "Massaroni et al. (2019), Non-Contact Monitoring of Breathing Pattern and Respiratory Rate via RGB Signal Measurement, Sensors 19(12):2758",
+      "url": "https://doi.org/10.3390/s19122758"
+    },
+    {
+      "citation": "Romano et al. (2021), Non-Contact Respiratory Monitoring Using an RGB Camera for Real-World Applications, Sensors 21(15):5126",
+      "url": "https://doi.org/10.3390/s21155126"
+    },
+    {
+      "citation": "Massaroni et al. (2021), Contactless Methods for Measuring Respiratory Rate: A Review, IEEE Sensors Journal 21(11):12821-12839",
+      "url": "https://doi.org/10.1109/JSEN.2020.3023486"
+    },
+    {
+      "citation": "Janssen et al. (2016), Video-based respiration monitoring with automatic region of interest detection, Physiological Measurement 37(1):100-114",
+      "url": "https://doi.org/10.1088/0967-3334/37/1/100"
+    },
+    {
+      "citation": "Fuchs & Rochet-Capellan (2021), The Respiratory Foundations of Spoken Language, Annual Review of Linguistics 7:13-30",
+      "url": "https://doi.org/10.1146/annurev-linguistics-031720-103907"
+    }
+  ]
+}
