@@ -84,3 +84,20 @@ If verification fails, inspect the private receipt and account immediately.
 After cleanup, run `python benchmarks/vast/verify_temporal.py .private/temporal-vast/temporal-*`
 to check the SHA-256, reproduce SGD in NumPy and compare both parameter
 matrices, training loss and synthetic validation loss. Keep all outputs local.
+
+## Spatial patch pretraining
+
+Use the same supervisor and limits with the sibling `v07-blood` checkout at
+`4d6642f234297265606d456511370a6e1e97a34d`. Run
+`python benchmarks/vast/spatial.py` for a read-only check. It verifies the
+three pinned source files in `v07/` and runs a 100-step NumPy reference on
+synthetic 2×2 patches across three regions. Before spending, check the
+Linux IR build using Blood 0.0.25 and the pinned BloodTorch checkout.
+
+With explicit spending authorization, `python benchmarks/vast/spatial.py --once`
+uses separate receipts in `.private/v07-vast/v07-*`. Preserve these across
+attempts. Verify zero remaining instances and reconcile all invoice items
+for every recorded contract. After teardown, pass the successful receipt
+directory to `python benchmarks/vast/spatial.py --verify` to check the
+checkpoint digest, both updated matrices (217×16 and 16×1), and losses
+against the local reference. Keep receipts and checkpoints outside Git.

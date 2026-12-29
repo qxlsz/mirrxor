@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import temporal as t
+import spatial
 
 
 class Safety(unittest.TestCase):
@@ -75,6 +76,27 @@ class Safety(unittest.TestCase):
         with self.assertRaises(ValueError):
             t.checkpoint(self.folder, b"SHA256=" + b"0" * 64 + b"\nCHECKPOINT=YQ==")
         self.assertFalse((self.folder / "checkpoint.npz").exists())
+
+    def test_spatial_guard_isolation(self):
+        label = "v07-" + "a" * 20
+        with (
+            patch.dict(vars(t)),
+            patch.object(t, "guard") as guard,
+            patch.object(t, "payload") as payload,
+            patch.object(t.signal, "signal"),
+            patch.object(t.sys, "argv", ["spatial.py", "--guard", label, "7", "100", "2"]),
+        ):
+            spatial.main()
+            guard.assert_called_once_with(
+                t.here.parents[1] / ".private" / "v07-vast" / label, 7, 100, 2
+            )
+            self.assertEqual(t.entrypoint, t.here / "spatial.py")
+            self.assertEqual(t.names, tuple(spatial.pins))
+            payload.assert_not_called()
+            t.sys.argv[2] = "temporal-" + "a" * 20
+            with self.assertRaises(AssertionError):
+                spatial.main()
+            guard.assert_called_once()
 
 
 if __name__ == "__main__":

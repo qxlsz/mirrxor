@@ -19,6 +19,9 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 base = here.parents[1] / ".private" / "temporal-vast"
+prefix = "temporal-"
+entrypoint = here / "temporal.py"
+source = here.parents[2] / "temporal-blood" / "temporal"
 cli = str(Path(sys.executable).with_name("vastai"))
 # qxlsz/temporal-blood 0607cbde6b7ccecd231b1ab2ecd8a78736b84a7c
 pins = {
@@ -110,7 +113,7 @@ def select():
     )
     used = {
         json.loads(p.read_text())["machine_id"]
-        for p in base.glob("temporal-*/offer.json")
+        for p in base.glob(prefix + "*/offer.json")
     }
     return next(o for o in offers if gate(o) and o["machine_id"] not in used)
 
@@ -271,7 +274,7 @@ def supervise():
         return
     if sys.argv[1:] != ["--once"]:
         raise ValueError("unexpected arguments")
-    archive = payload(here.parents[2] / "temporal-blood" / "temporal")
+    archive = payload(source)
     base.mkdir(parents=True, exist_ok=True, mode=0o700)
     import fcntl
 
@@ -281,12 +284,12 @@ def supervise():
 
 
 def rent(o, archive):
-    previous = list(base.glob("temporal-*"))
+    previous = list(base.glob(prefix + "*"))
     if len(previous) >= 3 or any(
         not (p / "empty").exists() or (p / "submitted").exists() for p in previous
     ):
         raise RuntimeError("attempt or cleanup gate")
-    label = "temporal-" + secrets.token_hex(10)
+    label = prefix + secrets.token_hex(10)
     folder = base / label
     folder.mkdir(mode=0o700)
     deadline = int(time.time()) + 660
@@ -341,7 +344,7 @@ def rent(o, archive):
                     "/usr/bin/caffeinate",
                     "-i",
                     sys.executable,
-                    str(here / "temporal.py"),
+                    str(entrypoint),
                     "--guard",
                     label,
                     str(machine),
@@ -397,13 +400,17 @@ def rent(o, archive):
             cleanup(folder, machine)
 
 
-if __name__ == "__main__":
+def main():
     if not __debug__:
         raise SystemExit("optimization disabled for safety")
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     if sys.argv[1:2] == ["--guard"]:
-        assert re.fullmatch("temporal-[a-f0-9]{20}", sys.argv[2])
+        assert re.fullmatch(re.escape(prefix) + "[a-f0-9]{20}", sys.argv[2])
         guard(base / sys.argv[2], *map(int, sys.argv[3:]))
     else:
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
         supervise()
+
+
+if __name__ == "__main__":
+    main()
