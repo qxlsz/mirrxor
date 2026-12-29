@@ -1,7 +1,6 @@
 import Combine
 import SwiftUI
 import HealthKit
-import UniformTypeIdentifiers
 
 @main
 struct WatchReference: App {
@@ -10,22 +9,8 @@ struct WatchReference: App {
     }
 }
 
-private struct CSVFile: Transferable {
-    let data: Data
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .commaSeparatedText) { file in
-            file.data
-        }
-        .suggestedFileName("watch-reference.csv")
-    }
-}
-
 private struct ReferenceView: View {
-    @State private var minutes = 5
-    @State private var loading = false
-    @State private var failed = false
-    @State private var preview: Preview?
+    @StateObject private var previews = PreviewSession()
     @StateObject private var relay = Relay()
     @State private var link = ""
     @State private var workout = false
@@ -54,9 +39,10 @@ private struct ReferenceView: View {
                             SecureField("Paste private Mac pairing link", text: $link)
                             Button("Pair and share for 15 minutes") {
                                 relay.start(link, workout: workout)
+                                if relay.active { previews.setRelayActive(true) }
                                 link = ""
                             }
-                            .disabled(link.isEmpty || loading)
+                            .disabled(link.isEmpty || previews.loading)
                         }
                         if !relay.status.isEmpty { Text(relay.status) }
                     } header: {
@@ -68,19 +54,19 @@ private struct ReferenceView: View {
                     }
                 }
                 Section {
-                    Picker("Last", selection: $minutes) {
+                    Picker("Last", selection: Binding(
+                        get: { previews.minutes },
+                        set: { previews.selectMinutes($0) }
+                    )) {
                         ForEach([1, 5, 10, 15], id: \.self) { Text("\($0) min") }
                     }
                     .pickerStyle(.segmented)
-                    .onChange(of: minutes) { _, _ in
-                        preview = nil
-                        failed = false
-                    }
+                    .disabled(relay.active)
                     if HKHealthStore.isHealthDataAvailable() {
                         Button("Read heart rate from Health") {
-                            let end = Date()
-                            fetch(DateInterval(start: end.addingTimeInterval(-60 * Double(minutes)), end: end))
+                            previews.read()
                         }
+                        .disabled(previews.loading || relay.active)
                     } else {
                         Text("Health data is unavailable on this device.")
                     }
@@ -89,13 +75,17 @@ private struct ReferenceView: View {
                 } footer: {
                     Text("Requests read access to heart rate only. Watch samples may arrive late or be sparse. Retry the same interval after sync.")
                 }
-                .disabled(loading || relay.active)
 
-                if loading { ProgressView("Reading samples…") }
-                if failed {
+                if previews.loading {
+                    Section {
+                        ProgressView("Reading samples…")
+                        Button("Stop reading", role: .cancel) { previews.stop() }
+                    }
+                }
+                if previews.failed {
                     Text("Couldn’t read Health data. Unlock your iPhone, check Health permissions and try again.")
                 }
-                if let preview {
+                if let preview = previews.preview {
                     Section("Last read · local time") {
                         Text("\(preview.interval.start.formatted(date: .abbreviated, time: .standard)) – \(preview.interval.end.formatted(date: .omitted, time: .standard))")
                         Text("\(preview.rows.count) Watch samples")
@@ -110,14 +100,15 @@ private struct ReferenceView: View {
                         if preview.excluded > 0 {
                             Text("Skipped \(preview.excluded) manual or invalid samples.")
                         }
-                        Button("Retry same interval") { fetch(preview.interval) }.disabled(relay.active)
-                        Button("Clear preview") { self.preview = nil }
+                        Button("Retry same interval") { previews.retry() }.disabled(previews.loading || relay.active)
+                        Button("Clear preview") { previews.clear() }
                     }
-                    if let data = preview.csv {
+                    if let file = previews.shareFile {
                         Section {
-                            ShareLink(item: CSVFile(data: data), preview: SharePreview("Watch heart rate CSV")) {
+                            ShareLink(item: file, preview: SharePreview("Watch heart rate CSV")) {
                                 Label("Share CSV", systemImage: "square.and.arrow.up")
                             }
+                            .id(file.id)
                         } footer: {
                             Text("Contains private health data. Choose AirDrop to your Mac or another trusted destination.")
                         }
@@ -133,25 +124,15 @@ private struct ReferenceView: View {
             }
             .navigationTitle("Watch Reference")
             .onReceive(timer) { _ in relay.tick() }
+            .onChange(of: relay.active) { _, active in
+                previews.setRelayActive(active)
+            }
             .onChange(of: phase) { _, phase in
                 if phase == .background {
                     link = ""
+                    previews.handleBackground()
                     if relay.active { relay.stop("Stopped in background.") }
                 }
-            }
-        }
-    }
-
-    private func fetch(_ interval: DateInterval) {
-        loading = true
-        failed = false
-        preview = nil
-        Task {
-            defer { loading = false }
-            do {
-                preview = try await HealthReader.load(interval)
-            } catch {
-                failed = true
             }
         }
     }
