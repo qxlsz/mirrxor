@@ -8,6 +8,111 @@ import numpy as np
 BPM = np.arange(42, 181)
 GRID = np.arange(600) / 30
 
+_MAD_TO_STD_DIFF = 0.6744897501960817 * np.sqrt(2.0)
+_AWB_SCALES = (
+    (6, np.array((0.022, 0.022, 0.035, 0.035), dtype=np.float64)),
+    (10, np.array((0.020, 0.020, 0.032, 0.030), dtype=np.float64)),
+)
+_AWB_W_EDGE = 3
+_AWB_EDGE_LIMITS = np.array((0.040, 0.040, 0.065), dtype=np.float64)
+_AWB_Z_3ROI = 3.8
+_AWB_Z_2ROI = 4.6
+
+
+def _ramp_cancelled_step_3d(m, w):
+    """Symmetric same-sign flanking ramp cancellation on (L, C, 3) sliding box means."""
+    m_len = m.shape[0] - w
+    if m_len <= 0:
+        return np.zeros((0, m.shape[1], m.shape[2]), dtype=np.float64)
+    center = m[w:] - m[:-w]
+    if m_len <= w:
+        return center
+    flank = np.empty_like(center)
+    flank[:w] = m[2 * w : 3 * w] - m[w : 2 * w]
+    flank[m_len - w :] = m[m_len - w : m_len] - m[m_len - 2 * w : m_len - w]
+    if m_len > 2 * w:
+        flank[w : m_len - w] = 0.5 * (
+            (m[w : m_len - w] - m[0 : m_len - 2 * w])
+            + (m[3 * w : m_len + w] - m[2 * w : m_len])
+        )
+    sign_c = np.sign(center)
+    ramp = np.maximum(0.0, sign_c * flank)
+    return sign_c * np.maximum(0.0, np.abs(center) - ramp)
+
+
+def _coherent_quorum_triggered(step, sigma_step, abs_limits, z_3roi, z_2roi):
+    """Branchless 3-of-3 / 2-of-3 sign-coherent ROI step check on (M, C, 3)."""
+    if step.size == 0:
+        return False
+    thr3 = np.maximum(abs_limits[:, None], z_3roi * sigma_step)[None, :, :]
+    thr2 = np.maximum(abs_limits[:, None], z_2roi * sigma_step)[None, :, :]
+    p3 = step > thr3
+    if bool((p3[:, :, 0] & p3[:, :, 1] & p3[:, :, 2]).any()):
+        return True
+    n3 = step < -thr3
+    if bool((n3[:, :, 0] & n3[:, :, 1] & n3[:, :, 2]).any()):
+        return True
+    p2 = step > thr2
+    if bool(((p2[:, :, 0] & p2[:, :, 1]) | (p2[:, :, 0] & p2[:, :, 2]) | (p2[:, :, 1] & p2[:, :, 2])).any()):
+        return True
+    n2 = step < -thr2
+    if bool(((n2[:, :, 0] & n2[:, :, 1]) | (n2[:, :, 0] & n2[:, :, 2]) | (n2[:, :, 1] & n2[:, :, 2])).any()):
+        return True
+    return False
+
+
+def detect_awb_step(rgb):
+    """Smoothed dual-scale log-channel-ratio AWB step guard (awb_coherent_v2_dual).
+
+    Uses an O(T) shared prefix sum over stacked ln(R/G), ln(B/G), ln(R/B), ln(G),
+    symmetric flanking ramp cancellation, VFR-safe max(lag-1, lag-2) MAD noise-adaptive
+    SNR gating, and 3-of-3 / 2-of-3 multi-ROI sign coherence. Fails closed (True) on
+    non-finite or malformed RGB arrays.
+    """
+    arr = np.asarray(rgb, dtype=np.float64)
+    if arr.ndim != 3 or arr.shape[1:] != (3, 3) or not np.all(np.isfinite(arr)):
+        return True
+    t_len = arr.shape[0]
+    if t_len < 2 * _AWB_W_EDGE:
+        return False
+
+    log_rgb = np.log(np.maximum(arr, 1.0))
+    ch = np.empty((t_len, 4, 3), dtype=np.float64)
+    ch[:, 0, :] = log_rgb[:, :, 0] - log_rgb[:, :, 1]  # ln(R/G)
+    ch[:, 1, :] = log_rgb[:, :, 2] - log_rgb[:, :, 1]  # ln(B/G)
+    ch[:, 2, :] = log_rgb[:, :, 0] - log_rgb[:, :, 2]  # ln(R/B)
+    ch[:, 3, :] = log_rgb[:, :, 1]                     # ln(G)
+
+    d1 = ch[1:] - ch[:-1]
+    s1 = np.median(np.abs(d1 - np.median(d1, axis=0, keepdims=True)), axis=0) / _MAD_TO_STD_DIFF
+    if t_len >= 4:
+        d2 = ch[2:] - ch[:-2]
+        s2 = np.median(np.abs(d2 - np.median(d2, axis=0, keepdims=True)), axis=0) / _MAD_TO_STD_DIFF
+    else:
+        s2 = s1
+    sigma = np.maximum(np.maximum(s1, s2), 1e-4)
+
+    cs = np.empty((t_len + 1, 4, 3), dtype=np.float64)
+    cs[0] = 0.0
+    np.cumsum(ch, axis=0, out=cs[1:])
+
+    for w, lims in _AWB_SCALES:
+        m = (cs[w:] - cs[:-w]) * (1.0 / float(w))
+        step = _ramp_cancelled_step_3d(m, w)
+        sigma_step = sigma * float(np.sqrt(2.0 / w))
+        if _coherent_quorum_triggered(step, sigma_step, lims, _AWB_Z_3ROI, _AWB_Z_2ROI):
+            return True
+
+    w_edge = _AWB_W_EDGE
+    w_min = _AWB_SCALES[0][0]
+    left = np.arange(w_edge, min(w_min + 1, t_len - w_edge + 1))
+    right = np.arange(max(w_edge, t_len - w_min), t_len - w_edge + 1)
+    e_idx = np.unique(np.concatenate([left, right]))
+    m_e = (cs[w_edge:, :3, :] - cs[:-w_edge, :3, :]) * (1.0 / float(w_edge))
+    step_e = m_e[e_idx] - m_e[e_idx - w_edge]
+    sigma_e = sigma[:3, :] * float(np.sqrt(2.0 / w_edge))
+    return _coherent_quorum_triggered(step_e, sigma_e, _AWB_EDGE_LIMITS, _AWB_Z_3ROI, _AWB_Z_2ROI)
+
 
 def pos(rgb):
     # 1.6 s temporal normalization and overlap-add at 30 Hz.
@@ -23,6 +128,8 @@ def pos(rgb):
 
 
 def resample(times, colors, flags, duration=20):
+    times = np.asarray(times, dtype=np.float64)
+    colors = np.asarray(colors, dtype=np.float64)
     valid = np.isfinite(colors).all((1, 2))
     if duration < 19.9:
         flags.add('short')
@@ -30,17 +137,25 @@ def resample(times, colors, flags, duration=20):
         flags.add('low_fps')
     if valid.sum() < .85 * len(times):
         flags.add('face')
-    if np.diff(np.r_[0, times[valid], 20]).max() > .55:
+    if not np.all(np.isfinite(times)):
+        flags.add('non_finite_input')
+    elif np.diff(np.r_[0, times[valid], 20]).max() > .55:
         flags.add('gap')
     if flags:
         return None
     x = np.stack([np.interp(GRID, times[valid], v)
                   for v in colors[valid].reshape(-1, 9).T], 1).reshape(600, 3, 3)
+    if not np.all(np.isfinite(x)):
+        flags.add('non_finite_input')
+        return None
     # Smooth rapid lighting flicker before checking large motion.
     smooth = np.stack([np.convolve(np.pad(a, 3, mode="reflect"), np.ones(7)/7, "valid")
                        for a in x.mean(1).T], 1)
     if np.percentile(abs(np.diff(smooth, axis=0)), 95) > 3:
         flags.add('color_jump')
+        return None
+    if detect_awb_step(x):
+        flags.add('awb_step')
         return None
     return x
 

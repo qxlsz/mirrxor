@@ -951,6 +951,7 @@ class MacV4InteractionTests(unittest.TestCase):
         for mod in (
             "macpulse.test_fixtures",
             "mac_app.test_mlx_guardrails",
+            "mac_app.test_awb_guard",
             "mac_app.test_app",
             "mac_app.test_pairing",
             "mac_app.test_comparison",

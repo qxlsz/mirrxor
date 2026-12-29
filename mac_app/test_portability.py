@@ -554,6 +554,7 @@ case "$call" in *"$FAIL"*) exit 1;; esac
         self.assertEqual(build(weights=False)[:2], (1, []))
         for module in (
             "mac_app.test_mlx_guardrails",
+            "mac_app.test_awb_guard",
             "mac_app.test_loop",
             "mac_app.test_close",
             "mac_app.test_comparison",

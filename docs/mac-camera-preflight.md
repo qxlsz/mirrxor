@@ -1817,5 +1817,122 @@ session coverage, allowlisted Trace export, and `mac_app/Build.command`.
     / Trace / `ExactSum` / `Erase` accounting defect, `>= 1.0 ms` p50 per-window guard CPU
     overhead, or any regression in `test_soak`, `Build.command`, portability, Swift, or
     attribution.
-- **Status:** Pre-integration risks, rivals, hypotheses, and pass/fail criteria locked on
-  `qxlsz/sprint-mac-v4-awb` before editing `macpulse/` or `mac_app/`.
+- **Status:** Pre-integration risks, rivals, hypotheses, and pass/fail criteria were locked
+  at `573ad2d` before editing `macpulse/` or `mac_app/`.
+
+### Implementation summary
+
+- **`macpulse/features.py`:**
+  - Added `detect_awb_step(rgb)` implementing the exact winning `awb_coherent_v2_dual`
+    algorithm from `origin/qxlsz/sprint-awb-step-guard` (`acd5fb3`): O(T) single shared
+    `np.cumsum` over stacked `ln(R/G), ln(B/G), ln(R/B), ln(G)` × 3 ROIs, dual-scale
+    `W = 6` (`0.022, 0.022, 0.035, 0.035`) and `W = 10` (`0.020, 0.020, 0.032, 0.030`)
+    with symmetric same-sign flanking ramp cancellation (`_ramp_cancelled_step_3d`),
+    outer edge-margin `W_edge = 3` (`0.040, 0.040, 0.065`), VFR-safe `max(lag-1, lag-2)`
+    MAD noise-adaptive SNR gating (`z_3roi = 3.8`, `z_2roi = 4.6`), and branchless
+    3-of-3 / 2-of-3 multi-ROI sign coherence (`_coherent_quorum_triggered`).
+  - Wired `detect_awb_step(x)` into `resample()` immediately after the existing
+    `p95 color_jump` check (preserving linear monotonic resampling unchanged), setting
+    `flags.add('awb_step')` and returning `None` when triggered.
+  - Hardened non-finite fail-closed behavior: `resample()` checks `np.all(np.isfinite(times))`
+    and `np.all(np.isfinite(x))` before `color_jump` / `detect_awb_step` (emitting
+    `non_finite_input` with zero `RuntimeWarning`s), and direct calls to `detect_awb_step()`
+    on non-finite or malformed arrays fail closed (`True`).
+- **`mac_app/session_quality.py` & `mac_app/test_session_quality.py`:** Registered
+  `"awb_step"` explicitly under `QUALITY_ABSTENTION_CAUSES` and `_DECODER_PRIORITY`
+  (immediately after `"color_jump"`) so AWB-withheld windows classify under
+  `QualityCategory.QUALITY_ABSTENTION` (`cause="awb_step"`, `0` `unknown_abstention`) and
+  preserve the AST completeness invariant.
+- **`mac_app/comparison.py`:** Allowlisted `"awb_step"` in `REASONS` so Trace exports emit
+  `status="withheld"`, `reasons=["awb_step"]`, `camera_bpm=None`, `quality=None`, and
+  `green_ac_10hz=None` (omitted when `include_signal=False`) in strict `allow_nan=False`
+  JSON instead of collapsing to `"other"`.
+- **`mac_app/test_awb_guard.py`, `mac_app/Build.command`, `mac_app/test_portability.py`,
+  and `mac_app/test_v4_interactions.py`:** Added 6 focused offline regression tests and
+  wired `mac_app.test_awb_guard` into the required pre-packaging unit gate in
+  `mac_app/Build.command` (strictly before sandboxed `mac_app.test_soak` and mandatory
+  `MIRRXOR_REQUIRE_REAL_MODELS=1` real-weight parity), updating the `Build.command`
+  step-failure and wiring assertions accordingly.
+
+### Verification results
+
+Executed strictly single-threaded (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`,
+`MKL_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`) in an isolated temporary Python 3.13.18
+venv populated strictly from local cached pip wheels (`--no-index`, pinned
+`mac_app/requirements.txt`: `mlx==0.29.3`, `numpy==2.6.0`,
+`opencv-python-headless==4.14.0.94`, `safetensors==0.8.0`, `PySide6-Essentials==6.8.3`,
+`cryptography==51.0.1`, removed cleanly after testing), with `QT_QPA_PLATFORM=offscreen`,
+zero private weights, zero cameras, no app rebuild/signing, and zero external network
+access:
+
+| Check | Measured result | Pass/Fail (`A1`–`A6`) |
+| --- | --- | --- |
+| Periodic AWB hunting FAR (`b4_square`, `ramped`, `wideband`, `vfr` with per-ROI drift) | **`0/60` (`0.0%` FAR)**; `60/60` withheld as `awb_step` (`green_ac` omitted, `allow_nan=False`) | **Pass (`A1`)** |
+| Dual-scale `0.40–0.60 s` 6% AWB convergence ramps & edge-margin steps (`0.15 s`, `19.85 s`) | **`15/15` (`100%`)** ramps + **`2/2` (`100%`)** edge steps withheld as `awb_step` | **Pass (`A1`)** |
+| Noisy clean pulse (`σ = 0.65, 0.85, 1.00, 1.50`), VFR low-SNR (`σ = 0.65`), flushing ramps, single-ROI glitches, existing `synthetic_frames(60/72/90/120)` | **`0/100` (`0.0%`)** noisy, **`0/30` (`0.0%`)** VFR low-SNR, **`0/40` (`0.0%`)** flushing/ambient ramps, **`0/20` (`0.0%`)** single-ROI glitches, **`4/4`** `synthetic_frames` accepted accurately | **Pass (`A2`)** |
+| Coverage, Trace export, `ExactIncrementalSession`, `Erase`, paused Personalize | `SessionQualityTracker` records `awb_step` (`0` `unknown_abstention`); Trace exports `reasons=["awb_step"]`, `green_ac_10hz=None`; `Session.pair()` returns `"Camera abstained"` preserving exact `ExactSum` MAE/bias; `Reset`/`Erase` clears all state; `profile_ui.PAUSED == True` | **Pass (`A3`, `A6`)** |
+| `NaN`/`±Inf` fail-closed interaction | `0` `RuntimeWarning`s; non-finite `times` intercepted as `non_finite_input` in `resample()`; direct `detect_awb_step` on `NaN`/`±Inf`/malformed fails closed (`True`); `mac_app.test_mlx_guardrails` **`8/8`** forward & reverse (`0/24` raw NaN/Inf false accepts) | **Pass (`A4`)** |
+| Single-threaded CPU overhead (300 clean windows, GC-isolated, under `offline.sb`) | `base_resample_no_awb`: `0.107 / 0.113 / 0.122 ms` (p50/p95/p99); `detect_awb_step` alone: **`0.459 / 0.478 / 0.491 ms`** (`< 1.0 ms`); `full_resample_with_awb`: **`0.556 / 0.590 / 0.621 ms`** (`+0.449 ms` p50 net); benchmark peak RSS `116.9 MiB` | **Pass (`A5`)** |
+
+- **Focused AWB guard suite (`mac_app.test_awb_guard`, under `mac_app/offline.sb`):**
+  **6/6 passed** forward (`1.46 s`) and **6/6 passed** reverse (`1.41 s`).
+- **Focused MLX guardrail suite (`mac_app.test_mlx_guardrails`, under `mac_app/offline.sb`):**
+  **8/8 passed** forward (`1.11 s`) and **8/8 passed** reverse (`1.15 s`).
+- **Combined sandboxed synthetic suite (`mac_app/offline.sb`, strictly single-threaded):**
+  - **All 21 modules forward:** **236 run** (**234 passed**, **2 skipped** — optional
+    `gguf` package not in `mac_app/requirements.txt` and nested `sandbox-exec` check, `0`
+    failures, `0` errors) in `38.95 s`.
+  - **20 non-soak modules forward:** **230 run** (**228 passed**, **2 skipped**, `0`
+    failures, `0` errors) in `30.80 s`.
+  - **20 non-soak modules reverse:** **230 run** (**228 passed**, **2 skipped**, `0`
+    failures, `0` errors) in `25.49 s`.
+  - **Standalone sandboxed soak & MLX timing gate (`mac_app.test_soak`, under
+    `mac_app/offline.sb`):** **6/6 passed** forward (`9.82 s`, peak RSS `340.2 MiB`) and
+    **6/6 passed** reverse (`9.87 s`, peak RSS `340.4 MiB`), confirming zero regression in
+    12-hour dense v4+perf parity/paint/heap caps and 41-evaluation MLX Metal memory
+    flatness/timing across both synthetic formats.
+- **Unsandboxed `mac_app.test_offline` + `mac_app.test_portability`:** **19/19 passed**
+  (`11.55 s`, `0` skipped, peak RSS `30.8 MiB` — verifying `offline.sb` loopback-only
+  rules and `Build.command` 12-step cutoff including `mac_app.test_awb_guard` on step 2
+  and real `sandbox-exec` soak cutoff on step 3).
+- **Real-weight parity gate (`mac_app.test_real_model_parity`, under `mac_app/offline.sb`):**
+  **3/3 skipped** cleanly when `.private/macpulse` is absent (exit `0`) and **3/3 errors**
+  (`FileNotFoundError`, exit `1`) when
+  `MIRRXOR_REQUIRE_REAL_MODELS=1 MIRRXOR_REAL_MODEL_DIR=.private/macpulse`.
+- **Pure-stdlib Qt-free suite (`python3.13`, 8 modules):** **107/107 passed** (`11.31 s`,
+  `0` skipped).
+- **Portability, compilation, and Swift checks:**
+  - `python3.13 -m mac_app.portability --source .`:
+    **`[PASS] source: . (0 errors, 0 warnings)`** (exit `0`).
+  - `python3.13 -m compileall -q macpulse mac_app calibration`: exit `0`.
+  - `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`: exit `0`.
+  - `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`: exit `0`.
+
+### Remaining limits and integration decision
+
+- **Remaining limits:**
+  1. *Owner-local real-weight parity:* No frozen private Pulse v0.4 weights
+     (`.private/macpulse/model.{safetensors,gguf}`) were present; `macpulse/verify.py` and
+     `MIRRXOR_REQUIRE_REAL_MODELS=1 ... mac_app.test_real_model_parity` must still run
+     owner-locally during the `Build.command` rebuild (to verify zero false abstentions and
+     exact score parity against the real weights).
+  2. *Uncontrolled-lighting real camera verification:* All AWB, flushing, and noisy-clean
+     tests used synthetic 3-ROI RGB traces, synthetic ranker weights, and offscreen Qt — not
+     physical MacBook/USB/Continuity cameras with real Haar-cascade ROI jitter, H.264/HEVC
+     codec compression, or uncontrolled room/window lighting. Real-camera field testing
+     should verify (a) whether isolated 1-frame AE/AWB flashes occur on clean sessions
+     (known O(T) box-mean sensitivity documented in `acd5fb3`) and (b) actual incidence of
+     mild `3–8%` single AWB steps.
+  3. *Multi-module single-process RSS note:* Standalone `test_soak` (`340.2–340.4 MiB`),
+     unsandboxed `test_offline + test_portability` (`30.8 MiB`), and the latency benchmark
+     (`116.9 MiB`) all stayed well under `500 MiB`; running all 20–21 PySide6 + MLX +
+     OpenCV suites in one single Python process reached `566.9–746.8 MiB` lifetime
+     `ru_maxrss` due to cumulative Qt/Metal shared-library allocations across suites.
+- **Integration decision:** **Go — keep `awb_coherent_v2_dual` integrated in Mac v4
+  (`qxlsz/sprint-mac-v4-awb`) for the owner-local `Build.command` rebuild.** All pre-locked
+  `A1`–`A6` pass criteria and every Mac v4 unified safety invariant passed with `0`
+  failures and `0` errors at `+0.449 ms` p50 (`0.459 ms` guard-only, `0.556 ms` full
+  `resample`) single-threaded CPU overhead. Next gates are strictly owner-local: run one
+  private `Build.command` rebuild with `.private/macpulse/` weights, verify real-weight
+  parity (`test_real_model_parity` + `macpulse.verify`), and run short uncontrolled-lighting
+  real MacBook/USB/Continuity camera checks.

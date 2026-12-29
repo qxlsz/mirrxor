@@ -7,7 +7,7 @@ from .session import MAX_LAG, TYPED
 
 CAMERAS = ("Mac webcam", "iPhone Continuity Camera", "Other / unknown")
 REASONS = set("""
-    short low_fps face gap color_jump flat outside_band stale_chroma edge temporal_noise
+    short low_fps face gap color_jump awb_step flat outside_band stale_chroma edge temporal_noise
     spatial_correlation unstable pos_disagreement weak_consensus weak_peak competing_peak
     non_finite_input non_finite_score
 """.split())

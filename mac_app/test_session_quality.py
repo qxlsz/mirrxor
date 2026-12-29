@@ -218,6 +218,7 @@ class PurityAndExistingAppContractTests(TestCase):
                 "compression_or_low_resolution",
             ),
             "color_jump": (QualityCategory.QUALITY_ABSTENTION, "color_jump"),
+            "awb_step": (QualityCategory.QUALITY_ABSTENTION, "awb_step"),
             "flat": (QualityCategory.QUALITY_ABSTENTION, "flat"),
             "outside_band": (QualityCategory.QUALITY_ABSTENTION, "outside_band"),
             "stale_chroma": (QualityCategory.QUALITY_ABSTENTION, "stale_chroma"),
