@@ -704,7 +704,8 @@ class Isolation(unittest.TestCase):
         self.assertFalse(calls & {"open", "exec", "eval", "__import__", "input", "print"})
 
     def test_no_file_here_imports_a_network_camera_or_package(self):
-        own = {"guard", "rivals", "trajectories", "bench", "report", "arm", "lengths", "drift", "arms", "calibration"}
+        own = {"guard", "rivals", "trajectories", "bench", "report", "arm", "lengths", "explore", "drift", "arms",
+               "calibration"}
         allowed = {"argparse", "ast", "collections", "concurrent", "functools", "hashlib", "io", "itertools", "json",
                    "math", "os", "pathlib", "random", "re", "statistics", "subprocess", "sys", "tempfile", "types",
                    "typing", "unittest"}

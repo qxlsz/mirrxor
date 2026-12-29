@@ -113,14 +113,54 @@ def earlier(r):
     return rows(["Later labels in the drift trial", "Persistent", "Fades", "Daily", "Setup change", "Gates failed"], body)
 
 
+def limits(r, name="guard"):
+    """Every gate for one policy, at the end of the interval that counts against it."""
+    share, bpm = percent, lambda v: "%.2f BPM" % v
+    form = dict(benefit=("Gain on `clean`", "at least", bpm), over2=("Readings over 2 BPM worse", "at most", share),
+                over5=("Readings over 5 BPM worse", "at most", share), loss=("Average loss", "at most", bpm),
+                harmed=("People 1 BPM or more worse", "at most", share),
+                within10=("Bad offsets gone within 10 pairs", "at least", share),
+                within25=("Bad offsets gone within 25 pairs", "at least", share),
+                false_rollback=("Good corrections rolled back", "at most", share),
+                false_start=("People corrected for a bias that changes daily", "at most", share),
+                kept=("Later gain left after bursts of bad labels", "at least", share))
+    body = []
+    for key, (title, side, show) in form.items():
+        good, value, where = r["gates"][name][key]
+        body.append([title, "%s %s" % (side, show(r["limits"][key])), show(max(0.0, value)),
+                     where if value > 0 else "", "passes" if good else "**fails**"])
+    seen, broken = r["invariants"]["seen"], sum(r["invariants"]["broken"].values())
+    body.append(["Broken promises", "0", "%d in %s events" % (broken, format(seen["events"], ",")), "abuse",
+                 "**fails**" if broken else "passes"])
+    return rows(["Gate", "Limit", "Guard, least favourable end", "Set by", "Result"], body)
+
+
+def facts(r):
+    """Numbers quoted in the text that no other table shows."""
+    s = r["scores"]
+    share = lambda name, where: percent(s[name][where]["gain_2"][0] / s[name]["clean"]["gain_2"][0])
+    faults = lambda name: percent(max(half(s[name][w], "over2") for w in LABEL_FAULTS))
+    body = [["later gain left, %s, %s" % (n, w), share(n, w)]
+            for n in ("guard", "no gates") for w in ("external", "reuse", "early bursts")]
+    body += [["worst harm over 2 BPM when only labels are wrong, %s" % n, faults(n)] for n in ("guard", "no gates")]
+    body += [["people corrected on daily, %s" % n, percent(s[n]["daily"]["ever"][0])] for n in ("guard", "no shadow")]
+    body += [["harm over 2 BPM, %s, %s" % (w, n), percent(half(s[n][w], "over2"))]
+             for w, n in (("silence", "no lease"), ("watch offset", "retry"), ("exercise", "threshold"))]
+    body += [["bad offsets gone within 25 pairs, %s" % w, percent(s["guard"][w]["within25"][0])]
+             for w in ("swap", "new setup")]
+    body += [["readings changed on clean, days 31 to 60", percent(s["guard"]["clean"]["changed_2"][0])],
+             ["clean gain, guard over online", percent(s["guard"]["clean"]["gain"][0] / s["online"]["clean"]["gain"][0])]]
+    return rows(["Quoted in the text", "Value"], body)
+
+
 def invariants(r):
     seen, broken = r["invariants"]["seen"], r["invariants"]["broken"]
     return rows(["Promise", "Broken"], [[k, str(v)] for k, v in broken.items()]) + "\n\n" + ", ".join(
         "%s %s" % (format(v, ","), k) for k, v in seen.items())
 
 
-TABLES = dict(policies=policies, parts=parts, harm=harm, harm5=harm5, gain=gain, kept=kept, twins=twins,
-              sensitivity=sensitivity, earlier=earlier, invariants=invariants)
+TABLES = dict(limits=limits, policies=policies, parts=parts, harm=harm, harm5=harm5, gain=gain, kept=kept,
+              twins=twins, sensitivity=sensitivity, earlier=earlier, invariants=invariants, facts=facts)
 
 
 def render(results):

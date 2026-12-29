@@ -584,6 +584,32 @@ class Published(unittest.TestCase):
         for line in quoted:
             self.assertIn(line, shown)
 
+    def test_numbers_in_the_text_come_from_the_results(self):
+        # From explore.py, looked at after the run: 92%, 1.6% and 5.7%. A limit: 90%. An assumption: 80%.
+        known = {"92%", "1.6%", "5.7%", "90%", "80%"}
+        prose = "\n".join(line for line in self.brief.splitlines() if not line.startswith("|"))
+        prose = re.sub(r"\]\(\S+\)|https?://\S+|Python \d\.\d+", "", prose)
+        shown = report.render(self.results)
+        numbers = set(re.findall(r"\d+\.\d\d(?!\d)|\d+(?:\.\d)?%|\d,\d{3}(?:,\d{3})*", prose)) - known
+        self.assertGreater(len(numbers), 15)
+        self.assertEqual([n for n in sorted(numbers) if n not in shown and n not in ("1,000", "2,000")], [])
+
+
+class Exploratory(unittest.TestCase):
+    def test_hold_by_hand(self):
+        """The change tried after the locked run. The offset pauses for ten minutes after a stray reading."""
+        import explore
+        policy = explore.Hold()
+        policy.enroll(DAY)
+        for day, count in [(1, 4), (2, 3), (3, 3)] + [(d, 1) for d in range(4, 12)]:
+            for k in range(count):
+                feed(policy, day, k, 8)
+        start = 12 * DAY
+        self.assertEqual([policy.window(start + SPAN * k, raw) for k, raw in (
+            (0, 70), (1, 110), (2, 70), (30, 70), (31, 70))], [76, 110, 70, 70, 76])
+        self.assertEqual(policy.label(start + 700, "held", "eligible", start + 45, start + 46, 78), "no window")
+        self.assertEqual(policy.label(start + 700, "free", "eligible", start + 625, start + 626, 78), "counted")
+
 
 if __name__ == "__main__":
     unittest.main()
