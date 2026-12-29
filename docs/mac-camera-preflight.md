@@ -292,8 +292,28 @@ from before this work.
   - The gate reads a fixed list of seven files, chosen on a branch without
     `camera_status.py` and `preflight.py`. A separate scan of all 17 bundled modules found
     no host paths.
-  - `Build.command` does not run `mac_app.test_loop`.
 - **Next decision.** Whether to rebuild once on the owner's Mac with the real weights.
-  That runs the relocated gate and `Pulse --check` on the real bundle, and allows the
-  real-model parity check. Decide at the same time whether the build should run
-  `mac_app.test_loop`.
+  That runs the real-model parity tests, then the relocated gate and `Pulse --check` on
+  the real bundle.
+
+## Required build checks
+
+`mac_app/Build.command` stops at the first step that fails. Two checks were missing. Both
+now have to pass before anything is compiled or packaged.
+
+- **Replay guard.** `mac_app.test_loop` was not part of the build. With the guard removed,
+  the build's other 102 tests still passed.
+- **Real weights.** Up to ca2207b the build ran decoder tests on the real weights. 4a3c5fd
+  moved them to `mac_app.test_real_model_parity` and the build did not follow, so it tested
+  only synthetic weights before packaging. Adding the module alone would not have fixed
+  that. Its tests skip when weights are missing, and a skip counts as success. The build
+  now makes missing weights a failure, and fixes the folder to the one it packages.
+- **Closest alternative.** Rely on `Pulse --check`, which loads both real models. It runs
+  only once the app is built, and never compares the scores of the two formats.
+- **Decisive test.** `test_build_command_stops_at_the_first_failed_step` runs the whole
+  script with a stand-in for every tool and fails each of the 11 steps in turn. Nothing
+  after a failed step may run. The real tests were then run inside the real script, with
+  every other tool still replaced. Removing the guard stopped it at `mac_app.test_loop`.
+  Synthetic weights stopped it at the parity tests.
+- **Limits.** The real weights were not available here, so the parity step has never been
+  seen to pass inside the build.

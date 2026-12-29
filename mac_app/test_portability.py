@@ -488,6 +488,62 @@ class BuildCommandWiringTests(unittest.TestCase):
         )
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    @unittest.skipUnless(shutil.which("zsh"), "Requires zsh")
+    def test_build_command_stops_at_the_first_failed_step(self):
+        """Run the whole script with a stand-in for every tool. Nothing is installed, built, signed or packaged."""
+        steps = [
+            "-m pip install",
+            "mac_app.test_loop",
+            # The caller's settings below try to make this optional and point it elsewhere.
+            "mac_app.test_real_model_parity [1 .private/macpulse]",
+            "swiftc", "mac_app/icon.py", "iconutil", "-m PyInstaller", "-m mac_app.portability",
+            "codesign --verify", "Pulse --check", "ditto",
+        ]
+        stand_in = """#!/bin/sh
+call="${0##*/} $*"
+case "$call" in
+  uname*) echo arm64; exit;;
+  *test_real_model_parity*) call="$call [$MIRRXOR_REQUIRE_REAL_MODELS $MIRRXOR_REAL_MODEL_DIR]";;
+esac
+echo "$call" >> "$CALLS"
+case "$call" in *"$FAIL"*) exit 1;; esac
+"""
+
+        def build(fail="no step", weights=True):
+            with tempfile.TemporaryDirectory(prefix="pulse_build_") as tmp:
+                root = Path(tmp)
+                for tool in ("tools/uname", "tools/swiftc", "tools/iconutil", "tools/codesign", "tools/ditto",
+                             ".private/package/bin/python", ".private/v2/dist/Pulse.app/Contents/MacOS/Pulse"):
+                    path = root / tool
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(stand_in, encoding="utf-8")
+                    path.chmod(0o755)
+                (root / "mac_app").mkdir()
+                shutil.copy2(REPO_ROOT / "mac_app" / "Build.command", root / "mac_app")
+                (root / ".private" / "macpulse").mkdir()
+                for name in ("model.safetensors", "model.gguf") if weights else ():
+                    (root / ".private" / "macpulse" / name).touch()
+                calls = root / "calls"
+                calls.touch()
+                proc = subprocess.run(
+                    [shutil.which("zsh"), "-f", "mac_app/Build.command"], cwd=root, capture_output=True, text=True,
+                    # No other tool is on PATH, so the script could not reach a real one.
+                    env=dict(PATH=str(root / "tools"), HOME=tmp, CALLS=str(calls), FAIL=fail,
+                             MIRRXOR_REQUIRE_REAL_MODELS="0", MIRRXOR_REAL_MODEL_DIR="/elsewhere"),
+                )
+                return proc.returncode, calls.read_text(encoding="utf-8").splitlines(), proc.stderr
+
+        code, calls, err = build()
+        self.assertEqual((code, err, len(calls)), (0, "", len(steps)), calls)
+        for step, call in zip(steps, calls):
+            self.assertIn(step, call)
+        for i, step in enumerate(steps):
+            with self.subTest(failed=step):
+                code, stopped, _ = build(fail=step)
+                self.assertNotEqual(code, 0)
+                self.assertEqual(stopped, calls[:i + 1])  # Nothing after the failed step ran.
+        self.assertEqual(build(weights=False)[:2], (1, []))
+
     @unittest.skipUnless(shutil.which("swiftc") and shutil.which("otool") and shutil.which("lipo"),
                          "Requires swiftc, otool, and lipo")
     def test_build_command_swiftc_line_compiles_expected_metadata(self):
