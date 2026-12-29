@@ -20,13 +20,20 @@ from macpulse import features as mac_features
 from macpulse.fixtures import synthetic_ranker_weights
 from .awb_benchmark import evaluate_awb_guards
 from .awb_guards import (
+    ALL_AWB_GUARD_PIPELINES,
     AWB_GUARD_PIPELINES,
+    AWB_GUARD_V2_PIPELINES,
     _agreeing_step_series,
+    _coherent_hit_scores,
+    _coherent_quorum_triggered,
     _count_distinct_peaks,
     _ramp_cancelled_step,
+    _ramp_cancelled_step_3d,
     _sliding_box_mean,
     _sliding_median,
     _sliding_trimmed_mean,
+    detect_awb_coherent_v2_dual,
+    detect_awb_coherent_v2_single,
     detect_awb_dual_scale_box,
     detect_awb_hunting_tiered,
     detect_awb_median_short,
@@ -41,6 +48,7 @@ from .awb_streams import (
     build_awb_benchmark_dataset,
     generate_awb_window,
 )
+from .boundary_probes import generate_boundary_window
 from .preprocessing import balanced_multichannel_weights
 
 EXPERIMENT_DIR = Path(__file__).resolve().parent
@@ -218,6 +226,65 @@ class AwbGuardBehaviorTests(unittest.TestCase):
             self.assertEqual(prim[p]["scenarios"]["control_clean_30fps"]["within_5_uncond"], 1.0)
         self.assertEqual(sec["awb_multi_roi_coherent"]["scenarios"]["hunt_nopulse_b4_fast"]["false_accept_rate"], 0.0)
         self.assertEqual(sec["awb_hunting_tiered"]["scenarios"]["hunt_nopulse_b4_fast"]["false_accept_rate"], 0.0)
+
+    def test_v2_branchless_quorum_matches_reference_scoring_exactly(self) -> None:
+        rng = np.random.default_rng(2026)
+        abs_limits = np.array([0.022, 0.022, 0.035, 0.035], dtype=np.float64)
+        for _ in range(40):
+            step = rng.normal(0.0, 0.014, size=(120, 4, 3))
+            sigma_step = rng.uniform(0.002, 0.008, size=(4, 3))
+            fast_hit = _coherent_quorum_triggered(step, sigma_step, abs_limits, 3.8, 4.6)
+            ref_hit = any(
+                bool(
+                    np.any(
+                        _coherent_hit_scores(
+                            step[:, c, :], sigma_step[c, :], float(abs_limits[c]), 3.8, 4.6
+                        )[0]
+                        > 0.0
+                    )
+                )
+                for c in range(4)
+            )
+            self.assertEqual(fast_hit, ref_hit)
+
+    def test_v2_3d_ramp_cancellation_matches_2d_exact_values(self) -> None:
+        rng = np.random.default_rng(77)
+        arr = rng.normal(0.0, 0.05, size=(600, 4, 3))
+        for w in (6, 7, 10):
+            cs = np.vstack([np.zeros((1, 4, 3)), np.cumsum(arr, axis=0)])
+            m3 = (cs[w:] - cs[:-w]) / float(w)
+            s3 = _ramp_cancelled_step_3d(m3, w)
+            for c in range(4):
+                s2 = _ramp_cancelled_step(_sliding_box_mean(arr[:, c, :], w), w)
+                np.testing.assert_allclose(s3[:, c, :], s2, atol=1e-12)
+
+    def test_v2_candidates_close_item394_b4_without_b1_or_high_noise_false_triggers(self) -> None:
+        for pipe in ("awb_coherent_v2_dual", "awb_coherent_v2_single"):
+            # Item 394 b4 periodic hunting: 0/60 FAR (all 60 rejected by awb_step).
+            b4_wins = [
+                generate_boundary_window("b4_neg_awb_hunting_roi_drift", bpm, s)
+                for bpm in (60, 72, 84, 96, 114, 138)
+                for s in range(10)
+            ]
+            b4_rows = [run_awb_pipeline(pipe, w.times, w.colors) for w in b4_wins]
+            self.assertEqual(sum(r["bpm"] is not None for r in b4_rows), 0)
+            self.assertEqual(sum(r["awb_triggered"] for r in b4_rows), 60)
+
+            # Item 394 b1 low-SNR VFR (sigma=0.65): 0/60 false awb_step triggers.
+            b1_wins = [
+                generate_boundary_window("b1_low_snr_vfr_18_30", bpm, s)
+                for bpm in (60, 72, 84, 96, 114, 138)
+                for s in range(10)
+            ]
+            b1_rows = [run_awb_pipeline(pipe, w.times, w.colors) for w in b1_wins]
+            self.assertEqual(sum(r["awb_triggered"] for r in b1_rows), 0)
+
+            # Extreme sigma=1.50 white noise and fast ambient ramp: 0 false triggers on sample batch.
+            for sc in ("noise_clean_sigma_100", "noise_clean_sigma_150", "flush_fast_ambient_ramp", "single_roi_glitch_clean"):
+                for bpm in (60, 84, 114):
+                    w = generate_awb_window(sc, bpm, 0)
+                    r = run_awb_pipeline(pipe, w.times, w.colors)
+                    self.assertFalse(r["awb_triggered"], f"{pipe} false-triggered on {sc} bpm={bpm}")
 
 
 if __name__ == "__main__":

@@ -750,3 +750,95 @@ and zero paid compute.
   1. **Timestamp-based resampling:** **Do NOT replace `mac_app`'s existing linear monotonic resampling (`macpulse/features.py:resample`).** Monotonic linear resampling is already implemented, recovers `100%` within-5 at `0.00` MAE across 18–30 fps VFR and jitter, and outperforms cubic/Hermite (`mono_cubic`) on noisy/jittered feeds. Forwarding `CMSampleBuffer` `pts` from `Camera.swift` (instead of `systemUptime`) is a clean optional follow-up for busy Continuity/USB hosts, **not** a prerequisite for initial cross-device testing.
   2. **Burst-drop & static color-matrix normalization:** **Do NOT tighten the `0.55 s` gap cutoff and do NOT add static BT.601/BT.709 color-matrix normalization** — neither improves accuracy or safety over current `mac_app`.
   3. **AWB step rejection:** **Safe to begin controlled-lighting cross-device testing now; add a smoothed log-channel-ratio AWB step guard before uncontrolled-lighting / multi-device field testing** (after validating threshold calibration against the frozen real `v0.4` weights and real MacBook/USB/iPhone camera traces) to close the `b4` periodic AWB-hunting false-accept path (`13.3%` → `0.0%` FAR at `+0.123 ms` p50 CPU).
+
+## Smoothed log-channel-ratio AWB step guard evaluation
+
+29 December 2026, `qxlsz/sprint-awb-step-guard` (based on `origin/qxlsz/sprint-vfr-colorspace`
+`e4b77f1`). Prospective two-iteration offline study in
+[`experiments/vfr_colorspace/`](../experiments/vfr_colorspace/) (`AWB_GUARD_PROTOCOL.md`,
+`awb_guards.py`, `awb_streams.py`, `awb_benchmark.py`, `test_awb_guards.py`) importing
+`macpulse.features` and `macpulse.fixtures` strictly read-only (`mac_app/` and `macpulse/`
+untouched; zero physical cameras, private weights, external downloads, or paid compute).
+
+### Research-value-loop decision record
+
+- **Claim and gap.** Item 394 (`e4b77f1`) showed production `mac_linear`
+  (`macpulse.features.resample`) suffers `13.3%` FAR (`8/60`) on periodic AWB hunting with
+  per-ROI drift (`b4_neg_awb_hunting_roi_drift`), while its 1-sample `awb_guard_linear`
+  closed that FAR to `0.0%` at the cost of `3/60` (`5.0%`) false `awb_step` abstentions on
+  `b1_low_snr_vfr_18_30` (`σ = 0.65`) because `W = 24` (`0.80 s`) averaged out fast
+  periodic hunting and forced reliance on an unsmoothed 1-sample `|diff| > 0.025` check.
+- **Closest rival & candidate space.** Baseline `mac_linear` and Item 394's
+  `awb_proto_1sample` compared against five Iteration 1 smoothed guards (`awb_median_short`,
+  `awb_trimmed_ramp`, `awb_dual_scale_box`, `awb_multi_roi_coherent`, `awb_hunting_tiered`)
+  and two prospectively locked Iteration 2 vectorized refinements (`awb_coherent_v2_dual`
+  and `awb_coherent_v2_single`). Every candidate runs purely on the `(600, 3, 3)` RGB array
+  returned by read-only `macpulse.features.resample`.
+- **Pre-registration.** Iteration 1 hypotheses, candidate formulas, 20-scenario expanded
+  stress matrix (`1,200` windows/pipeline), and pass/fail gates (`0.0%` periodic hunting
+  FAR, `<= 1.0%` false abstention on `σ = 0.65–1.00` noisy clean streams, clean/flushing/
+  single-ROI preservation, and `< 1.0 ms` p50 / `< 2.0 ms` p95 preprocessing CPU) were
+  locked in [`AWB_GUARD_PROTOCOL.md`](../experiments/vfr_colorspace/AWB_GUARD_PROTOCOL.md)
+  before running Iteration 1 (`awb_results.json`). Iteration 2's fixes (`W_med = 18 -> 10`
+  and stacked branchless vectorization) plus an unseen `2,400`-window held-out validation
+  split (`seeds 100..119`, `120` windows/scenario) were pre-registered in a second commit
+  before running Iteration 2 (`awb_results_v2.json`).
+
+### Measured results
+
+*Iteration 1 locked benchmark (`seeds 0..9`, `1,200` windows/pipeline, primary `synthetic_ranker_weights()`, GC-isolated CPU p50 / p95 ms):*
+
+| Pipeline | Hunting FAR (`0/240` req.) | Noisy `σ=0.65–1.00` False Abst. (`<=1%` req.) | Extreme `σ=1.50` False Abst. | Low-SNR VFR (`E01`) False Abst. | Flushing (`C01+C02`) False Abst. | Single-ROI Glitch (`F02`) | Clean `30 fps` MAE / w5 | Prep CPU p50 / p95 (ms) | Verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `mac_linear` (baseline) | `15/240` (`6.2%`) | `0/180` (`0.0%`) | `0.0%` | `0.0%` | `0.0%` | `0.0%` | `0.00 / 100%` | `0.195 / 0.259` | Baseline |
+| `awb_proto_1sample` (Item 394) | `0/240` (`0.0%`) | `171/180` (`95.0%`) | `100.0%` | `3.3%` | `50.0%` | `0.0%` | `0.00 / 100%` | `0.314 / 0.428` | FAIL (noise, flush) |
+| `awb_median_short` (`W=7`) | `0/240` (`0.0%`) | `3/180` (`1.7%`) | `91.7%` | `0.0%` | `0.8%` | `0.0%` | `0.00 / 100%` | `0.783 / 0.975` | FAIL (noise `σ=1.0`) |
+| `awb_trimmed_ramp` (`W=7,15`) | `0/240` (`0.0%`) | `0/180` (`0.0%`) | `83.3%` | `0.0%` | `0.0%` | `0.0%` | `0.00 / 100%` | `1.296 / 1.470` | FAIL (CPU > 1 ms) |
+| `awb_dual_scale_box` (`W=6,18`) | `0/240` (`0.0%`) | `1/180` (`0.6%`) | `88.3%` | `0.0%` | `6.7%` | `0.0%` | `0.00 / 100%` | `0.546 / 0.716` | FAIL (flush `W=18`) |
+| `awb_multi_roi_coherent` (`W=6,18`, MAD) | `0/240` (`0.0%`) | `0/180` (`0.0%`) | **`0.0%`** | **`0.0%`** | `7.5%` | `0.0%` | `0.00 / 100%` | `1.939 / 2.140` | FAIL (flush `W=18`, CPU) |
+| `awb_hunting_tiered` (MAD) | `0/240` (`0.0%`) | `0/180` (`0.0%`) | **`0.0%`** | **`0.0%`** | `4.2%` | `0.0%` | `0.00 / 100%` | `1.943 / 2.335` | FAIL (flush, single-step FAR, CPU) |
+
+*Iteration 1 diagnostic findings:* (1) Fixed-threshold guards all collapsed at `σ = 1.50`
+(`83.3–91.7%` false abstention), whereas VFR-safe `max(lag-1, lag-2)` MAD noise-adaptive
+gating (`awb_multi_roi_coherent`) achieved `0/360` (`0.0%`) false abstention across every
+noise tier `σ = 0.50–1.50` and `low_snr_vfr_clean`. (2) Every `flush_fast_ambient_ramp`
+trigger in `awb_multi_roi_coherent` (`9/60`) came exclusively from `W_med = 18` (`2.4 s`
+flanking span exceeding the `1.8 s` raised-cosine ramp), with `0/60` from `W_short = 6`.
+(3) Per-channel `np.sort` calls (`44` sorts/window) caused the `1.939 ms` CPU overhead.
+
+*Iteration 2 prospectively validated vectorized candidates (primary `1,200` windows + unseen held-out `2,400` windows + Item 394 `b1`/`b4` `120` windows):*
+
+| Split & Pipeline | Hunting FAR | Single-Step No-Pulse FAR | Noisy `σ=0.65–1.00` False Abst. | Extreme `σ=1.50` False Abst. | Low-SNR VFR (`E01`/`b1`) | Flushing (`C01+C02`) | Clean `30 fps` / `σ=0.65` MAE & w5 | Prep CPU p50 / p95 (ms) | Full CPU p50 / p95 (ms) | Verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| **Primary (`1,200` win)** `mac_linear` | `15/240` (`6.2%`) | `2/60` (`3.3%`) | `0/180` (`0.0%`) | `0.0%` | `0.0%` | `0.0%` | `0.00 / 100%` | `0.136 / 0.167` | `3.329 / 3.436` | Baseline |
+| **Primary** `awb_coherent_v2_dual` (`W=6,10`) | **`0/240` (`0.0%`)** | **`0/60` (`0.0%`)** | **`0/180` (`0.0%`)** | **`0.0%`** | **`0.0%`** | **`0.0%`** | `0.00 / 100%` | **`0.602 / 0.657`** | `3.799 / 3.997` | **PASS** |
+| **Primary** `awb_coherent_v2_single` (`W=7`) | **`0/240` (`0.0%`)** | **`0/60` (`0.0%`)** | **`0/180` (`0.0%`)** | **`0.0%`** | **`0.0%`** | **`0.0%`** | `0.00 / 100%` | **`0.558 / 0.600`** | `3.801 / 3.918` | **PASS** |
+| **Held-out (`2,400` unseen)** `mac_linear` | `27/480` (`5.6%`) | `2/120` (`1.7%`) | `0/360` (`0.0%`) | `0.0%` | `0.0%` | `0.0%` | `0.00–0.01 / 100%` | `0.137 / 0.165` | `3.330 / 3.476` | Baseline |
+| **Held-out** `awb_coherent_v2_dual` (`W=6,10`) | **`0/480` (`0.0%`)** | **`0/120` (`0.0%`)** | **`0/360` (`0.0%`)** | **`0.0%`** | **`0.0%`** | **`0.0%`** | `0.00–0.01 / 100%` | **`0.754 / 0.901`** | `4.638 / 5.095` | **PASS** |
+| **Held-out** `awb_coherent_v2_single` (`W=7`) | **`0/480` (`0.0%`)** | **`0/120` (`0.0%`)** | **`0/360` (`0.0%`)** | **`0.0%`** | **`0.0%`** | **`0.0%`** | `0.00–0.01 / 100%` | **`0.686 / 0.772`** | `4.620 / 5.041` | **PASS** |
+| **Item 394 `b4`/`b1`** `mac_linear` | `8/60` (`13.3%`) | — | — | — | `0/60` (`b1`) | — | — | — | — | Baseline |
+| **Item 394 `b4`/`b1`** `awb_proto_1sample` | `0/60` (`0.0%`) | — | — | — | `3/60` (`5.0%` `b1`) | — | — | — | — | Prior proto |
+| **Item 394 `b4`/`b1`** `awb_coherent_v2_dual` | **`0/60` (`0.0%`)** | — | — | — | **`0/60` (`0.0%` `b1`)** | — | — | — | — | **PASS** |
+| **Item 394 `b4`/`b1`** `awb_coherent_v2_single` | **`0/60` (`0.0%`)** | — | — | — | **`0/60` (`0.0%` `b1`)** | — | — | — | — | **PASS** |
+
+*(Secondary balanced multichannel ranker reproduced `0/240` primary and `0/480` held-out
+hunting FAR across all pipelines, with `0.00` MAE / `0.0 pp` within-5 regression on all
+clean, noisy, flushing, and single-ROI glitch controls.)*
+
+*Adversarial boundary probes separating `awb_coherent_v2_dual` vs `awb_coherent_v2_single` (`60` windows each):*
+- Single-channel `+3%` R-only step (`0–3` frame ramp): `v2_dual` **`59/60` (98.3%)** vs `v2_single` `53/60` (88.3%).
+- Slower `6%` R/B AWB convergence ramp over `0.40–0.60 s` (`12–18` frames): `v2_dual` **`60/60` (100.0%)** vs `v2_single` `19/60` (31.7%).
+- High-frequency periodic AWB hunting (`2.3–2.9 Hz` / `138–174 BPM`): both `v2_dual` and `v2_single` **`60/60` (100.0%)**.
+- Single 1-frame `10%` multi-ROI impulse flash on clean pulse: `v2_dual` triggers `54/60` (`v2_single` `14/60`), whereas `awb_trimmed_ramp` ignores `100%` (`0/60`) — documenting the exact impulse-flash sensitivity trade-off of O(T) box-mean smoothing.
+
+### Remaining limits and integration recommendation
+
+- **Remaining limits.**
+  1. All benchmarks use synthetic 3-ROI RGB traces and public analytic rankers (`synthetic_ranker_weights()` + secondary balanced multichannel ranker), not frozen private `v0.4` model weights, real Haar-cascade ROI box jitter, H.264/HEVC codec compression, or physical MacBook/USB/Continuity cameras.
+  2. Box-mean `awb_coherent_v2_dual` triggers on large single-frame camera-wide flashes (`54/60` on a 1-frame `10%` R/B impulse); if real cameras produce isolated 1-frame AE/AWB glitches on otherwise clean sessions, substituting a 3-tap median prefilter or trimmed-mean short window would be needed (at modest CPU cost).
+  3. Rejecting isolated mild `3–8%` single AWB steps trades away `mac_linear`'s `81.7–88.3%` accurate recovery on strong-pulse single-step windows in order to eliminate both periodic AWB hunting FAR (`50/780` → `0/780`) and single-step no-pulse FAR (`4/180` → `0/180`); real-camera uncontrolled-lighting traces should verify mild single-step incidence before locking production thresholds.
+- **Integration recommendation (clear go/no-go for `mac_app` / `macpulse`).**
+  - **Recommended winning guard: `awb_coherent_v2_dual`** (`detect_awb_coherent_v2_dual` in [`experiments/vfr_colorspace/awb_guards.py`](../experiments/vfr_colorspace/awb_guards.py): O(T) stacked `np.cumsum` dual-scale `W = 6` / `W = 10` + `W_edge = 3` on `ln(R/G), ln(B/G), ln(R/B), ln(G)`, symmetric same-sign flanking ramp cancellation, VFR-safe `max(lag-1, lag-2)` MAD noise-adaptive SNR gating, and branchless 3-of-3 / 2-of-3 multi-ROI sign coherence).
+  - **Why `v2_dual` over `v2_single`:** Identical `0.0%` FAR (`0/780` hunting, `0/180` single-step no-pulse) and `0.0%` false abstention (`0/540` `σ = 0.65–1.00`, `0/180` `σ = 1.50`, `0/240` `low_snr_vfr`/`b1`, `0/360` flushing, `0/360` clean/single-ROI glitch), `0.00 BPM` MAE / `0.0 pp` within-5 regression vs `mac_linear`, AND markedly better capture of realistic `0.40–0.60 s` AWB convergence ramps (`60/60` vs `19/60`) and `+3%` single-channel steps (`59/60` vs `53/60`) for only `+0.044 ms` extra CPU (`0.602 / 0.657 ms` p50/p95 primary, `0.754 / 0.901 ms` held-out; `+0.47 ms` over `mac_linear`, well inside `< 1.0 ms` / `< 2.0 ms`).
+  - **Integration path (not applied in this sprint):** Ready to integrate as a ~35-line pure-NumPy `"awb_step"` guard inside `macpulse/features.py:resample` (right after the existing `p95 color_jump` check, preserving `mac_linear` resampling unchanged) **after** one owner-local parity/calibration check against the frozen private `v0.4` weights and short real MacBook/USB/Continuity uncontrolled-lighting recordings (with an explicit regression check confirming `macpulse/verify.py` and `mac_app/test_real_model_parity.py` remain green).
+

@@ -17,6 +17,7 @@ import numpy as np
 from macpulse.fixtures import synthetic_ranker_weights
 from .awb_guards import (
     AWB_GUARD_PIPELINES,
+    AWB_GUARD_V2_PIPELINES,
     preprocess_awb_window,
     run_awb_pipeline,
 )
@@ -27,7 +28,9 @@ from .awb_streams import (
     NOISY_CLEAN_ALL_SCENARIOS,
     NOISY_CLEAN_TARGET_SCENARIOS,
     build_awb_benchmark_dataset,
+    generate_awb_window,
 )
+from .boundary_probes import generate_boundary_window
 from .preprocessing import balanced_multichannel_weights, score_resampled_rgb
 from .streams import HR_GRID, SEEDS_PER_HR, SyntheticWindow
 
@@ -357,8 +360,165 @@ def _format_report(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def run_v2_validation(output_path: Path | None = None) -> dict[str, Any]:
+    """Run pre-registered Iteration 2 evaluation on primary, unseen held-out, and Item 394 b1/b4."""
+    primary_ds = build_awb_benchmark_dataset()
+    heldout_ds = [
+        generate_awb_window(sc, bpm, seed)
+        for sc in AWB_STRESS_SCENARIOS
+        for bpm in HR_GRID
+        for seed in range(100, 120)
+    ]  # 20 seeds x 6 HRs = 120 windows/scenario = 2,400 unseen windows!
+
+    w_prim = synthetic_ranker_weights()
+    w_sec = balanced_multichannel_weights()
+
+    prim_res = evaluate_awb_guards(
+        primary_ds, pipelines=AWB_GUARD_V2_PIPELINES, weights=w_prim, measure_timing=True
+    )
+    prim_sec = evaluate_awb_guards(
+        primary_ds, pipelines=AWB_GUARD_V2_PIPELINES, weights=w_sec, measure_timing=False
+    )
+    prim_verdicts = evaluate_pass_fail(prim_res, prim_sec)
+
+    held_res = evaluate_awb_guards(
+        heldout_ds, pipelines=AWB_GUARD_V2_PIPELINES, weights=w_prim, measure_timing=True
+    )
+    held_sec = evaluate_awb_guards(
+        heldout_ds, pipelines=AWB_GUARD_V2_PIPELINES, weights=w_sec, measure_timing=False
+    )
+    # Note: heldout has 120 windows/scenario, so <= 1.7% allows <= 2/120; exact rate gates still apply.
+    held_verdicts = {}
+    base_h = held_res["mac_linear"]
+    for pipe in AWB_GUARD_V2_PIPELINES:
+        if pipe == "mac_linear":
+            continue
+        sc = held_res[pipe]["scenarios"]
+        summ = held_res[pipe]["summary"]
+        lat = held_res[pipe]["latency"]
+        sec_far = held_sec[pipe]["summary"]["hunting_nopulse_pooled_far"] or 0.0
+        c1 = (
+            summ["hunting_nopulse_accepted"] == 0
+            and sec_far == 0.0
+            and sc["hunt_with_pulse_decoy"]["bad_accept_rate"] <= 0.02
+        )
+        c2 = (
+            summ["noisy_065_100_false_abstention_rate"] <= 0.01
+            and sc["low_snr_vfr_clean"]["awb_trigger_rate"] <= 0.017
+            and sc["noise_clean_sigma_050"]["awb_trigger_rate"] <= 0.017
+        )
+        clean_check_sc = (
+            "control_clean_30fps",
+            "single_roi_glitch_clean",
+            "flush_slow_perfusion",
+            "flush_fast_ambient_ramp",
+            "noise_clean_sigma_050",
+            "noise_clean_sigma_065",
+            "low_snr_vfr_clean",
+        )
+        max_w5_drop = max(
+            base_h["scenarios"][s]["within_5_uncond"] - sc[s]["within_5_uncond"]
+            for s in clean_check_sc
+        )
+        max_mae_inc = max(
+            (sc[s]["mae_bpm"] or 0.0) - (base_h["scenarios"][s]["mae_bpm"] or 0.0)
+            for s in clean_check_sc
+            if sc[s]["mae_bpm"] is not None and base_h["scenarios"][s]["mae_bpm"] is not None
+        )
+        c3 = (
+            sc["control_clean_30fps"]["awb_triggers"] == 0
+            and sc["single_roi_glitch_clean"]["awb_triggers"] == 0
+            and sc["flush_slow_perfusion"]["awb_trigger_rate"] <= 0.017
+            and sc["flush_fast_ambient_ramp"]["awb_trigger_rate"] <= 0.017
+            and max_w5_drop <= 0.01 + 1e-9
+            and max_mae_inc <= 1e-9
+        )
+        c4 = (
+            sc["single_awb_severe_10_20_pulse"]["bad_accept_rate"] == 0.0
+            and sc["vfr_plus_awb_step_pulse"]["bad_accept_rate"] == 0.0
+            and sc["single_awb_nopulse_3_20"]["false_accept_rate"] <= 0.017
+        )
+        c5 = lat["cpu_prep_p50_ms"] < 1.0 and lat["cpu_prep_p95_ms"] < 2.0
+        held_verdicts[pipe] = {
+            "pass_all": bool(c1 and c2 and c3 and c4 and c5),
+            "c1_zero_hunting_far": c1,
+            "c2_noisy_false_abstention_le_1pct": c2,
+            "c3_clean_flush_single_roi_preserve": c3,
+            "c4_severe_step_safety": c4,
+            "c5_latency_budget": c5,
+            "max_w5_drop_pp": round(max_w5_drop * 100.0, 3),
+            "max_mae_inc_bpm": round(max_mae_inc, 4),
+        }
+
+    # Exact Item 394 boundary_probes b1 and b4 direct regression check.
+    item394_probes: dict[str, Any] = {}
+    for b_sc in ("b1_low_snr_vfr_18_30", "b4_neg_awb_hunting_roi_drift"):
+        bwins = [generate_boundary_window(b_sc, bpm, s) for bpm in HR_GRID for s in range(10)]
+        item394_probes[b_sc] = {}
+        for pipe in ("mac_linear", "awb_proto_1sample", "awb_coherent_v2_dual", "awb_coherent_v2_single"):
+            rows = [run_awb_pipeline(pipe, w.times, w.colors, weights=w_prim) for w in bwins]
+            item394_probes[b_sc][pipe] = summarize_awb_scenario(rows, [w.true_bpm for w in bwins])
+
+    payload = {
+        "config": {
+            "pipelines": list(AWB_GUARD_V2_PIPELINES),
+            "primary_seeds": "0..9 (60/scenario, 1200 total)",
+            "heldout_seeds": "100..119 (120/scenario, 2400 total)",
+            "scenarios": list(AWB_STRESS_SCENARIOS),
+        },
+        "primary_split": {
+            "primary_synthetic_ranker": prim_res,
+            "secondary_multichannel_ranker": prim_sec,
+            "pass_fail_verdicts": prim_verdicts,
+        },
+        "heldout_split": {
+            "primary_synthetic_ranker": held_res,
+            "secondary_multichannel_ranker": held_sec,
+            "pass_fail_verdicts": held_verdicts,
+        },
+        "item394_b1_b4_regression": item394_probes,
+    }
+    if output_path is not None:
+        output_path.write_text(json.dumps(payload, indent=2, sort_keys=False) + "\n")
+    return payload
+
+
 if __name__ == "__main__":
-    out_file = Path(__file__).resolve().parent / "awb_results.json"
-    rep = run_full_awb_benchmark(out_file)
-    print(_format_report(rep))
-    print(f"\nSaved full JSON report to {out_file}")
+    import sys
+
+    if "--v2" in sys.argv:
+        out_v2 = Path(__file__).resolve().parent / "awb_results_v2.json"
+        rep_v2 = run_v2_validation(out_v2)
+        for split_name in ("primary_split", "heldout_split"):
+            print(f"\n================ {split_name.upper()} ================")
+            prim = rep_v2[split_name]["primary_synthetic_ranker"]
+            verdicts = rep_v2[split_name]["pass_fail_verdicts"]
+            for p in AWB_GUARD_V2_PIPELINES:
+                s = prim[p]["summary"]
+                lat = prim[p]["latency"]
+                v = verdicts.get(p, {})
+                status = "BASELINE" if p == "mac_linear" else ("PASS" if v.get("pass_all") else "FAIL")
+                print(
+                    f"  {p:24s} [{status:8s}] | "
+                    f"HuntFAR={s['hunting_nopulse_accepted']:2d}/{s['hunting_nopulse_total']} "
+                    f"({s['hunting_nopulse_pooled_far']*100:4.1f}%) | "
+                    f"Noisy0.65-1.0={s['noisy_065_100_awb_triggers']:3d}/{s['noisy_065_100_total']} "
+                    f"({s['noisy_065_100_false_abstention_rate']*100:4.1f}%) | "
+                    f"s1.5={s['sigma_150_false_abstention_rate']*100:4.1f}% | "
+                    f"Flush={s['flush_pooled_false_abstention_rate']*100:4.1f}% | "
+                    f"prepCPU={lat['cpu_prep_p50_ms']:.3f}/{lat['cpu_prep_p95_ms']:.3f} ms"
+                )
+        print("\n================ ITEM 394 B1/B4 DIRECT CHECK ================")
+        for b_sc, block in rep_v2["item394_b1_b4_regression"].items():
+            print(f"[{b_sc}]")
+            for p, m in block.items():
+                if "false_accept_rate" in m:
+                    print(f"  {p:24s}: FAR={m['false_accept_rate']*100:5.1f}% ({m['accepted']}/{m['total']}) awb_trig={m['awb_triggers']}/{m['total']}")
+                else:
+                    print(f"  {p:24s}: acc={m['accepted']}/{m['total']} w5={m['within_5_uncond']*100:5.1f}% awb_trig={m['awb_triggers']}/{m['total']}")
+        print(f"\nSaved V2 JSON report to {out_v2}")
+    else:
+        out_file = Path(__file__).resolve().parent / "awb_results.json"
+        rep = run_full_awb_benchmark(out_file)
+        print(_format_report(rep))
+        print(f"\nSaved full JSON report to {out_file}")

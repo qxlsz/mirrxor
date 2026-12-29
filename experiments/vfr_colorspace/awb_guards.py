@@ -28,6 +28,17 @@ AWB_GUARD_PIPELINES = (
     "awb_hunting_tiered",
 )
 
+AWB_GUARD_V2_PIPELINES = (
+    "mac_linear",
+    "awb_coherent_v2_dual",
+    "awb_coherent_v2_single",
+)
+
+ALL_AWB_GUARD_PIPELINES = AWB_GUARD_PIPELINES + (
+    "awb_coherent_v2_dual",
+    "awb_coherent_v2_single",
+)
+
 _MAD_TO_STD_DIFF = 0.6744897501960817 * np.sqrt(2.0)
 
 
@@ -473,6 +484,147 @@ def detect_awb_hunting_tiered(
     return triggered, diag
 
 
+def _ramp_cancelled_step_3d(m: np.ndarray, w: int) -> np.ndarray:
+    """Vectorized symmetric same-sign flanking ramp cancellation on (L, C, 3)."""
+    m_len = m.shape[0] - w
+    if m_len <= 0:
+        return np.zeros((0, m.shape[1], m.shape[2]), dtype=np.float64)
+    center = m[w:] - m[:-w]
+    if m_len <= w:
+        return center
+
+    flank = np.empty_like(center)
+    flank[:w] = m[2 * w : 3 * w] - m[w : 2 * w]
+    flank[m_len - w :] = m[m_len - w : m_len] - m[m_len - 2 * w : m_len - w]
+    if m_len > 2 * w:
+        flank[w : m_len - w] = 0.5 * (
+            (m[w : m_len - w] - m[0 : m_len - 2 * w])
+            + (m[3 * w : m_len + w] - m[2 * w : m_len])
+        )
+
+    sign_c = np.sign(center)
+    ramp = np.maximum(0.0, sign_c * flank)
+    return sign_c * np.maximum(0.0, np.abs(center) - ramp)
+
+
+def _coherent_quorum_triggered(
+    step: np.ndarray,
+    sigma_step: np.ndarray,
+    abs_limits: np.ndarray,
+    z_3roi: float,
+    z_2roi: float,
+) -> bool:
+    """Branchless 3-of-3 / 2-of-3 coherent ROI check on (M, C, 3) with zero np.sort."""
+    if step.size == 0:
+        return False
+    thr3 = np.maximum(abs_limits[:, None], z_3roi * sigma_step)[None, :, :]
+    thr2 = np.maximum(abs_limits[:, None], z_2roi * sigma_step)[None, :, :]
+
+    p3 = step > thr3
+    if bool((p3[:, :, 0] & p3[:, :, 1] & p3[:, :, 2]).any()):
+        return True
+    n3 = step < -thr3
+    if bool((n3[:, :, 0] & n3[:, :, 1] & n3[:, :, 2]).any()):
+        return True
+
+    p2 = step > thr2
+    if bool(
+        ((p2[:, :, 0] & p2[:, :, 1]) | (p2[:, :, 0] & p2[:, :, 2]) | (p2[:, :, 1] & p2[:, :, 2])).any()
+    ):
+        return True
+    n2 = step < -thr2
+    if bool(
+        ((n2[:, :, 0] & n2[:, :, 1]) | (n2[:, :, 0] & n2[:, :, 2]) | (n2[:, :, 1] & n2[:, :, 2])).any()
+    ):
+        return True
+    return False
+
+
+def _detect_awb_coherent_v2(
+    rgb: np.ndarray,
+    *,
+    scales: tuple[tuple[int, tuple[float, float, float, float]], ...],
+    w_edge: int = 3,
+    edge_limits: tuple[float, float, float] = (0.040, 0.040, 0.065),
+    z_3roi: float = 3.8,
+    z_2roi: float = 4.6,
+) -> tuple[bool, dict[str, float]]:
+    """Stacked O(T) vectorized multi-ROI coherent + ramp-cancelled + MAD AWB guard."""
+    safe = np.maximum(np.asarray(rgb, dtype=np.float64), 1.0)
+    log_rgb = np.log(safe)  # (T, 3, 3)
+    t_len = log_rgb.shape[0]
+
+    ch = np.empty((t_len, 4, 3), dtype=np.float64)
+    ch[:, 0, :] = log_rgb[:, :, 0] - log_rgb[:, :, 1]  # ln(R/G)
+    ch[:, 1, :] = log_rgb[:, :, 2] - log_rgb[:, :, 1]  # ln(B/G)
+    ch[:, 2, :] = log_rgb[:, :, 0] - log_rgb[:, :, 2]  # ln(R/B)
+    ch[:, 3, :] = log_rgb[:, :, 1]  # ln(G)
+
+    # Stacked VFR-safe max(lag-1, lag-2) MAD white-noise std -> (4, 3).
+    d1 = ch[1:] - ch[:-1]
+    s1 = np.median(np.abs(d1 - np.median(d1, axis=0, keepdims=True)), axis=0) / _MAD_TO_STD_DIFF
+    if t_len >= 4:
+        d2 = ch[2:] - ch[:-2]
+        s2 = (
+            np.median(np.abs(d2 - np.median(d2, axis=0, keepdims=True)), axis=0)
+            / _MAD_TO_STD_DIFF
+        )
+    else:
+        s2 = s1
+    sigma = np.maximum(np.maximum(s1, s2), 1e-4)
+
+    # Single shared prefix sum for all scales and edge margins.
+    cs = np.empty((t_len + 1, 4, 3), dtype=np.float64)
+    cs[0] = 0.0
+    np.cumsum(ch, axis=0, out=cs[1:])
+
+    diag: dict[str, float] = {"sigma_hat_bg_med": float(np.median(sigma[1]))}
+
+    for w, lims in scales:
+        m = (cs[w:] - cs[:-w]) * (1.0 / float(w))
+        step = _ramp_cancelled_step_3d(m, w)
+        sigma_step = sigma * float(np.sqrt(2.0 / w))
+        if _coherent_quorum_triggered(
+            step, sigma_step, np.asarray(lims, dtype=np.float64), z_3roi, z_2roi
+        ):
+            diag["triggered_scale"] = float(w)
+            return True, diag
+
+    # Outer edge margins covered by smoothed W_edge=3 box mean (no 1-sample diff).
+    w_min = min(w for w, _ in scales)
+    e_idx = _edge_indices(t_len, w_edge, w_min)
+    m_e = (cs[w_edge:, :3, :] - cs[:-w_edge, :3, :]) * (1.0 / float(w_edge))
+    step_e = m_e[e_idx] - m_e[e_idx - w_edge]
+    sigma_e = sigma[:3, :] * float(np.sqrt(2.0 / w_edge))
+    if _coherent_quorum_triggered(
+        step_e, sigma_e, np.asarray(edge_limits, dtype=np.float64), z_3roi, z_2roi
+    ):
+        diag["triggered_scale"] = float(w_edge)
+        return True, diag
+
+    diag["triggered_scale"] = 0.0
+    return False, diag
+
+
+def detect_awb_coherent_v2_dual(rgb: np.ndarray) -> tuple[bool, dict[str, float]]:
+    """Iteration 2 Candidate A: Vectorized dual-scale (W=6, W=10) + W_edge=3 MAD coherent guard."""
+    return _detect_awb_coherent_v2(
+        rgb,
+        scales=(
+            (6, (0.022, 0.022, 0.035, 0.035)),
+            (10, (0.020, 0.020, 0.032, 0.030)),
+        ),
+    )
+
+
+def detect_awb_coherent_v2_single(rgb: np.ndarray) -> tuple[bool, dict[str, float]]:
+    """Iteration 2 Candidate B: Simpler single-scale (W=7) + W_edge=3 MAD coherent guard."""
+    return _detect_awb_coherent_v2(
+        rgb,
+        scales=((7, (0.022, 0.022, 0.035, 0.035)),),
+    )
+
+
 def preprocess_awb_window(
     pipeline: str,
     times: np.ndarray,
@@ -481,7 +633,7 @@ def preprocess_awb_window(
     duration: float = DEFAULT_WINDOW_SECONDS,
 ) -> PreprocessResult:
     """Run read-only macpulse.features.resample followed by the selected AWB guard."""
-    if pipeline not in AWB_GUARD_PIPELINES:
+    if pipeline not in ALL_AWB_GUARD_PIPELINES:
         raise ValueError(f"Unknown AWB guard pipeline: {pipeline}")
 
     flags: set[str] = set()
@@ -504,6 +656,10 @@ def preprocess_awb_window(
         triggered, diag = detect_awb_multi_roi_coherent(x)
     elif pipeline == "awb_hunting_tiered":
         triggered, diag = detect_awb_hunting_tiered(x)
+    elif pipeline == "awb_coherent_v2_dual":
+        triggered, diag = detect_awb_coherent_v2_dual(x)
+    elif pipeline == "awb_coherent_v2_single":
+        triggered, diag = detect_awb_coherent_v2_single(x)
     else:
         raise AssertionError(f"Unhandled pipeline: {pipeline}")
 
