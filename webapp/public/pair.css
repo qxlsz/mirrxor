@@ -1,0 +1,51 @@
+body {
+  margin: 0;
+  background: #101b20;
+  color: #edf7f5;
+  font:
+    1.05rem/1.55 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 28rem;
+  padding: 8vh 1.5rem;
+  margin: auto;
+}
+.brand,
+[role="status"] {
+  color: #8de5cd;
+  font-size: 0.92rem;
+}
+.brand {
+  letter-spacing: 0.16em;
+}
+h1 {
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+form {
+  margin-top: 2rem;
+}
+input,
+button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 1rem;
+  margin-top: 0.75rem;
+  border-radius: 0.7rem;
+  border: 1px solid #89b4aa;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+input {
+  font-size: 2rem;
+}
+button:not(#stop) {
+  background: #91ead3;
+  color: #0b2721;
+  font-weight: 650;
+}
+button:disabled {
+  opacity: 0.55;
+}
