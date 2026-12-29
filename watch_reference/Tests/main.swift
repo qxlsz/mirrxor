@@ -64,6 +64,15 @@ precondition(deliver(.end, 23, 23) == .ended)
 precondition(deliver(.sample, 24, 24, 70) == .reject)
 precondition(deliver(.begin, 25, 25) == .reject)
 precondition(WorkoutGate(opened: start).expired(at: start.addingTimeInterval(900)))
+// A stop that overtakes its start must not admit the finished walk or disturb the next one.
+gate = WorkoutGate(opened: start)
+let next = UUID()
+precondition(deliver(.end, 2, 2) == .reject)
+precondition(deliver(.begin, 1, 3) == .reject)
+precondition(deliver(.sample, 2, 3, 70) == .reject)
+precondition(deliver(.begin, 4, 4, id: next) == .ready)
+precondition(deliver(.end, 2, 5) == .reject)
+precondition(deliver(.sample, 5, 6, 70, id: next) == .forward(start.addingTimeInterval(5), sample(5).frame!))
 precondition(String(decoding: data, as: UTF8.self) ==
     "{\"timestamp_utc\":\"2026-01-02T03:04:05.125Z\",\"bpm\":72.5}\n")
 

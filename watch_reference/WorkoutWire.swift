@@ -28,6 +28,7 @@ struct WorkoutGate {
     private var began: Date?
     private var newest: String?
     private var closed = false
+    private var finished: Set<UUID> = [] // walks whose stop arrived before their start
     private(set) var lastContact: Date?
 
     init(opened: Date) { self.opened = opened }
@@ -43,11 +44,15 @@ struct WorkoutGate {
         else { return .reject }
         let age = now.timeIntervalSince(message.date)
         if message.kind == .begin {
-            guard id == nil, message.date >= opened, (0...15).contains(age) else { return .reject }
+            guard id == nil, !finished.contains(message.id), message.date >= opened,
+                  (0...15).contains(age) else { return .reject }
             id = message.id
             began = message.date
         }
-        guard message.id == id, let began else { return .reject }
+        guard message.id == id, let began else {
+            if message.kind == .end { finished.insert(message.id) }
+            return .reject
+        }
         if message.kind == .end {
             closed = true
             return .ended

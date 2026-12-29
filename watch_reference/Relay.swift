@@ -24,7 +24,7 @@ final class Relay: ObservableObject {
         gate = nil
         task?.cancel()
         task = nil
-        connection?.cancel()
+        connection?.forceCancel() // cancel() would still send readings held back by a stalled network
         connection = nil
         connected = false
         active = false

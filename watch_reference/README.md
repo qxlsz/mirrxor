@@ -28,7 +28,7 @@ Use **Share CSV** and choose AirDrop to your Mac, then import the file into puls
 1. Put the iPhone and Mac on the same trusted private IPv4 LAN. Keep device clocks synchronized. Enable the receiver in pulse-mac. If prompted, permit incoming connections for the Mac app on that network.
 2. Transfer the complete private pairing link from your own Mac to the iPhone using a trusted channel, for example Universal Clipboard if already configured. Paste into the secure field and tap **Pair and share for 15 minutes** within two minutes. Treat the link as a secret. Avoid shared clipboards, screenshots, chat, logs and third-party QR services. Overwrite the clipboard after pairing.
 3. Keep the iPhone app visible and unlocked. The session begins after authentication. An anchored HealthKit query forwards qualifying readings whose original starts fall within that session, as they arrive. A queued count does not guarantee receipt or matching on the Mac. Sparse data, delayed sync and clock differences can leave windows unmatched. For samples arriving after stop, try the recent CSV preview.
-4. Tap **Stop sharing** or stop the Mac receiver. Backgrounding the phone, connection loss or the 15-minute limit also ends sharing. A heartbeat checks connectivity every five seconds with a 20-second timeout. Pair afresh after disconnecting. If connection fails, check Local Network permission, the Mac firewall, Wi-Fi client isolation and the selected LAN interface.
+4. Tap **Stop sharing** or stop the Mac receiver. Backgrounding the phone, connection loss or the 15-minute limit also ends sharing. A stop drops readings the phone has not sent yet. A heartbeat checks connectivity every five seconds with a 20-second timeout. Pair afresh after disconnecting. If connection fails, check Local Network permission, the Mac firewall, Wi-Fi client isolation and the selected LAN interface.
 
 ## Optional indoor walking workout
 
@@ -36,7 +36,7 @@ Only use this when actually walking indoors. A workout increases sensor activity
 
 1. Follow the Mac pairing steps above, choosing **Watch workout** on iPhone before pairing. Keep the phone open. Wait for the Mac connected prompt. The phone does not query Health history in this mode.
 2. On Watch open **Indoor Walk**, read the effects, tap **Indoor walk…**, then **Start & share**. Grant permissions if requested. Only a positive reply from the paired phone with an active Mac session allows the workout to start. No automatic workout starts or restarts.
-3. The live builder requests local Watch heart rate. Each update uses the most recent quantity and its measurement interval start. [Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/wcsession) carries interactive messages to iPhone. No offline queue, interpolation or fixed sampling cadence. Updates may coalesce or never arrive. The relay rejects other session IDs, pre-start and future times, readings over 15 seconds old, duplicate UTC milliseconds and older out-of-order readings. The five-second checks carry no heart rate. Late synced readings remain eligible for desk review.
+3. The live builder requests local Watch heart rate. Each update uses the most recent quantity and its measurement interval start. [Watch Connectivity](https://developer.apple.com/documentation/watchconnectivity/wcsession) carries interactive messages to iPhone. There is no offline queue on the Watch, no interpolation and no fixed sampling cadence. Updates may coalesce or never arrive. The relay rejects other session IDs, pre-start and future times, readings over 15 seconds old, duplicate UTC milliseconds and older out-of-order readings. Age is checked when the phone accepts a reading. After a short Wi-Fi outage the Mac can receive it later, with its original time. The five-second checks carry no heart rate. Late synced readings remain eligible for desk review.
 4. Tap **Stop & discard** on Watch for immediate local stop. **Stop sharing** or backgrounding iPhone closes the relay. Mac disconnect can take up to the heartbeat timeout plus a timer tick to detect. The Watch stops on a rejected check, delivery failure, or 15 seconds without replies checked every five seconds. Watch stop requests phone disconnect and the phone also checks for missing Watch contact. The relay window is 15 minutes from Mac authentication. Check the workout indicator on Watch after interruptions and end any remaining session there.
 
 ### Mac integration
@@ -57,15 +57,16 @@ swiftc Reference.swift Pairing.swift WorkoutWire.swift Tests/main.swift -o "$d/t
 "$d/tests"
 "$d/venv/bin/python" -m unittest discover -s Tests
 PYTHONPATH=. "$d/venv/bin/python" Tests/interop.py "$d/tests"
+"$d/venv/bin/python" Tests/lifecycle.py
 ```
 
-Checks cover source and interval filtering, gaps, duplicates, byte-for-byte CSV, pairing validation, wrong certificate and token, malformed input, encrypted sample delivery and disconnect. The loopback test uses the actual Watch message encoder and iPhone session filter with synthetic times, then sends the accepted sample through pinned TLS to Python. It substitutes memory for the Watch Connectivity radio link. The synthetic tests also check stale samples, session mismatch, timeout and post-stop rejection.
+Checks cover source and interval filtering, gaps, duplicates, byte-for-byte CSV, pairing validation, wrong certificate and token, malformed input, encrypted sample delivery and disconnect. The loopback test uses the actual Watch message encoder and iPhone session filter with synthetic times, then sends the accepted sample through pinned TLS to Python. It substitutes memory for the Watch Connectivity radio link. The synthetic tests also check stale samples, session mismatch, timeout and post-stop rejection. `lifecycle.py` takes about 40 seconds and covers repeats, delays, reordering, stops, outages and a second pairing. Its results and limits are in the [stress record](#lifecycle-stress-record).
 
 Full iOS and watchOS compilation, signing, permission sheets, HealthKit source filtering, real measurement timing, wrist-down operation, pairing, disconnect behavior and Share sheet delivery need separate verification. On a trusted device pair check that desk mode creates no workout, authorization denial sends no readings, an explicit walk sends original timestamps only, and stopping each endpoint ends sharing. Confirm no workout record was saved by this app.
 
 ## Lifecycle stress record
 
-**Rules fixed before any run. Outcomes pending.** Subject: commit 6f8d2db, synthetic events only.
+Subject: commit 6f8d2db, synthetic events only. The next six points were committed in 7178ffc before any run and are unchanged.
 
 - **Claim and gap.** One Mac pairing should carry readings from one Watch walk, once each, in time order and at most 15 seconds old when the phone accepts them. Nothing should leave the phone after a stop. The evidence so far is one scripted ordering of `WorkoutGate` and one loopback sample. `Relay.swift` and `PhoneBridge.swift` have never run in a test, and nothing pairs twice or stops with data in flight.
 - **Closest alternative.** Apple's [workout session mirroring](https://developer.apple.com/documentation/healthkit/hkworkoutsession/startmirroringtocompaniondevice(completion:)) (iOS 17, watchOS 10) ties messages to a session the system owns, stops when the workout ends and invalidates the phone's copy on disconnect. Its header documentation states no rule for age, order or repeats, launches the phone app in the background and has no notion of the Mac session. A phone-side gate would still be needed there. Apple's sample project and behavior on devices were not examined.
@@ -73,3 +74,29 @@ Full iOS and watchOS compilation, signing, permission sheets, HealthKit source f
 - **Decisive test.** Random schedules drive the real gate in virtual time with duplicates, delays to 40 seconds, reordering, loss, radio outages to 30 seconds, quick stops and restarts, new pairings and Watch clock offsets to 5 seconds either way. Checks use the known origin of every message, never the gate's own state. The real phone path then runs over pinned TLS to the real Python receiver with a stalled link, stops and a switch to a second receiver.
 - **Rules.** Any forwarded reading that is foreign, over age, future, repeated, out of order, or sent after a stop the phone has received is a defect. Fix it only in code that runs here and repeat the same seeds. The result is unresolved unless undisturbed schedules deliver every reading and deliberately broken gates are caught. Rates describe these schedules, not real use.
 - **Predictions from reading the source.** No reading crosses sessions. Two failures: a Watch stop that overtakes its start leaves the phone bound to a finished walk, and readings held by a stalled Mac link still leave the phone after a stop.
+
+**Outcome: no reading crossed a walk or a pairing. Both predicted failures were real and are fixed.**
+
+| Same cases and seeds | 6f8d2db | Now |
+|---|---|---|
+| Stop on phone or Watch while the Mac link is stalled | 20 of 20 held readings still reached the Mac | 0 of 20 |
+| Stop overtakes start, phone path | finished walk accepted, next walk refused | finished walk refused, next walk accepted |
+| Stop overtakes start, 3,000 disordered schedules | 251 finished walks accepted, 161 starts refused | 0 and 0 |
+| Watch that ignores replies, 3,000 schedules | 11 readings forwarded after a received stop | 0 |
+| Packets in documented order, 3,000 schedules | no defect | no defect |
+
+To repeat the 6f8d2db column, run `mkdir "$d/old" && git archive 6f8d2db | tar -x -C "$d/old"` from this directory, then add `--source "$d/old"` to the `lifecycle.py` command.
+
+- **Fixes.** `Relay.stop` now uses [`forceCancel`](https://developer.apple.com/documentation/network/nwconnection/forcecancel()), which drops unsent data where `cancel` went on sending it. `WorkoutGate` remembers a stop that arrives before its start.
+- **Can the test fail?** Undisturbed schedules delivered 68,336 of 68,336 readings, and all 11 deliberately broken gates were caught. One extra run of 112,000 new schedules forwarded 270,378 readings with no defect. The harness was corrected after its first runs: the stalled link now proves that readings are stuck before the stop, model readings no longer share a millisecond, the Watch that ignores replies also sends readings from before the start, and the clock case below counts as a limit.
+- **Likelihood.** The stalled stop takes only a Wi-Fi drop. An overtaken stop would break [Apple's documented message order](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata(_:replyhandler:errorhandler:)), and 2,000 of 2,000 packets kept their order inside the phone code.
+
+**Limits**
+
+- **Not built for a device.** `Relay.swift`, `PhoneBridge.swift`, `WorkoutWire.swift` and `Pairing.swift` ran as a Mac Catalyst program. A temporary copy of `Pairing.swift` also accepts loopback. `HealthReader.swift` compiled but was never called, and `WatchReference.swift` was only type-checked against the Catalyst SDK. No iOS or watchOS build was made. `Watch/IndoorWalk.swift` was only parsed, so the Watch in these tests is a model written from its source.
+- **Stand-ins.** Packets went straight to the Watch Connectivity delegate method, and a stalled loopback connection stood in for lost Wi-Fi. Desk mode shares the fixed stop but needs Health and was not run.
+- **Late but not stale.** After a 16-second outage the Mac received readings up to 16 seconds old, with their original times.
+- **Around a stop.** If the Watch's stop message is lost, readings already on the way are accepted until they are 15 seconds old. A reading queued directly before a stop may not arrive, as before the fix.
+- **Clocks apart.** With Watch clocks up to 5 seconds off, a finished walk was still accepted 149 times in 56,000 schedules. Its stop had overtaken its start and arrived outside the current pairing. No reading followed.
+
+**Next decision: how early may a start or check be?** The gate refuses one stamped later than the phone's clock, and the Watch then ends the walk. With modelled message delays of 20 to 300 ms and walks under a minute, every walk finished with the Watch clock 20 ms ahead, 54% at 50 ms and 21% at 100 ms. Longer walks would fare worse. Build with Xcode and measure clock offset and message delay on one device pair before choosing a tolerance. Readings can keep the strict rule. This record supports the relay rules only. It claims no novelty, accuracy or device behavior.
