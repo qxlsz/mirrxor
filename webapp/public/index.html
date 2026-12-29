@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#090d12" />
+    <title>Pulse monitor · MirrXor.com</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="camera" viewBox="0 0 24 24">
+        <rect x="2" y="5" width="14" height="14" rx="3" />
+        <path d="M16 10l6-4v12l-6-4" />
+      </symbol>
+      <symbol id="watch" viewBox="0 0 24 24">
+        <rect x="5" y="5" width="14" height="14" rx="4" />
+        <path d="M8 5l1-4h6l1 4M8 19l1 4h6l1-4M12 9v3l2 1" />
+      </symbol>
+      <symbol id="pulse" viewBox="0 0 24 24">
+        <path d="M1 12h6l3-9 4 18 3-9h6" />
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="4" y="10" width="16" height="12" rx="3" />
+        <path d="M7 10V7a5 5 0 0110 0v3M12 15v2" />
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M6 4v16l13-8z" />
+      </symbol>
+      <symbol id="square" viewBox="0 0 24 24">
+        <rect fill="currentColor" x="5" y="5" width="14" height="14" rx="2" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap">
+        <div class="brand">
+          <svg viewBox="0 0 44 36">
+            <path d="M3 30V6l16 23m6-22 16 23V6M3 30 19 7m6 22L41 6" /></svg
+          >MirrXor<span>.com</span>
+        </div>
+        <div class="privacy">
+          <svg viewBox="0 0 24 24"><use href="#lock" /></svg>Video stays on
+          device
+        </div>
+        <button id="export" disabled>
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg
+          >Export CSV
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="toolbar">
+        <div>
+          <div class="kicker">
+            <i></i><span id="mode" role="status">Standby</span
+            ><time id="elapsed">00:00</time>
+          </div>
+          <h1>Pulse monitor</h1>
+        </div>
+        <div class="actions">
+          <button id="pair">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4m-7-1v1m7-7v.1"
+              /></svg
+            ><span>Pair Watch</span>
+          </button>
+          <button id="start" class="primary">
+            <svg viewBox="0 0 24 24"><use href="#play" /></svg
+            ><span>Start camera</span>
+          </button>
+          <button id="stop" hidden>
+            <svg viewBox="0 0 24 24"><use href="#square" /></svg>Stop
+          </button>
+        </div>
+      </div>
+      <div class="layout">
+        <section class="view">
+          <div class="stage">
+            <canvas
+              id="guide"
+              width="1100"
+              height="880"
+              aria-hidden="true"
+            ></canvas>
+            <video muted playsinline></video>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <div class="badge"><i></i><span id="feed">Camera off</span></div>
+            <div class="corners"></div>
+          </div>
+          <div class="caption">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M9 10v1m6-1v1m-6 4q3 3 6 0"
+              /></svg
+            ><span id="hint" role="status"
+              >Center your face in even light and hold still for 20
+              seconds.</span
+            >
+          </div>
+        </section>
+        <section class="data">
+          <div class="metrics">
+            <article>
+              <h2>
+                <svg viewBox="0 0 24 24"><use href="#camera" /></svg>Webcam
+              </h2>
+              <div class="value"><b id="cam">—</b> bpm</div>
+              <small id="camTime">Camera off</small>
+            </article>
+            <article>
+              <h2>
+                <svg viewBox="0 0 24 24"><use href="#watch" /></svg
+                ><span id="source">Watch</span>
+              </h2>
+              <div class="value"><b id="bpm">—</b> bpm</div>
+              <small id="watchTime">Not paired</small>
+            </article>
+          </div>
+          <div class="delta">
+            Difference <span id="alignment">Waiting for both sources</span
+            ><strong id="delta">— bpm</strong>
+          </div>
+          <div class="graph">
+            <h2>
+              <svg viewBox="0 0 24 24"><use href="#pulse" /></svg
+              ><span id="chartTitle">Pulse signal</span
+              ><small>20 s window</small>
+            </h2>
+            <div class="plot">
+              <canvas
+                id="trace"
+                role="img"
+                aria-label="Normalized webcam pulse waveform"
+              ></canvas
+              ><span id="empty">Waiting for camera signal</span>
+            </div>
+            <div class="ticks">
+              <span>−20s</span><span>−15s</span><span>−10s</span><span>−5s</span
+              ><span>End</span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="notes">
+        <p>
+          Experimental, unvalidated POS · All readings are provisional. For
+          research only.
+        </p>
+        <button id="demo">
+          <svg viewBox="0 0 24 24"><use href="#play" /></svg>Try synthetic demo
+        </button>
+      </div>
+      <p id="notice" role="status"></p>
+    </main>
+    <dialog id="consent" aria-labelledby="consentTitle">
+      <h2 id="consentTitle">Start camera?</h2>
+      <p>
+        MirrXor uses your camera to estimate pulse from changes in skin color.
+        Video is processed in this tab and never uploaded or saved.
+      </p>
+      <p>
+        Stop clears both sources and the reading history. Export CSV saves up to
+        30 minutes of readings locally.
+      </p>
+      <div class="actions">
+        <button data-dismiss>Cancel</button
+        ><button id="allow" class="primary">Allow &amp; start</button>
+      </div>
+    </dialog>
+    <dialog id="pairing" aria-labelledby="pairTitle">
+      <h2 id="pairTitle">Pair Watch</h2>
+      <p>
+        In the iPhone app, choose Web dashboard, scan and confirm sharing. A
+        phone browser supports manual entry only.
+      </p>
+      <img id="qr" hidden alt="Private pairing code" width="240" height="240" />
+      <p id="expiry">Creating a private code…</p>
+      <p>
+        Keep this code private. Encrypted sharing lasts up to 15 minutes for
+        Watch or 30 minutes for manual entry. Stop disconnects and clears both
+        sources.
+      </p>
+      <p>
+        Copying puts the private link on your clipboard where other apps may
+        read it.
+      </p>
+      <div class="actions">
+        <button data-dismiss>Cancel</button
+        ><button id="copy" disabled>Copy private link</button>
+      </div>
+    </dialog>
+  </body>
+</html>
