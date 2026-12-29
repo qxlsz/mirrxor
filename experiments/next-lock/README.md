@@ -1,9 +1,10 @@
 # The next ratchet lock, for review
 
 The complete patch for the next [ratchet](../../ratchet/README.md) lock, in
-four files that apply in order to 657ffef. An [independent
-review](#independent-review) of parts 2 to 4 found that it is **not ready to be
-locked**.
+five files that apply in order to 657ffef. An [independent
+review](#independent-review) found the first four **not ready to be locked**.
+[Part 5](#part-5) passes all 26 tests of that review. It has had no review of
+its own, so **the lock is still not to be cut**.
 
 **Nothing here is active.** This tree still runs the ratchet of lock
 `9a56a409…`. The judge, the audit locks, the scoring rules, the evidence and
@@ -16,16 +17,172 @@ tests use invented rows and tracked public files in throwaway copies.
 | [2-five-additions.patch](2-five-additions.patch) | The five additions from [the review](../../ratchet/README.md#next-lock) | this branch |
 | [3-witnessed-runs.patch](3-witnessed-runs.patch) | Rejects a candidate without a witnessed run | this branch |
 | [4-ledger-anchor.patch](4-ledger-anchor.patch) | Closes the old ledger and anchors the next one to it | this branch |
+| [5-own-work.patch](5-own-work.patch) | Counts a trial on its own work only, and keeps the ledger whole | this branch, not by the reviewer |
 
 Only `ratchet.py`, `relock.sh` and `test_ratchet.py` change, and the relock
 rewrites `ratchet.sha256`. No threshold changes. Part 1 makes three gates and
 the parent check stricter about reports that contradict themselves, runs left
 off the manifest and candidates named like the baseline.
 
+## Part 5
+
+Written on 2026-12-29, after the review below and by another agent session than
+the reviewer's.
+
+**Claim.** With all five parts an `eligible` outcome rests on the report that
+the trial's own audit printed. Overlaps, kills, a full disk and an approval in
+between do not break the ledger, and no run says it is recorded when it is not.
+
+**Why now.** Without this no `eligible` outcome can be approved, and a repair
+after the cut would take a third ledger. The patch would have been dropped if a
+test had to be weakened or a recorded outcome had changed its verdict. Neither
+happened.
+
+| In throwaway copies of 657ffef | Four parts | Five parts |
+|---|---|---|
+| The review's 26 tests, unchanged, each as an ordinary test | 6 pass, 20 fail | **26 pass** |
+| The 21 checks, unchanged | 21 pass | 21 pass |
+| The 50 tests the ratchet had with part 4 | 50 pass | 49 pass unchanged. The one that pins the exact fields of `run` had to change |
+| New tests: 21 in the ratchet's suite, 17 in [test_fifth.py](test_fifth.py) | | 38 pass |
+
+None of these is an expected failure. Three of the 26 pass because labels and
+coverage are still open. See [Residual issues](#residual-issues).
+
+| What part 5 does | Tests it turns, of the 20 |
+|---|---:|
+| Writes the digests of the rows, the report and the command into `run`, and the committed files that the command names. Only that report counts, and none is replaced | 4 |
+| Claims the trial id, the evidence path and the work directory. Refuses a review during a run | 3 |
+| Holds the ledger from reading to writing. Writes files whole and synced, and an approval in one go | 6 |
+| Checks the source and the rows again after scoring. Runs the audit from its source | 2 |
+| Gives each audit its own copy of the log and merges it afterwards | 1 |
+| Pins the head of the old ledger and compares its records. Counts only old candidates that are in the log. Reviews need `verify` to pass | 4 |
+
+**Decisive test.** The one of the review: two trials name one evidence path, the
+faster one leaves its report, and the audit of the slower one crashes. The
+second start is now refused. A report that gets to the path in any other way is
+not counted, because it is not the one this audit printed. The slower trial is a
+recorded loss, `verify` passes and the baseline stays v0.4.
+
+**Closest alternative.** The digests alone, which is the idea of in-toto. They
+settle the decisive test and 17 of the 20. Three smaller designs, tried on the
+same tests:
+
+| Design | Defects left, of 20 | Main gap |
+|---|---:|---|
+| Part 5 without its locks, so digests and whole files only | 3 | Two runs with one `--work` still give a false `eligible`. Of two entries made at the same moment one is lost |
+| The four parts and one lock for the whole run, which enforces today's advice | 14 | It settles only overlaps. Two other tests, one of them among the 21, need an overlap and fail |
+| Part 5 with a lock file, as in Git, in place of `flock` | not counted | The file stays after a kill, and nothing can be recorded until somebody removes it |
+
+**With nothing forced,** whole runs started together, on a busy machine:
+
+| Bad rounds | Four parts | Five parts |
+|---|---:|---:|
+| Two runs: the ledger is broken or lacks one | 12 of 50 | 0 of 50 |
+| Two runs with one `--work`: false `eligible` | 36 of 65 | 0 of 65 |
+| Three runs: the audit's log lacks one | 5 of 20 | 0 of 20 |
+
+**Under attack.**
+
+* A kill at each of 326 points of a run and 45 of an approval left a ledger that
+  reads, and the trial or the approval could be finished. The suite repeats the 79
+  points that leave a trace.
+* On a really full HFS+ volume the four parts broke the ledger and reported
+  `appended: true`. Part 5 refused, and the trial could be recorded once there was
+  room. APFS tore no line in either.
+* Each of 29 protections was taken out in turn. The ratchet's own tests noticed
+  every one.
+
+### What changes for people
+
+* A trial that is in progress cannot be started again or recorded by hand. Its
+  evidence path and work directory are refused to others. A review is refused
+  until no run is in progress in that worktree and `verify` passes.
+* If something is refused as in progress and nothing seems to run, an adapter
+  has outlived its ratchet. `lsof .private/ratchet/claims/*` names it.
+* If the ledger cannot be written when a run ends, the run says that it is not
+  recorded. Record it by hand, as a loss, or remove its report and run it again.
+* `--source` has to stay at the trial commit, with no tracked file changed, until
+  the run is recorded. Otherwise the run is a loss.
+* An evidence path belongs to one trial for good, in any spelling that a Mac
+  takes for the same file, even if that trial left no report.
+* A damaged log of the audit is refused before anything runs. With parts 1 to 4
+  each later trial was recorded as a loss.
+* A run that ends after an approval arrived through Git is recorded. It fails
+  `parent`, because the baseline has moved.
+
+### How to review part 5
+
+It needs somebody who wrote neither a part nor the review.
+
+1. **Check that no test was weakened.** This prints nothing:
+
+   ```sh
+   git diff 33a7b6e -- experiments/next-lock/test_review.py ratchet/test_next_lock.py experiments/next-lock/[1-4]-*.patch
+   ```
+
+   `Before` in [test_fifth.py](test_fifth.py) runs the 26 tests on the four parts
+   and expects exactly the 20 to fail, each with its own message. It also
+   compares the ratchet's suite before and after, test by test.
+2. **Run it**, as [below](#run-it), and make the copy by hand.
+3. **Read the patch in the copy** in this order, and try to break each promise:
+
+   | Code | Promise |
+   |---|---|
+   | `held`, `store`, `append` | A reader sees the old file or the new one, whatever is killed or full |
+   | `Claims`, `claimed`, `admit` | Two names for one thing are one claim, and a claim lasts as long as anything of its run |
+   | `outcome`, `names_report`, `run_clean` | No report counts but the one this audit printed |
+   | `audit_stage`, `scorings`, `closed_among` | No scoring is lost, and no old candidate hides a new one |
+   | `verify`, `review` | An alarm can be cleared by an honest entry, and an approval needs silence |
+
+4. **Doubt these first.** They are choices, not proofs:
+   * A `run` record with only the six old fields is judged without digests,
+     because v0.8, v0.9 and v0.10 have such records. This ratchet never writes one.
+     In `ledger-2.jsonl` it would show a line written by hand.
+   * `earlier_closed` rests on the private log. `verify` only caps it at the
+     number of old candidates.
+   * The digests of the private rows and of the command become public, and so do
+     the names of the committed files in the command.
+   * `verify` can fail for a moment while a run is between storing its report and
+     recording it.
+5. **Decide.** If a trial can still be `eligible` on work that is not its own, or an
+   attempt or entry can be lost in a way not listed under [Residual
+   issues](#residual-issues), it needs another part. If not, the lock can be cut.
+
+### Limits of part 5
+
+* Its author is an agent and had read the review and its tests. The reviewer's
+  tests came first, but the 38 new ones come from the same hand as the code.
+* The same model wrote parts 2 to 4, the review and part 5, in separate sessions.
+  It may have the same blind spot in all three.
+* The tests show that these paths are closed, not that there are no others.
+* One Mac, local disks, Python 3.9.6, 3.12.16, 3.13.18 and 3.15.3. Linux, network
+  file systems and file systems without `flock` are untested.
+* Power was never cut. Files are synced with `F_FULLFSYNC`, because on a Mac
+  `fsync` alone leaves the order of writes to the drive (`man 2 fsync`).
+* Writing a whole ledger needs room for a second copy of it. On a nearly full
+  disk part 5 refuses where one more line would have fitted.
+
+### Next decision
+
+For the owner:
+
+1. **Who reviews part 5?** This comes first, and best from a person or another
+   model. Only part 5 needs it.
+2. **What goes into the same cut?** One cut is still best, because a new audit
+   lock needs another ledger and part 4 can look back over only one. The review
+   wanted labels and coverage in it. Labels have two prototypes to choose from.
+   [Coverage has no gate to adopt](#labels-and-coverage) since its guard failed a
+   challenge. Recommended: cut once, with a check on labels, and look at coverage
+   by hand in the private review until there is a gate.
+
+Until then approve nothing. Run one trial at a time, each with its own evidence
+path and work directory.
+
 ## Independent review
 
 Parts 2 to 4 at 7e8b13b, reviewed on 2026-12-29 by another agent session. The
-tests are in [test_review.py](test_review.py).
+tests are in [test_review.py](test_review.py). The findings are kept as they were
+written. [Part 5](#part-5) is the answer to them.
 
 **Decision: do not cut the lock with these four parts.** They fix what they
 set out to fix, and all 21 checks pass. But a trial can still be `eligible` on
@@ -173,56 +330,50 @@ rule out a lock that is held while the audit runs.
 * The 8 people left out come from one invented layout. They are not an estimate.
 * One Mac with a local APFS disk. Linux and network file systems are untested.
 
-### Next decision
-
-For the owner: should the audit checks for labels and coverage go into the same
-cut as the fifth part? The review recommends one cut. A new audit lock needs a
-new ratchet lock and another ledger, and part 4 can look back over only one. The
-fifth part should come from someone other than this reviewer, and only what it
-changes then needs a review.
-
-Until then approve nothing. Run one trial at a time, each with its own evidence
-path and work directory.
-
 ## Run it
 
 ```sh
 python3 -m unittest discover -s experiments/next-lock
 ```
 
-39 tests in about 25 seconds, run on Python 3.9.6, 3.12.16, 3.13.18 and 3.15.3
-on one Mac. The 13 in [test_series.py](test_series.py) build the copies,
-compare the code after each part with a pinned SHA-256, run all 21 checks of
-[test_next_lock.py](../../ratchet/test_next_lock.py) and the ratchet's own
-suite on the result, and confirm that this tree is not activated. The 26 in
-[test_review.py](test_review.py) belong to the review. **A passing suite means
-that the 20 known defects are still there.** Under any other lock those 20 must
-pass as ordinary tests.
+56 tests in about 80 seconds, run on Python 3.9.6, 3.12.16, 3.13.18 and
+3.15.3 on one Mac. The three files can run at the same time.
+
+* The 13 in [test_series.py](test_series.py) build the copies, compare the code
+  after each part with a pinned SHA-256, run all 21 checks of
+  [test_next_lock.py](../../ratchet/test_next_lock.py) and the ratchet's own suite
+  on the result, and confirm that this tree is not activated.
+* The 26 in [test_review.py](test_review.py) belong to the review and are as it
+  committed them. Under the lock it reviewed, 20 of them expect a defect. Under
+  any other lock, as here with five parts, they are ordinary tests.
+* The 17 in [test_fifth.py](test_fifth.py) belong to part 5.
 
 By hand, from the repository root:
 
 ```sh
 COPY=$(mktemp -d) && git archive 657ffef | tar -x -C "$COPY"
 cp ratchet/test_next_lock.py "$COPY/ratchet/"
-(cd "$COPY" && git apply "$OLDPWD"/experiments/next-lock/[1-4]-*.patch && sh ratchet/relock.sh)
+(cd "$COPY" && git apply "$OLDPWD"/experiments/next-lock/[1-5]-*.patch && sh ratchet/relock.sh)
 (cd "$COPY" && python3 -m unittest discover -s ratchet && python3 ratchet/ratchet.py lock)
 ```
 
-71 tests pass: the 21 checks and 50 in `test_ratchet.py`. The lock id in the
-copy is `6365470b…`. It covers the old ledger, so it will differ if that
-ledger grows before the lock is cut.
+92 tests pass: the 21 checks and 71 in `test_ratchet.py`. The lock id in the
+copy is `63b1342a…`. If the old ledger grows before the lock is cut, `lock`
+refuses until `CLOSED_HEAD` in `ratchet.py` names its new last entry.
 
 | Copy | 21 checks | `test_ratchet.py` | 25 tests of the proposal |
 |---|---:|---:|---:|
 | Part 1 | 6 fail | 1 of 42 fails | pass |
 | Parts 1 and 2 | pass | 1 of 45 fails | pass |
 | Parts 1 to 3 | pass | 1 of 46 fails | 9 change their answer |
-| All four | pass | 50 pass | 10 change their answer |
+| Parts 1 to 4 | pass | 50 pass | 10 change their answer |
+| All five | pass | 71 pass | 11 change their answer |
 
 The one failure expects the tracked outcomes under the current lock. Part 4
 replaces that test. The nine score or record by hand, which now fails `run`
-as well. The tenth expects the one failure and finds none. The 25 tests are
-on the other branch and are not repeated by this suite.
+as well. The tenth expects the one failure and finds none. The eleventh damages
+the audit's log and expects a recorded loss, and part 5 refuses that run before it
+starts. The 25 tests are on the other branch and are not repeated by this suite.
 
 ## What to look at
 
@@ -234,7 +385,8 @@ on the other branch and are not repeated by this suite.
   ```
 
   The first review covers part 1, and the [independent
-  review](#independent-review) covers parts 2 to 4.
+  review](#independent-review) covers parts 2 to 4. For part 5 see [How to review
+  part 5](#how-to-review-part-5).
 * **Part 2 differs from the copy described in the first review.** Attacking
   it showed three flaws, now fixed and tested. A trial with the id
   `receipts.json` replaced the shared log and blocked every later audit. A
@@ -272,27 +424,31 @@ old one:
    "closes": {"entries": 8, "head": "07a43b15…", "ledger": "ratchet/ledger.jsonl", "ratchet_lock": "9a56a409…"}
    ```
 
-2. `ratchet.sha256` pins the bytes of the old ledger. Every new entry carries
-   the id of that lock. If the old file changes, every mode refuses. The
-   evidence and manifests it cites are not checked.
+2. `ratchet.sha256` pins the bytes of the old ledger, and `ratchet.py` names its
+   last entry. Every new entry carries the id of that lock. If the old file
+   changes, every mode refuses. `verify` compares the evidence and manifests it
+   cites with the digests it holds.
 3. Once pushed, `verify --anchor <commit>` checks each ledger against Git,
    the old one with the old ratchet and the new one with the new.
 
 A trial id of the old ledger cannot be used again, and neither can a report
-recorded there be recorded by hand. Its six candidates still count as earlier
-candidates, which hides up to six unrecorded scorings. Its outcomes are not
+recorded there be recorded by hand. Its six candidates still count in
+`prior_candidates`. They excuse an earlier scoring only if the run found them in
+the audit's log, which starts empty in a new worktree. Its outcomes are not
 carried over as new results.
 
 ## Cutting the lock
 
 Not done here, only rehearsed in a disposable clone. For the owner, after a
-fifth part and its review:
+review of part 5:
 
 1. Let no run be in progress, and record nothing more in the old ledger.
-2. Check the old ledger as above against a pushed commit.
-3. Apply the four files, run `sh ratchet/relock.sh` and both suites, and
+2. Check the old ledger as above against a pushed commit. If it has grown, put
+   its new last entry into `CLOSED_HEAD` in `ratchet.py`.
+3. Apply the five files, run `sh ratchet/relock.sh` and both suites, and
    update [ratchet/README.md](../../ratchet/README.md): hand-recorded
-   candidates, `ledger-2.jsonl`, `incomplete`, and `trial-<id>` directories.
+   candidates, `ledger-2.jsonl`, `incomplete`, `trial-<id>` directories, the
+   fields of `run`, and [what changes for people](#what-changes-for-people).
 4. Commit and push before any candidate has outputs under the new lock.
 5. Record the v0.4 baseline under a new trial id. That creates the new
    ledger. Push it, and use that commit as its anchor.
@@ -300,25 +456,73 @@ fifth part and its review:
 This directory has then done its job. Its tests check that the tree is not
 activated, so they will fail.
 
-## Still open
+## Residual issues
 
-**`eligible` is still not enough to approve a candidate.** Besides [labels and
-coverage](#labels-and-participant-coverage) and the first table of the review,
-each of these was `eligible` on invented rows with all four parts:
+Part 5 does not settle these. **`eligible` is still not enough to approve a
+candidate.** Each was seen on invented rows with all five parts, unless it says
+otherwise.
 
-* An adapter that only copies files made earlier. The ratchet witnesses the
-  order of the files, not how they were made.
-* A ledger line written by hand with a made-up `run`. `verify` passes it.
-  Only Git history shows it.
+### Labels and coverage
 
-The reviewer has to use `--anchor` and read the adapter at the trial commit. That
-helps only if the adapter there is what ran, which no entry shows yet.
+No ratchet can close these by itself, because it reads a public report. The
+[review](#labels-and-participant-coverage) shows both, and its three tests in
+`Trust` still pass.
 
-Also open:
+* **Labels.** Moving the label of one window turns `rejected` into `eligible`.
+  * *Depends on* somebody other than the exporter who has the original labels and
+    fixes them before the trial starts, and on a lock that asks for that. Part 5
+    names the scored rows by digest, so a check can be made on exactly those rows.
+    Nobody makes it yet.
+  * *Where it stands.* Two prototypes on invented rows. One freezes a reference
+    manifest before the adapter runs (`qxlsz/sprint-label-integrity` at ce8ac16).
+    The other joins the labels only after the candidate has run
+    (`qxlsz/sprint-blind-eval` at 2a48706). Its review has a plan and no result yet
+    (a296a9a).
+* **Coverage.** 28 of 28 people read and 20 of 28 give the same public report.
+  * *Depends on* a rule in a new audit lock, with a limit that the owner sets before
+    the next candidate has outputs.
+  * *Where it stands.* A guard was tried and should not be adopted
+    (`qxlsz/sprint-coverage-review` at 37d0754). It fails up to 7.7% of harmless
+    candidates, passes when 3 of 4 covered people lose everything, and its public
+    tables give hidden counts back. A rule computed from v0.4 alone met that review's criteria on
+    synthetic panels. It is recommended there for private review and not as a gate.
 
-* A run that is killed leaves no entry by itself. `verify` can notice only when
-  the audit had already logged the scoring, and with part 4 not before the
-  seventh.
-* Part 2 needs symbolic links. A third ledger would need part 4 to look back
-  over two.
-* The 21 checks and parts 2 to 4 have the same author.
+Neither remedy sees the other gap. None of this work was tried together with the
+five parts, and it is quoted here, not checked.
+
+### What the ratchet cannot witness
+
+The reviewer of a trial has to read the adapter at the trial commit, and use
+`--anchor` against a pushed commit.
+
+| Still `eligible`, or still passes `verify` | What the entry shows |
+|---|---|
+| An adapter that is not in the trial commit, or that only copies files made earlier | `adapter: []` if the command names no committed file |
+| A committed adapter that calls a file Git ignores or does not track | only the committed file |
+| A source that is edited and put back within one stage, seen for `eval` | nothing |
+| A ledger line written by hand with made-up digests | nothing. Only Git history shows it |
+
+Running the adapter from an export of the commit would settle the first three, but
+adapters need their private data and packages next to them. This needs a decision.
+
+### Where the ratchet does not look
+
+* **A run that is killed leaves no entry by itself.** If the audit had logged it,
+  `verify` fails once a later run in that worktree is recorded, and not before.
+* **Locks, claims and the audit's log belong to one worktree.** An approval in
+  another one does not wait for the run here. Two branches that each record a
+  trial give ledgers that cannot be joined. Record trials in one place.
+* **The locks are advisory.** Only this ratchet heeds them. An adapter that removes
+  the audit's log while it runs is still `eligible`, and the scorings before it are
+  forgotten. One that means harm could change the ledger or the audit as well. That
+  was not tried.
+* **For the three v0.8 trials,** public files cannot exclude the report of an
+  unrecorded rehearsal. This is not new and was not tested here.
+* **On exFAT `verify` fails after a run,** because macOS puts a `._` file next to
+  the report. Parts 1 to 4 have this too.
+
+### For the owner to settle
+
+* One more accurate reading is enough for `eligible` after any number of
+  candidates on the same 28 people.
+* A third ledger would need part 4 to look back over two.

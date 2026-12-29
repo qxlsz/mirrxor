@@ -5,7 +5,7 @@
 Needs git, a shell and commit 657ffef. Uses tracked public files and invented rows. No private data, no real
 trial, and nothing here is applied, relocked or approved outside the copies.
 
-  Series    the four parts apply in order, give the reviewed code and touch nothing else
+  Series    the five parts apply in order, give the pinned code and touch nothing else
   Checks    the 21 checks of ratchet/test_next_lock.py and the ratchet's own suite, on the patched copy
   Witness   a candidate is eligible only through a witnessed run
   Ledgers   the old ledger still verifies, and the next one is anchored to it
@@ -30,9 +30,10 @@ PARTS = {   # and after each part
     '1-proposed.patch': '884fc6b78ed7a3b63f16e4d899334f70949a08f00c02f455c75b0dab9bdc5fba',
     '2-five-additions.patch': '9b5b838317ac3cb3a5db5eab9aeafa2fad20abb5dc703cf32a1d83516972bc56',
     '3-witnessed-runs.patch': '242bb219b715886d9d079aeb36bb54e59c364bd47d35f6a5bec7aa82613821a8',
-    '4-ledger-anchor.patch': '0d00e77423b29fa35e15c63fe3246bd9ba6c567c27ff9078a4f9805a989d1670'}
+    '4-ledger-anchor.patch': '0d00e77423b29fa35e15c63fe3246bd9ba6c567c27ff9078a4f9805a989d1670',
+    '5-own-work.patch': '398c56d7512feb0bb9e99e2c45261cc19af29dad8d366892e923fc0680727333'}
 OLD_LOCK = '9a56a409114289e43703d7e7f75978d1dd430e3c9a5cc49793799cb0da070043'
-NEW_LOCK = '6365470bb671626aa20651ce4e354a26c3f027e2950ae1065ea8437f7cdfeed5'   # in a copy, with the ledger of BASE
+NEW_LOCK = '63b1342ac259fa5d603ede401d5c85c27fb6d28b945e3372eb0fdc3cc1e361ab'   # in a copy, with the ledger of BASE
 HEAD = '07a43b15551ef5375a662adaf671ce1ab42619180dbfa8607ef91d26ef6227ee'       # last entry of that ledger
 CHECKS = ('DeadAudit', 'PartialOutput', 'SameCheckpoints', 'Verify', 'Recorded')
 SUITE = ('Tracked', 'Gates', 'Ledger', 'Closed', 'Adapter')
@@ -91,7 +92,7 @@ import test_ratchet  # noqa: E402
 
 
 class Series(unittest.TestCase):
-    def test_the_parts_apply_in_order_and_give_the_reviewed_code(self):
+    def test_the_parts_apply_in_order_and_give_the_pinned_code(self):
         copy = export(ROOT/'series')
         self.assertEqual(digest(copy/'ratchet'/'ratchet.py'), CODE)
         for part, code in PARTS.items():
@@ -127,7 +128,7 @@ class Checks(unittest.TestCase):
         self.assertEqual(run_tests(NEW, [f'test_next_lock.{name}' for name in CHECKS]), (21, [], 0))
 
     def test_the_ratchet_suite_passes_on_the_complete_patch(self):
-        self.assertEqual(run_tests(NEW, [f'test_ratchet.{name}' for name in SUITE]), (50, [], 0))
+        self.assertEqual(run_tests(NEW, [f'test_ratchet.{name}' for name in SUITE]), (71, [], 0))
 
     def test_the_proposal_alone_fails_six_of_the_21(self):
         copy = export(ROOT/'proposal')

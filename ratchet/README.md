@@ -273,8 +273,9 @@ not applied.
 **Decision: put the proposed patch into the next lock with the five additions
 below, not as it stands. Until then approve nothing.** An [independent
 review](../experiments/next-lock/README.md#independent-review) has since found
-the complete patch not ready either. It needs a fifth part. Of the 20 tests that
-fail there, 17 fail on the active ratchet too.
+the complete patch not ready either. Of the 20 tests that fail there, 17 fail on
+the active ratchet too. A [fifth part](../experiments/next-lock/README.md#part-5)
+passes them in throwaway copies and has still to be reviewed.
 
 **The defect.** `audit_stage` (`ratchet.py:704`) looks for the audit's report
 in a directory all trials share, under a name made only of the five
