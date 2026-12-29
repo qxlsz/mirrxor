@@ -7,6 +7,7 @@ import os
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from collections import Counter
+from contextlib import closing, contextmanager
 import csv
 import io
 import random
@@ -41,12 +42,14 @@ class MemoryProfile(PersonalCalibration):
         self._user, self._enabled, self._lock = "synthetic", True, RLock()
         self._path = Mock()
         self._uri = f"file:pairing{id(self)}?mode=memory&cache=shared"
-        self._keep = self._open()  # The database lasts as long as one connection.
+        self._keep = sqlite3.connect(self._uri, uri=True)  # The database lasts as long as one connection.
         self._keep.executescript(SCHEMA)
         test.addCleanup(self._keep.close)
 
-    def _open(self, write=True):
-        return sqlite3.connect(self._uri, uri=True)
+    @contextmanager
+    def _open(self):
+        with closing(sqlite3.connect(self._uri, uri=True)) as db, db:
+            yield db
 
     def _model(self, db, cutoff):
         raise AssertionError("These tests never fit")
