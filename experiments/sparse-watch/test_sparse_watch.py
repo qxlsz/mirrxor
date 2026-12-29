@@ -1,4 +1,4 @@
-"""Unit tests for sparse Apple Watch alignment and synthetic benchmark invariants."""
+"""Unit tests for sparse Apple Watch alignment and hypothetical synthetic benchmark."""
 
 from __future__ import annotations
 
@@ -88,25 +88,28 @@ class TestSparseWatchAlignment(unittest.TestCase):
         self.assertIsNotNone(ests[0].bpm)
         self.assertAlmostEqual(ests[0].bpm, 75.0, places=3)
 
-    def test_bench_lag_recovery_and_synthetic_benchmark_invariants(self) -> None:
+    def test_bench_lag_recovery_and_hypothetical_benchmark_invariants(self) -> None:
         res = run_benchmark()
+        self.assertTrue(res["hypothetical_simulation"])
+        self.assertFalse(res["empirical_hardware_validation"])
+
         bench = res["bench_characterization"]
         self.assertTrue(bench["midpoint_passed"])
-        # Causal 16 s smoothing window -> effective lag ~8.0 s
+        # Hypothetical 16 s causal smoothing window -> effective lag ~8.0 s
         self.assertGreaterEqual(bench["frozen_bench_lag_s"], 7.0)
         self.assertLessEqual(bench["frozen_bench_lag_s"], 9.5)
 
-        # 1. Passive legacy mode: support-gated MUST abstain on all 30 s windows;
+        # 1. Hypothetical sparse cadence: support-gated MUST abstain on all 30 s windows;
         # naive wall-clock baselines fabricate high-error labels across multi-minute gaps.
-        passive = res["scenarios"]["passive_desk_legacy"]
-        self.assertEqual(passive["proposed_support_gated"]["accepted"], 0)
-        self.assertEqual(passive["baseline_nearest_wallclock"]["accepted"], 10)
-        self.assertGreater(passive["baseline_nearest_wallclock"]["mae_bpm"], 10.0)
-        self.assertGreater(passive["baseline_linear_interp_wallclock"]["accepted"], 0)
-        self.assertGreater(passive["baseline_linear_interp_wallclock"]["mae_bpm"], 5.0)
+        sparse = res["scenarios"]["hypothetical_sparse_cadence"]
+        self.assertEqual(sparse["proposed_support_gated"]["accepted"], 0)
+        self.assertEqual(sparse["baseline_nearest_wallclock"]["accepted"], 10)
+        self.assertGreater(sparse["baseline_nearest_wallclock"]["mae_bpm"], 10.0)
+        self.assertGreater(sparse["baseline_linear_interp_wallclock"]["accepted"], 0)
+        self.assertGreater(sparse["baseline_linear_interp_wallclock"]["mae_bpm"], 5.0)
 
-        # 2. Workout post-walk recovery: affine + frozen bench lag cuts MAE sharply vs naive wall-clock
-        rec = res["scenarios"]["workout_post_walk_recovery"]
+        # 2. Hypothetical dense recovery: affine + frozen bench lag cuts MAE sharply vs naive wall-clock
+        rec = res["scenarios"]["hypothetical_dense_recovery"]
         self.assertEqual(rec["proposed_support_gated"]["accepted"], 10)
         self.assertLess(
             rec["proposed_support_gated"]["mae_bpm"],
@@ -118,8 +121,8 @@ class TestSparseWatchAlignment(unittest.TestCase):
         )
         self.assertLess(rec["proposed_support_gated"]["mae_bpm"], 0.8)
 
-        # 3. Workout typing dropouts: rejects windows with 14-16 s dropout gaps instead of bridging
-        typ = res["scenarios"]["workout_typing_dropouts"]
+        # 3. Hypothetical typing dropouts: rejects windows with 14-16 s dropout gaps instead of bridging
+        typ = res["scenarios"]["hypothetical_dense_typing_gaps"]
         self.assertLess(typ["proposed_support_gated"]["accepted"], 10)
         self.assertGreaterEqual(typ["proposed_support_gated"]["accepted"], 7)
         self.assertIn("internal_gap", typ["proposed_reject_reasons"])
@@ -128,8 +131,8 @@ class TestSparseWatchAlignment(unittest.TestCase):
             typ["baseline_linear_interp_wallclock"]["mae_bpm"],
         )
 
-        # 4. Dynamic lag stress test: confirms limitation — frozen lag cannot eliminate mid-session drift
-        dyn = res["scenarios"]["workout_dynamic_lag_stress"]
+        # 4. Hypothetical dynamic lag stress test: frozen lag cannot eliminate mid-session drift
+        dyn = res["scenarios"]["hypothetical_dynamic_lag_stress"]
         self.assertGreater(
             dyn["proposed_support_gated"]["mae_bpm"],
             rec["proposed_support_gated"]["mae_bpm"] + 1.0,

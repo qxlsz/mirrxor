@@ -1,17 +1,23 @@
-"""Deterministic synthetic desk-pulse benchmark for Apple Watch alignment.
+"""Deterministic HYPOTHETICAL synthetic stress-test benchmark for sparse-watch alignment.
+
+IMPORTANT: Every cadence, smoothing-window, clock-offset, drift, dropout, and
+lag value below is a HYPOTHETICAL stress-test parameter chosen to exercise
+alignment mathematics and abstention gates in align.py. These parameters are
+NOT Apple-specified hardware guarantees and NOT empirically measured from any
+watchOS device or participant recording.
 
 Simulates 300-second seated desk sessions (ten disjoint 30 s windows matching
-docs/calibration-pilot.md, captured with a 20 s post-session tail per
-docs/wearables.md) under five literature-calibrated regimes:
-  1. passive_desk_legacy        - ~260 s passive cadence (Series <=11 / SE 3)
-  2. workout_steady_rest        - ~5 s HKWorkoutSession, 2.7% dropout (Bent 2020)
-  3. workout_post_walk_recovery - ~5 s HKWorkoutSession, post-walk recovery (115->68 BPM)
-  4. workout_typing_dropouts    - ~5 s HKWorkoutSession, typing dropouts (14-16 s gaps) + negative bias
-  5. workout_dynamic_lag_stress - Stress test: internal watch lag drifts 8->22 s (Bent 2020)
+docs/calibration-pilot.md, plus a 30 s capture tail per docs/wearables.md)
+across five hypothetical regimes:
+  1. hypothetical_sparse_cadence     - ~240 s irregular spacing (tests multi-minute gap safety)
+  2. hypothetical_dense_steady_rest  - ~5 s jittered spacing, 2.7% random dropout (Bent 2020 ref rate)
+  3. hypothetical_dense_recovery     - ~5 s jittered spacing, post-walk recovery (115->68 BPM)
+  4. hypothetical_dense_typing_gaps  - ~5 s spacing with 14 s & 16 s dropouts + -2.0 BPM bias
+  5. hypothetical_dynamic_lag_stress - ~5 s spacing with +22 s mid-session lag drift (Bent 2020 range)
 
-A separate synthetic bench ramp session (ECG vs Watch) estimates and freezes
-the watch smoothing lag BEFORE scoring held-out desk sessions (zero test-set
-lag peeking). Pure Python stdlib; zero participant data.
+A separate synthetic bench ramp (ECG vs Watch) fits and freezes the smoothing
+lag BEFORE scoring held-out synthetic sessions (zero test-set lag peeking).
+Pure Python stdlib; zero participant or device data.
 """
 
 from __future__ import annotations
@@ -41,7 +47,7 @@ def make_disjoint_windows(duration_s: float = 300.0, window_s: float = 30.0) -> 
 
 
 def true_hr_series(profile: str, duration_s: int = 330) -> List[float]:
-    """Generate deterministic 1 Hz true ECG heart-rate curve (BPM)."""
+    """Generate deterministic hypothetical 1 Hz reference ECG heart-rate curve (BPM)."""
     series: List[float] = []
     for t in range(duration_s):
         if profile == "bench_ramp":
@@ -56,10 +62,8 @@ def true_hr_series(profile: str, duration_s: int = 330) -> List[float]:
         elif profile == "steady_rest":
             hr = 70.0 + 2.5 * math.sin(2.0 * math.pi * t / 90.0) + 1.0 * math.sin(2.0 * math.pi * t / 25.0)
         elif profile == "post_walk_recovery":
-            # Seated recovery immediately after brisk walk (Block B in calibration-pilot.md)
             hr = 68.0 + 47.0 * math.exp(-t / 85.0) + 1.2 * math.sin(2.0 * math.pi * t / 30.0)
         elif profile == "typing_desk":
-            # Seated desk typing with two transient arousal spikes coinciding with typing bursts
             bump1 = 14.0 * math.exp(-0.5 * ((t - 75.0) / 6.0) ** 2)
             bump2 = 12.0 * math.exp(-0.5 * ((t - 194.0) / 6.0) ** 2)
             hr = 73.0 + 4.0 * math.sin(2.0 * math.pi * t / 140.0) + bump1 + bump2
@@ -90,7 +94,7 @@ def simulate_watch_stream(
     motion_context: str = "active",
     creation_delay_s: float = 1.0,
 ) -> Tuple[List[WatchSample], List[Tuple[float, float]], List[Tuple[float, float]]]:
-    """Simulate irregular lagged Apple Watch samples plus outer & midpoint tap markers.
+    """Simulate a hypothetical irregular lagged watch stream plus tap markers.
 
     Clock model: t_host = clock_offset_s + slope * t_watch, where
     slope = 1 + clock_drift_ppm * 1e-6.
@@ -103,7 +107,7 @@ def simulate_watch_stream(
         return (t_host - clock_offset_s) / slope
 
     def causal_smoothed_hr(t_host: float) -> float:
-        # Optional dynamic lag ramp (models Bent 2020 dynamic 0-43 s lag drift)
+        # Optional hypothetical dynamic lag ramp (motivated by Bent 2020 0-43 s lag range)
         extra_lag = dynamic_extra_lag_s * min(1.0, max(0.0, t_host / 90.0))
         t_eff = max(0.0, t_host - extra_lag)
         i_end = max(0, min(duration_s - 1, int(round(t_eff))))
@@ -142,11 +146,11 @@ def simulate_watch_stream(
 
 
 def run_benchmark() -> Dict[str, object]:
-    """Run calibration bench characterization + five held-out synthetic desk regimes."""
+    """Run hypothetical bench characterization + five hypothetical desk stress regimes."""
     windows = make_disjoint_windows(duration_s=300.0, window_s=30.0)
     capture_s = 330  # 300 s scored session + 30 s tail per docs/wearables.md
 
-    # 1. Dedicated ECG-vs-watch bench run (16 s causal smoothing => effective lag ~8.0 s)
+    # 1. Hypothetical ECG-vs-watch bench ramp (16 s causal smoothing => ~8.0 s effective lag)
     bench_ecg = true_hr_series("bench_ramp", capture_s)
     bench_samples, bench_outer, bench_mid = simulate_watch_stream(
         bench_ecg,
@@ -167,8 +171,8 @@ def run_benchmark() -> Dict[str, object]:
 
     scenarios = [
         {
-            "name": "passive_desk_legacy",
-            "description": "Passive non-workout desk mode (Series <=11 / SE 3): ~240 s cadence across 330 s, uncalibrated -4.5 s offset",
+            "name": "hypothetical_sparse_cadence",
+            "description": "Hypothetical sparse cadence stress test: 240 +/- 25 s spacing across 330 s, -4.5 s offset (not a measured watchOS spec)",
             "profile": "post_walk_recovery",
             "kwargs": dict(
                 seed=201,
@@ -185,8 +189,8 @@ def run_benchmark() -> Dict[str, object]:
             ),
         },
         {
-            "name": "workout_steady_rest",
-            "description": "HKWorkoutSession seated rest: ~5 s cadence, 2.7% missingness (Bent 2020), -4.5 s offset",
+            "name": "hypothetical_dense_steady_rest",
+            "description": "Hypothetical dense cadence at steady rest: 5 +/- 1 s spacing, 2.7% random dropout, 16 s smoothing, -4.5 s offset",
             "profile": "steady_rest",
             "kwargs": dict(
                 seed=202,
@@ -203,8 +207,8 @@ def run_benchmark() -> Dict[str, object]:
             ),
         },
         {
-            "name": "workout_post_walk_recovery",
-            "description": "HKWorkoutSession post-walk seated recovery (115->68 BPM): tests combined clock offset (-4.5 s) + smoothing lag (~8 s)",
+            "name": "hypothetical_dense_recovery",
+            "description": "Hypothetical dense cadence during post-walk recovery (115->68 BPM): tests combined -4.5 s offset + 16 s smoothing lag",
             "profile": "post_walk_recovery",
             "kwargs": dict(
                 seed=203,
@@ -221,8 +225,8 @@ def run_benchmark() -> Dict[str, object]:
             ),
         },
         {
-            "name": "workout_typing_dropouts",
-            "description": "HKWorkoutSession desk typing: 14 s & 16 s dropout gaps during HR spikes + negative typing bias (-2.0 BPM)",
+            "name": "hypothetical_dense_typing_gaps",
+            "description": "Hypothetical typing-dropout stress test: 5 +/- 1 s spacing with forced 14 s & 16 s gaps + -2.0 BPM bias",
             "profile": "typing_desk",
             "kwargs": dict(
                 seed=204,
@@ -240,8 +244,8 @@ def run_benchmark() -> Dict[str, object]:
             ),
         },
         {
-            "name": "workout_dynamic_lag_stress",
-            "description": "Stress test (Bent 2020): internal watch lag drifts +22 s across early recovery beyond frozen bench lag",
+            "name": "hypothetical_dynamic_lag_stress",
+            "description": "Hypothetical dynamic-lag stress test (motivated by Bent 2020 0-43 s lag range): +22 s mid-session lag drift beyond frozen lag",
             "profile": "post_walk_recovery",
             "kwargs": dict(
                 seed=205,
@@ -261,13 +265,19 @@ def run_benchmark() -> Dict[str, object]:
     ]
 
     results: Dict[str, object] = {
-        "schema_version": 1,
-        "synthetic_only": True,
+        "schema_version": 2,
+        "hypothetical_simulation": True,
+        "empirical_hardware_validation": False,
+        "caveat": (
+            "All cadences, smoothing windows, clock offsets, drift rates, and lag shifts "
+            "are hypothetical stress-test parameters for pipeline verification only; no "
+            "Apple Watch hardware or participant data were measured."
+        ),
         "window_s": 30.0,
         "session_s": 300.0,
         "capture_with_tail_s": capture_s,
         "bench_characterization": {
-            "true_smoothing_window_s": 16,
+            "hypothetical_smoothing_window_s": 16,
             "clock_offset_s": round(bench_clock.offset_s, 4),
             "clock_drift_ppm": round(bench_clock.drift_ppm, 2),
             "midpoint_max_residual_ms": round(bench_audit.max_residual_ms, 2),
@@ -325,11 +335,11 @@ def main() -> None:
 
     b = res["bench_characterization"]
     print(
-        f"Bench lag={b['frozen_bench_lag_s']} s (MAE={b['bench_lag_mae_bpm']} BPM, "
+        f"HYPOTHETICAL synthetic bench lag={b['frozen_bench_lag_s']} s (MAE={b['bench_lag_mae_bpm']} BPM, "
         f"midpoint residual={b['midpoint_max_residual_ms']} ms)"
     )
     print(
-        "| Scenario | Watch N | Nearest MAE (cov) | Linear Interp MAE (cov) | Support-Gated MAE (cov) | Gate Rejects |"
+        "| Hypothetical Scenario | Watch N | Nearest MAE (cov) | Linear Interp MAE (cov) | Support-Gated MAE (cov) | Gate Rejects |"
     )
     print("|---|---:|---|---|---|")
     for name, s in res["scenarios"].items():
