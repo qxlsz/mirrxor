@@ -1049,5 +1049,93 @@ on `origin/qxlsz/sprint-mlx-precision`).
   - *Fail:* Any false accept (`> 0/24`), any negative-stride crash or non-contiguous drift,
     any `float16`/`bfloat16` acceptance, any streaming cache clear, any Metal/CPU parity
     violation, or any Mac v4 regression.
-- **Status:** Pre-edit hypotheses, regression cases, and pass/fail criteria locked prior to
-  editing `macpulse/decoder.py`.
+- **Status:** Pre-edit hypotheses, regression cases, and pass/fail criteria were locked at
+  `6a5bb00` prior to editing `macpulse/decoder.py`.
+
+### Implementation summary
+
+- **`macpulse/decoder.py`:**
+  - Locked `float32`-only execution (`DTYPE = mx.float32`, rejecting `float16`/`bfloat16`/
+    non-`float32`/non-finite weights and runtime dtype tampering with `ValueError`).
+  - Added deterministic `cpu_float32` fallback (`mx.cpu`): defaults to `mx.gpu`
+    (`metal_float32`) when Metal is available, and falls back deterministically to
+    `cpu_float32` when Metal is unavailable, Metal init fails, or Metal `rank()` raises or
+    emits non-finite scores on a finite input.
+  - Disabled periodic Metal cache clearing during streaming (`PERIODIC_CACHE_CLEAR = False`;
+    `0` cache clears during `push`/`rank`/`estimate`/`_evaluate`); cache reclamation runs
+    strictly on explicit `reset()` / `close()` when running on `mx.gpu`.
+  - Normalized weights and ranker inputs via `np.ascontiguousarray(..., dtype=np.float32)`
+    before `mx.array()`, eliminating negative-stride DLPack `ValueError` crashes on MLX
+    0.33.0+ and Fortran-order GEMV rounding drift.
+  - Enforced strict finite input (`rgb`, `matrix`, float64→float32 cast) and finite output
+    (`scores`, `peak`, `margin`, `values`) fail-closed checks in `rank()`,
+    `estimate_from_data()`, `estimate()`, and `_evaluate()`, returning `bpm=None`,
+    `reasons=["non_finite_input"]` or `["non_finite_score"]`, and JSON-safe (`allow_nan=False`)
+    reading dicts (`scores=[]`, `bpm_axis=[]`).
+- **`mac_app/session_quality.py` & `mac_app/test_session_quality.py`:** Registered
+  `non_finite_input` and `non_finite_score` explicitly under
+  `QualityCategory.QUALITY_ABSTENTION` so coverage classifies fail-closed numerical
+  abstentions under **Withheld** instead of `unknown_abstention` (**Unknown**).
+- **`mac_app/test_mlx_guardrails.py` & `mac_app/Build.command`:** Added 8 focused offline
+  guardrail regression tests and wired `mac_app.test_mlx_guardrails` into the required
+  pre-packaging unittest gate in `mac_app/Build.command` alongside all Mac v4 suites and
+  the mandatory `MIRRXOR_REQUIRE_REAL_MODELS=1` real-weight parity gate.
+
+### Before / after verification results
+
+Executed offline in an isolated temporary Python 3.13.18 venv populated strictly from local
+cached pip wheels (`--no-index`, pinned `mac_app/requirements.txt`: `mlx==0.29.3`,
+`numpy==2.6.0`, `PySide6-Essentials==6.8.3`, removed after testing), with
+`QT_QPA_PLATFORM=offscreen`, zero private weights, zero cameras, and zero network access:
+
+| Check | Before (`24a38e0`) | After (`qxlsz/sprint-mlx-failclosed`) | Verdict |
+| --- | --- | --- | --- |
+| 24 `NaN`/`±Inf` matrix-injection cases (`6` loci × `4` configs: `{canonical, dense_signed} × {.safetensors, .gguf}`) | **12/24 raw false accepts** (`nan_at_bpm90_peak -> 90`, `pos_inf_at_bpm90_peak -> 90`, `neg_inf_at_bpm90_peak -> 91`) | **0/24 false accepts** on `metal_float32` AND **0/24 false accepts** on `cpu_float32` (`bpm=None`, `reasons=["non_finite_input"]`) | **Pass (`G4`)** |
+| Direct RGB `NaN`/`±Inf`, `1e300` f64→f32 cast overflow, `3e38` f32 score overflow, non-finite `values`, `_evaluate()` strict JSON | Emitted `RuntimeWarning`s and non-finite `scores` (unsafe for `json.dumps(..., allow_nan=False)`) | `0` `RuntimeWarning`s, `bpm=None`, `scores=[]`, `bpm_axis=[]`, valid `json.dumps(..., allow_nan=False)` | **Pass (`G4`)** |
+| Non-contiguous & negative-stride slices (`[::2, ::2]`, `[::-1, ::-1]`, Fortran, weights `[::3]`, `[::-1]`, both) | Raw views passed directly to `mx.array()` (crashes MLX 0.33.0+ on negative strides; Fortran GEMV drift) | `0.0` bitwise diff across all 6 view cases × `gpu`/`cpu`; strict `mx.array` boundary guard confirms C-contiguous, positive-stride, `float32`, finite inputs only | **Pass (`G3`)** |
+| `float32` lock & deterministic `cpu_float32` fallback | Hard `RuntimeError` if Metal unavailable; no dtype rejection | Rejects `float16`/`bfloat16`/`None`/non-f32/non-finite weights; auto-falls back to `cpu_float32` on Metal unavailable, Metal runtime error, or Metal non-finite score | **Pass (`G1`)** |
+| Metal vs. CPU `float32` parity (10-window synthetic corpus × 2 formats × 2 regimes) | N/A (CPU path absent) | `canonical_fixture`: `max_diff = 0.000e+00`, `0` flips; `dense_signed`: `max_diff = 2.980e-08` (`<= 1e-6`), `0` flips; `.safetensors` vs. `.gguf`: `0.0` on both devices | **Pass (`G1`)** |
+| Periodic Metal cache clearing during streaming | Not enforced | `0` cache clears across 60 `rank()` calls and 640-frame streaming `push()`; `reset()`/`close()` reclaims Metal cache to `0 B` | **Pass (`G2`)** |
+
+- **Focused guardrail suite (`mac_app.test_mlx_guardrails`, under `mac_app/offline.sb`):**
+  **8/8 passed** in forward method order (1.13 s) and **8/8 passed** in reverse method
+  order (1.17 s).
+- **Combined sandboxed Mac v4 synthetic suite (`mac_app/offline.sb`, 19 modules):**
+  - **Forward order:** **216 run** (**215 passed**, **1 skipped** optional `gguf` package
+    not in `mac_app/requirements.txt`, `0` failures, `0` errors) in 26.1 s.
+  - **Reverse order:** **216 run** (**215 passed**, **1 skipped** optional `gguf`, `0`
+    failures, `0` errors) in 22.9 s.
+- **Unsandboxed sandbox-verification suite (`mac_app.test_offline`):** **2/2 passed**.
+- **Bounded offline soak & MLX timing suite (`mac_app.test_soak`, under `mac_app/offline.sb`):**
+  **5/5 passed** (8.6 s).
+- **Pure-stdlib suite (`python3.13`, no Qt/MLX/numpy):** **106/106 passed** (10.4 s).
+- **Real-weight parity gate (`mac_app.test_real_model_parity`, under `mac_app/offline.sb`):**
+  **3/3 skipped** cleanly when `.private/macpulse` is absent and **3/3 errors**
+  (`FileNotFoundError`) when `MIRRXOR_REQUIRE_REAL_MODELS=1`.
+- **Portability, compilation, and Swift checks:** `python3.13 -m mac_app.portability --source .`
+  passed with **0 errors, 0 warnings**; `python3.13 -m compileall -q macpulse mac_app calibration`,
+  `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`, and
+  `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`
+  all exited `0`.
+
+### Limits and integration decision
+
+- **Limits:**
+  - Verified strictly offline with synthetic fixtures (`canonical_fixture` and isolated
+    `dense_signed`), synthetic RGB/feature windows, and pinned `mlx==0.29.3` on a single
+    Apple Silicon host. Negative-stride MLX 0.33.0+ DLPack protection is proven at the
+    `mx.array()` call boundary (asserting C-contiguous positive-stride `float32` finite
+    arrays before `mx.array()`), while live runtime execution on MLX 0.33.0+ was verified
+    in item 397 (`8fa5833`).
+  - No owner-local frozen Pulse v0.4 weights (`.private/macpulse/model.{safetensors,gguf}`),
+    real-weight parity (`macpulse/verify.py` or `MIRRXOR_REQUIRE_REAL_MODELS=1` with real
+    weights), physical cameras, app rebuilds, or code signing were executed here.
+- **Integration decision:** **Integrate into the Mac v4 candidate prior to the owner-local
+  Pulse v4 rebuild.** All five pre-declared `G1`–`G5` criteria passed with zero regressions
+  across the entire Mac v4 synthetic suite (216 run, 215 passed, 1 optional `gguf` skip in
+  both forward and reverse order), eliminating all `12/24 -> 0/24` raw `NaN`/`Inf` false
+  accepts and enforcing `float32`-only execution, deterministic `cpu_float32` fallback,
+  C-contiguous input normalization, and zero streaming cache clears. The next gate remains
+  the single owner-local `Build.command` rebuild with authorized `.private/macpulse/`
+  weights (which now also runs `mac_app.test_mlx_guardrails` before real-weight parity and
+  packaging).

@@ -100,6 +100,8 @@ QUALITY_ABSTENTION_CAUSES: frozenset[str] = frozenset(
         "weak_consensus",
         "weak_peak",
         "competing_peak",
+        "non_finite_input",
+        "non_finite_score",
         "stale_reading",
         "unknown_abstention",
     }
@@ -195,6 +197,8 @@ _DECODER_PRIORITY: tuple[tuple[str, QualityCategory, str], ...] = (
     ("weak_consensus", QualityCategory.QUALITY_ABSTENTION, "weak_consensus"),
     ("weak_peak", QualityCategory.QUALITY_ABSTENTION, "weak_peak"),
     ("competing_peak", QualityCategory.QUALITY_ABSTENTION, "competing_peak"),
+    ("non_finite_input", QualityCategory.QUALITY_ABSTENTION, "non_finite_input"),
+    ("non_finite_score", QualityCategory.QUALITY_ABSTENTION, "non_finite_score"),
     ("stale_reading", QualityCategory.QUALITY_ABSTENTION, "stale_reading"),
     ("collecting", QualityCategory.WARMUP, "collecting"),
     ("accepted", QualityCategory.FRESH_READING, "accepted"),

@@ -229,6 +229,8 @@ class PurityAndExistingAppContractTests(TestCase):
             "weak_consensus": (QualityCategory.QUALITY_ABSTENTION, "weak_consensus"),
             "weak_peak": (QualityCategory.QUALITY_ABSTENTION, "weak_peak"),
             "competing_peak": (QualityCategory.QUALITY_ABSTENTION, "competing_peak"),
+            "non_finite_input": (QualityCategory.QUALITY_ABSTENTION, "non_finite_input"),
+            "non_finite_score": (QualityCategory.QUALITY_ABSTENTION, "non_finite_score"),
         }
         # Read them from the source, so a new status cannot slip into "unknown" unseen.
         emitted = set().union(*(
