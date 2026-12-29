@@ -219,3 +219,111 @@ One test compares the live rule with the app's own code at e6fb166. It is skippe
 label suits both up to 4 BPM, so the limit was doubled. Added the simpler guard, the spectral-peak
 Watch, reading errors during recovery and longer sessions in the estimate for step 2. Predictions
 held, except that a step silences interval support for 18 to 46 s and not about a minute.
+
+## Steady-state Watch pairing gate for comparison traces
+
+**Status: locked before implementation or benchmarks.** Following the Item 381 finding above
+([05e79bd](https://github.com/qxlsz/mirrxor/blob/05e79bd/docs/wearables.md#pairing-watch-readings-with-20-s-webcam-windows)),
+this iteration builds and prospectively evaluates a pure-stdlib offline steady-state classifier
+and pairing gate (`experiments/support/steady_gate.py`) designed to annotate `mac_app` local
+comparison traces (`5ba3b0e`) without touching live clock or production app code.
+
+### Decision record
+
+- **Claim and gap.** Item 381 proved exact clocks do not settle changing Watch labels and showed
+  raw interval support (`back=20 s`, `ahead=5 s`, `max_gap=35 s`, half-range `<= 2.0 BPM`) still
+  mislabels 4% of accepted windows during noisy post-activity recoveries and accepts 74% of 30 s
+  HealthKit desk-mode windows (10% wrong > 2 BPM). It left open whether an offline steady-state
+  gate on verified 5 s workout streams can hold wrong-label rate `<= 2%` (> 2 BPM) across
+  recoveries, ramps, and 30 s desk-mode streams while keeping `>= 85%` yield on true steady 5 s
+  workout segments and matching the non-silent provisional contract of `mac_app` comparison traces.
+- **Closest rivals.** (1) `naive_point_match`: the live `mac_app/session.py` rule (`MAX_LAG=1.6 s`).
+  (2) `raw_interval_support`: Item 381's unmodified `support.interval` (`back=20 s`, `ahead=5 s`,
+  `max_gap=35 s`, half-range `<= 2.0 BPM`). Both are evaluated identically on the same seeded
+  synthetic suite alongside two stricter offline steady gates.
+- **Value.** If a conservative offline gate meets both safety (`<= 2%` wrong > 2 BPM) and yield
+  (`>= 85%` on steady 5 s workouts) with explicit non-silent status tags, Mirror has an audited,
+  zero-dependency annotator ready for `mac_app` comparison traces on steady workout segments while
+  keeping changing segments and real-device look-back calibration cleanly gated. If no policy
+  clears both bars, offline Watch pairing must remain blocked until real chest-strap calibration
+  narrows the look-back interval.
+- **Decisive evidence.** Seeded synthetic evaluation comparing four competing policies across
+  steady 5 s workout segments, post-activity seated recoveries, sudden HR ramps/steps, 30 s
+  desk-mode streams, unknown look-back durations (5 s to 60 s), Apple's published reading errors
+  (`SITTING` and `MOVING`), adversarial breathing/burst/correlated-noise stress cases, provenance
+  and clock-staleness fault injection, and 12-hour session runtime.
+- **Decision and bounds.** Live clock code (`experiments/clock/`), `mac_app/`, and Watch apps
+  remain untouched. Implementation is pure Python 3.9+ standard library under
+  `experiments/support/`. Synthetic pulse and published Apple error figures only; real Watch
+  behavior still requires a consented chest-strap calibration session before dropping provisional
+  warnings.
+
+### Locked competing policies
+
+Every policy evaluates 20 s windows `[start, end]` and emits one explicit non-silent per-window
+status tag (`steady_provisional`, `withheld_unverified_source`, `withheld_stale_clock`,
+`withheld_insufficient_context`, `withheld_sparse_cadence`, or `withheld_transient_hr`). Existing
+rows and live `watch` fields in `mac_app` comparison traces are never silently dropped or
+overwritten; offline annotations attach alongside under `watch_steady_gate` with `provisional=True`.
+
+| Policy | Provenance & clock gates | Cadence & span | Steadiness rule | Label estimator |
+|---|---|---|---|---|
+| `naive_point_match` | None (mirrors `mac_app/session.py`) | Reading in `(end - 1.6, end]` | None | Matched reading BPM |
+| `raw_interval_support` | None (mirrors Item 381 `support.interval`) | `[-5, +20]` s, `max_gap <= 35 s` | Interval half-range `<= 2.0 BPM` | `(low + high) / 2` |
+| `steady_workout_interval` | Verified workout source (`workout_relay`, `workout_csv`); `clock_status == "ok"`, uncertainty `<= 1.0 s`, age `<= 300 s` | `[-5, +20]` s, `>= 6` readings, `max_gap <= 12 s`, `median_gap <= 7.5 s` | Interval half-range `<= 1.65 BPM`, `\|slope\| <= 0.11 BPM/s`, sample std `<= 3.5 BPM` | `(low + high) / 2` |
+| `conservative_bracket_gate` | Same verified source & fresh clock gates | Two-sided bracket `[start - 25, end + 35]` s (`>= 12` readings; `>= 3` pre, `>= 3` core, `>= 5` post), `max_gap <= 12 s`, `median_gap <= 7.5 s` | Interval half-range (`[-5, +20]` s) `<= 1.75 BPM`, full-bracket `\|slope\| <= 0.055 BPM/s`, `\|pre - post\| <= 2.8 BPM`, `\|pre - core\| <= 3.2 BPM`, `\|post - core\| <= 3.0 BPM`, bracket std `<= 3.3 BPM` | Full-bracket mean clamped to `[low, high]` |
+
+### Locked synthetic scenario suite and pass/fail gates
+
+All error rates are measured against true window mean BPM (`> 2.0 BPM` primary, `> 5.0 BPM` severe).
+Published Apple reading error uses Table 2 of the 2024 paper: `SITTING` (`sigma = 2.149 BPM`, 98%
+within 5 BPM) and `MOVING` (`sigma = 2.950 BPM`, 91% within 5 BPM).
+
+| Suite | Scenarios |
+|---|---|
+| S1 Steady workout | Steady 70 BPM, 5 s cadence + jitter, 5 allowed supports (`0`, `5`, `8`, `20 s before`, `5 s after`), `SITTING` (primary) and `MOVING` (sensitivity) reading error; interior and full-block yields |
+| S2 Seated recoveries | `recovery(70, 40, tau)` for `tau in (30, 60, 120)` s, 2-minute post-sit transition (`t = 20..120 s`), 5 s workout cadence, 5 allowed supports, noiseless and `SITTING` error |
+| S3 Sudden HR ramps & steps | `ramp(70, slope, 60)` (`0.1`, `0.3`, `1.0 BPM/s`) and `stairs(70, [(0, step)])` (`5`, `10`, `20 BPM`), 5 s workout cadence, 5 allowed supports, noiseless and `SITTING` error |
+| S4 30 s desk mode | Steady 70 BPM and `recovery(70, 40, 60)` sampled every 30 s + jitter, `SITTING` error, with valid source/clock metadata so cadence alone must abstain |
+| S5 Look-back sensitivity | Unknown look-backs `5, 8, 15, 20, 30, 45, 60 s before` on recoveries and ramps, noiseless and `SITTING` error |
+| S6 Error sensitivity & stress | `sigma = 0`, `SITTING`, `MOVING`, plus AR(1) persistent error (`rho = 0.7`, `sigma = 2.149 BPM`), 5 s breathing aliasing (`±5 BPM`), and 4 s / 10 s 20 BPM bursts |
+| S7 Transparency & fault injection | Unverified/typed sources, stale/unbounded clocks, mixed camera-withheld rows, existing live `watch` fields, and causal arrival invariance on `mac_app` schema v1 traces |
+| S8 12-hour runtime | 43,200 overlapping 1 Hz windows and 2,160 non-overlapping 20 s windows with 8,640 5 s readings |
+
+**Locked pass/fail thresholds (gates):**
+
+- **Gate A (Safety):** `<= 2.0%` wrong-label rate (`> 2.0 BPM`) among labelled (`steady_provisional`)
+  windows across each of S2 (post-activity seated recoveries), S3 (sudden HR ramps & steps), and S4
+  (30 s desk-mode streams), as well as pooled across S2–S4, under allowed supports (`[-5, +20]` s)
+  and `SITTING` reading error.
+- **Gate B (Steady yield):** `>= 85.0%` steady-state yield (`steady_provisional`) on interior windows
+  of true steady 5 s workout segments (S1, `SITTING` error), with `<= 2.0%` wrong-label rate on
+  those steady windows.
+- **Gate C (Desk-mode abstention):** `>= 99.0%` abstention (tagged `withheld_sparse_cadence`) on S4
+  30 s desk-mode streams even when source and clock metadata are marked valid.
+- **Gate D (Transparency):** Zero silent row drops, zero silent relabeling of live `watch` fields,
+  100% explicit status tags on unverified source (`withheld_unverified_source`) and stale clock
+  (`withheld_stale_clock`), and zero retroactive label changes after trailing context arrives.
+- **Gate E (Runtime):** Pure-stdlib processing of a 12-hour session (`43,200` 1 Hz windows) under
+  `10.0 s` on a single core.
+
+### Locked predictions (before running benchmarks)
+
+1. `naive_point_match` will fail Gates A, B (steady wrong-label ~35% under `SITTING` error), and C.
+2. `raw_interval_support` will pass Gate B (~97% steady yield, ~1% wrong) but fail Gate A (~4% wrong
+   on noisy recoveries) and Gate C (accepting ~74% of 30 s desk-mode windows at ~10% wrong).
+3. `steady_workout_interval` will pass Gates B (~88–92% steady yield), C (100% desk-mode
+   abstention), D, and E, and cut recovery/ramp wrong-label rates sharply relative to raw interval
+   support, but may still approach or slightly exceed 2% wrong on noisy slow recoveries (`tau=120 s`)
+   because a 45 s span has slope standard error `~0.056 BPM/s`.
+4. `conservative_bracket_gate` will pass all five gates (A–E): `<= 1.0%` wrong-label rate across
+   S1–S4 (near 0% severe `> 5 BPM` errors), `~86–92%` interior steady yield, and 100% desk-mode
+   abstention, at the cost of `~60 s` of edge abstention per isolated steady block (`25 s` pre +
+   `35 s` post).
+5. Beyond the documented 20 s look-back (45–60 s), `conservative_bracket_gate` will still outperform
+   all rivals thanks to its 35 s post-bracket, but wrong-label rates on sharp ramps/recoveries will
+   rise above 2% at 60 s look-back — confirming that a real chest-strap calibration session remains
+   mandatory to bound the actual Watch look-back.
+6. Persistent correlated reading error (`rho = 0.7`), 5 s aliased breathing under instantaneous
+   sampling, and 4 s inter-sample bursts will remain unblocked limits and must stay disclosed in
+   provisional uncertainty strings.
