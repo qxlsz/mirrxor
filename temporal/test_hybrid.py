@@ -4,9 +4,31 @@ from unittest.mock import patch
 import numpy as np
 
 import hybrid as h
+import nested
 
 
 class HybridTest(unittest.TestCase):
+    def test_threshold(self):
+        items = [(90, 90, 110, 32), (90, 120, 90, 50)]
+        self.assertEqual(min(nested.LEVELS, key=lambda t: nested.objective(items, t)), 45)
+        self.assertIsNone(nested.apply(None, 90, 70, 45))
+        self.assertEqual(nested.apply(90, None, 0, 45), 90)
+        self.assertEqual(nested.apply(90, 110, 45, 45), 110)
+        self.assertEqual(nested.apply(90, 110, 100, 100), 90)
+
+    def test_nested(self):
+        for outer in range(5):
+            data = [(r, 'avi', 0, 90, True, True) for r in h.FIT if r % 4 != outer]
+            def fake_fit(rows, excluded, start, path):
+                self.assertIn(outer, excluded)
+                self.assertEqual(len(excluded), 2)
+                return (None, None), [r for r in h.FIT if r % 4 not in excluded]
+            with patch.object(h, 'fit', side_effect=fake_fit) as fit, \
+                    patch.object(h, 'predict', return_value=(90, None)) as predict:
+                self.assertTrue(nested.select(data, outer, None)[0].endswith('-100'))
+                self.assertEqual(fit.call_count, 4 if outer == 4 else 3)
+                self.assertEqual(predict.call_count, len(data))
+
     def test_mask(self):
         for a in (None, 90):
             for t in (None, 80, 110):

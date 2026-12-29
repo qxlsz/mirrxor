@@ -133,7 +133,7 @@ def evaluate(lock, name=RULE, filename='pairs.json', selector=None):
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     OUT.mkdir(mode=0o700, exist_ok=True)
     data, start = list(development()), run.load(START)
-    folds, rows, controls = {}, [], []
+    folds, rows, controls, rules = {}, [], [], {}
     for k in range(5):
         fold = 'full' if k == 4 else f'fold{k}'
         weights, people = fit(data, {k}, start, OUT/f'{fold}.npz')
@@ -143,10 +143,11 @@ def evaluate(lock, name=RULE, filename='pairs.json', selector=None):
         rule, decide = (name, choose) if selector is None else selector(
             [row for row in data if row[0] in people], k, start)
         folds[fold] = provenance(weights, people, rule)
+        rules[fold] = rule
 
         def outputs(x, b):
             a, t = predict(x, b, weights)
-            h = decide(a, t)
+            h = decide(a, t) if selector is None else decide(a, t, x, weights[1])
             assert (h is None) == (a is None)
             return dict(fold=fold, v04=a, temporal=t, hybrid=h)
 
@@ -171,7 +172,7 @@ def evaluate(lock, name=RULE, filename='pairs.json', selector=None):
         json.dump(dict(schema='hybrid-pairs/1', freeze=freeze,
                        windows=export(rows), controls=export(controls)), f, allow_nan=False)
     result.update(commit=commit, synthetic=SHA, binary=sha(ROOT/'temporal'), v04_full=BASE,
-                  audit_lock=lock,
+                  audit_lock=lock, rules=rules,
                   checkpoints={k: v['checkpoint_sha256'] for k, v in folds.items()})
     return result
 

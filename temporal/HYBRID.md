@@ -39,3 +39,26 @@ and digests only. Digest each combined checkpoint as SHA-256 over the
 versioned rule identifier, a zero byte and contiguous little-endian
 float32 arrays (v0.4, projection, readout) in that order. Retain private
 artifacts only until independent verification and delete them locally.
+
+## Nested alternative lock after the primary failed
+
+The [primary](hybrid-primary.json) traded one original correction for
+one new large miss from an accurate original. Of six baseline large
+misses, temporal accepted only two. Four were unreachable by substitution.
+Blind replacement at temporal's 25% spectral concentration floor failed
+the improvement and regression gates. Test whether a more concentrated
+peak merits substitution. Keep all other estimation and acceptance rules.
+
+Run `python temporal/nested.py --consent --lock "$AUDIT_LOCK"` under
+the same conditions. On each outer training set, hold out one remaining
+rank-modulo group at a time and train **both** models from scratch or
+the verified synthetic start, excluding both outer and inner groups.
+Pool inner validation predictions on v0.4 accepts. Require temporal
+power within ±3 BPM as a percentage of 30–210 BPM power to reach
+25, 35, 45, 55 or 65, or choose 100 to always retain single. Minimize
+accurate-to-large regressions, then over-ten count, then outside-five
+count, then summed absolute error, then prefer the higher threshold.
+Apply the chosen threshold once on the outer fold. Use all four inner
+groups for the full control model. Append a hyphen and the integer level
+to the rule identifier before hashing. Same audit and gates. This is an
+exploratory second use of FIT, even with nested threshold selection.
