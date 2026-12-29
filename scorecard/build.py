@@ -1,6 +1,7 @@
 """Build from published summary counts only. Run from repository root."""
 import argparse
 import ast
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -8,7 +9,7 @@ from string import Template
 
 HERE = Path(__file__).resolve().parent
 ENCODES = {"avi": "Original", "28": "CRF 28", "43": "CRF 43"}
-MODELS = ("single", "candidate")
+SNAPSHOT = "52e1184a9d35b0521b8350d703471741c6de2ab627801bfa856168fde06941d2"
 
 
 def count(n):
@@ -38,23 +39,6 @@ def comparison(label, pair):
             + ''.join(cell(i) for i in (2, 1, 3)) + '</tr>')
 
 
-def controls(run):
-    data = (run["baseline_controls"],
-            {k: v["candidate"] for k, v in run["controls"]["0"].items()})
-    positive = {"60", "90", "120"}
-    negative = {"flat", "white", "smooth", "shared", "mix30", "mix50", "mix60", "36", "39", "186"}
-    result = []
-    for tests in data:
-        if tests.keys() != positive | negative:
-            raise ValueError("Review changed control set")
-        def total(keys, field):
-            return sum(count(tests[k][field]) for k in keys)
-        result.append((total(negative, "accepted"), total(negative, "total"),
-                       total(positive, "total") - total(positive, "failures"),
-                       total(positive, "total")))
-    return [f"{a:,}/{b:,}" for a, b, _, _ in result] + [f"{c:,}/{d:,}" for _, _, c, d in result]
-
-
 def external(folder):
     first = (folder / "EMPD-RESULTS.md").read_text()
     second = json.loads((folder / "empd-batch2-results.json").read_text())["results"]
@@ -82,49 +66,90 @@ def external(folder):
     return "".join(rows)
 
 
-def build(audit, empd):
-    record = json.loads(audit.read_text())
-    run = record["runs"]["v07-cpu"]
-    if (record["identical_outputs"] is not True or run["scope"] != "v07-development"
-            or run["decision"] != "stop" or run["verdict"] != "fail"
-            or run["replay_opened"] is not False or run["holdout_eligible"] is not False):
-        raise ValueError("Review verdict and scope before updating the narrative")
-    groups = run["groups"]["combined"]
-    rows = []
-    totals = [[0] * 4 for _ in MODELS]
-    for key, label in ENCODES.items():
-        pair = []
-        for i, model in enumerate(MODELS):
-            d = groups[key][model]
-            row = metrics(d["total"], d["accepted"], d["within5"], d["over10"])
-            pair.append(row)
-            totals[i] = [a+b for a, b in zip(totals[i], row)]
-        if pair[0][0] != pair[1][0]:
-            raise ValueError("Unmatched attempts")
-        rows.append(comparison(label, pair))
-    rows.append(comparison("All encodes", totals))
-    people = count(run["freeze"]["folds"]["full"]["fit_participants"])
+def checked(d, n):
+    row = metrics(d["total"], d["accepted"], d["within5"], d["over10"])
+    if row[0] != n or count(d["abstained"]) + row[1] != n:
+        raise ValueError("Unexpected denominator")
+    return row
+
+
+def trials(ledger, report):
+    # Pin the supplemental table and the historical narrative to the reviewed snapshots.
+    if hashlib.sha256(report).hexdigest() != "88d344dc93f678d42205b115ceff89f217bd85639d3ce909a15b3030fcf51c0a":
+        raise ValueError("Review changed supplemental report")
+    names = ["v0.4", "v0.8-clean", "v0.8-robust", "v0.8"]
+    fresh = dict(zip(names, map(int, re.search(rb"(?m)^\| Fresh supplemental \| (.+) \|$", report)[1].split(b"|"))))
+    previous = "0" * 64
+    summary, detail, seen = [], [], set()
+    for seq, line in enumerate(ledger.splitlines()):
+        entry = json.loads(line)
+        digest = entry.pop("hash")
+        body = json.dumps(entry, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        if (entry["prev"] != previous or entry["seq"] != seq or entry["schema"] != "ratchet-entry/1"
+                or hashlib.sha256(body).hexdigest() != digest or seq == 5 and digest != SNAPSHOT):
+            raise ValueError("Unexpected ledger history")
+        previous = digest
+        if seq == 0:
+            genesis = entry
+            continue
+        if (entry["kind"] != "outcome" or entry["baseline"] != "v0.4" or entry["advances"] is not False
+                or entry["audit_lock"] != genesis["audit_lock"] or entry["ratchet_lock"] != genesis["ratchet_lock"]
+                or entry["opens"] != genesis["opens"] or entry["verdict"] not in ("reproduced", "rejected", "eligible")):
+            raise ValueError("Review changed scope or baseline")
+        name = entry["trial"]["id"]
+        if name in seen or not re.fullmatch(r"v\d+\.\d+[-a-z0-9.]{0,22}", name):
+            raise ValueError("Unsupported trial identifier")
+        seen.add(name)
+        failed = set(entry["failed"])
+        gates = {g["gate"]: g["status"] for g in entry["gates"]}
+        if (any(gates.get(k) != "pass" for k in ("identical_attempts", "baseline_reproduced", "boundaries"))
+                or {k for k, v in gates.items() if v == "fail"} != failed - {"run"}
+                or bool(failed) != (entry["verdict"] == "rejected")):
+            raise ValueError("Incompatible gate evidence")
+        card = entry["scorecard"]
+        by_encode = []
+        for key in ENCODES:
+            data = card["encodes"][key]
+            if data["baseline"] != genesis["baseline"]["counts"][key]:
+                raise ValueError("Baseline drift")
+            by_encode.append(checked(data["candidate"], 224))
+        pooled = checked(card["pooled"]["candidate"], 672)
+        if tuple(map(sum, zip(*by_encode))) != pooled or checked(card["pooled"]["baseline"], 672) != (672, 158, 145, 6):
+            raise ValueError("Pooled counts disagree")
+        neg, pos = (card["controls"][k] for k in ("negative", "positive"))
+        false = count(neg["candidate_accepted"])
+        exact = 300 - count(pos["candidate_failures"])
+        if neg["candidate_total"] != 1000 or pos["candidate_total"] != 300 or false > 1000 or exact < 0:
+            raise ValueError("Invalid controls")
+        n, accepted, good, bad = pooled
+        verdict = entry["verdict"]
+        summary.append(f'<tr><th>{name}</th><td>{verdict}</td><td>{good} · {good/n:.1%}</td>'
+                       f'<td>{accepted} · {accepted/n:.1%}</td><td>{bad}</td><td>{false}</td>'
+                       f'<td>{fresh.get(name, "—")}</td><td>{exact}</td></tr>')
+        cells = "".join(f"<td>{a} / {g} / {b}</td>" for _, a, g, b in by_encode)
+        detail.append(f"<tr><th>{name}</th>{cells}</tr>")
+    if len(summary) < 5:
+        raise ValueError("Incomplete history")
+    return "".join(summary), "".join(detail)
+
+
+def build(ledger, report, empd):
+    summary, detail = trials(ledger.read_text(), report.read_bytes())
     video = Path("pulse/video.py").read_text()
     regions = ast.literal_eval(re.search(r"^REGIONS = (.+)$", video, re.M)[1])
     if regions != [(.28, .13, .72, .30), (.15, .55, .41, .72), (.59, .55, .85, .72)]:
         raise ValueError("Review face geometry")
     boxes = "".join(f'<rect x="{x*100:g}" y="{y*100:g}" width="{(u-x)*100:g}" height="{(v-y)*100:g}"/>'
                     for x, y, u, v in regions)
-    neg0, neg1, pos0, pos1 = controls(run)
-    before, after = totals
-    if not (before[2] > after[2] and before[3] < after[3]
-            and all(groups[k]["single"]["total"] == 8 * people for k in ENCODES)):
-        raise ValueError("Review the headline and window count")
     html = Template((HERE / "template.html").read_text()).substitute(
-        boxes=boxes, people=people, rows="".join(rows), external=external(empd),
-        neg0=neg0, neg1=neg1, pos0=pos0, pos1=pos1, n=before[0],
-        good0=before[2], good1=after[2], bad0=before[3], bad1=after[3])
+        boxes=boxes, summary=summary, detail=detail, external=external(empd))
     (HERE / "pulse.html").write_text(html)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--audit", type=Path, default=Path("temporal_audit/v07-report.json"))
+    parser.add_argument("--ledger", type=Path, default=Path("../ratchet/ratchet/ledger.jsonl"))
+    parser.add_argument("--report", type=Path, default=Path("../v08-blood/v08/README.md"))
     parser.add_argument("--empd", type=Path, default=Path("../pulse-external"))
     args = parser.parse_args()
-    build(args.audit, args.empd)
+    build(args.ledger, args.report, args.empd)

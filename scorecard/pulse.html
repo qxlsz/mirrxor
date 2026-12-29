@@ -38,17 +38,37 @@ div+div>i{background:#009880}
 .pair span{width:50%;padding-right:7px}
 td:last-child .pair{justify-content:space-around}
 td:last-child span{text-align:center}
-.dev tbody tr:last-child{background:#f4f7f9}
+.dev tbody tr:first-child,.detail tbody tr:first-child{background:#f4f7f9}
 .controls{background:#fff2ea;color:#82391d;padding:12px 14px;margin-top:14px;border-radius:10px;font-size:15px;flex-wrap:wrap}
 footer{padding:16px 8px 0;font-size:14px}footer p+p{margin-top:6px;font-size:12px}
 @media(max-width:960px){.bars{display:none}.pair{display:grid;gap:2px}.pair span{width:auto}.signal{grid-template-columns:125px 1fr}.traces{grid-column:1/-1}.traces svg{max-width:310px}}
 @media(max-width:630px){main{padding:8px}header,section{padding:16px 12px}.heading,.top{align-items:start;flex-direction:column}h1{font-size:30px}h2{font-size:21px}.signal{grid-template-columns:28% 1fr}.face{width:100%}.signal strong{font-size:17px}.signal p,section p{font-size:14px}table,thead th{font-size:clamp(10px,2.9vw,14px)}td,th{padding:8px 2px}.pair span{padding:0}.pair{white-space:normal}.controls{display:grid}.legend{font-size:14px}}
+h3{margin:14px 0 4px;font-size:18px}
+section p+p{margin-top:5px}
+.dev td,.dev th,.detail td,.detail th{padding:7px 5px}
+.dev td:nth-child(3),.detail td{color:#006f62;font-weight:650}
+.dev td:nth-child(2){text-transform:capitalize}
+.dev th,.detail th{overflow-wrap:anywhere}
+@media(max-width:800px){
+.dev,.dev tbody{display:block}
+.dev thead{display:none}
+.dev tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 0;border-bottom:1px solid #dae3e8}
+.dev th,.dev td{font-size:14px;border:0;padding:4px}
+.dev td:before{display:block;font-size:11px;color:#486070;font-weight:400}
+.dev td:nth-child(3):before{content:"Within 5 BPM"}
+.dev td:nth-child(4):before{content:"Coverage"}
+.dev td:nth-child(5):before{content:"Errors >10 BPM"}
+.dev td:nth-child(6):before{content:"Locked false / 1,000"}
+.dev td:nth-child(7):before{content:"Fresh false / 1,000"}
+.dev td:nth-child(8):before{content:"Locked exact / 300"}
+.detail th:first-child{width:25%}
+}
 </style>
 <main>
 <header>
-<div class="top">Home Chat &nbsp; / &nbsp; Pulse scorecard<b class="status">v0.7 failed · stop</b></div>
-<h1>Fewer accurate readings, more large errors</h1>
-<p>Across 672 attempts, readings within 5 BPM fell from 145 to 128. Errors above 10 BPM rose from 6 to 11.</p>
+<div class="top">Home Chat &nbsp; / &nbsp; Pulse scorecard<b class="status">v0.8 rejected</b></div>
+<h1>All three v0.8 trials fell short of v0.4</h1>
+<p>Across 672 attempts, the midpoint returned 124 readings within 5 BPM versus 145 for v0.4.<br>Large errors rose from 6 to 10. The baseline remains v0.4.</p>
 <div class="signal">
 <svg class="face" viewBox="-4 -4 108 108" role="img" aria-label="Detected face box with forehead and both cheek sampling rectangles">
 <g fill="none" stroke="#83aabb" stroke-width="1.3"><path d="M0 15V0H15M85 0H100V15M100 85V100H85M15 100H0V85"/>
@@ -66,20 +86,29 @@ Contact PPG
 <g stroke="#becaff" stroke-width="2.6"><use href="#ref"/><use href="#ref" x="60"/><use href="#ref" x="120"/><use href="#ref" x="180"/></g></svg></div>
 </div></header>
 <section>
-<div class="heading"><h2>Development audit · MCD-rPPG</h2><div class="legend"><span>v0.4</span><span>v0.7</span></div></div>
-<p>28 reused participants · 8 windows each per encode · identical CPU and GPU outputs counted once</p>
-<table class="dev"><thead><tr><th>Encode</th><th class="bars">Yield · 0–100%</th><th>Within 5 BPM / all</th><th>Coverage · readings / all</th><th>Errors &gt;10 BPM</th></tr></thead>
-<tbody><tr><th>Original</th><td class="bars"><div><i style="width:42.411%"></i></div><div><i style="width:43.750%"></i></div></td><td><div class="pair"><span>95/224 · 42.4%</span><span>98/224 · 43.8%</span></div></td><td><div class="pair"><span>101/224 · 45.1%</span><span>102/224 · 45.5%</span></div></td><td><div class="pair"><span>1</span><span>1</span></div></td></tr><tr><th>CRF 28</th><td class="bars"><div><i style="width:21.875%"></i></div><div><i style="width:12.054%"></i></div></td><td><div class="pair"><span>49/224 · 21.9%</span><span>27/224 · 12.1%</span></div></td><td><div class="pair"><span>53/224 · 23.7%</span><span>32/224 · 14.3%</span></div></td><td><div class="pair"><span>3</span><span>3</span></div></td></tr><tr><th>CRF 43</th><td class="bars"><div><i style="width:0.446%"></i></div><div><i style="width:1.339%"></i></div></td><td><div class="pair"><span>1/224 · 0.4%</span><span>3/224 · 1.3%</span></div></td><td><div class="pair"><span>4/224 · 1.8%</span><span>11/224 · 4.9%</span></div></td><td><div class="pair"><span>2</span><span>7</span></div></td></tr><tr><th>All encodes</th><td class="bars"><div><i style="width:21.577%"></i></div><div><i style="width:19.048%"></i></div></td><td><div class="pair"><span>145/672 · 21.6%</span><span>128/672 · 19.0%</span></div></td><td><div class="pair"><span>158/672 · 23.5%</span><span>145/672 · 21.6%</span></div></td><td><div class="pair"><span>6</span><span>11</span></div></td></tr></tbody></table>
-<p>Abstentions count in both denominators. Each encode reuses the same windows. Higher CRF means stronger compression.</p>
-<div class="controls"><b>Synthetic controls · v0.4 → v0.7</b><div>False accepts &nbsp; <b>0/1,000 → 46/1,000</b></div><div>Exact positives &nbsp; <b>300/300 → 300/300</b></div></div>
+<h2>Development audit · MCD-rPPG</h2>
+<p>28 reused participants × 8 windows × 3 encodes. Yield and coverage include all 672 attempts, even when no reading was possible.</p>
+<table class="dev"><thead><tr><th>Trial</th><th>Decision</th><th>Within 5 BPM</th><th>Coverage</th><th>Errors<br>&gt;10 BPM</th><th>Locked<br>false / 1,000</th><th>Fresh<br>false / 1,000</th><th>Locked<br>exact / 300</th></tr></thead>
+<tbody><tr><th>v0.4</th><td>reproduced</td><td>145 · 21.6%</td><td>158 · 23.5%</td><td>6</td><td>0</td><td>1</td><td>300</td></tr><tr><th>v0.7</th><td>rejected</td><td>128 · 19.0%</td><td>145 · 21.6%</td><td>11</td><td>46</td><td>—</td><td>300</td></tr><tr><th>v0.8-clean</th><td>rejected</td><td>128 · 19.0%</td><td>145 · 21.6%</td><td>11</td><td>46</td><td>24</td><td>300</td></tr><tr><th>v0.8-robust</th><td>rejected</td><td>101 · 15.0%</td><td>107 · 15.9%</td><td>4</td><td>38</td><td>27</td><td>300</td></tr><tr><th>v0.8</th><td>rejected</td><td>124 · 18.5%</td><td>140 · 20.8%</td><td>10</td><td>42</td><td>25</td><td>300</td></tr></tbody></table>
+<div class="controls"><b>Why the ratchet rejected v0.8</b>
+<div>Clean matched historical v0.7 counts. Robust avoided two large errors but lost 44 within-five readings. The midpoint (v0.8) lost 23 at CRF 28 and added four large errors at CRF 43.</div>
+<div>All three failed yield, coverage, paired error and noise checks. The ratchet reviewed completed runs retrospectively, so none qualified for advancement.</div></div>
+<h3>Two synthetic control sets</h3>
+<p>Locked seeds <b>0–99</b> determined the noise check. Fresh seeds <b>880000–880099</b> were supplemental only. Historical v0.7 has no fresh result (—). Its identical CPU and GPU results count once.</p>
+<p>Each set used 100 seeds per fixture. Negatives were flat, white, smooth, shared, mix30/50/60 and 36/39/186 BPM. All four fresh runs recovered all 300 positives at 60/90/120 BPM exactly.</p>
+</section>
+<section>
+<h2>Compression breakdown · 224 attempts per encode</h2>
+<p>Readings / within 5 BPM / errors above 10 BPM. Higher CRF means stronger compression of the same windows.</p>
+<table class="detail"><thead><tr><th>Trial</th><th>Original</th><th>CRF 28</th><th>CRF 43</th></tr></thead><tbody><tr><th>v0.4</th><td>101 / 95 / 1</td><td>53 / 49 / 3</td><td>4 / 1 / 2</td></tr><tr><th>v0.7</th><td>102 / 98 / 1</td><td>32 / 27 / 3</td><td>11 / 3 / 7</td></tr><tr><th>v0.8-clean</th><td>102 / 98 / 1</td><td>32 / 27 / 3</td><td>11 / 3 / 7</td></tr><tr><th>v0.8-robust</th><td>83 / 81 / 1</td><td>20 / 18 / 1</td><td>4 / 2 / 2</td></tr><tr><th>v0.8</th><td>100 / 95 / 1</td><td>31 / 26 / 3</td><td>9 / 3 / 6</td></tr></tbody></table>
 </section>
 <section>
 <div class="heading"><h2>External check · EMPD</h2><div class="legend"><span>v0.4</span><span>POS</span></div></div>
-<p>Two disjoint batches · one window per eligible person per encode · v0.7 untested here</p>
+<p>Two disjoint batches · one window per eligible person per encode · v0.7 and v0.8 untested here</p>
 <table><thead><tr><th>Batch · encode</th><th class="bars">Yield · 0–100%</th><th>Within 5 BPM / all</th><th>Coverage · readings / all</th><th>Errors &gt;10 BPM</th></tr></thead>
 <tbody><tr><th>B1 · Source</th><td class="bars"><div><i style="width:36.364%"></i></div><div><i style="width:54.545%"></i></div></td><td><div class="pair"><span>4/11 · 36.4%</span><span>6/11 · 54.5%</span></div></td><td><div class="pair"><span>4/11 · 36.4%</span><span>6/11 · 54.5%</span></div></td><td><div class="pair"><span>0</span><span>0</span></div></td></tr><tr><th>B1 · CRF 28</th><td class="bars"><div><i style="width:9.091%"></i></div><div><i style="width:0.000%"></i></div></td><td><div class="pair"><span>1/11 · 9.1%</span><span>0/11 · 0.0%</span></div></td><td><div class="pair"><span>1/11 · 9.1%</span><span>4/11 · 36.4%</span></div></td><td><div class="pair"><span>0</span><span>4</span></div></td></tr><tr><th>B2 · Source</th><td class="bars"><div><i style="width:22.727%"></i></div><div><i style="width:36.364%"></i></div></td><td><div class="pair"><span>5/22 · 22.7%</span><span>8/22 · 36.4%</span></div></td><td><div class="pair"><span>5/22 · 22.7%</span><span>8/22 · 36.4%</span></div></td><td><div class="pair"><span>0</span><span>0</span></div></td></tr><tr><th>B2 · CRF 28</th><td class="bars"><div><i style="width:9.091%"></i></div><div><i style="width:4.545%"></i></div></td><td><div class="pair"><span>2/22 · 9.1%</span><span>1/22 · 4.5%</span></div></td><td><div class="pair"><span>2/22 · 9.1%</span><span>3/22 · 13.6%</span></div></td><td><div class="pair"><span>0</span><span>2</span></div></td></tr></tbody></table>
 <p>Only one person per batch had readings from both methods at CRF 28. Sparse coverage limits comparison.</p>
 </section>
 <footer><p><b>Research only.</b> Replay and holdout remain closed. Blood pressure, SpO₂, HRV, respiration and stress were unmeasured.</p>
-<p>Sources · v0.7 grouped FIT audit · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
+<p>Sources · Ratchet ledger · v0.8 FIT report b2ed581 · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
 </main></html>

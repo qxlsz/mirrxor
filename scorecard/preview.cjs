@@ -10,7 +10,9 @@ async function render() {
     for (const width of [320, 390, 768, 961, 1100]) {
       await page.setViewportSize({ width, height: 800 })
       await page.goto(pathToFileURL(__dirname + '/pulse.html').href)
-      assert.equal(await page.locator('tbody tr').count(), 8)
+      const trials = await page.locator('.dev tbody tr').count()
+      assert.ok(trials >= 5)
+      assert.equal(await page.locator('tbody tr').count(), trials * 2 + 4)
       const overflow = await page.evaluate(() => [...document.querySelectorAll('body, section, td, span, th')]
         .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.outerHTML.slice(0, 90)))
       assert.deepEqual(overflow, [], 'Overflow at ' + width + ': ' + overflow)
