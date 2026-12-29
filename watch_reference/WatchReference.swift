@@ -1,0 +1,151 @@
+import Combine
+import SwiftUI
+import HealthKit
+import UniformTypeIdentifiers
+
+@main
+struct WatchReference: App {
+    var body: some Scene {
+        WindowGroup { ReferenceView() }
+    }
+}
+
+private struct CSVFile: Transferable {
+    let data: Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .commaSeparatedText) { file in
+            file.data
+        }
+        .suggestedFileName("watch-reference.csv")
+    }
+}
+
+private struct ReferenceView: View {
+    @State private var minutes = 5
+    @State private var loading = false
+    @State private var failed = false
+    @State private var preview: Preview?
+    @StateObject private var relay = Relay()
+    @State private var link = ""
+    @Environment(\.scenePhase) private var phase
+    private let timer = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if HKHealthStore.isHealthDataAvailable() {
+                    Section {
+                        if relay.active {
+                            Button("Stop sharing", role: .destructive) { relay.stop() }
+                            Text("\(relay.sent) samples queued · \(relay.skipped) skipped")
+                            if let latest = relay.latest {
+                                HStack {
+                                    Text("Newest sample age")
+                                    Text(latest, style: .timer)
+                                }
+                            }
+                        } else {
+                            SecureField("Paste private Mac pairing link", text: $link)
+                            Button("Pair and share for 15 minutes") {
+                                relay.start(link)
+                                link = ""
+                            }
+                            .disabled(link.isEmpty || loading)
+                        }
+                        if !relay.status.isEmpty { Text(relay.status) }
+                    } header: {
+                        Text("Live relay to Mac")
+                    } footer: {
+                        Text("Trust only your own Mac’s link. Sends new Watch timestamps and BPM as Health syncs. No workout. Gaps may reflect delayed sync or missing access. Keep this app open.")
+                    }
+                }
+                Section {
+                    Picker("Last", selection: $minutes) {
+                        ForEach([1, 5, 10, 15], id: \.self) { Text("\($0) min") }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: minutes) { _, _ in
+                        preview = nil
+                        failed = false
+                    }
+                    if HKHealthStore.isHealthDataAvailable() {
+                        Button("Read heart rate from Health") {
+                            let end = Date()
+                            fetch(DateInterval(start: end.addingTimeInterval(-60 * Double(minutes)), end: end))
+                        }
+                    } else {
+                        Text("Health data is unavailable on this device.")
+                    }
+                } header: {
+                    Text("Recent interval ending now")
+                } footer: {
+                    Text("Requests read access to heart rate only. Watch samples may arrive late or be sparse. Retry the same interval after sync.")
+                }
+                .disabled(loading || relay.active)
+
+                if loading { ProgressView("Reading samples…") }
+                if failed {
+                    Text("Couldn’t read Health data. Unlock your iPhone, check Health permissions and try again.")
+                }
+                if let preview {
+                    Section("Last read · local time") {
+                        Text("\(preview.interval.start.formatted(date: .abbreviated, time: .standard)) – \(preview.interval.end.formatted(date: .omitted, time: .standard))")
+                        Text("\(preview.rows.count) Watch samples")
+                        if preview.rows.isEmpty {
+                            Text("No matching data visible. Access may be off, samples missing or sync pending.")
+                        } else {
+                            Text("Longest gap including interval edges: \(Int(preview.longestGap)) s")
+                        }
+                        if preview.unverified > 0 {
+                            Text("Skipped \(preview.unverified) samples from other or uncertain sources.")
+                        }
+                        if preview.excluded > 0 {
+                            Text("Skipped \(preview.excluded) manual or invalid samples.")
+                        }
+                        Button("Retry same interval") { fetch(preview.interval) }.disabled(relay.active)
+                        Button("Clear preview") { self.preview = nil }
+                    }
+                    if let data = preview.csv {
+                        Section {
+                            ShareLink(item: CSVFile(data: data), preview: SharePreview("Watch heart rate CSV")) {
+                                Label("Share CSV", systemImage: "square.and.arrow.up")
+                            }
+                        } footer: {
+                            Text("Contains private health data. Choose AirDrop to your Mac or another trusted destination.")
+                        }
+                        Section("CSV preview · UTC") {
+                            Text(Preview.header)
+                            ForEach(preview.rows.indices, id: \.self) { index in
+                                Text(preview.rows[index])
+                            }
+                        }
+                        .font(.system(.footnote, design: .monospaced))
+                    }
+                }
+            }
+            .navigationTitle("Watch Reference")
+            .onReceive(timer) { _ in relay.tick() }
+            .onChange(of: phase) { _, phase in
+                if phase == .background {
+                    link = ""
+                    if relay.active { relay.stop("Stopped in background.") }
+                }
+            }
+        }
+    }
+
+    private func fetch(_ interval: DateInterval) {
+        loading = true
+        failed = false
+        preview = nil
+        Task {
+            defer { loading = false }
+            do {
+                preview = try await HealthReader.load(interval)
+            } catch {
+                failed = true
+            }
+        }
+    }
+}
