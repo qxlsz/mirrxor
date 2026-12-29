@@ -881,3 +881,356 @@ class ProfileUI(TestCase):
         self.ui.reset()
         self.assertFalse(self.folder.exists())
         self.assertFalse(_SyntheticProcess.instances)  # No Time Machine request either.
+
+
+class _MockLanSocket:
+    def __init__(self, port=54444, bind_error=None):
+        self.bound = None
+        self.closed = False
+        self._port = port
+        self._bind_error = bind_error
+        self._stop = threading.Event()
+
+    def bind(self, addr):
+        if self._bind_error is not None:
+            raise self._bind_error
+        self.bound = addr
+
+    def listen(self, _backlog):
+        pass
+
+    def settimeout(self, _timeout):
+        pass
+
+    def getsockname(self):
+        return (self.bound[0], self._port)
+
+    def accept(self):
+        self._stop.wait(0.05)
+        raise TimeoutError()
+
+    def close(self):
+        self.closed = True
+        self._stop.set()
+
+
+class LanChoiceUI(TestCase):
+    """Offscreen PySide6 tests for USB Ethernet, multi-LAN explicit choice, privacy, and secret hygiene."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        from .lan import InterfaceRecord, evaluate_inventory
+        from .watch_relay import Receiver
+
+        self.InterfaceRecord = InterfaceRecord
+        self.evaluate_inventory = evaluate_inventory
+        self.Receiver = Receiver
+        _SyntheticProcess.instances.clear()
+        self.provider_calls = 0
+        self.sockets = []
+        self.bind_error = None
+        self.current_inventory = evaluate_inventory([])
+
+        self._patches = [
+            patch.object(native, "bridge", side_effect=AssertionError("native.bridge forbidden")),
+            patch.object(native, "discover", return_value=[("cam-1", "Synthetic USB Cam")]),
+            patch.object(native, "auth_status", return_value=native.AUTH_AUTHORIZED),
+            patch.object(native, "Camera", side_effect=AssertionError("native.Camera forbidden")),
+            patch.object(app_mod, "QProcess", _SyntheticProcess),
+            patch("mac_app.lan.subprocess.run", side_effect=AssertionError("live LAN discovery forbidden")),
+        ]
+        for p in self._patches:
+            p.start()
+
+        self.win = Dashboard()
+        self.win.camera_status = CameraStatusController(
+            env=make_host_environment(frozen=True)
+        )
+        self.win.lan_inventory_provider = self._provide_inventory
+        self.win.receiver_factory = self._make_receiver
+        self.win.show()
+        self.app.processEvents()
+
+    def tearDown(self):
+        self.win.close()
+        self.app.processEvents()
+        for p in reversed(self._patches):
+            p.stop()
+
+    def _provide_inventory(self):
+        self.provider_calls += 1
+        return self.current_inventory
+
+    def _make_receiver(self, candidate, inventory):
+        def sock_factory():
+            s = _MockLanSocket(port=54444 + len(self.sockets), bind_error=self.bind_error)
+            self.sockets.append(s)
+            return s
+
+        return self.Receiver(
+            host=candidate.address,
+            interface=candidate.interface,
+            inventory=inventory,
+            socket_factory=sock_factory,
+            tls_context_factory=lambda: (object(), "c" * 64),
+        )
+
+    def _start_live_session(self):
+        self.win.find()
+        self.win.toggle()
+        self.assertIsNotNone(self.win.proc)
+        self.assertTrue(self.win.relay.isEnabled())
+
+    def _assert_no_secrets_leaked(self, url):
+        import urllib.parse
+
+        _, pin, token = urllib.parse.urlsplit(url).path.split("/")
+        rec_dump = ""
+        if self.win.receiver is not None:
+            rec_dump = f"{repr(self.win.receiver)} {self.win.receiver.diagnostics()} {self.win.receiver.__dict__}"
+        diagnostics = " | ".join([
+            self.win.note,
+            self.win.watch_status(),
+            self.win.guidance(),
+            self.win.status_headline(),
+            rec_dump,
+            str(self.current_inventory.diagnostic_summary()),
+        ])
+        self.assertNotIn("watchref://", diagnostics)
+        self.assertNotIn(url, diagnostics)
+        self.assertNotIn(pin, diagnostics)
+        self.assertNotIn(token, diagnostics)
+
+    def test_default_privacy_no_discovery_or_listener_until_explicit_link(self):
+        # Launch, Refresh, Start, Tick, Stop, and Reset must never inspect LANs or open listeners.
+        self.assertEqual(self.provider_calls, 0)
+        self.assertEqual(self.sockets, [])
+        self.assertFalse(self.win.relay.isEnabled())
+        self.win.link()  # Calling while stopped must do nothing.
+        self.assertEqual(self.provider_calls, 0)
+
+        self._start_live_session()
+        self.win.tick()
+        self.assertEqual(self.provider_calls, 0)
+        self.assertEqual(self.sockets, [])
+        self.assertIsNone(self.win.receiver)
+
+        self.win.stop()
+        self.win.reset()
+        self.assertEqual(self.provider_calls, 0)
+        self.assertEqual(self.sockets, [])
+
+    def test_usb_ethernet_en5_single_lan_cancel_then_confirm_and_clear_secret(self):
+        from .lan_ui import LanChoiceDialog
+
+        self.current_inventory = self.evaluate_inventory([
+            self.InterfaceRecord("en0", (), hardware_port="Wi-Fi", status="inactive"),
+            self.InterfaceRecord("en5", ("10.0.20.15/24",), hardware_port="USB 10/100/1000 LAN"),
+            self.InterfaceRecord("utun0", ("10.8.0.2",), is_point_to_point=True),
+            self.InterfaceRecord("bridge100", ("192.168.2.1",)),
+        ])
+        self._start_live_session()
+
+        # First click: cancel -> zero sockets opened.
+        seen_choice = {}
+
+        def cancel_dialog():
+            box = QApplication.activeModalWidget()
+            if isinstance(box, LanChoiceDialog):
+                seen_choice["default_cancel"] = box.cancel_button.isDefault()
+                seen_choice["open_enabled"] = box.open_button.isEnabled()
+                seen_choice["excluded_text"] = box.excluded_label.text() if box.excluded_label else ""
+                seen_choice["rendered"] = not box.grab().isNull()
+                box.cancel_button.click()
+
+        timer = QTimer(interval=0)
+        timer.timeout.connect(cancel_dialog)
+        timer.start()
+        self.win.relay.click()
+        timer.stop()
+
+        self.assertTrue(seen_choice["default_cancel"])
+        self.assertTrue(seen_choice["open_enabled"])
+        self.assertTrue(seen_choice["rendered"])
+        self.assertIn("Excluded", seen_choice["excluded_text"])
+        self.assertEqual(self.sockets, [])
+        self.assertIsNone(self.win.receiver)
+        self.assertIn("No listener opened", self.win.note)
+
+        # Second click: explicitly confirm USB Ethernet en5 -> binds 10.0.20.15 and clears link on close.
+        captured = {}
+
+        def confirm_and_close_link():
+            box = QApplication.activeModalWidget()
+            if isinstance(box, LanChoiceDialog):
+                box.open_button.click()
+            elif isinstance(box, QMessageBox):
+                captured["text"] = box.text()
+                captured["url"] = box.informativeText()
+                captured["box"] = box
+                box.done(0)
+
+        timer = QTimer(interval=0)
+        timer.timeout.connect(confirm_and_close_link)
+        timer.start()
+        self.win.relay.click()
+        timer.stop()
+
+        self.assertEqual(len(self.sockets), 1)
+        self.assertEqual(self.sockets[0].bound, ("10.0.20.15", 0))
+        self.assertIn("USB 10/100/1000 LAN (en5)", captured["text"])
+        self.assertTrue(captured["url"].startswith("watchref://10.0.20.15:54444/"))
+        self.assertEqual(captured["box"].informativeText(), "")
+        self.assertEqual(self.win.relay.text(), "End link")
+        self.assertIn("USB 10/100/1000 LAN (en5)", self.win.note)
+        self._assert_no_secrets_leaked(captured["url"])
+
+        # Clicking End link closes the listener.
+        self.win.relay.click()
+        self.assertIsNone(self.win.receiver)
+        self.assertTrue(self.sockets[0].closed)
+        self.assertEqual(self.win.relay.text(), "Link iPhone")
+
+    def test_multiple_lans_require_explicit_selection_before_open_enabled(self):
+        from .lan_ui import LanChoiceDialog
+
+        self.current_inventory = self.evaluate_inventory([
+            self.InterfaceRecord("en0", ("192.168.1.20/24",), hardware_port="Wi-Fi"),
+            self.InterfaceRecord("en5", ("10.0.20.15/24",), hardware_port="USB 10/100/1000 LAN"),
+            self.InterfaceRecord("utun3", ("10.8.0.2",), is_point_to_point=True),
+            self.InterfaceRecord("en9", ("172.20.10.2",), hardware_port="iPhone USB"),
+        ])
+        self._start_live_session()
+
+        observed = {}
+
+        def pick_usb_ethernet():
+            box = QApplication.activeModalWidget()
+            if isinstance(box, LanChoiceDialog):
+                observed["items"] = [box.selector.itemText(i) for i in range(box.selector.count())]
+                observed["initially_enabled"] = box.open_button.isEnabled()
+                # Attempting accept() while placeholder is active must NOT close/accept.
+                box.accept()
+                observed["still_visible_after_unselected_accept"] = box.isVisible()
+                usb_idx = next(i for i, t in enumerate(observed["items"]) if "(en5)" in t)
+                box.selector.setCurrentIndex(usb_idx)
+                observed["enabled_after_pick"] = box.open_button.isEnabled()
+                observed["rendered"] = not box.grab().isNull()
+                box.open_button.click()
+            elif isinstance(box, QMessageBox):
+                observed["url"] = box.informativeText()
+                box.done(0)
+
+        timer = QTimer(interval=0)
+        timer.timeout.connect(pick_usb_ethernet)
+        timer.start()
+        self.win.relay.click()
+        timer.stop()
+
+        self.assertFalse(observed["initially_enabled"])
+        self.assertTrue(observed["still_visible_after_unselected_accept"])
+        self.assertTrue(observed["enabled_after_pick"])
+        self.assertTrue(observed["rendered"])
+        # Excluded VPN and iPhone USB interfaces never appear in selector.
+        joined = " | ".join(observed["items"])
+        self.assertIn("Wi-Fi (en0) · 192.168.1.20", joined)
+        self.assertIn("USB 10/100/1000 LAN (en5) · 10.0.20.15", joined)
+        self.assertNotIn("utun3", joined)
+        self.assertNotIn("10.8.0.2", joined)
+        self.assertNotIn("iPhone USB", joined)
+        self.assertNotIn("172.20.10.2", joined)
+
+        self.assertEqual(len(self.sockets), 1)
+        self.assertEqual(self.sockets[0].bound, ("10.0.20.15", 0))
+        self.assertTrue(observed["url"].startswith("watchref://10.0.20.15:"))
+        self._assert_no_secrets_leaked(observed["url"])
+
+        # Hide closes the listener cleanly.
+        self.win.hide()
+        self.assertIsNone(self.win.receiver)
+        self.assertTrue(self.sockets[0].closed)
+
+    def test_no_private_lan_and_bind_failure_and_stop_during_dialog(self):
+        from .lan_ui import LanChoiceDialog
+
+        # 1. No eligible private LAN -> safe note, zero dialogs, zero sockets.
+        self.current_inventory = self.evaluate_inventory([
+            self.InterfaceRecord("lo0", ("127.0.0.1",), is_loopback=True),
+            self.InterfaceRecord("en0", ("169.254.5.5",), hardware_port="Wi-Fi"),
+            self.InterfaceRecord("utun0", ("10.8.0.2",), is_point_to_point=True),
+        ])
+        self._start_live_session()
+        self.win.relay.click()
+        self.assertEqual(self.win.note, "No private LAN available. Use manual entry or CSV.")
+        self.assertEqual(self.sockets, [])
+        self.assertIsNone(self.win.receiver)
+
+        # 2. Bind failure cleans up without leaking secrets.
+        self.current_inventory = self.evaluate_inventory([
+            self.InterfaceRecord("en5", ("10.0.20.15",), hardware_port="USB 10/100/1000 LAN"),
+        ])
+        self.bind_error = OSError("Address already in use")
+
+        def click_open():
+            box = QApplication.activeModalWidget()
+            if isinstance(box, LanChoiceDialog):
+                box.open_button.click()
+
+        timer = QTimer(interval=0)
+        timer.timeout.connect(click_open)
+        timer.start()
+        self.win.relay.click()
+        timer.stop()
+
+        self.assertIsNone(self.win.receiver)
+        self.assertEqual(self.win.relay.text(), "Link iPhone")
+        self.assertIn("Could not open listener", self.win.note)
+        self.assertNotIn("watchref://", self.win.note)
+
+        # 3. Stopping the session while LanChoiceDialog is open rejects it without binding.
+        self.bind_error = None
+        sockets_before = len(self.sockets)
+
+        def stop_while_open():
+            box = QApplication.activeModalWidget()
+            if isinstance(box, LanChoiceDialog):
+                self.win.stop()
+
+        timer = QTimer(interval=0)
+        timer.timeout.connect(stop_while_open)
+        timer.start()
+        self.win.relay.click()
+        timer.stop()
+
+        self.assertEqual(len(self.sockets), sockets_before)
+        self.assertIsNone(self.win.receiver)
+        self.assertIsNone(self.win.lan_choice_dialog)
+
+        # 4. Stop while the Watch Reference link dialog is open wipes the pairing URI and closes listener.
+        self._start_live_session()
+        wiped = {}
+
+        def stop_during_link_dialog():
+            box = QApplication.activeModalWidget()
+            if isinstance(box, LanChoiceDialog):
+                box.open_button.click()
+            elif isinstance(box, QMessageBox):
+                wiped["before"] = box.informativeText()
+                self.win.stop("Stopped during link dialog.")
+                wiped["after"] = box.informativeText()
+
+        timer = QTimer(interval=0)
+        timer.timeout.connect(stop_during_link_dialog)
+        timer.start()
+        self.win.relay.click()
+        timer.stop()
+
+        self.assertTrue(wiped["before"].startswith("watchref://10.0.20.15:"))
+        self.assertEqual(wiped["after"], "")
+        self.assertIsNone(self.win.receiver)
+        self.assertIsNone(self.win.link_dialog)
+        self.assertTrue(self.sockets[-1].closed)
+        self._assert_no_secrets_leaked(wiped["before"])

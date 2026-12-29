@@ -32,8 +32,8 @@ Run the offline verification suite and Swift typecheck/compile checks from the
 repository root (no camera access, no prompting, no package rebuild):
 
 ```sh
-python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status
-QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
+python3.13 -m unittest mac_app.test_lan mac_app.test_preflight mac_app.test_camera_status
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_lan mac_app.test_app mac_app.test_pairing mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
 python3.13 -m mac_app.portability --source .
 python3.13 -m compileall -q macpulse mac_app calibration
 swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift
@@ -347,3 +347,99 @@ first rule back opens it again.
 a process can still ask other apps and services to act for it. A test could also listen on
 every network interface, for the same `0.0.0.0` reason. A sandbox cannot start another
 one, so `test_offline` skips when it is already inside.
+
+## Private LAN interface selection
+
+29 December 2026, `qxlsz/sprint-lan-choice`. Fixes the `en0`–`en2` receiver limitation
+documented at `e97d679` by replacing the hardcoded `en0..en2` `ipconfig getifaddr` loop in
+[`mac_app/watch_relay.py`](../mac_app/watch_relay.py) with a pure stdlib interface
+inventory model ([`mac_app/lan.py`](../mac_app/lan.py)) and an explicit modal consent and
+LAN choice dialog ([`mac_app/lan_ui.py`](../mac_app/lan_ui.py),
+[`mac_app/app.py`](../mac_app/app.py)).
+
+- **Claim and gap.** Prior `watch_relay.py:_address()` probed only `en0`, `en1`, and `en2`
+  and bound the first RFC1918 IPv4 it found. Macs connected only via a USB-C or
+  Thunderbolt Ethernet adapter at `en3+` failed with `"No private LAN available. Use
+  manual entry or CSV."`, while multi-LAN Macs silently bound the first interface without
+  confirming which network was exposed.
+- **Closest alternative.**
+  1. *Widening the `ipconfig getifaddr` loop to `en0..en15` and returning the first RFC1918
+     match:* unblocks `en3+` on single-LAN Macs, but silently chooses the wrong interface on
+     multi-LAN Macs, cannot exclude `iPhone USB`, `Bluetooth PAN`, `Thunderbolt 1`, or
+     inactive `en*` ports, and opens a listener without confirming the bind target.
+  2. *Enumerating all OS interfaces and filtering by RFC1918 alone:* exposes VPN tunnels
+     (`utun*`, `ipsec*`, `wg*`), VM/container bridges (`vmenet*`, `vmnet*`, `bridge100`,
+     `docker*`), and Apple internal interfaces that routinely hold `10/8`, `172.16/12`, or
+     `192.168/16` addresses.
+  3. *Binding `0.0.0.0`:* violates single-interface isolation and exposes the listener on
+     every interface simultaneously.
+- **Design invariants.**
+  - *Injected inventories and on-demand discovery:* `mac_app/lan.py` imports stdlib only
+    (no `socket`, `ssl`, `cryptography`, `PySide6`, or `ctypes`), accepts injected
+    `InterfaceRecord` inventories or a mocked runner, and performs zero discovery during
+    app launch, camera `Refresh`, `Start`, `Stop`, or `Reset`.
+  - *Strict allowlist and exclusions:* only active, running, up `en<N>` interfaces
+    (excluding `iPhone USB`, `iPad USB`, `Bluetooth PAN`, `Thunderbolt Bridge`, bare
+    `Thunderbolt <N>`, VPN/tunnel/bridge/VM/internal/loopback interfaces) with canonical
+    RFC1918 host IPv4 addresses are eligible. `0.0.0.0`, `127.0.0.0/8`, `169.254.0.0/16`,
+    CGNAT `100.64.0.0/10`, public, multicast/reserved, IPv6, network/broadcast, and
+    duplicate addresses are excluded. `Receiver("127.0.0.1")` remains allowed solely for
+    explicit loopback testing.
+  - *Explicit user choice and no automatic exposure:* clicking **Link iPhone** inspects
+    local interfaces on demand and opens `LanChoiceDialog` with **Cancel** as the default
+    button. With multiple eligible LANs, **Open listener** stays disabled until the user
+    explicitly selects an interface, and `Receiver.start()` raises
+    `MultipleLanChoicesError` without creating a socket if called without an explicit
+    selection. Cancelling, stopping, or hiding closes dialogs and leaves zero listeners.
+  - *Pairing secrets out of diagnostics:* `Receiver` never stores the pairing URI, TLS
+    pin, or bearer token on instance attributes, `repr()`, or `diagnostics()`; `Dashboard`
+    wipes `QMessageBox.informativeText` on close or `unlink()` and keeps all secrets out
+    of `note`, status text, and `LanInventory.diagnostic_summary()`.
+- **Decisive test.** Verified offline in an isolated temporary Python 3.13 venv built from
+  cached wheels (`--no-index`), with mocked interfaces/sockets (no live discovery, no
+  cameras, no non-loopback OS sockets), under `mac_app/offline.sb`:
+  - `mac_app.test_lan` (**10/10**, pure stdlib): USB Ethernet `en5`/`en12` discovery with
+    `en0`–`en2` inactive, multi-LAN natural ordering and forced explicit choice, 19
+    inappropriate address cases, 23 inappropriate interface cases (including RFC1918 VPN,
+    VM/bridge, `iPhone USB`, `Bluetooth PAN`, bare `Thunderbolt 1` vs eligible
+    `Thunderbolt Ethernet Slot 1`), mocked `ifconfig -a` + `networksetup` parsing and
+    fallback, strict `validate_bind_host`, secret-free diagnostics/sanitizer, and AST
+    stdlib purity check.
+  - `mac_app.test_receiver` (**7/7**): mocked-socket binding to USB Ethernet `en5`
+    (`10.0.20.15`), refusal to bind implicitly on multi-LAN or excluded/mismatched
+    interface/host pairs with zero sockets created, `NoPrivateLanError` with zero sockets,
+    rejection of 8 inappropriate explicit hosts before socket/TLS creation, secret-free
+    `Receiver` diagnostics/`__dict__`, plus existing loopback TLS authentication and stream
+    checks.
+  - `mac_app.test_app` (`LanChoiceUI`, **4/4** real offscreen PySide6): zero LAN discovery
+    or listener creation during init/`Refresh`/`Start`/`tick`/`Stop`/`Reset`; USB Ethernet
+    `en5` cancel-then-confirm flow with offscreen `grab()` render and immediate link text
+    clearing; multi-LAN dialog with **Open listener** disabled until explicit pick,
+    unselected `accept()` rejection, and excluded VPN/`iPhone USB` hidden; no-LAN guidance,
+    bind-error cleanup, stop-during-choice-dialog abort, and stop-during-link-dialog secret
+    wipe.
+  - Full sandboxed public-CI suite (`macpulse.test_fixtures`, `mac_app.test_lan`,
+    `mac_app.test_receiver`, `mac_app.test_app`, `mac_app.test_pairing`,
+    `mac_app.test_preflight`, `mac_app.test_camera_status`, `mac_app.test_loop`,
+    `mac_app.test_portability`, `calibration.test_baseline`, `calibration.test_personal`,
+    `calibration.test_consent`): **151/151** passed in both forward and reverse order inside
+    `mac_app/offline.sb`; unsandboxed `mac_app.test_offline` passed **2/2** (**153/153**
+    total); `mac_app.test_real_model_parity` skipped cleanly (**3/3**); pure-stdlib suite
+    passed **89/89**; `mac_app.portability --source .` reported `0` errors / `0` warnings;
+    `compileall` and `swiftc -typecheck` passed.
+- **Limits.**
+  - Tested strictly on synthetic interface inventories, mocked `ifconfig`/`networksetup`
+    outputs, mocked sockets for non-loopback RFC1918 addresses, and `127.0.0.1` loopback
+    TLS. No physical USB-C Ethernet dongle, real multi-LAN router, macOS Local Network
+    privacy prompt, macOS Firewall dialog, or real iPhone WatchReference connection ran here.
+  - Hardware-port labeling and non-LAN port exclusion rely on macOS
+    `networksetup -listallhardwareports` naming conventions; unrecognized active `en<N>`
+    USB adapters fall back to generic `Ethernet (enN)` / `Private LAN (enN)` labels and
+    still require explicit user confirmation.
+  - `watch_reference/watch_relay.py` on the separate `qxlsz/sprint-watch-dryrun` branch
+    was not modified in this branch.
+- **Next decision.** Verify on a physical Apple Silicon Mac with a USB-C Ethernet adapter
+  (`en3+`) and active Wi-Fi (`en0`) against WatchReference `1b9a41d`+ over a private LAN
+  (confirming real `ifconfig`/`networksetup` output, macOS Local Network prompt, and
+  explicit selection of the iPhone's subnet), then decide whether to mirror the updated
+  receiver contract into `watch_reference/watch_relay.py` when integrating branches.

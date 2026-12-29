@@ -10,7 +10,6 @@ import re
 import secrets
 import socket
 import ssl
-import subprocess
 import tempfile
 import threading
 import time
@@ -19,21 +18,32 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-_LAN = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+from .lan import (
+    LanInventory,
+    MultipleLanChoicesError,
+    NoPrivateLanError,
+    discover_lan_inventory,
+    is_rfc1918_ipv4,
+    resolve_selection,
+    validate_bind_host,
+)
 
 
 def _private(host):
     address = ipaddress.IPv4Address(host)
-    return any(address in network for network in _LAN)
+    return is_rfc1918_ipv4(address)
 
 
-def _address():
-    for interface in ("en0", "en1", "en2"):
-        result = subprocess.run(["/usr/sbin/ipconfig", "getifaddr", interface],
-                                capture_output=True, text=True, timeout=2)
-        if result.returncode == 0 and result.stdout.strip() and _private(result.stdout.strip()):
-            return result.stdout.strip()
-    raise OSError("No LAN address available")
+def _address(inventory=None, *, selected=None, runner=None):
+    inv = inventory if inventory is not None else discover_lan_inventory(runner=runner)
+    decision = resolve_selection(inv, selected=selected, allow_single_auto=True)
+    if decision.allowed and decision.candidate is not None:
+        return decision.candidate.address
+    if decision.reason == "no_private_lan":
+        raise NoPrivateLanError("No LAN address available")
+    if decision.reason == "explicit_choice_required":
+        raise MultipleLanChoicesError(inv, decision.message)
+    raise ValueError(decision.message)
 
 
 def _context():
@@ -73,34 +83,81 @@ def _sample(line):
 
 
 class Receiver:
-    def __init__(self, host=None):
+    def __init__(self, host=None, *, interface=None, inventory=None,
+                 socket_factory=None, tls_context_factory=None):
         self._host = host
+        self._interface = interface
+        self._inventory = inventory
+        self._socket_factory = socket_factory or socket.socket
+        self._tls_context_factory = tls_context_factory or _context
+        self.interface = interface
+        self.bound_host = None
         self.status = "closed"
         self._lock = threading.Lock()
         self._queue = collections.deque(maxlen=4096)
         self._listener = self._client = None
         self._stop = threading.Event()
 
+    def _resolve_target(self):
+        if self._host is not None:
+            host = validate_bind_host(self._host, allow_loopback=True)
+            if self._inventory is not None and host != "127.0.0.1":
+                key = f"{self._interface}:{host}" if self._interface else host
+                decision = resolve_selection(self._inventory, selected=key)
+                if not decision.allowed or decision.candidate is None:
+                    raise ValueError(decision.message)
+                return decision.candidate.address, decision.candidate.interface
+            return host, self._interface
+        inv = self._inventory if self._inventory is not None else discover_lan_inventory()
+        if not isinstance(inv, LanInventory):
+            raise TypeError("inventory must be a LanInventory")
+        decision = resolve_selection(inv, selected=self._interface, allow_single_auto=True)
+        if decision.allowed and decision.candidate is not None:
+            return decision.candidate.address, decision.candidate.interface
+        if decision.reason == "no_private_lan":
+            raise NoPrivateLanError("No LAN address available")
+        if decision.reason == "explicit_choice_required":
+            raise MultipleLanChoicesError(inv, decision.message)
+        raise ValueError(decision.message)
+
+    def diagnostics(self):
+        """Return safe connection metadata without pairing URI, TLS pin, or token."""
+        with self._lock:
+            return {
+                "status": self.status,
+                "interface": self.interface,
+                "host": self.bound_host,
+                "listening": self._listener is not None and not self._stop.is_set(),
+            }
+
+    def __repr__(self):
+        info = self.diagnostics()
+        return (
+            f"Receiver(status={info['status']!r}, "
+            f"interface={info['interface']!r}, host={info['host']!r})"
+        )
+
     def start(self):
         if self._listener or self._stop.is_set():
             raise RuntimeError("Use a fresh Receiver for each session")
-        host = str(ipaddress.IPv4Address(self._host or _address()))
-        if host != "127.0.0.1" and not _private(host):
-            raise ValueError("Expected a private LAN address")
-        context, pin = _context()
+        host, interface = self._resolve_target()
+        context, pin = self._tls_context_factory()
         token = secrets.token_hex(16)
-        listener = socket.socket()
+        listener = self._socket_factory()
         try:
             listener.bind((host, 0))
             listener.listen(2)
             listener.settimeout(0.5)
             port = listener.getsockname()[1]
             self._listener = listener
+            self.bound_host = host
+            self.interface = interface
             self.status = "waiting"
             threading.Thread(target=self._run, args=(listener, context, token),
                              daemon=True).start()
         except Exception:
             listener.close()
+            self.bound_host = None
             raise
         return f"watchref://{host}:{port}/{pin}/{token}"
 

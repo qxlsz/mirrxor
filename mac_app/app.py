@@ -24,7 +24,9 @@ class Dashboard(QWidget):
         self.items = []
         self.proc = self.receiver = self.profile = None
         self.active = False
-        self.link_dialog = None
+        self.link_dialog = self.lan_choice_dialog = None
+        self.lan_inventory_provider = None
+        self.receiver_factory = None
         self.watch_stamp = None
         self.watch_state = "Offline"
         self.camera_status = CameraStatusController(
@@ -34,7 +36,7 @@ class Dashboard(QWidget):
             QWidget {color:#edf3ff; font: 14px 'Helvetica Neue';}
             QPushButton, QComboBox, QLineEdit {background:#233145; border:1px solid #35445a;
                 border-radius:8px; padding:4px 8px;}
-            QComboBox QAbstractItemView, QMessageBox {background:#151e2a;}
+            QComboBox QAbstractItemView, QMessageBox, QDialog {background:#151e2a;}
             QPushButton:hover {background:#344765;}
             QPushButton:disabled, QLineEdit:disabled, QComboBox:disabled {color:#788aa1;}
             QPushButton#go {color:#06281e; font-weight:bold; background:#58e4bd;}
@@ -421,7 +423,10 @@ class Dashboard(QWidget):
         return f"{self.watch_state}   ·   {freshness}   ·   {age:.0f} s ago"
 
     def unlink(self):
+        if self.lan_choice_dialog:
+            self.lan_choice_dialog.reject()
         if self.link_dialog:
+            self.link_dialog.setInformativeText("")
             self.link_dialog.reject()
         if self.receiver:
             self.receiver.close()
@@ -429,33 +434,76 @@ class Dashboard(QWidget):
             self.watch_state = "Disconnected"
         self.relay.setText("Link iPhone")
 
+    def _lan_inventory(self):
+        from .lan import LanInventory, discover_lan_inventory, evaluate_inventory
+        if self.lan_inventory_provider is not None:
+            provided = self.lan_inventory_provider()
+            if isinstance(provided, LanInventory):
+                return provided
+            return evaluate_inventory(provided)
+        return discover_lan_inventory()
+
     def link(self):
         if self.receiver:
             self.unlink()
             return
-        if QMessageBox.question(self, "Private network",
-                "Open an encrypted local listener for incoming Watch BPM and timestamps? "
-                "Use only on a trusted private network. Stop closes the listener.",
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes or not self.proc:
+        if not self.proc:
             return
+        from . import lan_ui
+        from .lan import NO_PRIVATE_LAN_MESSAGE, resolve_selection, sanitize_diagnostic
+        inventory = self._lan_inventory()
+        if not inventory.candidates:
+            self.note = NO_PRIVATE_LAN_MESSAGE
+            self.update()
+            return
+        chosen = lan_ui.choose_lan(self, inventory)
+        if chosen is None or not self.proc:
+            if self.proc:
+                self.note = "Private network link cancelled. No listener opened."
+                self.update()
+            return
+        decision = resolve_selection(inventory, selected=chosen.key)
+        if not decision.allowed or decision.candidate is None:
+            self.note = sanitize_diagnostic(decision.message)
+            self.update()
+            return
+        candidate = decision.candidate
         from .watch_relay import Receiver
         self.watch_stamp = None
-        self.receiver = Receiver()
+        if self.receiver_factory is not None:
+            self.receiver = self.receiver_factory(candidate, inventory)
+        else:
+            self.receiver = Receiver(
+                host=candidate.address,
+                interface=candidate.interface,
+                inventory=inventory,
+            )
         try:
             url = self.receiver.start()
         except Exception:
             self.unlink()
-            self.note = "No private LAN available. Use manual entry or CSV."
+            self.note = f"Could not open listener on {candidate.label}. Use manual entry or CSV."
+            self.update()
             return
+        self.watch_state = self.receiver.status.capitalize()
+        self.relay.setText("End link")
+        self.note = f"Private listener waiting on {candidate.label}. Copy the link within two minutes."
+        self.update()
         dialog = self.link_dialog = QMessageBox(self)
         dialog.setWindowTitle("Watch Reference")
-        dialog.setText("Select and copy the private link below. Paste in Watch Reference within two minutes.")
+        dialog.setText(
+            f"Listening on {candidate.label}.\n"
+            "Select and copy the private link below. Paste in Watch Reference within two minutes."
+        )
         dialog.setInformativeText(url)
         dialog.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        dialog.exec()
-        dialog.setInformativeText("")
-        dialog.deleteLater()
-        self.link_dialog = None
+        try:
+            dialog.exec()
+        finally:
+            dialog.setInformativeText("")
+            dialog.deleteLater()
+            if self.link_dialog is dialog:
+                self.link_dialog = None
 
     def personalize(self):
         from .profile_ui import settings
