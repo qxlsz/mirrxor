@@ -13,7 +13,7 @@ if [[ ! -x "$envdir/bin/python" ]]; then
 fi
 py="$envdir/bin/python"
 "$py" -m pip install --disable-pip-version-check -r mac_app/requirements.txt pyinstaller==6.22.3
-"$py" -m unittest mac_app.test_app mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status calibration.test_personal calibration.test_baseline
+"$py" -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_camera_resume mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status calibration.test_personal calibration.test_baseline
 swiftc -O -emit-library -target arm64-apple-macos15.0 -o .private/Camera.dylib mac_app/Camera.swift
 "$py" mac_app/icon.py
 iconutil -c icns .private/Pulse.iconset
