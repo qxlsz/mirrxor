@@ -33,7 +33,7 @@ BPM and individual intervals are two requested outputs from one cardiac signal. 
 
 [US starting prices](https://www.apple.com/us/shop/buy-watch) are **$399 for Series 12** and **$249 for SE 3**. GPS models suffice with the paired iPhone. No cellular plan or Fitness+ membership is needed. [Apple’s pairing table](https://support.apple.com/en-us/118490) lists iPhone 11 or later with iOS 27 for Series 12 and iOS 26 for SE 3 at launch. Match the installed watchOS version. [Series 12 specs](https://www.apple.com/apple-watch-series-12/specs/) also list iPhone SE 2nd generation or later. Neither watch pairs with Android.
 
-- **During speech.** With permission, a watch app can use [HKWorkoutSession](https://developer.apple.com/documentation/healthkit/hkworkoutsession) and [HKLiveWorkoutBuilder](https://developer.apple.com/documentation/healthkit/running-workout-sessions) for high-frequency derived HR during an explicitly started workout. No fixed callback period is promised. Record on the watch or implement forwarding. [Series 12](https://www.apple.com/apple-watch-series-12/) advertises five-second background measurements, nominally 60 in five minutes, and HRV as often as every five minutes. Those figures do not guarantee live delivery or apply to SE 3.
+- **During speech.** With permission, a watch app can use [HKWorkoutSession](https://developer.apple.com/documentation/healthkit/hkworkoutsession) and [HKLiveWorkoutBuilder](https://developer.apple.com/documentation/healthkit/running-workout-sessions) for high-frequency derived HR during an explicitly started workout. No fixed callback period is promised. Record on the watch or implement forwarding. [Series 12](https://www.apple.com/apple-watch-series-12/) advertises five-second background measurements, nominally 60 in five minutes, and HRV as often as every five minutes. Apps get fewer, because background readings reach HealthKit [only every 30 seconds](https://www.apple.com/health/pdf/Heart_Rate_Accuracy_Study_2026.pdf). Those figures do not guarantee live delivery or apply to SE 3.
 - **Afterward.** Preserve [HealthKit sample dates](https://developer.apple.com/documentation/healthkit/hksample/enddate) and source device, or use [Health’s XML export](https://support.apple.com/en-ca/guide/iphone/iph5ede58c3d/ios). If a [heartbeat series](https://developer.apple.com/documentation/healthkit/hkheartbeatseriesquery/init%28heartbeatseries%3Adatahandler%3A%29) exists, difference consecutive offsets from its start, skipping gaps. There is no promised session-long series. [SensorKit PPG](https://developer.apple.com/documentation/sensorkit/srsensor/photoplethysmogram) requires [approved research access](https://developer.apple.com/documentation/sensorkit/configuring-your-project-for-sensor-reading) and has a [24-hour hold](https://developer.apple.com/documentation/sensorkit/srfetchrequest).
 - **Series 12 only among these two.** In supported regions including the US, [ECG](https://support.apple.com/en-us/120278) requires 30 seconds still with a finger on the crown, intended for ages 22+. Read saved voltage using the record’s [sampling frequency](https://developer.apple.com/documentation/healthkit/hkelectrocardiogram/samplingfrequency). [Blood Oxygen](https://support.apple.com/en-us/120358) requires age 18+, a steady 15-second spot check or intermittent background sampling. For US purchases from January 18, 2024 with part numbers ending LW/A or LS/A, use current watchOS and iOS. The paired iPhone computes and displays results in Health. SE lacks both apps. [Hypertension notifications](https://www.apple.com/apple-watch-series-12/) assess 30-day patterns without providing pressure readings.
 - **Both watches.** [Respiratory rate](https://support.apple.com/en-us/guide/watch/crpxel1lvun9/watchos) is a sleep measure. [Wrist temperature](https://support.apple.com/en-us/102674) is sampled every five seconds during sleep and summarized nightly. Establishing baseline takes about five nights of at least four hours in Sleep Focus.
@@ -48,95 +48,174 @@ BPM and individual intervals are two requested outputs from one cardiac signal. 
 
 ## Comparing with Mirror
 
-Capture a short lead-in and tail. Record phone monotonic receipt times, UTC anchors at both ends, sensor timestamps, units, device identity and gaps. Tie video presentation timestamps to the same clock with a shared start and end marker. Estimate offset and drift, retain packet batches and flag dropouts. Compare reference BPM over the same valid video windows and report missing coverage. Electrical R peaks precede peripheral optical pulses, so avoid treating their peaks as simultaneous. Keep files local and obtain explicit consent for both recordings. This is a research comparison, unsuitable for health decisions.
+Capture a short lead-in and tail. Record phone monotonic receipt times, UTC anchors at both ends, sensor timestamps, units, device identity and gaps. Tie video presentation timestamps to the same clock with a shared start and end marker. Estimate offset and drift, retain packet batches and flag dropouts. Compare reference BPM over the same valid video windows and report missing coverage. An exact timestamp does not show which heartbeats a Watch value describes, so [read this before pairing](#pairing-watch-readings-with-20-s-webcam-windows). Electrical R peaks precede peripheral optical pulses, so avoid treating their peaks as simultaneous. Keep files local and obtain explicit consent for both recordings. This is a research comparison, unsuitable for health decisions.
 
 ## Pairing Watch readings with 20 s webcam windows
 
-**Locked before any code was written.** Synthetic pulse and public sources only. Every clock is
-exact, so no error below comes from a clock.
+**Exact clocks are not enough while the pulse is changing.** They settle when a reading is dated,
+not which heartbeats it describes, and nothing published says that for a shipped Watch. In
+simulation a perfectly dated reading was up to 11 BPM off as a window's label soon after sitting
+down. A cautious rule mostly avoids that by refusing unclear windows, which is most of the first
+two minutes. Synthetic pulse and public sources only, checked December 29, 2026. No Watch, camera
+or person was involved.
 
 ### Decision record
 
+[Locked at 703aa39](https://github.com/qxlsz/mirrxor/blob/703aa39/docs/wearables.md#pairing-watch-readings-with-20-s-webcam-windows)
+before any code, with every setting and prediction. [Later changes](#reproduce-the-pairing-test) are listed below.
+
 - **Claim and gap.** The [clock trials](../experiments/clock/README.md) decide which window a
   reading's date falls in. They [left open](../experiments/clock/README.md#limitations) which
-  heartbeats its value describes, called its support here. A webcam window gives one rate for
-  20 s. If a Watch value looks back over an unknown stretch, a perfectly dated reading can still
-  be a wrong label.
+  heartbeats its value describes, called its support here. A webcam window gives one rate for 20 s.
 - **Closest alternative.** Point matching. The live rule at
   [e6fb166](https://github.com/qxlsz/mirrxor/blob/e6fb166/mac_app/session.py) gives a reading to
-  the first window that ends within 1.6 s after it. Two variants are tested as well: the reading
-  nearest the middle of the window, and the mean of all readings dated inside it, which is what
-  the clock trials' labels would feed. Apple's own
-  [2026 study](https://www.apple.com/health/pdf/Heart_Rate_Accuracy_Study_2026.pdf) (p. 5) pairs
-  each reading with the nearest chest-strap timestamp.
-- **Value.** If exact dates are enough, finishing the clock work makes Watch labels usable. If
-  not, no clock work can, and the Watch itself is the next thing to measure.
-- **Decisive test.** Build two pulse histories that give the same readings with the same dates
-  and arrival times. In one the Watch reads the instant. In the other it averages the last 20 s.
-  If their window means differ by over 2 BPM, no clock and no matching rule can pick the label.
-- **Bounds.** No cameras, devices or participant files. The clock trials, the live app and its
-  pairing rule are not touched. Every label stays provisional.
+  the first window that ends within 1.6 s after it. Others take the reading nearest the middle, or
+  the mean of all readings dated inside, which is what the clock trials' labels would feed. Apple
+  pairs each reading with the nearest chest-strap timestamp
+  ([2026 study](https://www.apple.com/health/pdf/Heart_Rate_Accuracy_Study_2026.pdf), p. 5).
+- **Decisive test.** Two pulse histories that give identical readings, dates and arrivals, one from
+  a Watch that reads the instant and one from a Watch that averages the last 20 s.
+- **Value.** A pass would have made finishing the clock work the last step to usable labels.
+- **Decision.** It is not the last step. Keep Watch pairs provisional and measure the support next.
+- **Bounds.** The clock trials, the live app and its pairing rule were not changed.
 
 ### What the sources say
 
 | Question | Published | Status |
 |---|---|---|
-| Is the date a point in time? | HealthKit calls workout readings ["instantaneous in time"](https://developer.apple.com/documentation/healthkit/accessing-condensed-workout-samples). After a few months it merges equal neighbours into intervals, and a merged sample returns [an average](https://developer.apple.com/documentation/healthkit/hkquantitysample/quantity) | Stated |
+| Is the date a point in time? | HealthKit calls workout readings ["instantaneous in time"](https://developer.apple.com/documentation/healthkit/accessing-condensed-workout-samples). Once a workout is a few months old it merges equal neighbours into intervals, and a sample holding several values returns [their average](https://developer.apple.com/documentation/healthkit/hkquantitysample/quantity) | Stated |
 | How often is there a value? | Workouts give the best of several measurements in each 5 s window. In the background there is one per 5 minutes while still ([2024 paper](https://www.apple.com/health/pdf/Heart_Rate_Calorimetry_Activity_on_Apple_Watch_November_2024.pdf), pp. 9–10). Series 12 shows one every 5 s but writes them to HealthKit every 30 s (2026 study, p. 4) | Stated |
 | Is the value an average? | "A single value (not an average)" in the 2026 study, 单次测量值（而非平均值） in its [Chinese edition](https://www.apple.com.cn/health/Heart_Rate_Accuracy_Study_2026.pdf) (both p. 4). A reading gives the average "over a five-second period" at [WWDC 2019](https://developer.apple.com/videos/play/wwdc2019/218/) | **Conflicting** |
-| How many seconds of pulse make one value? | Nothing for a shipped Watch. An [Apple patent](https://patents.google.com/patent/US10201286B2/en) gets a value every second from a sliding 8 s window, adjustable from 4 to 20 s, and says this adds delay | **Unknown** |
+| How many seconds of pulse make one value? | Nothing for a shipped Watch. An [Apple patent](https://patents.google.com/patent/US10201286B2/en) gets a value every second from a sliding 8 s window, adjustable from 4 to 20 s, and says this adds delay. So one value can be "not an average" of readings and still look back 20 s | **Unknown** |
 | Which moment does the date mark? | Nothing. It could be the start, middle or end of that stretch, or the time of publication | **Unknown** |
-| How late are readings against an ECG? | 0 to 43 s with synchronised clocks, across six wearables including Apple Watch 4. The paper does not say which device lagged ([Bent 2020](https://doi.org/10.1038/s41746-020-0226-6)). Latency explained 2% of the Apple Watch 2's error ([Støve 2020](https://doi.org/10.1080/03091902.2020.1753836), abstract only) | **Unknown for current models** |
-| Chinese measurements | Three searches found none beyond Apple's Chinese edition | **Unresolved** |
+| How late are readings against an ECG? | 0 to 43 s with synchronised clocks, across six wearables including Apple Watch 4. The paper does not say which device lagged ([Bent 2020](https://doi.org/10.1038/s41746-020-0226-6)). Latency made up 2% of the explained difference for an Apple Watch 2 ([Støve 2020](https://doi.org/10.1080/03091902.2020.1753836), abstract only) | **Unknown for current models** |
+| Chinese measurements | Four searches found none beyond Apple's Chinese edition | **Unresolved** |
 
-### Locked test
+### One record, two right answers
 
-The true label is the mean pulse rate over the window, as in the
-[calibration pilot](calibration-pilot.md). A label is wrong when it is over 2 BPM off, the
-pilot's limit for calling a pulse flat.
+The two histories exist. After sitting down from 40 BPM above rest, their lines match byte for
+byte while the true window means differ by up to 8.4 BPM in a fast recovery and 5.1 BPM in a
+medium one. Any label is then over 2 BPM off for one of them. If the Watch never looked back more
+than 8 s, the gap in these recoveries would stay below 3.7 BPM and a label halfway between would
+do. So the length of the look-back is the missing fact, not the clock.
 
-| Part | Settings |
+The clock trials' matcher does not contradict this. Fed exact clocks and unchanged, it put every
+reading in its right window, and the mean of those readings was still over 2 BPM off after
+sitting down. It vouches for dates, not for what the values describe.
+
+### Label error is not transport lag
+
+On a steady climb each rule is ahead (+) or behind (−) by a fixed number of seconds of change.
+Multiply by the slope to get BPM.
+
+| A reading describes | Live rule | Mean of readings inside | Live rule by arrival, 15 s late |
+|---|---:|---:|---:|
+| The instant | +9.0 to +9.5 | −2.5 to +2.0 | −6.0 to −5.5 |
+| The 5 s before | +6.5 to +7.0 | −5.0 to −0.5 | −8.5 to −8.0 |
+| The 8 s before | +5.0 to +5.5 | −6.5 to −2.0 | −10.0 to −9.5 |
+| The 20 s before | −1.0 to −0.5 | −12.5 to −8.0 | −16.0 to −15.5 |
+| The 5 s after | +11.5 to +12.0 | 0 to +4.5 | −3.5 to −3.0 |
+
+- **Transport lag is harmless when pairing by date.** Delivering the same readings 2, 15 or 60 s
+  late changed no label. It only delayed the answer.
+- **Support is not.** It shifts the value itself, so no exchange of clock times can show it.
+- **The two can hide each other.** Paired by arrival, 15 s of transport turns 9 s ahead into 6 s
+  behind. A small lag in a plot does not show that either part is small.
+
+Point matching can be over 2 BPM off once the pulse changes faster than about 0.17 BPM per second.
+In [2,428 adults](https://doi.org/10.1056/NEJM199910283411804), 74% changed faster than 0.2 on
+average over the first minute after an exercise test.
+
+### Point matching against interval support
+
+**Interval support** averages the readings over the window at every delay the sources allow, from
+5 s early to 20 s late. If all these averages fit within ±2 BPM, their middle is the label.
+Otherwise there is none. While the pulse only rises or only falls, that range must hold the true
+mean, however the Watch weighs the beats within those delays.
+
+Worst error in BPM across the five supports, with exact readings every 5 s:
+
+| Pulse | Live rule | Mean inside | Interval support | Windows it refuses |
+|---|---:|---:|---:|---:|
+| Climb of 0.1 BPM/s for 60 s | 1.2 | 1.3 | 1.1 | 0 |
+| Climb of 0.3 BPM/s | 3.6 | 3.8 | 2.0 | 64 |
+| Climb of 1 BPM/s | 12.0 | 12.5 | 2.0 | 88 |
+| Step of 10 BPM | 9.5 | 6.3 | 2.0 | 34 |
+| Step of 20 BPM | 19.0 | 12.5 | 2.0 | 46 |
+| Sitting down, time constant 30 s | 10.9 | 10.3 | 2.0 | 86 |
+| Sitting down, 60 s | 6.5 | 6.3 | 2.0 | 108 |
+| Sitting down, 120 s | 3.6 | 3.6 | 2.0 | 113 |
+
+A window ends every second, as in the app. The reading nearest the middle did no better than the
+mean. After sitting down the last refused window ended 83 to 123 s later.
+
+Real readings have errors. With the spread Apple publishes for sitting still, 98% within 5 BPM:
+
+| Share of labels within 2 BPM | Live rule | Mean inside | Interval support |
+|---|---:|---:|---:|
+| Steady pulse, readings every 5 s | 65% | 94% | **99%**, labels 97% of windows |
+| Two minutes after sitting down | 50% | 75% | **96%**, labels 23% |
+| Steady pulse, every 30 s as in HealthKit | 65% | 65%, labels 67% | 90%, labels 74% |
+
+- **A simpler guard is not enough.** Refusing any window whose own readings differ by over 1 BPM
+  still left the in-window mean up to 5.8 BPM off and kept 1% of steady windows. A change near
+  the end of a window shows only in later readings.
+- **The result does not depend on plain averaging.** With readings made from spectral peaks, as in
+  the patent, interval support mislabelled none of 11,674 windows. The live rule, nearly right
+  for a plain 20 s average, was then up to 10 BPM off.
+
+| Gate | Result |
 |---|---|
-| Pulse | Ramps of 0.1, 0.3 and 1 BPM per second for 60 s. Steps of 5, 10 and 20 BPM. Recovery from 40 BPM above rest with time constants of 30, 60 and 120 s, which lose 35, 25 and 16 BPM in the first minute. Steady |
-| Support of a value dated `s` | The instant `s`, or the mean over the 5, 8 or 20 s before it, or the 5 s after it |
-| Readings | Every 5 s at ten offsets from the windows, none missing. Also every 30 s |
-| Windows | 20 s long, one ending every second, as in the app |
-| Not gated | Breathing at 12 per minute, ±5 BPM. Bursts of 20 BPM for 4 and 10 s. Supports beyond the documented range: 30 s, and 5 s dated 40 s late. A noise-free camera |
+| 1 Need | **Pass**, also at the stricter 4 BPM limit it should have had |
+| 2 Point matching | **Fail.** No rule stayed within 2 BPM. The best was 12.5 BPM off at worst |
+| 3 Interval safety | **Pass** with exact readings. 0 wrong of 270,256 labels from overlapping windows, and the range always held the true mean |
+| 4 Transport | **Pass.** No label changed at any delay |
+| 5 Availability | **Pass every 5 s, fail every 30 s** |
+| 6 Power | **Pass.** Dropping either end of the delays breaks the guarantee, though the early end only just |
 
-**Interval support.** Average the readings over the window at every delay the sources allow, from
-5 s early to 20 s late in 1 s steps. Each reading holds until the next. At the last delay also use
-each following reading. If all these averages fit within ±2 BPM, their middle is the label.
-Otherwise, or with a gap over 35 s between readings, there is none.
+### Limits of the pairing test
 
-The recovery sizes follow published values. In [2,428 adults](https://doi.org/10.1056/NEJM199910283411804)
-74% lost over 12 BPM in the first minute after an exercise test, and Apple caps its own one-minute
-figure at 55 BPM (2024 paper, p. 12).
+- **Breathing can fool it.** If readings are truly instantaneous, one every 5 s meets 12 breaths a
+  minute at the same point of each breath. All readings agree and are up to 4.8 BPM off.
+- **So can a short burst.** A 20 BPM rise for 4 s can fall between readings and cost 4 BPM.
+- **It trusts the published range.** With readings dated 40 s late, inside Bent's range, 15% of its
+  labels were wrong, by up to 20 BPM.
+- **Reading errors are taken as independent.** If they persist from one reading to the next,
+  averaging gains nothing and every rule falls back to 65%.
+- **Some windows have no fair label.** With a 20 BPM step inside, a noise-free camera itself lands up
+  to 9 BPM from the window's mean, though within 2 BPM on every climb and recovery.
+- **It is not live.** An answer comes 20 to 25 s after the window closes. Nothing is wired into the
+  app. The sizes and speeds of change are invented. The recoveries lose 16 to 35 BPM in the first
+  minute, where Apple caps its own figure at 55 (2024 paper, p. 12).
 
-**Gates**
+### Next decision on Watch labels
 
-1. **Need.** The two histories exist, with identical lines and window means over 2 BPM apart. If
-   not, exact clocks are enough.
-2. **Point matching.** If any point rule stays within 2 BPM on every ramp, step and recovery for
-   every support, keep it.
-3. **Interval safety.** On the same runs, and on 2,000 random rises or falls with random weights
-   and uneven readings, the range always holds the true mean and no label is over 2 BPM off.
-4. **Transport.** Delivering the same readings 0, 2, 15 or 60 s late changes no label matched by
-   date. If it does, the simulator confuses lag with support.
-5. **Availability.** With a steady pulse and the error Apple publishes for sitting still, 98% of
-   readings within 5 BPM, interval support labels at least 90% of windows and at least 95% of
-   those labels are within 2 BPM.
-6. **Power.** Dropping the early delays, or the delays past 8 s, breaks gate 3.
+1. **Decide whether the Watch must label a changing pulse.** If steady stretches will do, use
+   interval support offline on workout readings only. Desk readings from HealthKit miss the bar
+   even with a steady pulse.
+2. **If it must, approve one consented session beside a chest strap.** In simulation 8 to 12 seated
+   recoveries, about 25 to 35 minutes, place the middle of what a reading describes within 2 s
+   in 95% of sessions. Interval support would then refuse 0 to 40 windows per recovery instead
+   of 86 to 113. Apple used the same comparison to work out an undocumented Samsung value (2026
+   study, p. 5).
+3. **Keep what the app drops.** The [desk reader](../watch_reference/HealthReader.swift) and the
+   [walk app](../watch_reference/Watch/IndoorWalk.swift) send only a reading's start date. When the
+   line format next changes, add the end date, `count`, Watch model and watchOS version.
 
-**Predictions.** The live rule reads about 10 s ahead of the window's middle. It is off by 9 to
-10 s of change if readings are instantaneous and nearly right if they average 20 s. The in-window
-mean is the reverse, off by up to 12.5 s of change. Both fail once the pulse changes faster than
-about 0.2 BPM per second. Interval support stays safe here but goes silent for about a minute per
-step. Two cases should defeat it: a change shorter than the gap between readings, and breathing
-that repeats every 5 s if readings really are instantaneous.
+### Reproduce the pairing test
 
-**Decision.** If gate 1 passes and gate 2 fails, exact clocks are not enough. Then also estimate
-the smallest measurement that would settle the support: how many seated recoveries beside a chest
-strap place the middle of what a reading describes within 2 s in 95% of 200 simulated sessions.
-Apple used the same idea to work out an undocumented Samsung value (2026 study, p. 5). If gate 3
-fails, reject interval support. If gate 5 fails, it is an offline check only. No live rule changes
-here whatever the result.
+Python 3.9 or later, standard library only. Results are byte-identical on 3.9, 3.13 and 3.15.
+
+```sh
+cd experiments/support
+python3 -m unittest -v   # 27 tests, a few seconds
+python3 evaluate.py      # writes results.json, under 20 s on a busy Mac
+```
+
+One test compares the live rule with the app's own code at e6fb166. It is skipped before Python
+3.10 or in a clone without that commit.
+
+**Changes after the lock.** Gate 1 first asked for 2 BPM between the two histories, but a halfway
+label suits both up to 4 BPM, so the limit was doubled. Added the simpler guard, the spectral-peak
+Watch, reading errors during recovery and longer sessions in the estimate for step 2. Predictions
+held, except that a step silences interval support for 18 to 46 s and not about a minute.

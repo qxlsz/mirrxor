@@ -1,0 +1,1011 @@
+{
+ "tolerance_bpm": 2.0,
+ "need": {
+  "5 s before, recovery 30 s": {
+   "identical": true,
+   "bpm_apart": 2.35,
+   "undecidable": false
+  },
+  "8 s before, recovery 30 s": {
+   "identical": true,
+   "bpm_apart": 3.67,
+   "undecidable": false
+  },
+  "20 s before, recovery 30 s": {
+   "identical": true,
+   "bpm_apart": 8.36,
+   "undecidable": true
+  },
+  "5 s before, recovery 60 s": {
+   "identical": true,
+   "bpm_apart": 1.38,
+   "undecidable": false
+  },
+  "8 s before, recovery 60 s": {
+   "identical": true,
+   "bpm_apart": 2.17,
+   "undecidable": false
+  },
+  "20 s before, recovery 60 s": {
+   "identical": true,
+   "bpm_apart": 5.09,
+   "undecidable": true
+  },
+  "5 s before, recovery 120 s": {
+   "identical": true,
+   "bpm_apart": 0.75,
+   "undecidable": false
+  },
+  "8 s before, recovery 120 s": {
+   "identical": true,
+   "bpm_apart": 1.19,
+   "undecidable": false
+  },
+  "20 s before, recovery 120 s": {
+   "identical": true,
+   "bpm_apart": 2.87,
+   "undecidable": false
+  }
+ },
+ "delays_s": {
+  "the instant": {
+   "nearest": [
+    -2.5,
+    2.0
+   ],
+   "inside": [
+    -2.5,
+    2.0
+   ],
+   "live": [
+    9.0,
+    9.5
+   ],
+   "live by arrival 2 s late": [
+    7.0,
+    7.5
+   ],
+   "live by arrival 15 s late": [
+    -6.0,
+    -5.5
+   ],
+   "live by arrival 60 s late": [
+    -51.0,
+    -50.5
+   ]
+  },
+  "5 s before": {
+   "nearest": [
+    -5.0,
+    -0.5
+   ],
+   "inside": [
+    -5.0,
+    -0.5
+   ],
+   "live": [
+    6.5,
+    7.0
+   ],
+   "live by arrival 2 s late": [
+    4.5,
+    5.0
+   ],
+   "live by arrival 15 s late": [
+    -8.5,
+    -8.0
+   ],
+   "live by arrival 60 s late": [
+    -53.5,
+    -53.0
+   ]
+  },
+  "8 s before": {
+   "nearest": [
+    -6.5,
+    -2.0
+   ],
+   "inside": [
+    -6.5,
+    -2.0
+   ],
+   "live": [
+    5.0,
+    5.5
+   ],
+   "live by arrival 2 s late": [
+    3.0,
+    3.5
+   ],
+   "live by arrival 15 s late": [
+    -10.0,
+    -9.5
+   ],
+   "live by arrival 60 s late": [
+    -55.0,
+    -54.5
+   ]
+  },
+  "20 s before": {
+   "nearest": [
+    -12.5,
+    -8.0
+   ],
+   "inside": [
+    -12.5,
+    -8.0
+   ],
+   "live": [
+    -1.0,
+    -0.5
+   ],
+   "live by arrival 2 s late": [
+    -3.0,
+    -2.5
+   ],
+   "live by arrival 15 s late": [
+    -16.0,
+    -15.5
+   ],
+   "live by arrival 60 s late": [
+    -61.0,
+    -60.5
+   ]
+  },
+  "5 s after": {
+   "nearest": [
+    0.0,
+    4.5
+   ],
+   "inside": [
+    0.0,
+    4.5
+   ],
+   "live": [
+    11.5,
+    12.0
+   ],
+   "live by arrival 2 s late": [
+    9.5,
+    10.0
+   ],
+   "live by arrival 15 s late": [
+    -3.5,
+    -3.0
+   ],
+   "live by arrival 60 s late": [
+    -48.5,
+    -48.0
+   ]
+  }
+ },
+ "transport": {
+  "0": {
+   "same_answers": true,
+   "changed_later": 0,
+   "wait_after_window_s": [
+    20.5,
+    24.5
+   ]
+  },
+  "2": {
+   "same_answers": true,
+   "changed_later": 0,
+   "wait_after_window_s": [
+    22.5,
+    26.5
+   ]
+  },
+  "15": {
+   "same_answers": true,
+   "changed_later": 0,
+   "wait_after_window_s": [
+    35.5,
+    39.5
+   ]
+  },
+  "60": {
+   "same_answers": true,
+   "changed_later": 0,
+   "wait_after_window_s": [
+    80.5,
+    84.5
+   ]
+  }
+ },
+ "every 5 s": {
+  "ramp 0.1 BPM/s": {
+   "live": 1.2,
+   "nearest": 1.25,
+   "inside": 1.25,
+   "interval": 1.07,
+   "windows_withheld": 0,
+   "last_ends_s": null
+  },
+  "ramp 0.3 BPM/s": {
+   "live": 3.6,
+   "nearest": 3.75,
+   "inside": 3.75,
+   "interval": 1.95,
+   "windows_withheld": 64,
+   "last_ends_s": 74
+  },
+  "ramp 1 BPM/s": {
+   "live": 12.0,
+   "nearest": 12.5,
+   "inside": 12.5,
+   "interval": 2.0,
+   "windows_withheld": 88,
+   "last_ends_s": 86
+  },
+  "step 5 BPM": {
+   "live": 4.75,
+   "nearest": 3.12,
+   "inside": 3.12,
+   "interval": 2.0,
+   "windows_withheld": 18,
+   "last_ends_s": 20
+  },
+  "step 10 BPM": {
+   "live": 9.5,
+   "nearest": 6.25,
+   "inside": 6.25,
+   "interval": 2.0,
+   "windows_withheld": 34,
+   "last_ends_s": 29
+  },
+  "step 20 BPM": {
+   "live": 19.0,
+   "nearest": 12.5,
+   "inside": 12.5,
+   "interval": 2.0,
+   "windows_withheld": 46,
+   "last_ends_s": 35
+  },
+  "recovery 30 s": {
+   "live": 10.89,
+   "nearest": 10.49,
+   "inside": 10.3,
+   "interval": 2.0,
+   "windows_withheld": 86,
+   "last_ends_s": 83
+  },
+  "recovery 60 s": {
+   "live": 6.46,
+   "nearest": 6.33,
+   "inside": 6.29,
+   "interval": 2.0,
+   "windows_withheld": 108,
+   "last_ends_s": 110
+  },
+  "recovery 120 s": {
+   "live": 3.57,
+   "nearest": 3.53,
+   "inside": 3.56,
+   "interval": 1.96,
+   "windows_withheld": 113,
+   "last_ends_s": 123
+  },
+  "steady": {
+   "live": 0,
+   "nearest": 0,
+   "inside": 0,
+   "interval": 0,
+   "windows_withheld": 0,
+   "last_ends_s": null
+  },
+  "breathing": {
+   "live": 4.76,
+   "nearest": 4.76,
+   "inside": 4.76,
+   "interval": 4.76,
+   "windows_withheld": 0,
+   "last_ends_s": null
+  },
+  "burst 4 s": {
+   "live": 19.0,
+   "nearest": 16.0,
+   "inside": 4.38,
+   "interval": 4.0,
+   "windows_withheld": 47,
+   "last_ends_s": 29
+  },
+  "burst 10 s": {
+   "live": 19.0,
+   "nearest": 12.0,
+   "inside": 8.75,
+   "interval": 2.0,
+   "windows_withheld": 54,
+   "last_ends_s": 44
+  },
+  "all one-way": {
+   "live": {
+    "labelled": 32490,
+    "wrong": 2318,
+    "moving": 6010,
+    "moving_wrong": 2289,
+    "range misses": 0,
+    "worst": 19.0
+   },
+   "nearest": {
+    "labelled": 162450,
+    "wrong": 7082,
+    "moving": 30050,
+    "moving_wrong": 6874,
+    "range misses": 0,
+    "worst": 12.5
+   },
+   "inside": {
+    "labelled": 162450,
+    "wrong": 6585,
+    "moving": 30050,
+    "moving_wrong": 6249,
+    "range misses": 0,
+    "worst": 12.5
+   },
+   "interval": {
+    "labelled": 135160,
+    "wrong": 0,
+    "moving": 6593,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 2.0
+   },
+   "no early delays": {
+    "labelled": 138736,
+    "wrong": 1,
+    "moving": 9786,
+    "moving_wrong": 1,
+    "range misses": 1405,
+    "worst": 2.01
+   },
+   "no delays past 8 s": {
+    "labelled": 144762,
+    "wrong": 87,
+    "moving": 13262,
+    "moving_wrong": 48,
+    "range misses": 4091,
+    "worst": 2.31
+   },
+   "inside, spread up to 1 BPM": {
+    "labelled": 127335,
+    "wrong": 77,
+    "moving": 1578,
+    "moving_wrong": 77,
+    "range misses": 0,
+    "worst": 5.75
+   },
+   "inside, spread up to 2 BPM": {
+    "labelled": 138475,
+    "wrong": 194,
+    "moving": 6958,
+    "moving_wrong": 194,
+    "range misses": 0,
+    "worst": 6.5
+   },
+   "inside, spread up to 3 BPM": {
+    "labelled": 143800,
+    "wrong": 461,
+    "moving": 12036,
+    "moving_wrong": 461,
+    "range misses": 0,
+    "worst": 7.25
+   },
+   "inside, spread up to 4 BPM": {
+    "labelled": 147960,
+    "wrong": 1231,
+    "moving": 15995,
+    "moving_wrong": 1197,
+    "range misses": 0,
+    "worst": 8.0
+   },
+   "inside, spread up to 6 BPM": {
+    "labelled": 154385,
+    "wrong": 2484,
+    "moving": 22285,
+    "moving_wrong": 2415,
+    "range misses": 0,
+    "worst": 9.25
+   }
+  }
+ },
+ "every 30 s": {
+  "ramp 0.1 BPM/s": {
+   "live": 1.15,
+   "nearest": 2.0,
+   "inside": 2.0,
+   "interval": 1.84,
+   "windows_withheld": 42,
+   "last_ends_s": 63
+  },
+  "ramp 0.3 BPM/s": {
+   "live": 3.45,
+   "nearest": 6.0,
+   "inside": 6.0,
+   "interval": 2.0,
+   "windows_withheld": 100,
+   "last_ends_s": 92
+  },
+  "ramp 1 BPM/s": {
+   "live": 11.5,
+   "nearest": 20.0,
+   "inside": 20.0,
+   "interval": 2.0,
+   "windows_withheld": 124,
+   "last_ends_s": 106
+  },
+  "step 5 BPM": {
+   "live": 4.75,
+   "nearest": 5.0,
+   "inside": 5.0,
+   "interval": 2.0,
+   "windows_withheld": 42,
+   "last_ends_s": 39
+  },
+  "step 10 BPM": {
+   "live": 9.5,
+   "nearest": 10.0,
+   "inside": 10.0,
+   "interval": 2.0,
+   "windows_withheld": 73,
+   "last_ends_s": 49
+  },
+  "step 20 BPM": {
+   "live": 19.0,
+   "nearest": 20.0,
+   "inside": 20.0,
+   "interval": 2.0,
+   "windows_withheld": 89,
+   "last_ends_s": 56
+  },
+  "recovery 30 s": {
+   "live": 10.45,
+   "nearest": 16.21,
+   "inside": 16.21,
+   "interval": 2.0,
+   "windows_withheld": 129,
+   "last_ends_s": 110
+  },
+  "recovery 60 s": {
+   "live": 6.2,
+   "nearest": 10.05,
+   "inside": 10.05,
+   "interval": 1.99,
+   "windows_withheld": 169,
+   "last_ends_s": 155
+  },
+  "recovery 120 s": {
+   "live": 3.42,
+   "nearest": 5.72,
+   "inside": 5.72,
+   "interval": 2.0,
+   "windows_withheld": 205,
+   "last_ends_s": 209
+  },
+  "steady": {
+   "live": 0,
+   "nearest": 0,
+   "inside": 0,
+   "interval": 0,
+   "windows_withheld": 0,
+   "last_ends_s": null
+  },
+  "breathing": {
+   "live": 4.76,
+   "nearest": 4.76,
+   "inside": 4.76,
+   "interval": 4.76,
+   "windows_withheld": 0,
+   "last_ends_s": null
+  },
+  "burst 4 s": {
+   "live": 19.0,
+   "nearest": 20.0,
+   "inside": 19.0,
+   "interval": 4.0,
+   "windows_withheld": 96,
+   "last_ends_s": 54
+  },
+  "burst 10 s": {
+   "live": 19.0,
+   "nearest": 20.0,
+   "inside": 19.0,
+   "interval": 10.0,
+   "windows_withheld": 96,
+   "last_ends_s": 67
+  },
+  "all one-way": {
+   "live": {
+    "labelled": 5400,
+    "wrong": 369,
+    "moving": 1010,
+    "moving_wrong": 365,
+    "range misses": 0,
+    "worst": 19.0
+   },
+   "nearest": {
+    "labelled": 113715,
+    "wrong": 7785,
+    "moving": 21035,
+    "moving_wrong": 7533,
+    "range misses": 0,
+    "worst": 20.0
+   },
+   "inside": {
+    "labelled": 108270,
+    "wrong": 7358,
+    "moving": 20030,
+    "moving_wrong": 7113,
+    "range misses": 0,
+    "worst": 20.0
+   },
+   "interval": {
+    "labelled": 118219,
+    "wrong": 0,
+    "moving": 738,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 2.0
+   }
+  }
+ },
+ "once the delay is known within 2 s": {
+  "ramp 0.1 BPM/s": {
+   "interval": 0.14,
+   "windows_withheld": 0,
+   "last_ends_s": null
+  },
+  "ramp 0.3 BPM/s": {
+   "interval": 0.41,
+   "windows_withheld": 0,
+   "last_ends_s": null
+  },
+  "ramp 1 BPM/s": {
+   "interval": 1.35,
+   "windows_withheld": 65,
+   "last_ends_s": 72
+  },
+  "step 5 BPM": {
+   "interval": 0.88,
+   "windows_withheld": 0,
+   "last_ends_s": null
+  },
+  "step 10 BPM": {
+   "interval": 1.75,
+   "windows_withheld": 13,
+   "last_ends_s": 18
+  },
+  "step 20 BPM": {
+   "interval": 2.53,
+   "windows_withheld": 23,
+   "last_ends_s": 22
+  },
+  "recovery 30 s": {
+   "interval": 1.37,
+   "windows_withheld": 40,
+   "last_ends_s": 46
+  },
+  "recovery 60 s": {
+   "interval": 0.78,
+   "windows_withheld": 28,
+   "last_ends_s": 41
+  },
+  "recovery 120 s": {
+   "interval": 0.42,
+   "windows_withheld": 0,
+   "last_ends_s": null
+  }
+ },
+ "beyond the range": {
+  "30 s before": {
+   "labelled": 26887,
+   "wrong": 20,
+   "moving": 1110,
+   "moving_wrong": 0,
+   "range misses": 600,
+   "worst": 2.13
+  },
+  "5 s, dated 40 s late": {
+   "labelled": 27068,
+   "wrong": 3939,
+   "moving": 2680,
+   "moving_wrong": 1980,
+   "range misses": 13290,
+   "worst": 20.2
+  }
+ },
+ "by support": {
+  "the instant": {
+   "live": 19.0,
+   "nearest": 12.0,
+   "inside": 4.0,
+   "interval": 2.0
+  },
+  "5 s before": {
+   "live": 14.0,
+   "nearest": 12.0,
+   "inside": 5.0,
+   "interval": 2.0
+  },
+  "8 s before": {
+   "live": 11.0,
+   "nearest": 12.0,
+   "inside": 6.88,
+   "interval": 2.0
+  },
+  "20 s before": {
+   "live": 1.0,
+   "nearest": 12.5,
+   "inside": 12.5,
+   "interval": 2.0
+  },
+  "5 s after": {
+   "live": 19.0,
+   "nearest": 12.0,
+   "inside": 4.5,
+   "interval": 2.0
+  }
+ },
+ "a Watch that picks a spectral peak": {
+  "8 s before": {
+   "live": {
+    "wrong": 160,
+    "labelled": 1710,
+    "worst": 12.0
+   },
+   "nearest": {
+    "wrong": 654,
+    "labelled": 8550,
+    "worst": 13.0
+   },
+   "inside": {
+    "wrong": 740,
+    "labelled": 8550,
+    "worst": 7.25
+   },
+   "interval": {
+    "wrong": 0,
+    "labelled": 5839,
+    "worst": 2.0
+   },
+   "true mean outside range by": 0.18
+  },
+  "20 s before": {
+   "live": {
+    "wrong": 28,
+    "labelled": 1710,
+    "worst": 10.0
+   },
+   "nearest": {
+    "wrong": 1834,
+    "labelled": 8550,
+    "worst": 20.0
+   },
+   "inside": {
+    "wrong": 1987,
+    "labelled": 8550,
+    "worst": 14.75
+   },
+   "interval": {
+    "wrong": 0,
+    "labelled": 5835,
+    "worst": 2.0
+   },
+   "true mean outside range by": 0
+  }
+ },
+ "defeats interval support": {
+  "breathing": {
+   "the instant": {
+    "labelled": 3610,
+    "wrong": 2888,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 2888,
+    "worst": 4.76
+   },
+   "5 s before": {
+    "labelled": 3610,
+    "wrong": 0,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 0.0
+   },
+   "8 s before": {
+    "labelled": 3610,
+    "wrong": 0,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 2888,
+    "worst": 0.9
+   },
+   "20 s before": {
+    "labelled": 3610,
+    "wrong": 0,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 0.0
+   },
+   "5 s after": {
+    "labelled": 3610,
+    "wrong": 0,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 0.0
+   }
+  },
+  "burst 4 s": {
+   "the instant": {
+    "labelled": 3238,
+    "wrong": 38,
+    "moving": 16,
+    "moving_wrong": 6,
+    "range misses": 46,
+    "worst": 4.0
+   },
+   "5 s before": {
+    "labelled": 3610,
+    "wrong": 0,
+    "moving": 80,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 2.0
+   },
+   "8 s before": {
+    "labelled": 3406,
+    "wrong": 83,
+    "moving": 40,
+    "moving_wrong": 5,
+    "range misses": 85,
+    "worst": 2.12
+   },
+   "20 s before": {
+    "labelled": 3610,
+    "wrong": 71,
+    "moving": 80,
+    "moving_wrong": 8,
+    "range misses": 137,
+    "worst": 2.25
+   },
+   "5 s after": {
+    "labelled": 3610,
+    "wrong": 0,
+    "moving": 80,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 2.0
+   }
+  },
+  "burst 10 s": {
+   "the instant": {
+    "labelled": 3095,
+    "wrong": 0,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 2.0
+   },
+   "5 s before": {
+    "labelled": 3098,
+    "wrong": 0,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 2.0
+   },
+   "8 s before": {
+    "labelled": 3090,
+    "wrong": 0,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 33,
+    "worst": 1.95
+   },
+   "20 s before": {
+    "labelled": 3070,
+    "wrong": 0,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 130,
+    "worst": 1.88
+   },
+   "5 s after": {
+    "labelled": 3098,
+    "wrong": 0,
+    "moving": 0,
+    "moving_wrong": 0,
+    "range misses": 0,
+    "worst": 2.0
+   }
+  }
+ },
+ "random rises and falls": {
+  "ok": 16877,
+  "changing": 26244,
+  "waiting": 879,
+  "gap": 0,
+  "range misses": 0,
+  "wrong": 0
+ },
+ "sitting still with published error": {
+  "spread_bpm": 2.149,
+  "every 5 s": {
+   "live": {
+    "labelled": null,
+    "right": 0.6459
+   },
+   "nearest": {
+    "labelled": 1.0,
+    "right": 0.6485
+   },
+   "inside": {
+    "labelled": 1.0,
+    "right": 0.9367
+   },
+   "interval": {
+    "labelled": 0.9748,
+    "right": 0.9936
+   },
+   "inside, spread up to 1 BPM": {
+    "labelled": 0.0118,
+    "right": 0.9155
+   },
+   "inside, spread up to 2 BPM": {
+    "labelled": 0.0872,
+    "right": 0.936
+   },
+   "inside, spread up to 3 BPM": {
+    "labelled": 0.2416,
+    "right": 0.9362
+   },
+   "inside, spread up to 4 BPM": {
+    "labelled": 0.4437,
+    "right": 0.9382
+   },
+   "inside, spread up to 6 BPM": {
+    "labelled": 0.7987,
+    "right": 0.9369
+   }
+  },
+  "every 30 s": {
+   "live": {
+    "labelled": null,
+    "right": 0.6524
+   },
+   "nearest": {
+    "labelled": 0.6667,
+    "right": 0.6518
+   },
+   "inside": {
+    "labelled": 0.6667,
+    "right": 0.6518
+   },
+   "interval": {
+    "labelled": 0.7374,
+    "right": 0.8952
+   },
+   "inside, spread up to 1 BPM": {
+    "labelled": 0.6667,
+    "right": 0.6518
+   },
+   "inside, spread up to 2 BPM": {
+    "labelled": 0.6667,
+    "right": 0.6518
+   },
+   "inside, spread up to 3 BPM": {
+    "labelled": 0.6667,
+    "right": 0.6518
+   },
+   "inside, spread up to 4 BPM": {
+    "labelled": 0.6667,
+    "right": 0.6518
+   },
+   "inside, spread up to 6 BPM": {
+    "labelled": 0.6667,
+    "right": 0.6518
+   }
+  }
+ },
+ "two minutes after sitting down, with published error": {
+  "live": {
+   "labelled": null,
+   "wrong": 0.5019
+  },
+  "nearest": {
+   "labelled": 1.0,
+   "wrong": 0.4406
+  },
+  "inside": {
+   "labelled": 1.0,
+   "wrong": 0.246
+  },
+  "interval": {
+   "labelled": 0.2349,
+   "wrong": 0.0416
+  }
+ },
+ "camera_vs_window_mean_bpm": {
+  "ramp 0.1 BPM/s": 0.5,
+  "ramp 0.3 BPM/s": 0.8,
+  "ramp 1 BPM/s": 1.6,
+  "step 5 BPM": 1.2,
+  "step 10 BPM": 3.5,
+  "step 20 BPM": 9.0,
+  "recovery 30 s": 2.0,
+  "recovery 60 s": 1.0,
+  "recovery 120 s": 0.8,
+  "steady": 0.0,
+  "breathing": 0.0,
+  "burst 4 s": 4.0,
+  "burst 10 s": 10.0
+ },
+ "bench, share within 2 s": {
+  "error spread 2.15 BPM": {
+   "1": 0.515,
+   "2": 0.72,
+   "3": 0.77,
+   "4": 0.87,
+   "5": 0.89,
+   "6": 0.905,
+   "7": 0.945,
+   "8": 0.95,
+   "9": 0.975,
+   "10": 0.975,
+   "11": 0.99,
+   "12": 0.985,
+   "13": 0.99,
+   "14": 0.995,
+   "15": 0.995,
+   "16": 0.995,
+   "17": 1.0,
+   "18": 1.0,
+   "19": 1.0,
+   "20": 1.0
+  },
+  "error spread 2.95 BPM": {
+   "1": 0.385,
+   "2": 0.6,
+   "3": 0.615,
+   "4": 0.68,
+   "5": 0.755,
+   "6": 0.78,
+   "7": 0.8,
+   "8": 0.845,
+   "9": 0.875,
+   "10": 0.91,
+   "11": 0.935,
+   "12": 0.95,
+   "13": 0.955,
+   "14": 0.97,
+   "15": 0.975,
+   "16": 0.99,
+   "17": 0.99,
+   "18": 0.99,
+   "19": 0.99,
+   "20": 0.995
+  }
+ },
+ "gates": {
+  "1 need": true,
+  "2 a point rule suffices": false,
+  "3 interval safety": true,
+  "4 transport": true,
+  "5 availability": {
+   "every 5 s": true,
+   "every 30 s": false
+  },
+  "6 power": {
+   "no early delays": {
+    "range misses": 1405,
+    "wrong": 1
+   },
+   "no delays past 8 s": {
+    "range misses": 4091,
+    "wrong": 87
+   }
+  }
+ }
+}
