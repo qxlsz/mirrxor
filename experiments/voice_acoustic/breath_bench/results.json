@@ -1,0 +1,4889 @@
+{
+  "schema": "mirrxor-voice-acoustic/1",
+  "task": "quiet_breathing",
+  "source": "synthetic",
+  "scenario_counts": {
+    "primary_breath": 40,
+    "stress_breath": 8,
+    "primary_decoys": 36,
+    "whisper_probe": 6,
+    "edge_cases": 4,
+    "total": 94
+  },
+  "contract_audit": {
+    "total_payloads_exported": 282,
+    "all_passed_contract_check": true,
+    "transcript_or_word_leaks": 0,
+    "verify_attacks_tested": 128,
+    "verify_attacks_accepted": 0,
+    "capacity_bits_per_minute": 33.5
+  },
+  "estimators": {
+    "envelope_autocorr": {
+      "gates": {
+        "G_ACC_pass": false,
+        "G_ABST_pass": false,
+        "G_CONT_pass": true,
+        "all_primary_gates_pass": false
+      },
+      "primary_breath": {
+        "n": 40,
+        "accepted": 35,
+        "coverage_pct": 87.5,
+        "mae_bpm": 1.454,
+        "rmse_bpm": 4.905,
+        "median_ae_bpm": 0.056,
+        "max_ae_bpm": 19.984,
+        "doubled_or_halved": 3,
+        "doubled_or_halved_pct": 8.6
+      },
+      "primary_breath_excluding_strict_1to1": {
+        "n": 38,
+        "accepted": 33,
+        "coverage_pct": 86.8,
+        "mae_bpm": 0.573,
+        "rmse_bpm": 3.01,
+        "median_ae_bpm": 0.052,
+        "max_ae_bpm": 17.289,
+        "doubled_or_halved": 1,
+        "doubled_or_halved_pct": 3.0
+      },
+      "primary_breath_subsets": {
+        "clean_quiet": {
+          "n": 10,
+          "accepted": 10,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.039,
+          "rmse_bpm": 0.045,
+          "median_ae_bpm": 0.038,
+          "max_ae_bpm": 0.068,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "reverb_hpf": {
+          "n": 10,
+          "accepted": 10,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.056,
+          "rmse_bpm": 0.07,
+          "median_ae_bpm": 0.046,
+          "max_ae_bpm": 0.151,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "moderate_snr_fan_hvac": {
+          "n": 12,
+          "accepted": 10,
+          "coverage_pct": 83.3,
+          "mae_bpm": 0.053,
+          "rmse_bpm": 0.064,
+          "median_ae_bpm": 0.062,
+          "max_ae_bpm": 0.109,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "equal_amp_ie_asymmetric": {
+          "n": 2,
+          "accepted": 2,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.076,
+          "rmse_bpm": 0.076,
+          "median_ae_bpm": 0.076,
+          "max_ae_bpm": 0.085,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "equal_amp_ie_strict_1to1": {
+          "n": 2,
+          "accepted": 2,
+          "coverage_pct": 100.0,
+          "mae_bpm": 15.986,
+          "rmse_bpm": 16.478,
+          "median_ae_bpm": 15.986,
+          "max_ae_bpm": 19.984,
+          "doubled_or_halved": 2,
+          "doubled_or_halved_pct": 100.0
+        },
+        "changing_rate": {
+          "n": 4,
+          "accepted": 1,
+          "coverage_pct": 25.0,
+          "mae_bpm": 17.289,
+          "rmse_bpm": 17.289,
+          "median_ae_bpm": 17.289,
+          "max_ae_bpm": 17.289,
+          "doubled_or_halved": 1,
+          "doubled_or_halved_pct": 100.0
+        }
+      },
+      "stress_breath_subsets": {
+        "fan_0db_floor": {
+          "n": 6,
+          "accepted": 5,
+          "coverage_pct": 83.3,
+          "mae_bpm": 0.043,
+          "rmse_bpm": 0.047,
+          "median_ae_bpm": 0.048,
+          "max_ae_bpm": 0.072,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "breath_plus_clicks": {
+          "n": 2,
+          "accepted": 2,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.067,
+          "rmse_bpm": 0.073,
+          "median_ae_bpm": 0.067,
+          "max_ae_bpm": 0.096,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        }
+      },
+      "primary_decoys": {
+        "n": 36,
+        "false_accepts": 5,
+        "false_accept_rate_pct": 13.9,
+        "reason_counts": {
+          "voice_present": 20,
+          "no_slow_cycle": 11,
+          "accepted": 5
+        }
+      },
+      "primary_decoy_subsets": {
+        "spontaneous_speech": {
+          "n": 14,
+          "false_accepts": 0,
+          "false_accept_rate_pct": 0.0,
+          "reason_counts": {
+            "voice_present": 14
+          }
+        },
+        "fan_hvac": {
+          "n": 12,
+          "false_accepts": 0,
+          "false_accept_rate_pct": 0.0,
+          "reason_counts": {
+            "no_slow_cycle": 8,
+            "voice_present": 4
+          }
+        },
+        "typing_clicks": {
+          "n": 10,
+          "false_accepts": 5,
+          "false_accept_rate_pct": 50.0,
+          "reason_counts": {
+            "no_slow_cycle": 3,
+            "accepted": 5,
+            "voice_present": 2
+          }
+        }
+      },
+      "whisper_probe": {
+        "n": 6,
+        "false_accepts": 6,
+        "false_accept_rate_pct": 100.0,
+        "reason_counts": {
+          "accepted": 6
+        }
+      },
+      "whisper_probe_subsets": {
+        "whisper_fast": {
+          "n": 3,
+          "false_accepts": 3,
+          "false_accept_rate_pct": 100.0,
+          "reason_counts": {
+            "accepted": 3
+          }
+        },
+        "whisper_slow": {
+          "n": 3,
+          "false_accepts": 3,
+          "false_accept_rate_pct": 100.0,
+          "reason_counts": {
+            "accepted": 3
+          }
+        }
+      },
+      "decoys_plus_whisper": {
+        "n": 42,
+        "false_accepts": 11,
+        "false_accept_rate_pct": 26.2,
+        "reason_counts": {
+          "voice_present": 20,
+          "no_slow_cycle": 11,
+          "accepted": 11
+        }
+      },
+      "edge_cases": {
+        "edge_silence": {
+          "accepted": false,
+          "reasons": [
+            "silence"
+          ],
+          "expected_reason": "silence"
+        },
+        "edge_clipped": {
+          "accepted": false,
+          "reasons": [
+            "clipped"
+          ],
+          "expected_reason": "clipped"
+        },
+        "edge_short": {
+          "accepted": false,
+          "reasons": [
+            "window_length"
+          ],
+          "expected_reason": "window_length"
+        },
+        "edge_white": {
+          "accepted": false,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "expected_reason": "no_slow_cycle"
+        }
+      }
+    },
+    "bandpass_rms_peaks": {
+      "gates": {
+        "G_ACC_pass": false,
+        "G_ABST_pass": false,
+        "G_CONT_pass": true,
+        "all_primary_gates_pass": false
+      },
+      "primary_breath": {
+        "n": 40,
+        "accepted": 38,
+        "coverage_pct": 95.0,
+        "mae_bpm": 1.998,
+        "rmse_bpm": 5.441,
+        "median_ae_bpm": 0.054,
+        "max_ae_bpm": 18.984,
+        "doubled_or_halved": 4,
+        "doubled_or_halved_pct": 10.5
+      },
+      "primary_breath_excluding_strict_1to1": {
+        "n": 38,
+        "accepted": 36,
+        "coverage_pct": 94.7,
+        "mae_bpm": 1.248,
+        "rmse_bpm": 4.153,
+        "median_ae_bpm": 0.051,
+        "max_ae_bpm": 16.066,
+        "doubled_or_halved": 2,
+        "doubled_or_halved_pct": 5.6
+      },
+      "primary_breath_subsets": {
+        "clean_quiet": {
+          "n": 10,
+          "accepted": 10,
+          "coverage_pct": 100.0,
+          "mae_bpm": 1.625,
+          "rmse_bpm": 5.038,
+          "median_ae_bpm": 0.038,
+          "max_ae_bpm": 15.932,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "reverb_hpf": {
+          "n": 10,
+          "accepted": 10,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.056,
+          "rmse_bpm": 0.07,
+          "median_ae_bpm": 0.046,
+          "max_ae_bpm": 0.151,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "moderate_snr_fan_hvac": {
+          "n": 12,
+          "accepted": 10,
+          "coverage_pct": 83.3,
+          "mae_bpm": 0.103,
+          "rmse_bpm": 0.191,
+          "median_ae_bpm": 0.066,
+          "max_ae_bpm": 0.572,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "equal_amp_ie_asymmetric": {
+          "n": 2,
+          "accepted": 2,
+          "coverage_pct": 100.0,
+          "mae_bpm": 13.24,
+          "rmse_bpm": 13.539,
+          "median_ae_bpm": 13.24,
+          "max_ae_bpm": 16.066,
+          "doubled_or_halved": 2,
+          "doubled_or_halved_pct": 100.0
+        },
+        "equal_amp_ie_strict_1to1": {
+          "n": 2,
+          "accepted": 2,
+          "coverage_pct": 100.0,
+          "mae_bpm": 15.486,
+          "rmse_bpm": 15.876,
+          "median_ae_bpm": 15.486,
+          "max_ae_bpm": 18.984,
+          "doubled_or_halved": 2,
+          "doubled_or_halved_pct": 100.0
+        },
+        "changing_rate": {
+          "n": 4,
+          "accepted": 4,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.155,
+          "rmse_bpm": 0.19,
+          "median_ae_bpm": 0.144,
+          "max_ae_bpm": 0.289,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        }
+      },
+      "stress_breath_subsets": {
+        "fan_0db_floor": {
+          "n": 6,
+          "accepted": 5,
+          "coverage_pct": 83.3,
+          "mae_bpm": 1.114,
+          "rmse_bpm": 1.735,
+          "median_ae_bpm": 0.049,
+          "max_ae_bpm": 3.025,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "breath_plus_clicks": {
+          "n": 2,
+          "accepted": 2,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.067,
+          "rmse_bpm": 0.073,
+          "median_ae_bpm": 0.067,
+          "max_ae_bpm": 0.096,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        }
+      },
+      "primary_decoys": {
+        "n": 36,
+        "false_accepts": 8,
+        "false_accept_rate_pct": 22.2,
+        "reason_counts": {
+          "voice_present": 20,
+          "no_slow_cycle": 8,
+          "accepted": 8
+        }
+      },
+      "primary_decoy_subsets": {
+        "spontaneous_speech": {
+          "n": 14,
+          "false_accepts": 0,
+          "false_accept_rate_pct": 0.0,
+          "reason_counts": {
+            "voice_present": 14
+          }
+        },
+        "fan_hvac": {
+          "n": 12,
+          "false_accepts": 0,
+          "false_accept_rate_pct": 0.0,
+          "reason_counts": {
+            "no_slow_cycle": 8,
+            "voice_present": 4
+          }
+        },
+        "typing_clicks": {
+          "n": 10,
+          "false_accepts": 8,
+          "false_accept_rate_pct": 80.0,
+          "reason_counts": {
+            "accepted": 8,
+            "voice_present": 2
+          }
+        }
+      },
+      "whisper_probe": {
+        "n": 6,
+        "false_accepts": 6,
+        "false_accept_rate_pct": 100.0,
+        "reason_counts": {
+          "accepted": 6
+        }
+      },
+      "whisper_probe_subsets": {
+        "whisper_fast": {
+          "n": 3,
+          "false_accepts": 3,
+          "false_accept_rate_pct": 100.0,
+          "reason_counts": {
+            "accepted": 3
+          }
+        },
+        "whisper_slow": {
+          "n": 3,
+          "false_accepts": 3,
+          "false_accept_rate_pct": 100.0,
+          "reason_counts": {
+            "accepted": 3
+          }
+        }
+      },
+      "decoys_plus_whisper": {
+        "n": 42,
+        "false_accepts": 14,
+        "false_accept_rate_pct": 33.3,
+        "reason_counts": {
+          "voice_present": 20,
+          "no_slow_cycle": 8,
+          "accepted": 14
+        }
+      },
+      "edge_cases": {
+        "edge_silence": {
+          "accepted": false,
+          "reasons": [
+            "silence"
+          ],
+          "expected_reason": "silence"
+        },
+        "edge_clipped": {
+          "accepted": false,
+          "reasons": [
+            "clipped"
+          ],
+          "expected_reason": "clipped"
+        },
+        "edge_short": {
+          "accepted": false,
+          "reasons": [
+            "window_length"
+          ],
+          "expected_reason": "window_length"
+        },
+        "edge_white": {
+          "accepted": false,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "expected_reason": "no_slow_cycle"
+        }
+      }
+    },
+    "spectral_flux_veto": {
+      "gates": {
+        "G_ACC_pass": true,
+        "G_ABST_pass": true,
+        "G_CONT_pass": true,
+        "all_primary_gates_pass": true
+      },
+      "primary_breath": {
+        "n": 40,
+        "accepted": 38,
+        "coverage_pct": 95.0,
+        "mae_bpm": 0.846,
+        "rmse_bpm": 3.507,
+        "median_ae_bpm": 0.054,
+        "max_ae_bpm": 17.984,
+        "doubled_or_halved": 2,
+        "doubled_or_halved_pct": 5.3
+      },
+      "primary_breath_excluding_strict_1to1": {
+        "n": 38,
+        "accepted": 36,
+        "coverage_pct": 94.7,
+        "mae_bpm": 0.06,
+        "rmse_bpm": 0.08,
+        "median_ae_bpm": 0.051,
+        "max_ae_bpm": 0.239,
+        "doubled_or_halved": 0,
+        "doubled_or_halved_pct": 0.0
+      },
+      "primary_breath_subsets": {
+        "clean_quiet": {
+          "n": 10,
+          "accepted": 10,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.039,
+          "rmse_bpm": 0.045,
+          "median_ae_bpm": 0.038,
+          "max_ae_bpm": 0.068,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "reverb_hpf": {
+          "n": 10,
+          "accepted": 10,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.056,
+          "rmse_bpm": 0.07,
+          "median_ae_bpm": 0.046,
+          "max_ae_bpm": 0.151,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "moderate_snr_fan_hvac": {
+          "n": 12,
+          "accepted": 10,
+          "coverage_pct": 83.3,
+          "mae_bpm": 0.053,
+          "rmse_bpm": 0.064,
+          "median_ae_bpm": 0.062,
+          "max_ae_bpm": 0.109,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "equal_amp_ie_asymmetric": {
+          "n": 2,
+          "accepted": 2,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.076,
+          "rmse_bpm": 0.076,
+          "median_ae_bpm": 0.076,
+          "max_ae_bpm": 0.085,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "equal_amp_ie_strict_1to1": {
+          "n": 2,
+          "accepted": 2,
+          "coverage_pct": 100.0,
+          "mae_bpm": 14.986,
+          "rmse_bpm": 15.283,
+          "median_ae_bpm": 14.986,
+          "max_ae_bpm": 17.984,
+          "doubled_or_halved": 2,
+          "doubled_or_halved_pct": 100.0
+        },
+        "changing_rate": {
+          "n": 4,
+          "accepted": 4,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.136,
+          "rmse_bpm": 0.163,
+          "median_ae_bpm": 0.13,
+          "max_ae_bpm": 0.239,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        }
+      },
+      "stress_breath_subsets": {
+        "fan_0db_floor": {
+          "n": 6,
+          "accepted": 5,
+          "coverage_pct": 83.3,
+          "mae_bpm": 0.743,
+          "rmse_bpm": 1.147,
+          "median_ae_bpm": 0.049,
+          "max_ae_bpm": 2.025,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        },
+        "breath_plus_clicks": {
+          "n": 2,
+          "accepted": 2,
+          "coverage_pct": 100.0,
+          "mae_bpm": 0.067,
+          "rmse_bpm": 0.073,
+          "median_ae_bpm": 0.067,
+          "max_ae_bpm": 0.096,
+          "doubled_or_halved": 0,
+          "doubled_or_halved_pct": 0.0
+        }
+      },
+      "primary_decoys": {
+        "n": 36,
+        "false_accepts": 0,
+        "false_accept_rate_pct": 0.0,
+        "reason_counts": {
+          "voice_present": 22,
+          "no_slow_cycle": 14
+        }
+      },
+      "primary_decoy_subsets": {
+        "spontaneous_speech": {
+          "n": 14,
+          "false_accepts": 0,
+          "false_accept_rate_pct": 0.0,
+          "reason_counts": {
+            "voice_present": 14
+          }
+        },
+        "fan_hvac": {
+          "n": 12,
+          "false_accepts": 0,
+          "false_accept_rate_pct": 0.0,
+          "reason_counts": {
+            "no_slow_cycle": 8,
+            "voice_present": 4
+          }
+        },
+        "typing_clicks": {
+          "n": 10,
+          "false_accepts": 0,
+          "false_accept_rate_pct": 0.0,
+          "reason_counts": {
+            "voice_present": 4,
+            "no_slow_cycle": 6
+          }
+        }
+      },
+      "whisper_probe": {
+        "n": 6,
+        "false_accepts": 6,
+        "false_accept_rate_pct": 100.0,
+        "reason_counts": {
+          "accepted": 6
+        }
+      },
+      "whisper_probe_subsets": {
+        "whisper_fast": {
+          "n": 3,
+          "false_accepts": 3,
+          "false_accept_rate_pct": 100.0,
+          "reason_counts": {
+            "accepted": 3
+          }
+        },
+        "whisper_slow": {
+          "n": 3,
+          "false_accepts": 3,
+          "false_accept_rate_pct": 100.0,
+          "reason_counts": {
+            "accepted": 3
+          }
+        }
+      },
+      "decoys_plus_whisper": {
+        "n": 42,
+        "false_accepts": 6,
+        "false_accept_rate_pct": 14.3,
+        "reason_counts": {
+          "voice_present": 22,
+          "no_slow_cycle": 14,
+          "accepted": 6
+        }
+      },
+      "edge_cases": {
+        "edge_silence": {
+          "accepted": false,
+          "reasons": [
+            "silence"
+          ],
+          "expected_reason": "silence"
+        },
+        "edge_clipped": {
+          "accepted": false,
+          "reasons": [
+            "clipped"
+          ],
+          "expected_reason": "clipped"
+        },
+        "edge_short": {
+          "accepted": false,
+          "reasons": [
+            "window_length"
+          ],
+          "expected_reason": "window_length"
+        },
+        "edge_white": {
+          "accepted": false,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "expected_reason": "no_slow_cycle"
+        }
+      }
+    }
+  },
+  "per_scenario": [
+    {
+      "id": "clean_08_nasal",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 7.979,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.021,
+          "abs_error_bpm": 0.021,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.021,
+          "abs_error_bpm": 0.021,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.021,
+          "abs_error_bpm": 0.021,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "clean_10_mouth",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 10.061,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.061,
+          "abs_error_bpm": 0.061,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.061,
+          "abs_error_bpm": 0.061,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.061,
+          "abs_error_bpm": 0.061,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "clean_12_nasal",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 11.986,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.014,
+          "abs_error_bpm": 0.014,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.014,
+          "abs_error_bpm": 0.014,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.014,
+          "abs_error_bpm": 0.014,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "clean_14_nasal",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 14.045,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.045,
+          "abs_error_bpm": 0.045,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.045,
+          "abs_error_bpm": 0.045,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.045,
+          "abs_error_bpm": 0.045,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "clean_14_mouth",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 14.067,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.067,
+          "abs_error_bpm": 0.067,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.067,
+          "abs_error_bpm": 0.067,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.067,
+          "abs_error_bpm": 0.067,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "clean_16_mouth",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 16.014,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.014,
+          "abs_error_bpm": 0.014,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.014,
+          "abs_error_bpm": 0.014,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.014,
+          "abs_error_bpm": 0.014,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "clean_18_nasal",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 18.059,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.059,
+          "abs_error_bpm": 0.059,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.059,
+          "abs_error_bpm": 0.059,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.059,
+          "abs_error_bpm": 0.059,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "clean_20_mouth",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 20.068,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 20.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.068,
+          "abs_error_bpm": 0.068,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 36.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 15.932,
+          "abs_error_bpm": 15.932,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 20.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.068,
+          "abs_error_bpm": 0.068,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "clean_22_nasal",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 21.995,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 22.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.005,
+          "abs_error_bpm": 0.005,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 22.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.005,
+          "abs_error_bpm": 0.005,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 22.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.005,
+          "abs_error_bpm": 0.005,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "clean_24_mouth",
+      "group": "primary_breath",
+      "subset": "clean_quiet",
+      "true_bpm": 23.968,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.032,
+          "abs_error_bpm": 0.032,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.032,
+          "abs_error_bpm": 0.032,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.032,
+          "abs_error_bpm": 0.032,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_08_rt02_hp080",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 8.056,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.056,
+          "abs_error_bpm": 0.056,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.056,
+          "abs_error_bpm": 0.056,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.056,
+          "abs_error_bpm": 0.056,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_10_rt035_hp120",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 9.951,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.049,
+          "abs_error_bpm": 0.049,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.049,
+          "abs_error_bpm": 0.049,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.049,
+          "abs_error_bpm": 0.049,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_12_rt05_hp160",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 11.958,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.042,
+          "abs_error_bpm": 0.042,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.042,
+          "abs_error_bpm": 0.042,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.042,
+          "abs_error_bpm": 0.042,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_14_rt06_hp200",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 14.112,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.112,
+          "abs_error_bpm": 0.112,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.112,
+          "abs_error_bpm": 0.112,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.112,
+          "abs_error_bpm": 0.112,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_16_rt02_hp160",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 15.956,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.044,
+          "abs_error_bpm": 0.044,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.044,
+          "abs_error_bpm": 0.044,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.044,
+          "abs_error_bpm": 0.044,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_18_rt035_hp200",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 17.985,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.015,
+          "abs_error_bpm": 0.015,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.015,
+          "abs_error_bpm": 0.015,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.015,
+          "abs_error_bpm": 0.015,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_20_rt05_hp080",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 19.976,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 20.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.024,
+          "abs_error_bpm": 0.024,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 20.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.024,
+          "abs_error_bpm": 0.024,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 20.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.024,
+          "abs_error_bpm": 0.024,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_22_rt06_hp120",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 22.151,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 22.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.151,
+          "abs_error_bpm": 0.151,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 22.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.151,
+          "abs_error_bpm": 0.151,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 22.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.151,
+          "abs_error_bpm": 0.151,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_24_rt035_hp160",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 24.058,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.058,
+          "abs_error_bpm": 0.058,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.058,
+          "abs_error_bpm": 0.058,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.058,
+          "abs_error_bpm": 0.058,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "revhpf_12_rt06_hp080",
+      "group": "primary_breath",
+      "subset": "reverb_hpf",
+      "true_bpm": 12.009,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.009,
+          "abs_error_bpm": 0.009,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.009,
+          "abs_error_bpm": 0.009,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.009,
+          "abs_error_bpm": 0.009,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr20_10_fan",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 10.083,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.083,
+          "abs_error_bpm": 0.083,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.083,
+          "abs_error_bpm": 0.083,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.083,
+          "abs_error_bpm": 0.083,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr20_16_hvac",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 15.891,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.109,
+          "abs_error_bpm": 0.109,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.109,
+          "abs_error_bpm": 0.109,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.109,
+          "abs_error_bpm": 0.109,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr20_22_both",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 22.083,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 22.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.083,
+          "abs_error_bpm": 0.083,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 22.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.083,
+          "abs_error_bpm": 0.083,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 22.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.083,
+          "abs_error_bpm": 0.083,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr15_08_both",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 8.08,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.08,
+          "abs_error_bpm": 0.08,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.08,
+          "abs_error_bpm": 0.08,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.08,
+          "abs_error_bpm": 0.08,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr15_14_fan",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 14.035,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.035,
+          "abs_error_bpm": 0.035,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.035,
+          "abs_error_bpm": 0.035,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.035,
+          "abs_error_bpm": 0.035,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr15_20_hvac",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 20.052,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 20.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.052,
+          "abs_error_bpm": 0.052,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 20.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.052,
+          "abs_error_bpm": 0.052,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 20.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.052,
+          "abs_error_bpm": 0.052,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr10_10_hvac",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 10.029,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr10_16_fan",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 15.99,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.01,
+          "abs_error_bpm": 0.01,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 0.8,
+          "reasons": [],
+          "error_bpm": 0.01,
+          "abs_error_bpm": 0.01,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.01,
+          "abs_error_bpm": 0.01,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr10_24_both",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 24.001,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.001,
+          "abs_error_bpm": 0.001,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.001,
+          "abs_error_bpm": 0.001,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.001,
+          "abs_error_bpm": 0.001,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr05_12_fan",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 12.007,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.007,
+          "abs_error_bpm": 0.007,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 0.8,
+          "reasons": [],
+          "error_bpm": -0.007,
+          "abs_error_bpm": 0.007,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.007,
+          "abs_error_bpm": 0.007,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr05_18_hvac",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 17.969,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr05_14_both",
+      "group": "primary_breath",
+      "subset": "moderate_snr_fan_hvac",
+      "true_bpm": 14.072,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.072,
+          "abs_error_bpm": 0.072,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 13.5,
+          "slow_regularity": 0.8,
+          "reasons": [],
+          "error_bpm": -0.572,
+          "abs_error_bpm": 0.572,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.072,
+          "abs_error_bpm": 0.072,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "eqamp_10_asym_ie16",
+      "group": "primary_breath",
+      "subset": "equal_amp_ie_asymmetric",
+      "true_bpm": 10.085,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.085,
+          "abs_error_bpm": 0.085,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 20.5,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": 10.415,
+          "abs_error_bpm": 10.415,
+          "doubled_or_halved": true,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.085,
+          "abs_error_bpm": 0.085,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "eqamp_16_asym_ie20",
+      "group": "primary_breath",
+      "subset": "equal_amp_ie_asymmetric",
+      "true_bpm": 15.934,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.066,
+          "abs_error_bpm": 0.066,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 32.0,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": 16.066,
+          "abs_error_bpm": 16.066,
+          "doubled_or_halved": true,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.066,
+          "abs_error_bpm": 0.066,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "eqamp_12_strict_1to1",
+      "group": "primary_breath",
+      "subset": "equal_amp_ie_strict_1to1",
+      "true_bpm": 12.013,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 11.987,
+          "abs_error_bpm": 11.987,
+          "doubled_or_halved": true,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 11.987,
+          "abs_error_bpm": 11.987,
+          "doubled_or_halved": true,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 0.8,
+          "reasons": [],
+          "error_bpm": 11.987,
+          "abs_error_bpm": 11.987,
+          "doubled_or_halved": true,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "eqamp_20_strict_1to1",
+      "group": "primary_breath",
+      "subset": "equal_amp_ie_strict_1to1",
+      "true_bpm": 20.016,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 40.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 19.984,
+          "abs_error_bpm": 19.984,
+          "doubled_or_halved": true,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 39.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 18.984,
+          "abs_error_bpm": 18.984,
+          "doubled_or_halved": true,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 38.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 17.984,
+          "abs_error_bpm": 17.984,
+          "doubled_or_halved": true,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "chg_08_to_14_clean",
+      "group": "primary_breath",
+      "subset": "changing_rate",
+      "true_bpm": 10.544,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 10.5,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.044,
+          "abs_error_bpm": 0.044,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 10.5,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.044,
+          "abs_error_bpm": 0.044,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "chg_14_to_20_clean",
+      "group": "primary_breath",
+      "subset": "changing_rate",
+      "true_bpm": 16.711,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 34.0,
+          "slow_regularity": 0.5,
+          "reasons": [],
+          "error_bpm": 17.289,
+          "abs_error_bpm": 17.289,
+          "doubled_or_halved": true,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 17.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.289,
+          "abs_error_bpm": 0.289,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 16.5,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.211,
+          "abs_error_bpm": 0.211,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "chg_10_to_20_snr10",
+      "group": "primary_breath",
+      "subset": "changing_rate",
+      "true_bpm": 14.548,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 14.5,
+          "slow_regularity": 0.8,
+          "reasons": [],
+          "error_bpm": -0.048,
+          "abs_error_bpm": 0.048,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 14.5,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.048,
+          "abs_error_bpm": 0.048,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "chg_20_to_10_snr10",
+      "group": "primary_breath",
+      "subset": "changing_rate",
+      "true_bpm": 15.739,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 15.5,
+          "slow_regularity": 0.8,
+          "reasons": [],
+          "error_bpm": -0.239,
+          "abs_error_bpm": 0.239,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 15.5,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.239,
+          "abs_error_bpm": 0.239,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr00_08_fan",
+      "group": "stress_breath",
+      "subset": "fan_0db_floor",
+      "true_bpm": 8.022,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.022,
+          "abs_error_bpm": 0.022,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": -0.022,
+          "abs_error_bpm": 0.022,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 8.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.022,
+          "abs_error_bpm": 0.022,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr00_12_both",
+      "group": "stress_breath",
+      "subset": "fan_0db_floor",
+      "true_bpm": 12.049,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.049,
+          "abs_error_bpm": 0.049,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": -0.049,
+          "abs_error_bpm": 0.049,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.049,
+          "abs_error_bpm": 0.049,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr00_14_reverb_both",
+      "group": "stress_breath",
+      "subset": "fan_0db_floor",
+      "true_bpm": 14.048,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.048,
+          "abs_error_bpm": 0.048,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": -0.048,
+          "abs_error_bpm": 0.048,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.048,
+          "abs_error_bpm": 0.048,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr00_16_fan",
+      "group": "stress_breath",
+      "subset": "fan_0db_floor",
+      "true_bpm": 16.025,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.025,
+          "abs_error_bpm": 0.025,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 13.0,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": -3.025,
+          "abs_error_bpm": 3.025,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 14.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -2.025,
+          "abs_error_bpm": 2.025,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr00_20_hvac",
+      "group": "stress_breath",
+      "subset": "fan_0db_floor",
+      "true_bpm": 19.926,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "snr00_24_both",
+      "group": "stress_breath",
+      "subset": "fan_0db_floor",
+      "true_bpm": 23.928,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 24.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.072,
+          "abs_error_bpm": 0.072,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 21.5,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": -2.428,
+          "abs_error_bpm": 2.428,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 25.5,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 1.572,
+          "abs_error_bpm": 1.572,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "breath_clicks_12",
+      "group": "stress_breath",
+      "subset": "breath_plus_clicks",
+      "true_bpm": 11.962,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": 0.038,
+          "abs_error_bpm": 0.038,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.038,
+          "abs_error_bpm": 0.038,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": 0.038,
+          "abs_error_bpm": 0.038,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "breath_clicks_18",
+      "group": "stress_breath",
+      "subset": "breath_plus_clicks",
+      "true_bpm": 18.096,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.096,
+          "abs_error_bpm": 0.096,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 0.9,
+          "reasons": [],
+          "error_bpm": -0.096,
+          "abs_error_bpm": 0.096,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 1.0,
+          "reasons": [],
+          "error_bpm": -0.096,
+          "abs_error_bpm": 0.096,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_08_m110_bp",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_10_f210_nb",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_12_m125_bp",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_14_f195_nb",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_16_m135_bp",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_18_f225_nb",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_20_m115_bp",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_22_f185_nb",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_11_f205_bp",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_13_m140_nb",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_15_f175_bp",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_17_m105_nb",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_19_f230_bp",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "speech_14_m155_nb",
+      "group": "primary_decoys",
+      "subset": "spontaneous_speech",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_fan_01",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_fan_02",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_fan_03",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_fan_04",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_hvac_01",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_hvac_02",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_hvac_03",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_hvac_04",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_both_01",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_both_02",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_both_03",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_both_04",
+      "group": "primary_decoys",
+      "subset": "fan_hvac",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_steady_01",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 30.0,
+          "slow_regularity": 0.4,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_steady_02",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 29.5,
+          "slow_regularity": 0.3,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_steady_03",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 28.0,
+          "slow_regularity": 0.3,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_burst_01",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 11.5,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 13.5,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_burst_02",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_burst_03",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 15.0,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 18.5,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_burst_04",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 15.5,
+          "slow_regularity": 0.8,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_burst_fan_01",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 13.0,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 16.0,
+          "slow_regularity": 0.5,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_burst_fan_02",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 15.0,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 0.4,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "decoy_click_burst_fan_03",
+      "group": "primary_decoys",
+      "subset": "typing_clicks",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "voice_present"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "whisper_fast_10",
+      "group": "whisper_probe",
+      "subset": "whisper_fast",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 10.0,
+          "slow_regularity": 0.5,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 26.5,
+          "slow_regularity": 0.3,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 12.0,
+          "slow_regularity": 0.5,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "whisper_fast_14",
+      "group": "whisper_probe",
+      "subset": "whisper_fast",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 13.0,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 28.5,
+          "slow_regularity": 0.3,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 13.5,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "whisper_fast_18",
+      "group": "whisper_probe",
+      "subset": "whisper_fast",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 24.5,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 17.5,
+          "slow_regularity": 0.4,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "whisper_slow_10",
+      "group": "whisper_probe",
+      "subset": "whisper_slow",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 10.5,
+          "slow_regularity": 0.5,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 33.5,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 29.5,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "whisper_slow_14",
+      "group": "whisper_probe",
+      "subset": "whisper_slow",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 4.5,
+          "slow_regularity": 0.7,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 237,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 29.0,
+          "slow_regularity": 0.5,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 20.0,
+          "slow_regularity": 0.4,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "whisper_slow_18",
+      "group": "whisper_probe",
+      "subset": "whisper_slow",
+      "true_bpm": null,
+      "expected_reason": null,
+      "results": {
+        "envelope_autocorr": {
+          "accepted": true,
+          "est_bpm": 18.0,
+          "slow_regularity": 0.5,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": true,
+          "est_bpm": 32.5,
+          "slow_regularity": 0.6,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": true,
+          "est_bpm": 10.5,
+          "slow_regularity": 0.5,
+          "reasons": [],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 238,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "edge_silence",
+      "group": "edge_cases",
+      "subset": "edge",
+      "true_bpm": null,
+      "expected_reason": "silence",
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "silence"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 251,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "silence"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 251,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "silence"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 251,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "edge_clipped",
+      "group": "edge_cases",
+      "subset": "edge",
+      "true_bpm": null,
+      "expected_reason": "clipped",
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "clipped"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 251,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "clipped"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 251,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "clipped"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 251,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "edge_short",
+      "group": "edge_cases",
+      "subset": "edge",
+      "true_bpm": null,
+      "expected_reason": "window_length",
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "window_length"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "window_length"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "window_length"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 257,
+          "contract_valid": true
+        }
+      }
+    },
+    {
+      "id": "edge_white",
+      "group": "edge_cases",
+      "subset": "edge",
+      "true_bpm": null,
+      "expected_reason": "no_slow_cycle",
+      "results": {
+        "envelope_autocorr": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "bandpass_rms_peaks": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        },
+        "spectral_flux_veto": {
+          "accepted": false,
+          "est_bpm": null,
+          "slow_regularity": null,
+          "reasons": [
+            "no_slow_cycle"
+          ],
+          "error_bpm": null,
+          "abs_error_bpm": null,
+          "doubled_or_halved": false,
+          "payload_len": 254,
+          "contract_valid": true
+        }
+      }
+    }
+  ]
+}

@@ -284,10 +284,30 @@ These limits are engineering choices. Published resting errors are 0.5 breaths/m
 
 ## 9. Integration decision and limits
 
-**Decision.** Merge this brief and the harness as research. Add no microphone permission or audio path to any app.
+**Decision.** Merge this brief, the harness, and the offline synthetic quiet-breath bench (`experiments/voice_acoustic/breath_bench/`) as research. Keep microphone permissions **OFF** and add no audio capture path to any app.
 
-1. **Next, without a person.** Play generated breath noise through a loudspeaker at 30 and 60 cm, with and without a fan. The true rate is known. Stop if the error exceeds 0.5 breaths/min in more than 10% of windows at 30 cm. Set the level from a sound meter reading of real quiet breathing, or the test covers only the recording chain.
-2. **Then one consenting adult** with the protocol above, after separate approval.
+### 9a. Offline synthetic quiet-breath bench (`9b15d87` lock -> `breath_bench/results.json`)
+
+Before running any physical loudspeaker or human test, three pure-stdlib quiet-breath estimators were evaluated prospectively across 94 seeded 60 s synthetic windows (8 kHz mono, room `RT60` 0.2–0.6 s, microphone high-pass roll-off 80–200 Hz, laptop fan/HVAC colored noise `0` to `+20 dB` SNR, keyboard typing clicks, spontaneous voiced speech-pause decoys, and unvoiced whispered speech), with all summaries strictly validated through `experiments/voice_acoustic/contract.py` (`quiet_breathing` profile, `0/282` leaks, `0/128` contract attacks accepted, `33.5` bits/min capacity).
+
+| Estimator | Primary MAE (40 windows, 8–24 bpm) | Primary MAE excl. 2 strict 1:1 | Primary coverage | Changing rate MAE / cov | Primary decoys FA (36 windows) | Whisper probe FA (6 unvoiced) | 0 dB fan/HVAC MAE / max / cov | Locked primary gates |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `envelope_autocorr` | 1.454 | 0.573 | 87.5% | 17.289 / 25.0% | 13.9% (5/36; 5/10 clicks) | 100.0% (6/6) | 0.043 / 0.072 / 83.3% | **Fail** (G-ACC, G-ABST) |
+| `bandpass_rms_peaks` | 1.998 | 1.248 | 95.0% | 0.155 / 100.0% | 22.2% (8/36; 8/10 clicks) | 100.0% (6/6) | 1.114 / 3.025 / 83.3% | **Fail** (G-ACC, G-ABST) |
+| `spectral_flux_veto` | **0.846** | **0.060** | **95.0%** | **0.136 / 100.0%** | **0.0% (0/36)** | **100.0% (6/6)** | 0.743 / 2.025 / 83.3% | **Pass** (G-ACC, G-ABST, G-CONT) |
+
+- **Predictions checked against `9b15d87`:** P1 (`spectral_flux_veto` passes G-ACC `<=1.0` bpm, G-ABST `<=5%`, G-CONT `0%`), P2 (`envelope_autocorr` fails changing-rate/1:1), P3 (`bandpass_rms_peaks` beats autocorrelation on changing-rate but fails `typing_clicks` at `80%` FA), P5 (unvoiced whispered speech leaks past pitch vetoes), and P6 (strict 1:1 inhale/exhale doubles in all three estimators) were **supported**. P4 (`0 dB` degrades all three past primary thresholds) was **partially refuted**: `bandpass_rms_peaks` degraded to `1.114` bpm MAE (max `3.025`), while `spectral_flux_veto` held `0.743` bpm MAE (max `2.025` at 16 bpm fan) and `envelope_autocorr` held `0.043` bpm on steady-rate `0 dB` windows via 60 s averaging (both at `83.3%` coverage because 120 Hz HVAC hum caused `voice_present` abstention on `snr00_20_hvac`).
+- **Confirmed failure modes to carry into physical testing:**
+  1. **Whispered speech without vocal-fold periodicity:** `6/6` (`100%`) false accepts across all three estimators (`spectral_flux_veto` overall decoy FA rises from `0.0%` to `14.3%` if whisper is included). Pitch-periodicity vetoes alone cannot reject unvoiced whispers without ASR; sessions must remain explicitly non-speaking.
+  2. **`0 dB` and sub-`0 dB` fan/HVAC noise floor:** Single-window errors reached `2.025` bpm (`spectral_flux_veto`) and `3.025` bpm (`bandpass_rms_peaks`) at `0 dB`; real desk breath sound at 30–60 cm can fall below `0 dB` in-band SNR.
+  3. **Strict 1:1 inhale/exhale symmetry:** `2/2` (`100%`) doubled in every estimator; equal-loudness asymmetric I:E (`1:1.6–1:2.0`) is resolved by `spectral_flux_veto` (`0.076` bpm MAE vs `13.24` bpm in `bandpass_rms_peaks`).
+  4. **Strong 60/120 Hz HVAC tonal hum:** Triggered fail-safe `voice_present` abstention on `3/3` pure-HVAC breathing windows at `<= +10 dB` SNR, reducing `moderate_snr_fan_hvac` coverage to `83.3%`.
+  5. **Pre-finalization audit:** Synthetic-generator validity bugs (artificial narrowband 350 Hz whisper resonator, 220–420 Hz click sinusoid, and pink-only fan noise) were corrected before finalizing `results.json` without changing estimator thresholds; a latent infinite loop in `acoustic._cycles` on jittered speech was also discovered and bypassed in `estimate_envelope_autocorr` without editing `acoustic.py`.
+
+### 9b. Next steps and loudspeaker-bench protocol
+
+1. **Next, without a person (physical loudspeaker bench):** Play the seeded synthetic quiet-breath, fan/HVAC, typing-click, and speech/whisper waveforms through a loudspeaker at 30 cm and 60 cm in a real room (SPL calibrated against a sound-level meter reading of real quiet breathing; lossless mono `>= 16 kHz` downsampled to 8 kHz with OS noise suppression, echo cancellation, and AGC disabled). Run `spectral_flux_veto` strictly through `contract.py`. **Stop rule:** do not advance to any human test if 30 cm clean/moderate-SNR MAE exceeds `0.5` breaths/min, if `> 10%` of 30 cm windows exceed `0.5` bpm error, or if real-room speech/fan/typing decoy false-accept rate exceeds `5%`.
+2. **Then one consenting adult** with the chest-belt protocol in Section 6, only after the loudspeaker bench passes and separate approval is granted.
 3. **Reorder track S1** in the [training strategy](training-strategy.md) so quiet breath sound comes before speech, and drop pause fraction as a stand-in for breathing. That file is not edited here.
 4. **Give breathing its own record.** `mirrxor-bench/1` accepts 20 to 300 per minute and refuses normal breathing rates.
 
@@ -297,8 +317,8 @@ These limits are engineering choices. Published resting errors are 0.5 breaths/m
 - Of the 54 studies, 30 were read as abstracts only. CNKI, Wanfang and VIP full texts were not open.
 - Published studies favour positive results. About half of the instrument studies have under 50 people, and few test at another site.
 - No result here covers an awake person breathing quietly at desk distance. Nam's 30 cm is the closest.
-- Nothing was tested on a person. Generated sound cannot show accuracy in a room.
-- No novelty is claimed for the export format. It combines a fixed grammar, coarse rounding and a capacity count.
+- Nothing was tested on a person or through a real room/microphone chain. Synthetic Schroeder reverb, biquad HPF, and Gaussian turbulence cannot prove real-room SPL margins, real nasal/mouth jet spectra, or real microphone noise floors.
+- No novelty is claimed for the export format or DSP blocks. They combine a finite payload grammar, coarse rounding, capacity counting, spectral-floor subtraction, and classical onset/periodicity cues.
 
 ## 10. Search record
 
