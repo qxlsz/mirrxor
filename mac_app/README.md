@@ -35,3 +35,59 @@ Collect 10 usable nonoverlapping pairs, then import training labels before recor
 From the repository root, provide the authorized files `.private/macpulse/model.safetensors` and `.private/macpulse/model.gguf` per the [decoder instructions](../macpulse/DECODER.md). Use Xcode command line tools and native Python 3.13. Double-click **Build.command** once, or run `PYTHON=/path/to/python3.13 mac_app/Build.command`. Setup installs pinned dependencies in `.private/package` and rebuilds the local app and ZIP. Runtime performs no installation. A newer host Python can raise the bundle’s deployment requirement.
 
 Run `.private/package/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status calibration.test_personal calibration.test_baseline` for public-CI synthetic and loopback tests (decoder invalidation and freeze recovery tests generate deterministic runtime-only synthetic GGUF and safetensors fixtures that production loaders reject by default). Run `MIRRXOR_REQUIRE_REAL_MODELS=1 .private/package/bin/python -m unittest mac_app.test_real_model_parity` and `python -m macpulse.verify .private/macpulse` separately to verify owner-local frozen model parity. Pure offline camera-status and preflight tests also run without Qt or hardware via `python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status` (see [mac-camera-preflight.md](../docs/mac-camera-preflight.md) for the Swift bridge status codes, Apple primary sources, and research-value-loop record). From `.private/v2`, run `dist/Pulse.app/Contents/MacOS/Pulse --check` to generate `pulse-synthetic.png`. It uses generated color patches with a fixed detector, exercises both real model loaders and the display, and never enumerates cameras. Neither permission prompts, physical camera behavior, device-to-device pairing nor accuracy on people are verified by these tests.
+
+## Offline portability check (`research-value-loop`)
+
+Run the stdlib-only checker (`mac_app/portability.py`) and synthetic test suite (`mac_app/test_portability.py`) without `.private/`, real bundles, cameras, signing or network access:
+
+```sh
+python3 -m mac_app.portability --source .
+python3 -m unittest -v mac_app.test_portability
+# On an owner-local private build, relocate via ditto and audit the copy:
+python3 -m mac_app.portability --source . --bundle .private/v2/dist/Pulse.app --relocate
+```
+
+### Decision record
+
+- **Claim and gap:** Existing v2 packaging verification runs on the build Mac Studio in place, where `/Users/...`, `/opt/homebrew/...`, `/Volumes/...` and `.private/` still exist on disk and where `--check` never invokes camera TCC prompts. As a result, Studio absolute paths, bundle-escaping symlinks, unexercised `x86_64`-only Mach-O binaries, raised `LC_BUILD_VERSION` `minos` targets, missing `Info.plist` camera keys, or missing relocated model/runtime assets can pass locally and fail on a second Apple Silicon Mac.
+- **Closest alternative (rivals):**
+  1. **Existing in-repo checks alone (`codesign --verify --deep --strict` + in-place `Pulse --check` + `unittest`):** Already in `Build.command`, zero new code, but blind to host-present Studio paths, relocation-breaking symlinks, `Info.plist` TCC keys, unexercised wrong-arch slices and `minos > LSMinimumSystemVersion` mismatches.
+  2. **Ad-hoc `otool -L` + `grep` shell checks:** Catches obvious direct `/opt/homebrew` or `/Users/` `LC_LOAD_DYLIB` entries, but misses `@rpath` resolution chains (broken `@rpath` or Studio `LC_RPATH`), extensionless framework Mach-O files, `LC_ID_DYLIB` leaks, `arm64`-slice validation, `minos` bounds, `Info.plist` keys, symlinks, text configs and model/Metal/Haar assets.
+  3. **External macOS bundler/notarization tools (`macholib`, `dylibbundler`, `delocate`, `notarytool`/`spctl`):** `macholib` is PyInstaller's own internal dependency (circular as an independent verifier); `dylibbundler`/`delocate` mutate libraries rather than auditing a PyInstaller + Swift + MLX + GGUF bundle; `notarytool`/`spctl` require paid Developer ID signing and external upload and still do not verify MirrXor assets or Continuity Camera keys.
+- **Decisive test (`mac_app/test_portability.py`):** Build a clean synthetic v2 `arm64` `Pulse.app` temporary bundle (real `clang -arch arm64` executable and dylibs, valid `MTLB` `mlx.metallib`, valid Haar cascade XML, structurally valid synthetic `model.safetensors` and `model.gguf`, complete `Info.plist`), archive and extract it into a fresh directory with `ditto -c -k --keepParent --norsrc` (matching `Build.command`), **delete the origin directory**, and verify that:
+  1. The clean relocated bundle passes with 0 errors and 0 warnings (including valid in-bundle relative symlinks and universal `arm64`+`x86_64` dylibs).
+  2. Every controlled single-defect mutation fails with the expected diagnostic code: Studio paths in `LC_LOAD_DYLIB` (`/opt/homebrew/...`, `/Users/...`), `LC_RPATH` (`/Volumes/...`), `LC_ID_DYLIB`, `Info.plist`, `qt.conf` and symlinks; bundle-escaping and dangling relative symlinks; unresolved `@rpath` and CWD-relative dependencies; missing `Camera.dylib`; `x86_64`-only executable, `Camera.dylib`, or `@rpath` dependency; `arm64` `minos` (`16.0`) exceeding `LSMinimumSystemVersion` (`15.0`); missing `NSCameraUsageDescription`, `NSCameraUseContinuityCameraDeviceType`, or `NSLocalNetworkUsageDescription`; and missing or corrupt `model.safetensors`, `model.gguf`, `mlx.metallib`, or `haarcascade_frontalface_default.xml`.
+  3. Pure-Python Mach-O parsing matches Apple `lipo -archs` and `otool -arch <arch> -L` across thin `arm64`, thin `x86_64`, universal (`arm64`+`x86_64`) and real `swiftc`-compiled `mac_app/Camera.swift` output.
+- **Source-level findings on current v2 packaging (`python3 -m mac_app.portability --source .`):**
+  - 0 errors across `Pulse.spec`, `Build.command`, `Launch.command`, `native.py`, `capture.py`, `app.py` and `Camera.swift`.
+  - **Advisory 1 (`swiftc_default_install_name`):** `Build.command` compiles `Camera.swift` with `-o .private/Camera.dylib` without `-Xlinker -install_name -Xlinker @rpath/Camera.dylib`, which records `.private/Camera.dylib` in `LC_ID_DYLIB` (verified via real `swiftc` in a temp directory). `ctypes.CDLL` loads by explicit path today, so it is a warning rather than a break, but setting `@rpath/Camera.dylib` avoids leaking a build-relative install name.
+  - **Advisory 2 (`portability_check_not_wired`):** `Build.command` does not yet invoke `python -m mac_app.portability --source . --bundle .private/v2/dist/Pulse.app --relocate` before creating the transfer ZIP.
+
+### Comparison with existing checks
+
+| Failure mode after relocation to another Mac | `unittest` (`test_app`, `test_receiver`, `calibration`) | `codesign --verify --deep --strict` | In-place `Pulse --check` | `macpulse.verify` / `package_pulse.py` | `mac_app.portability` (source + relocated bundle) |
+| --- | --- | --- | --- | --- | --- |
+| Studio absolute paths in Mach-O (`LC_LOAD_DYLIB`, `LC_RPATH`, `LC_ID_DYLIB`) | No | No | No (resolves on Studio) | No | **Yes** |
+| Studio absolute paths in `Info.plist`, configs, or symlinks | No | No | No (resolves on Studio) | No | **Yes** |
+| Bundle-escaping or broken symlinks after `ditto` relocation | No | No | No (origin still present) | No | **Yes** |
+| Unresolved `@rpath` / `@loader_path` / CWD-relative native deps | No | No | Partial (loaded code paths only) | No | **Yes** |
+| Wrong-architecture (`x86_64` / `i386` / `arm64e`) Mach-O binaries or plugins | No | No | Partial (unloaded plugins missed; Rosetta masks x86_64) | No | **Yes** |
+| Mach-O `minos` > `LSMinimumSystemVersion` (`15.0`) | No | No | No (Studio runs newer macOS) | No | **Yes** |
+| Missing `NSCameraUsageDescription` / `NSCameraUseContinuityCameraDeviceType` / `NSLocalNetworkUsageDescription` | No | No | No (never invokes TCC) | No | **Yes** |
+| Missing or corrupt `model.safetensors`, `model.gguf`, `mlx.metallib`, Haar XML after relocation | Source `.private` only | No | In-place only | Source/v0.3 only | **Yes** |
+| Runs without private weights or real `.app` build | Partial (`test_app` loads `.private` models) | No | No | No | **Yes** |
+
+### What must still run on another Mac
+
+Passing `mac_app.portability` is necessary but **not sufficient** to declare cross-Mac readiness. On a second, independent Apple Silicon Mac (ideally macOS 15 without Homebrew, Xcode CLT or Python installed), still verify:
+
+1. **Quarantine and Gatekeeper override UX:** AirDrop / Archive Utility extraction adds `com.apple.quarantine` to an ad-hoc-signed, unnotarized app; confirm launch behavior under macOS Gatekeeper / Privacy & Security.
+2. **Real TCC camera & Continuity Camera prompts:** Static `Info.plist` keys prevent guaranteed missing-key `SIGABRT`, but only a real Mac tests the system Camera prompt, deny-and-re-enable recovery, USB enumeration, and iPhone Continuity Camera over Wi-Fi/Bluetooth.
+3. **Runtime dynamic loading (`dlopen`) and GUI/Metal launch:** Static Mach-O inspection cannot enumerate runtime `dlopen()` calls (Qt platform plugins like `libqcocoa.dylib`, OpenCV/MLX dynamic imports, hidden Python imports) or verify `mlx.metallib` shader execution on an older macOS 15 Metal driver / different Apple Silicon GPU generation.
+4. **Local Network prompt and Watch Reference relay:** Static `NSLocalNetworkUsageDescription` does not test the macOS Local Network privacy dialog, firewall rules, or live TLS-pinned pairing with an iPhone on a private LAN.
+5. **Physical camera timing and prospective accuracy:** Hardware frame cadence, exposure flicker, real face detection and personal Watch agreement remain untested by packaging checks.
+
+### Limits and next decision
+
+- **Limits:** Tested strictly on public source and synthetic temporary bundles (`clang` and `swiftc` stubs plus synthetic model/metallib/Haar payloads). No real `.private/v2/dist/Pulse.app`, private model weights, signing, cameras, or second Mac were touched. Optional `--verify-model-digests` checks real v0.4 SHA-256 digests when run on an owner-local private build, but is intentionally off in synthetic tests.
+- **Next decision:** Decide whether to (a) wire `python -m mac_app.portability --source . --bundle .private/v2/dist/Pulse.app --relocate` and `-Xlinker -install_name -Xlinker @rpath/Camera.dylib` into `mac_app/Build.command`, then run one relocated check on an owner-local build before executing the second-Mac checklist above.
