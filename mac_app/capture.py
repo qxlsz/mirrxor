@@ -14,6 +14,7 @@ import numpy as np
 from macpulse.decoder import PulseDecoder
 from .camera_status import (
     BRIDGE_READ_DISCONTINUITY,
+    CLOCK_CHANGED_NOTE,
     make_host_environment,
     open_error_payload,
     read_error_message,
@@ -108,7 +109,7 @@ def run(path, stop, source, factory=PulseDecoder, env=None, *,
                 break
             if abs((wall_clock() - mono_clock()) - wall_offset) > 1.0:
                 send(dict(
-                    error="Clock changed. Check time synchronization and restart.",
+                    error=CLOCK_CHANGED_NOTE,
                     clock_discontinuity=True,
                 ))
                 break

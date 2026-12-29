@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QLineEdit,
                                QMessageBox, QPushButton, QWidget)
 
 from . import charts, native
-from .camera_status import CameraStatusController, make_host_environment
+from .camera_status import (CAMERA_CHANGED_NOTE, CLOCK_CHANGED_NOTE, CameraStatusController,
+                            make_host_environment)
 from .preflight import PermissionStatus
 from .session import TYPED, Session
 
@@ -119,7 +120,7 @@ class Dashboard(QWidget):
                 and self._session_device_uid is not None
                 and uid != self._session_device_uid
             ):
-                self.note = "Camera changed. Export pairs or Reset before starting with another camera."
+                self.note = CAMERA_CHANGED_NOTE
             if not self.proc:
                 self.controls()
 
@@ -240,7 +241,7 @@ class Dashboard(QWidget):
                 and selected_uid != self._session_device_uid
             ):
                 self._pause_profile()
-                self.note = "Camera changed. Export pairs or Reset before starting with another camera."
+                self.note = CAMERA_CHANGED_NOTE
                 self.controls()
                 return
             if (
@@ -382,7 +383,7 @@ class Dashboard(QWidget):
         if abs(time.time() - clock - self.offset) > 1:
             self._clock_discontinuity = True
             self._pause_profile()
-            self.stop("Clock changed. Check time synchronization and restart.")
+            self.stop(CLOCK_CHANGED_NOTE)
             return
         if (
             not math.isfinite(t)
@@ -502,7 +503,7 @@ class Dashboard(QWidget):
         if abs(time.time() - now) > 1:
             self._clock_discontinuity = True
             self._pause_profile()
-            self.stop("Clock changed. Check clock synchronization and restart.")
+            self.stop(CLOCK_CHANGED_NOTE)
             return
         if self.last_frame is not None and clock - self.last_frame > .55:
             self.stop("Camera stalled. Restart for a fresh 20-second window.")

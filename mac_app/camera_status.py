@@ -48,6 +48,9 @@ DEFAULT_READY_NOTE = "Check the selected camera. Start only when alone."
 DEFAULT_EMPTY_NOTE = "No camera. Connect USB or lock and mount your iPhone, then Refresh."
 DEFAULT_LIVE_NOTE = "Type current Watch BPM. Timed from your first key, so pairs stay provisional."
 DEFAULT_BRIDGE_MISSING_NOTE = "Camera bridge missing. Rebuild or reinstall the app."
+# A sleeping Mac and a changed clock look the same: the time of day moved without the uptime.
+CLOCK_CHANGED_NOTE = "Clock changed or the Mac slept. Export pairs before Start, which clears this session."
+CAMERA_CHANGED_NOTE = "Camera changed. Export any pairs, then Reset to use this camera."
 
 
 def make_host_environment(
