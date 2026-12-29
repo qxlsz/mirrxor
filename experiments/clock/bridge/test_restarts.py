@@ -270,19 +270,18 @@ class Simulated(unittest.TestCase):
                     counts = evaluate_restarts.session((name, seed, None))[2]
                     for way in ("rule 3", "held echo + 3"):
                         self.assertGreater(counts[way]["eligible"], 0)
-                        self.assertEqual([counts[way][key] for key in ("wrong times", "wrong windows", "windows across a stop or restart")],
-                                         [0, 0, 0], way)
+                        self.assertEqual([counts[way][key] for key in (
+                            "wrong times", "wrong windows", "windows across a stop or restart")], [0, 0, 0], way)
 
     def test_an_id_changes_nothing_physical(self):
         for name in ("phone", "mac"):
             kept, fresh = (restarts.simulate((name,), (), 15002, reuse) for reuse in (True, False))
             self.assertEqual(kept.sensor, fresh.sensor)
-            self.assertEqual([[us for _, us in r.lines] for r in kept.receivers], [[us for _, us in r.lines] for r in fresh.receivers])
-            ids = [{wire.decode("phone_line", data)["phone"] for r in played.receivers for data, _ in r.lines} for played in (kept, fresh)]
-            self.assertEqual([len(found) for found in ids], [1, 1 if name == "mac" else len(ids[1])])
-            self.assertEqual(len({r.mac for r in kept.receivers}) == 1, name == "mac" or len(kept.receivers) == 1)
-        self.assertGreater(len({wire.decode("phone_line", data)["phone"] for data, _ in
-                                restarts.simulate(("phone",), (), 15002, False).receivers[0].lines}), 1)
+            self.assertEqual(*([[us for _, us in r.lines] for r in played.receivers] for played in (kept, fresh)))
+            clocks = [{r.mac if name == "mac" else wire.decode("phone_line", data)["phone"]
+                       for r in played.receivers for data, _ in r.lines} for played in (kept, fresh)]
+            self.assertEqual(len(clocks[0]), 1)
+            self.assertGreater(len(clocks[1]), 1)
 
     def test_held_echo_never_shows_the_phone_clock(self):
         played, phones = restarts.simulate(restarts.DEVICES, (), 15003), set()
@@ -301,11 +300,13 @@ class Simulated(unittest.TestCase):
                     line = wire.decode("phone_line", data)
                     message = line.get("relay", {}).get("message", {})
                     if message.get("heard", {}).get("phone") == line["phone"]:
-                        trip = line["relay"]["got_us"] - message["heard"]["sent_us"] - (message["sent_us"] - message["heard"]["got_us"])
+                        trip = (line["relay"]["got_us"] - message["heard"]["sent_us"]
+                                - (message["sent_us"] - message["heard"]["got_us"]))
                         self.assertTrue(0 <= trip < 15e6)
 
     def test_old_simulator_and_identity(self):
-        total = sum((evaluate_restarts.old_session((name, 15010))[1] for name in ("restart", "resend", "combined")), collections.Counter())
+        total = sum((evaluate_restarts.old_session((name, 15010))[1] for name in ("restart", "resend", "combined")),
+                    collections.Counter())
         self.assertEqual((total["rule 3 wrong times"], total["rule 3 wrong windows"], total["identity errors"]), (0, 0, 0))
 
 

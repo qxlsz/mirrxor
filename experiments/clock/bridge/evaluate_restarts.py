@@ -1,4 +1,4 @@
-"""Run the locked restart comparison in PLAN.md and write restarts.json. Takes about 90 s on 14 processes.
+"""Run the locked restart comparison in PLAN.md and write restarts.json. Takes about 3 min on 14 processes.
 
 Run from experiments/clock with: python3 -m bridge.evaluate_restarts
 """
@@ -155,8 +155,9 @@ def quotes(receiver, bridge_wait):
     for data, received in receiver.lines:
         line = wire.decode("phone_line", data)
         message = line.get("relay", {}).get("message", {})
-        for quoting, got, same in ((line, received, line.get("heard", {}).get("mac") == receiver.mac),
-                                   (message, line.get("relay", {}).get("got_us"), message.get("heard", {}).get("phone") == line["phone"])):
+        for quoting, got, same in (
+                (line, received, line.get("heard", {}).get("mac") == receiver.mac),
+                (message, line.get("relay", {}).get("got_us"), message.get("heard", {}).get("phone") == line["phone"])):
             if same:
                 count["quotes"] += 1
                 count["quotes from an older run"] += recover._doubtful(quoting, got, 0)
@@ -198,7 +199,8 @@ def old_windows(trace, receiver, bridge):
     spans = [(edge, edge + 30) for edge in range(math.ceil(start) + 7, math.floor(end) - 30, 30)]
     for (low, high), window in zip(spans, matcher.match(spans)):
         if window.status == "ok":
-            true = sorted((walk, number) for (walk, number, _), t in trace.measured.items() if low <= receiver.clock.seconds(t) < high)
+            true = sorted((walk, number) for (walk, number, _), t in trace.measured.items()
+                          if low <= receiver.clock.seconds(t) < high)
             count["windows"] += 1
             count["wrong"] += sorted(homes.get((p.run, p.number), (p.run, p.number)) for p in window.readings) != true
     return count
@@ -211,7 +213,8 @@ def share(part, whole):
 def row(count, delivered):
     return {"timed": share(count["timed"], delivered), "wrong_times": count["wrong times"],
             "windows": share(count["windows of the eligible"], count["eligible"]), "windows_labelled": count["windows"],
-            "wrong_windows": count["wrong windows"], "of_these_from_an_unseen_reading_that_shared_its_id": count["wrong windows, unseen reading"],
+            "wrong_windows": count["wrong windows"],
+            "of_these_from_an_unseen_reading_that_shared_its_id": count["wrong windows, unseen reading"],
             "across_a_stop_or_restart": count["windows across a stop or restart"],
             "sessions_with_a_wrong_answer": count["sessions with a wrong answer"],
             "refused": {why: count["refused " + why] for why in ("epoch", "stepped", "unanswered", "delay")}}
@@ -223,8 +226,8 @@ def main():
     jobs += [(name, seed, None) for name in mixed for seed in MIXED] + [(name, seed, False) for name in mixed for seed in FRESH]
     jobs += [(name, seed, None) for name in BROKEN for seed in STRESS]
     old_jobs = [(scenario, seed) for scenario in simulate.SCENARIOS for seed in OLD]
-    total, old = collections.defaultdict(lambda: collections.defaultdict(collections.Counter)), collections.defaultdict(collections.Counter)
-    played = collections.Counter()
+    total = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
+    old, played = collections.defaultdict(collections.Counter), collections.Counter()
     with concurrent.futures.ProcessPoolExecutor(min(14, os.cpu_count() or 1)) as pool:
         for name, reuse, counts in pool.map(session, jobs, chunksize=4):
             arm = name, "new" if reuse is False else "reused"
@@ -234,7 +237,8 @@ def main():
         for scenario, count in pool.map(old_session, old_jobs, chunksize=4):
             old[scenario] += count
 
-    results = {"rule": recover.RULE, "limit_s": bounds.LIMIT, "wait_s": recover.WAIT, "scenarios": {}, "broken_assumptions": {}, "old_simulator": {}}
+    results = {"rule": recover.RULE, "limit_s": bounds.LIMIT, "wait_s": recover.WAIT,
+               "scenarios": {}, "broken_assumptions": {}, "old_simulator": {}}
     for (name, ids), counts in total.items():
         everyone = counts.pop("all")
         found = {"sessions": played[name, ids], "delivered": everyone["delivered"], "eligible_windows": counts["rule 2"]["eligible"],
@@ -253,8 +257,8 @@ def main():
                for way in ("rule 2", "rule 3")}}
 
     (first, second), apart = restarts.twins(), restarts.twins(reused=False)
-    answers = {way: [[isinstance(t, bounds.Provisional) for t in fed(kind, "cc" * 8, lines).timings().values()] for lines, _, _ in (first, second)]
-               for way, (kind, _) in WAYS.items() if way in ("rule 2", "rule 3")}
+    answers = {way: [[isinstance(t, bounds.Provisional) for t in fed(WAYS[way][0], "cc" * 8, lines).timings().values()]
+                     for lines, _, _ in (first, second)] for way in ("rule 2", "rule 3")}
     results["decisive_pair"] = {
         "same_bytes_with_one_id": first[0] == second[0], "same_bytes_with_an_id_per_run": apart[0][0] == apart[1][0],
         "same_bytes_in_held_echo": first[1] == second[1],
@@ -288,11 +292,14 @@ def gates(results):
             f"{name}, {ids}, {key}" for name, ids, found in arms for key in ("timed", "windows") if ahead(found, key) > .01] + [
             f"old {name}" for name, row in old.items() if row["held_echo_as_scored_there"] - row["rule 3"]["timed"] > .01],
         "4 harm over a point": [
-            f"{name}, {key}" for name, ids, found in arms if ids == "new IDs" for key in ("timed", "windows") if cost(found, key) > .01] + [
+            f"{name}, {key}" for name, ids, found in arms if ids == "new IDs"
+            for key in ("timed", "windows") if cost(found, key) > .01] + [
             f"old {name}" for name, row in old.items() if name not in ("restart", "combined")
-            and (row["rule 2"]["timed"] - row["rule 3"]["timed"] > .01 or row["rule 3"]["windows_labelled"] < .99 * row["rule 2"]["windows_labelled"])],
+            and (row["rule 2"]["timed"] - row["rule 3"]["timed"] > .01
+                 or row["rule 3"]["windows_labelled"] < .99 * row["rule 2"]["windows_labelled"])],
         "5 power": {guard: {
-            "wrong answers": sum(found["ways"][guard][key] for _, ids, found in arms if ids == "reused IDs" for key in ("wrong_times", "wrong_windows")),
+            "more wrong answers": sum(found["ways"][guard][key] - found["ways"]["rule 3"][key]
+                                      for _, ids, found in arms if ids == "reused IDs" for key in ("wrong_times", "wrong_windows")),
             "most points lost": round(100 * max(found["ways"]["rule 3"]["timed"] - found["ways"][guard]["timed"]
                                                 for _, ids, found in arms if ids == "reused IDs"), 1)} for guard in GUARDS},
         "6 decisive pair": pair["same_bytes_with_one_id"] and not pair["same_bytes_with_an_id_per_run"]

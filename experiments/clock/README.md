@@ -6,7 +6,8 @@ while the readings belong to different windows. A reference matcher that reads a
 line made no wrong labels in 1,800 simulated sessions, and stays silent when it cannot
 be sure. It missed one locked gate, so use it as an offline audit until the real round
 trip is measured. Everything here is synthetic. No Watch, phone or camera was involved.
-A [follow-up](#two-hops-through-the-iphone) carries the timed line through the iPhone.
+A [follow-up](#two-hops-through-the-iphone) carries the timed line through the iPhone, and
+[another](#when-a-clock-starts-again) recovers from clocks that start again.
 
 ## Decisive test
 
@@ -170,7 +171,8 @@ echo" was added since.
 - **Bounds.** Synthetic inputs and public sources. Live sessions, pairing and their
   tolerances are not touched. Every label stays provisional.
 - **Outcome.** Gates 1, 2 and 4 to 8 pass on fresh seeds. Gate 3 fails in part, so by its own
-  rule held echo is preferred over the phone's clock for timing. See the next decision.
+  rule held echo is preferred over the phone's clock for timing. The [restart
+  follow-up](#when-a-clock-starts-again) has since lifted that preference.
 
 ### What the Mac could time
 
@@ -306,6 +308,8 @@ would have been 131 ms off. The phone side was a real `WCSessionDelegate`. The r
 
 ### Next decision
 
+Updated by [what to decide next](#what-to-decide-next).
+
 1. **Approve one signed bench session, or stop here.** Log clocks only, no heart rate, for 30 minutes
    on one Watch, iPhone and Mac. It needs a device pair and signing, which this trial did not use.
    Use this format for it even though gate 3 prefers held echo, because only the phone's clock shows
@@ -317,11 +321,17 @@ would have been 131 ms off. The phone side was a real `WCSessionDelegate`. The r
 
 ## When a clock starts again
 
-Follow-up to the failed part of gate 3 above. [Locked plan](PLAN.md#restart-follow-up).
+Follow-up to the failed part of gate 3 above. [Locked plan and amendments](PLAN.md#restart-follow-up).
+
+**A restart does little harm. Reusing its clock ID does.** With a new ID for every run of a clock,
+both designs timed 98–100% of readings unless one direction was slow. When only the phone kept its old
+ID, the frozen two-hop rule refused every reading, though just one quoted time in 570 was misleading.
+A recovery rule for saved lines, rule 3, won them back with no wrong time. So gate 3 no longer speaks
+against the phone's clock. Everything here is simulated.
 
 ### Decision record
 
-Committed before any of this follow-up's code.
+The first five points were committed in a91946c before any of this follow-up's code.
 
 - **Claim and gap.** Held echo beat two-hop only in restart. On the exposed seeds the gap is entirely
   in sessions where the phone kept its old clock ID. Unknown is what such a reset really destroys on
@@ -336,6 +346,93 @@ Committed before any of this follow-up's code.
 - **Decisive test.** Two histories with the same bytes in which a quoted time comes from different runs
   of the phone's clock. Then fresh sessions scored for wrong windows and usable share.
 - **Bounds.** Synthetic inputs and public sources. Offline only. No message, limit or live file changes.
+- **Outcome.** All seven gates pass on fresh seeds. On the scenario that failed, the frozen rule timed
+  76.9% of readings, held echo 86.8% and the recovery rule 98.4%.
+
+### What a reset destroys
+
+One clock starts again in each of 200 sessions and keeps its old ID.
+
+| Clock | Hop whose evidence contradicts itself | Quoted times from the older run | Frozen rule timed | Rule 3 | New ID per run |
+|---|---|---:|---:|---:|---:|
+| Phone | both, every time | 294 of 168,132 | 0 | **100.0%** | 100.0% |
+| Mac | LAN, every time | 287 of 168,205 | 48.9% | **99.2%** | 99.3% |
+| Watch | radio, every time | 0 of 168,818 | 0 | **75.6%** | 99.9% |
+
+- **What is lost is which run a quoted time came from.** Every other stamp in a message was made by the
+  run that sent it, and shows when that clock started. The phone's clock sits on both hops, so its
+  reuse breaks both. Held echo never reads it.
+- **No rule can win that back.** In two histories with the same bytes, the phone's new run answers at
+  once, or its old run's answers arrive 8 s late. The readings belong 2 s apart. The frozen rule times
+  both and is wrong in one. Rule 3 refuses both. With a new ID, or in held echo, the bytes differ.
+- **A reused walk ID costs more,** because it names readings as well as a clock. When the app counts from
+  one again, two readings share an ID and neither may be used. That took 22% of readings and left
+  45% of windows usable against 87%.
+
+[Rule 3](bridge/recover.py) drops the quotes in doubt, cuts an ID wherever a restart cannot be ruled out,
+and hands each piece to the frozen rule under its own name. The 100 ms limit stays.
+
+### Wrong windows and usable share
+
+Share of delivered readings timed / share of eligible windows labelled. Each clock starts again once or
+twice, and keeps its old ID in half the sessions. 300 fresh sessions per row, 100 in the last column.
+Sessions without any restart gave 100.0 / 85.6 on 100 development seeds.
+
+| Scenario | Frozen rule | Held echo | Held echo + rule 3 | **Rule 3** | New ID per run |
+|---|---:|---:|---:|---:|---:|
+| Restarts only | 36.2 / 30.8 | 54.3 / 46.2 | 89.7 / 70.0 | **90.3 / 70.5** | 98.9 / 84.6 |
+| One direction 0–0.5 s slower | 7.3 / 25.4 | 13.2 / 41.7 | 22.6 / 64.9 | **23.8 / 65.5** | 21.8 / 76.8 |
+| Copies, reading IDs given twice | 33.1 / 24.8 | 52.3 / 38.6 | 87.8 / 56.6 | **88.3 / 57.2** | 97.8 / 71.4 |
+| Watch clock jumps | 33.0 / 27.4 | 53.6 / 44.8 | 89.0 / 69.0 | **89.6 / 69.5** | 97.9 / 81.9 |
+| Walks stopped and begun again | 35.2 / 29.4 | 54.9 / 46.2 | 85.8 / 64.5 | **86.4 / 65.0** | 98.7 / 82.6 |
+| Late radio, crash after crash | 32.2 / 27.4 | 52.6 / 45.4 | 88.2 / 69.2 | **88.7 / 69.5** | 98.0 / 83.8 |
+| All of the above | 6.1 / 22.5 | 8.9 / 36.5 | 14.7 / 50.0 | **15.4 / 50.5** | 14.5 / 67.1 |
+
+- **Rule 3 labelled 2 of 52,400 windows wrongly and none of 494,758 times.** Both windows are one lost
+  reading in one session, played with old and with new IDs. Every design makes the same mistake, and
+  no clock is involved, as explained below. No label crossed a stop or a restart. With 2,700
+  independent schedules, that puts wrong answers caused by a clock below about 0.11% of simulated
+  sessions at 95% confidence.
+- **Held echo needs the same cure.** A reused Watch or Mac ID hurts it as much as two-hop. With the cure
+  the two stay within 1.3 points of each other, and held echo is never more than half a point ahead.
+- **Where every ID is new, rule 3 costs at most 0.6 points of readings and no window.** In the nine other
+  scenarios of the two-hop simulator it lost under 0.1 point, and gained four in combined.
+
+### What it takes for granted
+
+100 sessions each with one assumption broken on purpose. Not gated. No window came out wrong.
+
+| Broken assumption | Rule 3 timed | Wrong times: rule 3 | Frozen rule | Held echo |
+|---|---:|---:|---:|---:|
+| Replies arrive up to 40 s late | 59.0% | 0 | 1 | 1 |
+| A new walk gets readings from before it began, and the Watch clock steps | 85.5% | 2 | 2 | 2 |
+| The Watch's elapsed clock stops in sleep | 14.4% | 0 | 0 | 0 |
+| The radio mixes up the order | 89.6% | 0 | 0 | 0 |
+
+- **No restart has been seen on a device,** and neither has an ID that outlived one. The prototype's
+  `SessionClock` draws its ID and its start together, so a phone clock can only do so if someone
+  saves the ID. A Watch app is likelier to. After a crash watchOS [asks it to recover the
+  workout](https://developer.apple.com/documentation/healthkit/hkhealthstore/recoveractiveworkoutsession(completion:))
+  at the next launch, but clock readings [compare only within one run of a
+  program](https://developer.apple.com/documentation/swift/continuousclock). The walk goes on and its
+  clock cannot.
+- **Rule 3 trusts that no round trip takes 15 s.** The two histories above show what happens otherwise.
+- **Two of its three parts prevented nothing in the locked sessions.** Only hand-written cases show the
+  15 s wait and the date check stopping a wrong time. Each costs up to 1.4 points.
+- **A reading can vanish without a trace.** If the app gives one ID to two readings and the first is
+  lost, or drops a reading before numbering it, the window passes as complete under every rule.
+- **A reading from before its walk is timed late if the Watch clock stepped back in between.** The live
+  app drops readings dated before the walk, but it goes by the same clock.
+
+### What to decide next
+
+1. **Fix the message format first.** Approve one change to the timed prototype. Each run of the Watch
+   clock gets an ID apart from the walk ID. Reading numbers never start again within a walk, and are
+   given before the app drops anything. A new ID per run was all the frozen rule needed here, in
+   either design. No live file is involved.
+2. **Keep rule 3 for saved logs only,** as the safety net for a log in which an app was relaunched.
+3. **Choose between the designs on the bench, as before.** What remains is whether the phone may wait for
+   the Mac before it answers. Quit and relaunch each app once in that session.
 
 ## Reproduce
 
@@ -344,13 +441,14 @@ byte-identical on 3.9 and 3.15.
 
 ```sh
 cd experiments/clock
-python3 -m unittest -v       # 72 tests, about 15 s
+python3 -m unittest -v       # 95 tests, about 25 s
 python3 evaluate.py          # locked comparison, about 15 s, writes results.json
 python3 stress.py            # broken assumptions, a few seconds, writes stress.json
 python3 -m bridge.evaluate   # two hops, about 30 s on 12 cores, writes bridge/results.json
+python3 -m bridge.evaluate_restarts   # restarts, about 3 min on 14, writes bridge/restarts.json
 ```
 
-The two-hop tests build the Swift code with the command line tools. Two of the 72 also need
+The two-hop tests build the Swift code with the command line tools. Two of the 95 also need
 `cryptography`, set up as in the [relay instructions](../../watch_reference/README.md#synthetic-checks),
 and are skipped without it.
 

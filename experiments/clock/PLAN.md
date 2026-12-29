@@ -356,3 +356,13 @@ locked seeds had been run.
 - **Extra runs, reported but not gated.** 100 sessions each with one assumption broken on purpose.
 - **One false start.** The first attempt to score, at 2d118e2, stopped on an error in one of those extra
   runs before it printed or saved anything. Only that run's clock, which stands still, was corrected.
+
+## Restart scoring
+
+Scored at f019061. All gates passed, and `bridge/restarts.json` holds the result. Afterwards only the
+tally in gate 5 was corrected. It had blamed each removed part for one wrong window that the full rule
+also gets wrong. Counted properly, no part prevented a wrong answer in the locked sessions. The cuts
+pass on yield, the 15 s wait and the date check only on hand-written cases.
+
+One prediction failed. Plain held echo gave no wrong time in late. Its only one came in the extra run
+with replies up to 40 s late.

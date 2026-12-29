@@ -1,0 +1,2666 @@
+{
+ "rule": "two-hop/3",
+ "limit_s": 0.1,
+ "wait_s": 15,
+ "scenarios": {
+  "watch": {
+   "reused IDs": {
+    "sessions": 200,
+    "delivered": 32170,
+    "eligible_windows": 3948,
+    "readings_sharing_an_id": 6980,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 200,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 168818,
+     "quotes from an older run": 0,
+     "quotes in doubt": 2892
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.0,
+      "wrong_times": 0,
+      "windows": 0.0,
+      "windows_labelled": 0,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 17238,
+       "stepped": 7957,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.756,
+      "wrong_times": 0,
+      "windows": 0.4466,
+      "windows_labelled": 1763,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 875,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.0,
+      "wrong_times": 0,
+      "windows": 0.0,
+      "windows_labelled": 0,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 17238,
+       "stepped": 7957,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.7559,
+      "wrong_times": 0,
+      "windows": 0.4476,
+      "windows_labelled": 1767,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 877,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "15 s wait": {
+      "timed": 0.7648,
+      "wrong_times": 0,
+      "windows": 0.462,
+      "windows_labelled": 1824,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 590,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "cuts": {
+      "timed": 0.0,
+      "wrong_times": 0,
+      "windows": 0.0,
+      "windows_labelled": 0,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 17238,
+       "stepped": 7957,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "date check": {
+      "timed": 0.7688,
+      "wrong_times": 0,
+      "windows": 0.4643,
+      "windows_labelled": 1833,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 462,
+       "unanswered": 0,
+       "delay": 0
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 200,
+    "delivered": 32000,
+    "eligible_windows": 3934,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 168454,
+     "quotes from an older run": 0,
+     "quotes in doubt": 2832
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.9994,
+      "wrong_times": 0,
+      "windows": 0.8688,
+      "windows_labelled": 3418,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 18,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.9994,
+      "wrong_times": 0,
+      "windows": 0.8688,
+      "windows_labelled": 3418,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 18,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.9994,
+      "wrong_times": 0,
+      "windows": 0.8683,
+      "windows_labelled": 3416,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 18,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9994,
+      "wrong_times": 0,
+      "windows": 0.8683,
+      "windows_labelled": 3416,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 18,
+       "unanswered": 0,
+       "delay": 0
+      }
+     }
+    }
+   }
+  },
+  "phone": {
+   "reused IDs": {
+    "sessions": 200,
+    "delivered": 32161,
+    "eligible_windows": 4098,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 200,
+     "LAN": 200
+    },
+    "quotes": {
+     "quotes": 168132,
+     "quotes from an older run": 294,
+     "quotes in doubt": 4299
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.0,
+      "wrong_times": 0,
+      "windows": 0.0,
+      "windows_labelled": 0,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 32151,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.9997,
+      "wrong_times": 0,
+      "windows": 0.8543,
+      "windows_labelled": 3501,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.9997,
+      "wrong_times": 0,
+      "windows": 0.8521,
+      "windows_labelled": 3492,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9997,
+      "wrong_times": 0,
+      "windows": 0.8521,
+      "windows_labelled": 3492,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "15 s wait": {
+      "timed": 0.9997,
+      "wrong_times": 0,
+      "windows": 0.8543,
+      "windows_labelled": 3501,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "cuts": {
+      "timed": 0.0,
+      "wrong_times": 0,
+      "windows": 0.0,
+      "windows_labelled": 0,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 32151,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "date check": {
+      "timed": 0.9997,
+      "wrong_times": 0,
+      "windows": 0.8543,
+      "windows_labelled": 3501,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 200,
+    "delivered": 32161,
+    "eligible_windows": 4098,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 167838,
+     "quotes from an older run": 0,
+     "quotes in doubt": 4005
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.9997,
+      "wrong_times": 0,
+      "windows": 0.8543,
+      "windows_labelled": 3501,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.9997,
+      "wrong_times": 0,
+      "windows": 0.8543,
+      "windows_labelled": 3501,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.9997,
+      "wrong_times": 0,
+      "windows": 0.8521,
+      "windows_labelled": 3492,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9997,
+      "wrong_times": 0,
+      "windows": 0.8521,
+      "windows_labelled": 3492,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 10,
+       "unanswered": 0,
+       "delay": 0
+      }
+     }
+    }
+   }
+  },
+  "mac": {
+   "reused IDs": {
+    "sessions": 200,
+    "delivered": 32207,
+    "eligible_windows": 4070,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 200
+    },
+    "quotes": {
+     "quotes": 168205,
+     "quotes from an older run": 287,
+     "quotes in doubt": 4991
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.4887,
+      "wrong_times": 0,
+      "windows": 0.4113,
+      "windows_labelled": 1674,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 16244,
+       "stepped": 222,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.9923,
+      "wrong_times": 0,
+      "windows": 0.8349,
+      "windows_labelled": 3398,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 222,
+       "unanswered": 27,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.4887,
+      "wrong_times": 0,
+      "windows": 0.4118,
+      "windows_labelled": 1676,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 16244,
+       "stepped": 222,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9922,
+      "wrong_times": 0,
+      "windows": 0.8339,
+      "windows_labelled": 3394,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 222,
+       "unanswered": 27,
+       "delay": 3
+      }
+     },
+     "15 s wait": {
+      "timed": 0.9931,
+      "wrong_times": 0,
+      "windows": 0.8349,
+      "windows_labelled": 3398,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 222,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "cuts": {
+      "timed": 0.9923,
+      "wrong_times": 0,
+      "windows": 0.8349,
+      "windows_labelled": 3398,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 222,
+       "unanswered": 27,
+       "delay": 0
+      }
+     },
+     "date check": {
+      "timed": 0.9923,
+      "wrong_times": 0,
+      "windows": 0.8349,
+      "windows_labelled": 3398,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 222,
+       "unanswered": 27,
+       "delay": 0
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 200,
+    "delivered": 32207,
+    "eligible_windows": 4070,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 167918,
+     "quotes from an older run": 0,
+     "quotes in doubt": 4704
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.9931,
+      "wrong_times": 0,
+      "windows": 0.8349,
+      "windows_labelled": 3398,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 222,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.9923,
+      "wrong_times": 0,
+      "windows": 0.8349,
+      "windows_labelled": 3398,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 222,
+       "unanswered": 27,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.9931,
+      "wrong_times": 0,
+      "windows": 0.8339,
+      "windows_labelled": 3394,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 222,
+       "unanswered": 0,
+       "delay": 1
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9922,
+      "wrong_times": 0,
+      "windows": 0.8339,
+      "windows_labelled": 3394,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 222,
+       "unanswered": 27,
+       "delay": 3
+      }
+     }
+    }
+   }
+  },
+  "every": {
+   "reused IDs": {
+    "sessions": 300,
+    "delivered": 47477,
+    "eligible_windows": 5386,
+    "readings_sharing_an_id": 3902,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 219,
+     "LAN": 219
+    },
+    "quotes": {
+     "quotes": 249027,
+     "quotes from an older run": 587,
+     "quotes in doubt": 11529
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.3622,
+      "wrong_times": 0,
+      "windows": 0.3075,
+      "windows_labelled": 1656,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 23406,
+       "stepped": 3414,
+       "unanswered": 1,
+       "delay": 2
+      }
+     },
+     "rule 3": {
+      "timed": 0.9026,
+      "wrong_times": 0,
+      "windows": 0.7046,
+      "windows_labelled": 3795,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1086,
+       "unanswered": 77,
+       "delay": 1
+      }
+     },
+     "held echo": {
+      "timed": 0.5431,
+      "wrong_times": 0,
+      "windows": 0.4619,
+      "windows_labelled": 2488,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 14816,
+       "stepped": 3414,
+       "unanswered": 0,
+       "delay": 2
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.8971,
+      "wrong_times": 0,
+      "windows": 0.6998,
+      "windows_labelled": 3769,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1341,
+       "unanswered": 84,
+       "delay": 1
+      }
+     },
+     "15 s wait": {
+      "timed": 0.9088,
+      "wrong_times": 0,
+      "windows": 0.7089,
+      "windows_labelled": 3818,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 868,
+       "unanswered": 1,
+       "delay": 2
+      }
+     },
+     "cuts": {
+      "timed": 0.4724,
+      "wrong_times": 0,
+      "windows": 0.4005,
+      "windows_labelled": 2157,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 18101,
+       "stepped": 3414,
+       "unanswered": 74,
+       "delay": 1
+      }
+     },
+     "date check": {
+      "timed": 0.9094,
+      "wrong_times": 0,
+      "windows": 0.7109,
+      "windows_labelled": 3829,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 763,
+       "unanswered": 77,
+       "delay": 1
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 100,
+    "delivered": 15791,
+    "eligible_windows": 1770,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 82726,
+     "quotes from an older run": 0,
+     "quotes in doubt": 3627
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.9894,
+      "wrong_times": 0,
+      "windows": 0.8458,
+      "windows_labelled": 1497,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 166,
+       "unanswered": 1,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.988,
+      "wrong_times": 0,
+      "windows": 0.8458,
+      "windows_labelled": 1497,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 166,
+       "unanswered": 23,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.9894,
+      "wrong_times": 0,
+      "windows": 0.8418,
+      "windows_labelled": 1490,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 166,
+       "unanswered": 0,
+       "delay": 1
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9877,
+      "wrong_times": 0,
+      "windows": 0.8418,
+      "windows_labelled": 1490,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 166,
+       "unanswered": 28,
+       "delay": 1
+      }
+     }
+    }
+   }
+  },
+  "slow side": {
+   "reused IDs": {
+    "sessions": 300,
+    "delivered": 47606,
+    "eligible_windows": 5432,
+    "readings_sharing_an_id": 3342,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 219,
+     "LAN": 224
+    },
+    "quotes": {
+     "quotes": 248967,
+     "quotes from an older run": 607,
+     "quotes in doubt": 11471
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.0728,
+      "wrong_times": 0,
+      "windows": 0.2542,
+      "windows_labelled": 1381,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 25288,
+       "stepped": 3431,
+       "unanswered": 0,
+       "delay": 12642
+      }
+     },
+     "rule 3": {
+      "timed": 0.2383,
+      "wrong_times": 0,
+      "windows": 0.6545,
+      "windows_labelled": 3555,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1074,
+       "unanswered": 94,
+       "delay": 32314
+      }
+     },
+     "held echo": {
+      "timed": 0.1324,
+      "wrong_times": 0,
+      "windows": 0.4166,
+      "windows_labelled": 2263,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 15905,
+       "stepped": 3431,
+       "unanswered": 0,
+       "delay": 19185
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.2262,
+      "wrong_times": 0,
+      "windows": 0.6489,
+      "windows_labelled": 3525,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1373,
+       "unanswered": 82,
+       "delay": 32601
+      }
+     },
+     "15 s wait": {
+      "timed": 0.2407,
+      "wrong_times": 0,
+      "windows": 0.6596,
+      "windows_labelled": 3583,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 872,
+       "unanswered": 0,
+       "delay": 32494
+      }
+     },
+     "cuts": {
+      "timed": 0.1024,
+      "wrong_times": 0,
+      "windows": 0.3485,
+      "windows_labelled": 1893,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 19444,
+       "stepped": 3431,
+       "unanswered": 84,
+       "delay": 16991
+      }
+     },
+     "date check": {
+      "timed": 0.2398,
+      "wrong_times": 0,
+      "windows": 0.6627,
+      "windows_labelled": 3600,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 760,
+       "unanswered": 94,
+       "delay": 32558
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 100,
+    "delivered": 15790,
+    "eligible_windows": 1798,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 82700,
+     "quotes from an older run": 0,
+     "quotes in doubt": 3554
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.2184,
+      "wrong_times": 0,
+      "windows": 0.7675,
+      "windows_labelled": 1380,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 140,
+       "unanswered": 0,
+       "delay": 12202
+      }
+     },
+     "rule 3": {
+      "timed": 0.217,
+      "wrong_times": 0,
+      "windows": 0.7675,
+      "windows_labelled": 1380,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 142,
+       "unanswered": 32,
+       "delay": 12190
+      }
+     },
+     "held echo": {
+      "timed": 0.21,
+      "wrong_times": 0,
+      "windows": 0.7664,
+      "windows_labelled": 1378,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 140,
+       "unanswered": 0,
+       "delay": 12334
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.2085,
+      "wrong_times": 0,
+      "windows": 0.7664,
+      "windows_labelled": 1378,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 141,
+       "unanswered": 37,
+       "delay": 12319
+      }
+     }
+    }
+   }
+  },
+  "copies": {
+   "reused IDs": {
+    "sessions": 300,
+    "delivered": 48878,
+    "eligible_windows": 6049,
+    "readings_sharing_an_id": 4713,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 219,
+     "LAN": 221
+    },
+    "quotes": {
+     "quotes": 313706,
+     "quotes from an older run": 681,
+     "quotes in doubt": 13977
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.3314,
+      "wrong_times": 0,
+      "windows": 0.2481,
+      "windows_labelled": 1501,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 25245,
+       "stepped": 3292,
+       "unanswered": 1,
+       "delay": 1
+      }
+     },
+     "rule 3": {
+      "timed": 0.8835,
+      "wrong_times": 0,
+      "windows": 0.5725,
+      "windows_labelled": 3463,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1468,
+       "unanswered": 81,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.5229,
+      "wrong_times": 0,
+      "windows": 0.386,
+      "windows_labelled": 2335,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 15886,
+       "stepped": 3292,
+       "unanswered": 0,
+       "delay": 1
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.8775,
+      "wrong_times": 0,
+      "windows": 0.5665,
+      "windows_labelled": 3427,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1765,
+       "unanswered": 81,
+       "delay": 0
+      }
+     },
+     "15 s wait": {
+      "timed": 0.8896,
+      "wrong_times": 0,
+      "windows": 0.5766,
+      "windows_labelled": 3488,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1249,
+       "unanswered": 1,
+       "delay": 1
+      }
+     },
+     "cuts": {
+      "timed": 0.4382,
+      "wrong_times": 0,
+      "windows": 0.3139,
+      "windows_labelled": 1899,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 19945,
+       "stepped": 3292,
+       "unanswered": 80,
+       "delay": 0
+      }
+     },
+     "date check": {
+      "timed": 0.89,
+      "wrong_times": 0,
+      "windows": 0.5786,
+      "windows_labelled": 3500,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1154,
+       "unanswered": 81,
+       "delay": 0
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 100,
+    "delivered": 16258,
+    "eligible_windows": 2022,
+    "readings_sharing_an_id": 89,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 104272,
+     "quotes from an older run": 0,
+     "quotes in doubt": 4397
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.9777,
+      "wrong_times": 0,
+      "windows": 0.7136,
+      "windows_labelled": 1443,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 274,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.9764,
+      "wrong_times": 0,
+      "windows": 0.7136,
+      "windows_labelled": 1443,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 274,
+       "unanswered": 21,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.9777,
+      "wrong_times": 0,
+      "windows": 0.7122,
+      "windows_labelled": 1440,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 274,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9759,
+      "wrong_times": 0,
+      "windows": 0.7122,
+      "windows_labelled": 1440,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 274,
+       "unanswered": 29,
+       "delay": 0
+      }
+     }
+    }
+   }
+  },
+  "jumps": {
+   "reused IDs": {
+    "sessions": 300,
+    "delivered": 47271,
+    "eligible_windows": 5365,
+    "readings_sharing_an_id": 3449,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 221,
+     "LAN": 224
+    },
+    "quotes": {
+     "quotes": 248402,
+     "quotes from an older run": 606,
+     "quotes in doubt": 11646
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.33,
+      "wrong_times": 0,
+      "windows": 0.2736,
+      "windows_labelled": 1468,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 24454,
+       "stepped": 4359,
+       "unanswered": 1,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.8956,
+      "wrong_times": 0,
+      "windows": 0.6945,
+      "windows_labelled": 3726,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 2016,
+       "unanswered": 61,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.5357,
+      "wrong_times": 0,
+      "windows": 0.4483,
+      "windows_labelled": 2405,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 14730,
+       "stepped": 4359,
+       "unanswered": 3,
+       "delay": 0
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.8898,
+      "wrong_times": 0,
+      "windows": 0.6898,
+      "windows_labelled": 3701,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 2280,
+       "unanswered": 75,
+       "delay": 0
+      }
+     },
+     "15 s wait": {
+      "timed": 0.9028,
+      "wrong_times": 0,
+      "windows": 0.702,
+      "windows_labelled": 3766,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1740,
+       "unanswered": 1,
+       "delay": 0
+      }
+     },
+     "cuts": {
+      "timed": 0.4492,
+      "wrong_times": 0,
+      "windows": 0.3663,
+      "windows_labelled": 1965,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 18760,
+       "stepped": 4359,
+       "unanswered": 60,
+       "delay": 0
+      }
+     },
+     "date check": {
+      "timed": 0.9095,
+      "wrong_times": 0,
+      "windows": 0.7089,
+      "windows_labelled": 3803,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1363,
+       "unanswered": 61,
+       "delay": 0
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 100,
+    "delivered": 15642,
+    "eligible_windows": 1761,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 82252,
+     "quotes from an older run": 0,
+     "quotes in doubt": 3753
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.9791,
+      "wrong_times": 0,
+      "windows": 0.8194,
+      "windows_labelled": 1443,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 325,
+       "unanswered": 2,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.9773,
+      "wrong_times": 0,
+      "windows": 0.8194,
+      "windows_labelled": 1443,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 326,
+       "unanswered": 29,
+       "delay": 0
+      }
+     },
+     "held echo": {
+      "timed": 0.9792,
+      "wrong_times": 0,
+      "windows": 0.8194,
+      "windows_labelled": 1443,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 325,
+       "unanswered": 1,
+       "delay": 0
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9768,
+      "wrong_times": 0,
+      "windows": 0.8194,
+      "windows_labelled": 1443,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 327,
+       "unanswered": 36,
+       "delay": 0
+      }
+     }
+    }
+   }
+  },
+  "stops": {
+   "reused IDs": {
+    "sessions": 300,
+    "delivered": 45967,
+    "eligible_windows": 4765,
+    "readings_sharing_an_id": 7008,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 219,
+     "LAN": 224
+    },
+    "quotes": {
+     "quotes": 243531,
+     "quotes from an older run": 813,
+     "quotes in doubt": 15994
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.3517,
+      "wrong_times": 0,
+      "windows": 0.2936,
+      "windows_labelled": 1399,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 22029,
+       "stepped": 3108,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.8643,
+      "wrong_times": 0,
+      "windows": 0.6502,
+      "windows_labelled": 3098,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1387,
+       "unanswered": 185,
+       "delay": 3
+      }
+     },
+     "held echo": {
+      "timed": 0.5485,
+      "wrong_times": 0,
+      "windows": 0.4621,
+      "windows_labelled": 2202,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 12980,
+       "stepped": 3108,
+       "unanswered": 1,
+       "delay": 1
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.8582,
+      "wrong_times": 0,
+      "windows": 0.6447,
+      "windows_labelled": 3072,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1656,
+       "unanswered": 194,
+       "delay": 3
+      }
+     },
+     "15 s wait": {
+      "timed": 0.8748,
+      "wrong_times": 0,
+      "windows": 0.6586,
+      "windows_labelled": 3138,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1093,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "cuts": {
+      "timed": 0.4626,
+      "wrong_times": 0,
+      "windows": 0.3887,
+      "windows_labelled": 1852,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 16754,
+       "stepped": 3108,
+       "unanswered": 176,
+       "delay": 3
+      }
+     },
+     "date check": {
+      "timed": 0.8736,
+      "wrong_times": 0,
+      "windows": 0.6598,
+      "windows_labelled": 3144,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 957,
+       "unanswered": 185,
+       "delay": 3
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 100,
+    "delivered": 15261,
+    "eligible_windows": 1588,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 80834,
+     "quotes from an older run": 0,
+     "quotes in doubt": 4950
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.9872,
+      "wrong_times": 0,
+      "windows": 0.8256,
+      "windows_labelled": 1311,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 195,
+       "unanswered": 0,
+       "delay": 0
+      }
+     },
+     "rule 3": {
+      "timed": 0.982,
+      "wrong_times": 0,
+      "windows": 0.8256,
+      "windows_labelled": 1311,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 195,
+       "unanswered": 76,
+       "delay": 3
+      }
+     },
+     "held echo": {
+      "timed": 0.987,
+      "wrong_times": 0,
+      "windows": 0.8249,
+      "windows_labelled": 1310,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 195,
+       "unanswered": 1,
+       "delay": 2
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9819,
+      "wrong_times": 0,
+      "windows": 0.8249,
+      "windows_labelled": 1310,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 195,
+       "unanswered": 81,
+       "delay": 0
+      }
+     }
+    }
+   }
+  },
+  "late": {
+   "reused IDs": {
+    "sessions": 300,
+    "delivered": 46489,
+    "eligible_windows": 5117,
+    "readings_sharing_an_id": 3884,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 219,
+     "LAN": 223
+    },
+    "quotes": {
+     "quotes": 243708,
+     "quotes from an older run": 1256,
+     "quotes in doubt": 12880
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.3221,
+      "wrong_times": 0,
+      "windows": 0.2738,
+      "windows_labelled": 1401,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 24636,
+       "stepped": 3584,
+       "unanswered": 16,
+       "delay": 55
+      }
+     },
+     "rule 3": {
+      "timed": 0.8872,
+      "wrong_times": 0,
+      "windows": 0.6947,
+      "windows_labelled": 3555,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1669,
+       "unanswered": 294,
+       "delay": 55
+      }
+     },
+     "held echo": {
+      "timed": 0.526,
+      "wrong_times": 0,
+      "windows": 0.4538,
+      "windows_labelled": 2322,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 15115,
+       "stepped": 3584,
+       "unanswered": 33,
+       "delay": 80
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.8817,
+      "wrong_times": 0,
+      "windows": 0.6922,
+      "windows_labelled": 3542,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1945,
+       "unanswered": 285,
+       "delay": 46
+      }
+     },
+     "15 s wait": {
+      "timed": 0.8909,
+      "wrong_times": 0,
+      "windows": 0.6947,
+      "windows_labelled": 3555,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 264,
+       "stepped": 1472,
+       "unanswered": 18,
+       "delay": 93
+      }
+     },
+     "cuts": {
+      "timed": 0.439,
+      "wrong_times": 0,
+      "windows": 0.3783,
+      "windows_labelled": 1936,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 18943,
+       "stepped": 3584,
+       "unanswered": 289,
+       "delay": 41
+      }
+     },
+     "date check": {
+      "timed": 0.8967,
+      "wrong_times": 0,
+      "windows": 0.7051,
+      "windows_labelled": 3608,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 1221,
+       "unanswered": 294,
+       "delay": 64
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 100,
+    "delivered": 15420,
+    "eligible_windows": 1700,
+    "readings_sharing_an_id": 0,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 80556,
+     "quotes from an older run": 0,
+     "quotes in doubt": 3957
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.9798,
+      "wrong_times": 0,
+      "windows": 0.8382,
+      "windows_labelled": 1425,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 257,
+       "unanswered": 14,
+       "delay": 41
+      }
+     },
+     "rule 3": {
+      "timed": 0.9743,
+      "wrong_times": 0,
+      "windows": 0.8382,
+      "windows_labelled": 1425,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 264,
+       "unanswered": 103,
+       "delay": 30
+      }
+     },
+     "held echo": {
+      "timed": 0.9791,
+      "wrong_times": 0,
+      "windows": 0.8382,
+      "windows_labelled": 1425,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 257,
+       "unanswered": 21,
+       "delay": 45
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.9743,
+      "wrong_times": 0,
+      "windows": 0.8382,
+      "windows_labelled": 1425,
+      "wrong_windows": 0,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 0,
+      "refused": {
+       "epoch": 0,
+       "stepped": 266,
+       "unanswered": 105,
+       "delay": 25
+      }
+     }
+    }
+   }
+  },
+  "everything": {
+   "reused IDs": {
+    "sessions": 300,
+    "delivered": 46540,
+    "eligible_windows": 5152,
+    "readings_sharing_an_id": 7851,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 217,
+     "LAN": 224
+    },
+    "quotes": {
+     "quotes": 297201,
+     "quotes from an older run": 1905,
+     "quotes in doubt": 20996
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.0612,
+      "wrong_times": 0,
+      "windows": 0.2248,
+      "windows_labelled": 1159,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 21787,
+       "stepped": 4247,
+       "unanswered": 27,
+       "delay": 12409
+      }
+     },
+     "rule 3": {
+      "timed": 0.1538,
+      "wrong_times": 0,
+      "windows": 0.5052,
+      "windows_labelled": 2604,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 0,
+       "stepped": 3121,
+       "unanswered": 468,
+       "delay": 30573
+      }
+     },
+     "held echo": {
+      "timed": 0.089,
+      "wrong_times": 0,
+      "windows": 0.3653,
+      "windows_labelled": 1883,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 12314,
+       "stepped": 4247,
+       "unanswered": 47,
+       "delay": 20569
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.1474,
+      "wrong_times": 0,
+      "windows": 0.5,
+      "windows_labelled": 2577,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 0,
+       "stepped": 3278,
+       "unanswered": 431,
+       "delay": 30750
+      }
+     },
+     "15 s wait": {
+      "timed": 0.1573,
+      "wrong_times": 0,
+      "windows": 0.5058,
+      "windows_labelled": 2607,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 227,
+       "stepped": 2855,
+       "unanswered": 27,
+       "delay": 30887
+      }
+     },
+     "cuts": {
+      "timed": 0.0839,
+      "wrong_times": 0,
+      "windows": 0.3063,
+      "windows_labelled": 1579,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 16011,
+       "stepped": 4247,
+       "unanswered": 453,
+       "delay": 16703
+      }
+     },
+     "date check": {
+      "timed": 0.1563,
+      "wrong_times": 0,
+      "windows": 0.5111,
+      "windows_labelled": 2634,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 0,
+       "stepped": 2563,
+       "unanswered": 468,
+       "delay": 31011
+      }
+     }
+    }
+   },
+   "new IDs": {
+    "sessions": 100,
+    "delivered": 15350,
+    "eligible_windows": 1676,
+    "readings_sharing_an_id": 96,
+    "sessions_where_one_id_contradicts_itself": {
+     "radio": 0,
+     "LAN": 0
+    },
+    "quotes": {
+     "quotes": 97773,
+     "quotes from an older run": 0,
+     "quotes in doubt": 6280
+    },
+    "ways": {
+     "rule 2": {
+      "timed": 0.1447,
+      "wrong_times": 0,
+      "windows": 0.6712,
+      "windows_labelled": 1126,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 0,
+       "stepped": 646,
+       "unanswered": 21,
+       "delay": 12366
+      }
+     },
+     "rule 3": {
+      "timed": 0.1425,
+      "wrong_times": 0,
+      "windows": 0.6712,
+      "windows_labelled": 1126,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 0,
+       "stepped": 663,
+       "unanswered": 187,
+       "delay": 12217
+      }
+     },
+     "held echo": {
+      "timed": 0.1379,
+      "wrong_times": 0,
+      "windows": 0.6718,
+      "windows_labelled": 1127,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 0,
+       "stepped": 646,
+       "unanswered": 31,
+       "delay": 12461
+      }
+     },
+     "held echo + 3": {
+      "timed": 0.1367,
+      "wrong_times": 0,
+      "windows": 0.6718,
+      "windows_labelled": 1127,
+      "wrong_windows": 1,
+      "of_these_from_an_unseen_reading_that_shared_its_id": 1,
+      "across_a_stop_or_restart": 0,
+      "sessions_with_a_wrong_answer": 1,
+      "refused": {
+       "epoch": 0,
+       "stepped": 664,
+       "unanswered": 168,
+       "delay": 12323
+      }
+     }
+    }
+   }
+  }
+ },
+ "broken_assumptions": {
+  "replies up to 40 s late": {
+   "sessions": 100,
+   "delivered": 15170,
+   "eligible_windows": 1644,
+   "readings_sharing_an_id": 1337,
+   "sessions_where_one_id_contradicts_itself": {
+    "radio": 71,
+    "LAN": 72
+   },
+   "quotes": {
+    "quotes": 76315,
+    "quotes from an older run": 1065,
+    "quotes in doubt": 4904
+   },
+   "ways": {
+    "rule 2": {
+     "timed": 0.2237,
+     "wrong_times": 1,
+     "windows": 0.2354,
+     "windows_labelled": 387,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 1,
+     "refused": {
+      "epoch": 8065,
+      "stepped": 1113,
+      "unanswered": 88,
+      "delay": 1412
+     }
+    },
+    "rule 3": {
+     "timed": 0.5904,
+     "wrong_times": 0,
+     "windows": 0.6095,
+     "windows_labelled": 1002,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 84,
+      "stepped": 1041,
+      "unanswered": 248,
+      "delay": 3742
+     }
+    },
+    "held echo": {
+     "timed": 0.3034,
+     "wrong_times": 1,
+     "windows": 0.3668,
+     "windows_labelled": 603,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 1,
+     "refused": {
+      "epoch": 5738,
+      "stepped": 1113,
+      "unanswered": 138,
+      "delay": 2480
+     }
+    },
+    "held echo + 3": {
+     "timed": 0.5231,
+     "wrong_times": 0,
+     "windows": 0.5839,
+     "windows_labelled": 960,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 0,
+      "stepped": 1203,
+      "unanswered": 295,
+      "delay": 4638
+     }
+    }
+   }
+  },
+  "readings from before the walk, with Watch clock steps": {
+   "sessions": 100,
+   "delivered": 16039,
+   "eligible_windows": 1839,
+   "readings_sharing_an_id": 1636,
+   "sessions_where_one_id_contradicts_itself": {
+    "radio": 74,
+    "LAN": 73
+   },
+   "quotes": {
+    "quotes": 83674,
+    "quotes from an older run": 187,
+    "quotes in doubt": 3876
+   },
+   "ways": {
+    "rule 2": {
+     "timed": 0.3399,
+     "wrong_times": 2,
+     "windows": 0.2904,
+     "windows_labelled": 534,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 2,
+     "refused": {
+      "epoch": 7524,
+      "stepped": 1792,
+      "unanswered": 0,
+      "delay": 0
+     }
+    },
+    "rule 3": {
+     "timed": 0.855,
+     "wrong_times": 2,
+     "windows": 0.6417,
+     "windows_labelled": 1180,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 2,
+     "refused": {
+      "epoch": 0,
+      "stepped": 1027,
+      "unanswered": 27,
+      "delay": 0
+     }
+    },
+    "held echo": {
+     "timed": 0.4639,
+     "wrong_times": 2,
+     "windows": 0.4002,
+     "windows_labelled": 736,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 2,
+     "refused": {
+      "epoch": 5534,
+      "stepped": 1792,
+      "unanswered": 0,
+      "delay": 1
+     }
+    },
+    "held echo + 3": {
+     "timed": 0.8461,
+     "wrong_times": 2,
+     "windows": 0.633,
+     "windows_labelled": 1164,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 2,
+     "refused": {
+      "epoch": 0,
+      "stepped": 1170,
+      "unanswered": 26,
+      "delay": 1
+     }
+    }
+   }
+  },
+  "Watch elapsed clock stops in sleep": {
+   "sessions": 100,
+   "delivered": 15935,
+   "eligible_windows": 1856,
+   "readings_sharing_an_id": 1461,
+   "sessions_where_one_id_contradicts_itself": {
+    "radio": 100,
+    "LAN": 74
+   },
+   "quotes": {
+    "quotes": 83329,
+    "quotes from an older run": 196,
+    "quotes in doubt": 3772
+   },
+   "ways": {
+    "rule 2": {
+     "timed": 0.0537,
+     "wrong_times": 0,
+     "windows": 0.0259,
+     "windows_labelled": 48,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 11071,
+      "stepped": 2757,
+      "unanswered": 0,
+      "delay": 0
+     }
+    },
+    "rule 3": {
+     "timed": 0.144,
+     "wrong_times": 0,
+     "windows": 0.0711,
+     "windows_labelled": 132,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 10577,
+      "stepped": 1792,
+      "unanswered": 19,
+      "delay": 0
+     }
+    },
+    "held echo": {
+     "timed": 0.0795,
+     "wrong_times": 0,
+     "windows": 0.0426,
+     "windows_labelled": 79,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 10659,
+      "stepped": 2757,
+      "unanswered": 0,
+      "delay": 0
+     }
+    },
+    "held echo + 3": {
+     "timed": 0.1527,
+     "wrong_times": 0,
+     "windows": 0.0776,
+     "windows_labelled": 144,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 10149,
+      "stepped": 2079,
+      "unanswered": 22,
+      "delay": 0
+     }
+    }
+   }
+  },
+  "radio mixes up the order": {
+   "sessions": 100,
+   "delivered": 15777,
+   "eligible_windows": 1768,
+   "readings_sharing_an_id": 1317,
+   "sessions_where_one_id_contradicts_itself": {
+    "radio": 72,
+    "LAN": 74
+   },
+   "quotes": {
+    "quotes": 82919,
+    "quotes from an older run": 200,
+    "quotes in doubt": 3679
+   },
+   "ways": {
+    "rule 2": {
+     "timed": 0.3333,
+     "wrong_times": 0,
+     "windows": 0.2681,
+     "windows_labelled": 474,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 7773,
+      "stepped": 1570,
+      "unanswered": 0,
+      "delay": 0
+     }
+    },
+    "rule 3": {
+     "timed": 0.8959,
+     "wrong_times": 0,
+     "windows": 0.6878,
+     "windows_labelled": 1216,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 0,
+      "stepped": 443,
+      "unanswered": 20,
+      "delay": 4
+     }
+    },
+    "held echo": {
+     "timed": 0.4765,
+     "wrong_times": 0,
+     "windows": 0.3908,
+     "windows_labelled": 691,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 5514,
+      "stepped": 1570,
+      "unanswered": 0,
+      "delay": 0
+     }
+    },
+    "held echo + 3": {
+     "timed": 0.8916,
+     "wrong_times": 0,
+     "windows": 0.6838,
+     "windows_labelled": 1209,
+     "wrong_windows": 0,
+     "of_these_from_an_unseen_reading_that_shared_its_id": 0,
+     "across_a_stop_or_restart": 0,
+     "sessions_with_a_wrong_answer": 0,
+     "refused": {
+      "epoch": 0,
+      "stepped": 512,
+      "unanswered": 23,
+      "delay": 0
+     }
+    }
+   }
+  }
+ },
+ "old_simulator": {
+  "steady": {
+   "delivered": 34021,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.9998,
+   "rule 2": {
+    "timed": 0.9998,
+    "wrong_times": 0,
+    "windows_labelled": 5533,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.9998,
+    "wrong_times": 0,
+    "windows_labelled": 5533,
+    "wrong_windows": 0
+   }
+  },
+  "ahead": {
+   "delivered": 34021,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.9998,
+   "rule 2": {
+    "timed": 0.9998,
+    "wrong_times": 0,
+    "windows_labelled": 5533,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.9998,
+    "wrong_times": 0,
+    "windows_labelled": 5533,
+    "wrong_windows": 0
+   }
+  },
+  "watch_jump": {
+   "delivered": 33985,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.9565,
+   "rule 2": {
+    "timed": 0.9565,
+    "wrong_times": 0,
+    "windows_labelled": 5485,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.9565,
+    "wrong_times": 0,
+    "windows_labelled": 5485,
+    "wrong_windows": 0
+   }
+  },
+  "other_jump": {
+   "delivered": 34055,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.9998,
+   "rule 2": {
+    "timed": 0.9998,
+    "wrong_times": 0,
+    "windows_labelled": 5565,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.9998,
+    "wrong_times": 0,
+    "windows_labelled": 5565,
+    "wrong_windows": 0
+   }
+  },
+  "restart": {
+   "delivered": 33121,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.8683,
+   "rule 2": {
+    "timed": 0.7685,
+    "wrong_times": 0,
+    "windows_labelled": 3742,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.9844,
+    "wrong_times": 0,
+    "windows_labelled": 4655,
+    "wrong_windows": 0
+   }
+  },
+  "one_sided": {
+   "delivered": 34006,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.1986,
+   "rule 2": {
+    "timed": 0.21,
+    "wrong_times": 0,
+    "windows_labelled": 5076,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.2097,
+    "wrong_times": 0,
+    "windows_labelled": 5076,
+    "wrong_windows": 0
+   }
+  },
+  "stall": {
+   "delivered": 33987,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.9997,
+   "rule 2": {
+    "timed": 0.9997,
+    "wrong_times": 0,
+    "windows_labelled": 5514,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.9997,
+    "wrong_times": 0,
+    "windows_labelled": 5514,
+    "wrong_windows": 0
+   }
+  },
+  "loss": {
+   "delivered": 24140,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.9982,
+   "rule 2": {
+    "timed": 0.9985,
+    "wrong_times": 0,
+    "windows_labelled": 833,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.9985,
+    "wrong_times": 0,
+    "windows_labelled": 833,
+    "wrong_windows": 0
+   }
+  },
+  "combined": {
+   "delivered": 23610,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.1391,
+   "rule 2": {
+    "timed": 0.1395,
+    "wrong_times": 0,
+    "windows_labelled": 526,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.1798,
+    "wrong_times": 0,
+    "windows_labelled": 624,
+    "wrong_windows": 0
+   }
+  },
+  "resend": {
+   "delivered": 33932,
+   "identity_errors": 0,
+   "held_echo_as_scored_there": 0.9961,
+   "rule 2": {
+    "timed": 0.9961,
+    "wrong_times": 0,
+    "windows_labelled": 3851,
+    "wrong_windows": 0
+   },
+   "rule 3": {
+    "timed": 0.9961,
+    "wrong_times": 0,
+    "windows_labelled": 3851,
+    "wrong_windows": 0
+   }
+  }
+ },
+ "decisive_pair": {
+  "same_bytes_with_one_id": true,
+  "same_bytes_with_an_id_per_run": false,
+  "same_bytes_in_held_echo": false,
+  "truth_differs_s": 2.0,
+  "readings_timed": {
+   "rule 2": [
+    3,
+    3
+   ],
+   "rule 3": [
+    0,
+    0
+   ]
+  }
+ },
+ "gates": {
+  "1 safety": true,
+  "2 recovery": {
+   "phone": true,
+   "mac": true
+  },
+  "3 held echo ahead by over a point": [],
+  "4 harm over a point": [],
+  "5 power": {
+   "15 s wait": {
+    "more wrong answers": 0,
+    "most points lost": 0.0
+   },
+   "cuts": {
+    "more wrong answers": 0,
+    "most points lost": 100.0
+   },
+   "date check": {
+    "more wrong answers": 0,
+    "most points lost": 0.0
+   }
+  },
+  "6 decisive pair": true,
+  "7 identity": true
+ }
+}
