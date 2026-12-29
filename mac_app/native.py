@@ -6,15 +6,35 @@ import time
 
 ROOT = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1] / ".private"
 
+AUTH_NOT_DETERMINED = 0
+AUTH_AUTHORIZED = 1
+AUTH_DENIED = -2
+AUTH_RESTRICTED = -3
+AUTH_PENDING = -4
+AUTH_UNKNOWN = -5
+OPEN_UNAVAILABLE = -1
+READ_DISCONTINUITY = -2
+
 
 def bridge():
     lib = c.CDLL(str(ROOT / "Camera.dylib"))
     lib.pulse_devices.argtypes = [c.c_void_p, c.c_size_t]
     lib.pulse_devices.restype = c.c_size_t
+    if hasattr(lib, "pulse_auth_status"):
+        lib.pulse_auth_status.argtypes = []
+        lib.pulse_auth_status.restype = c.c_int32
     lib.pulse_open.argtypes = [c.c_char_p]
+    lib.pulse_open.restype = c.c_int32
     lib.pulse_read.argtypes = [c.c_void_p, c.c_size_t, c.POINTER(c.c_double)]
+    lib.pulse_read.restype = c.c_int32
     lib.pulse_close.restype = None
     return lib
+
+
+def auth_status():
+    lib = bridge()
+    fn = getattr(lib, "pulse_auth_status", None)
+    return int(fn()) if fn is not None else None
 
 
 def discover():
@@ -37,8 +57,8 @@ class Camera:
         details = (c.c_double * 3)()
         while not self.stop.is_set():
             code = self.lib.pulse_read(self.buffer.ctypes.data, self.buffer.size, details)
-            if code == -2:
-                self.code = -2
+            if code == READ_DISCONTINUITY:
+                self.code = READ_DISCONTINUITY
             if code < 0:
                 break
             if code:

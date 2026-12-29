@@ -7,12 +7,48 @@ private func devices() -> [AVCaptureDevice] {
         mediaType: .video, position: .unspecified).devices
 }
 
+private func authStatusCode(_ status: AVAuthorizationStatus) -> Int32 {
+    switch status {
+    case .notDetermined:
+        return 0
+    case .authorized:
+        return 1
+    case .denied:
+        return -2
+    case .restricted:
+        return -3
+    @unknown default:
+        return -5
+    }
+}
+
+private func openFailureCode(_ status: AVAuthorizationStatus) -> Int32 {
+    switch status {
+    case .authorized:
+        return 1
+    case .denied:
+        return -2
+    case .restricted:
+        return -3
+    case .notDetermined:
+        return -4
+    @unknown default:
+        return -5
+    }
+}
+
 @_cdecl("pulse_devices")
 public func list(_ buffer: UnsafeMutablePointer<UInt8>, _ capacity: Int) -> Int {
     let items = devices().map { [$0.uniqueID, $0.localizedName] }
     guard let data = try? JSONEncoder().encode(items), data.count <= capacity else { return 0 }
     data.copyBytes(to: buffer, count: data.count)
     return data.count
+}
+
+// Non-prompting read of AVAuthorizationStatus for video capture only.
+@_cdecl("pulse_auth_status")
+public func authStatus() -> Int32 {
+    authStatusCode(AVCaptureDevice.authorizationStatus(for: .video))
 }
 
 // A single latest frame. Never create an audio input or a file output.
@@ -41,13 +77,27 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     }
 
     func start(_ id: String) -> Int32 {
-        guard let selected = devices().first(where: { $0.uniqueID == id }) else { return -1 }
-        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+        let initial = AVCaptureDevice.authorizationStatus(for: .video)
+        switch initial {
+        case .denied, .restricted:
+            return openFailureCode(initial)
+        case .notDetermined:
+            guard let selected = devices().first(where: { $0.uniqueID == id }) else { return -1 }
             let done = DispatchSemaphore(value: 0)
             AVCaptureDevice.requestAccess(for: .video) { _ in done.signal() }
             done.wait()
+            let updated = AVCaptureDevice.authorizationStatus(for: .video)
+            guard updated == .authorized else { return openFailureCode(updated) }
+            return beginSession(selected)
+        case .authorized:
+            guard let selected = devices().first(where: { $0.uniqueID == id }) else { return -1 }
+            return beginSession(selected)
+        @unknown default:
+            return -5
         }
-        guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return -2 }
+    }
+
+    private func beginSession(_ selected: AVCaptureDevice) -> Int32 {
         guard let input = try? AVCaptureDeviceInput(device: selected),
               session.canAddInput(input) else { return -1 }
         device = selected

@@ -148,7 +148,8 @@ def draw(ui):
     label(p, 861, 108, f"{progress*20:4.1f} / 20 s window", 14, SOFT)
     label(p, 526, 176, f"{bpm:g}" if bpm is not None else "—", 52, MINT, True)
     label(p, 639, 174, "BPM", 14, SOFT, True)
-    status = r.get("status", "Starting" if ui.proc else "Camera off")
+    status = (ui.status_headline() if hasattr(ui, "status_headline")
+              else r.get("status", "Starting" if ui.proc else "Camera off"))
     label(p, 710, 147, status.replace("_", " ").replace("+", " · ").capitalize(),
           16, MINT if bpm is not None else GOLD, True, 325)
     label(p, 710, 174, ui.guidance(), 13, SOFT, width=325)

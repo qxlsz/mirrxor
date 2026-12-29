@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QLineEdit,
                                QMessageBox, QPushButton, QWidget)
 
 from . import charts, native
+from .camera_status import CameraStatusController, make_host_environment
+from .preflight import PermissionStatus
 from .session import Session
 
 
@@ -27,6 +29,9 @@ class Dashboard(QWidget):
         self.link_dialog = None
         self.watch_stamp = None
         self.watch_state = "Offline"
+        self.camera_status = CameraStatusController(
+            env=make_host_environment(frozen=getattr(sys, "frozen", False))
+        )
         self.setStyleSheet("""
             QWidget {color:#edf3ff; font: 14px 'Helvetica Neue';}
             QPushButton, QComboBox, QLineEdit {background:#233145; border:1px solid #35445a;
@@ -39,6 +44,9 @@ class Dashboard(QWidget):
         """)
         self.devices = self.place(QComboBox(self), 666, 19, 147)
         self.devices.addItem("Select camera")
+        self.devices.currentIndexChanged.connect(
+            lambda _: self.camera_status.select_camera(self.devices.currentData())
+        )
         self.refresh = self.button("Refresh", self.find, 820, 19, 79)
         self.action = self.button("", self.toggle, 906, 19, 150)
         self.model = self.place(QComboBox(self), 740, 86, 102, 29)
@@ -106,8 +114,10 @@ class Dashboard(QWidget):
         if self.labels:
             for w in (self.action, self.train, self.load):
                 w.setEnabled(False)
-        else:
+        elif live or getattr(self, "synthetic", False):
             self.action.setEnabled(True)
+        else:
+            self.action.setEnabled(self.camera_status.can_start())
         self.model.setEnabled(not live and not self.session.windows)
         self.save.setEnabled(not live and bool(self.session.pairs))
         self.train.setText("Profile on" if self.profile else "Personalize")
@@ -116,27 +126,47 @@ class Dashboard(QWidget):
     def find(self):
         self.devices.clear()
         try:
-            for uid, name in native.discover():
-                self.devices.addItem(name, uid)
+            found = native.discover()
+            auth_code = native.auth_status()
         except OSError:
-            self.note = "Camera bridge missing. Rebuild or reinstall the app."
+            snap = self.camera_status.apply_bridge_missing()
+            self.note = snap.note
+            self.controls()
             return
-        self.note = ("Check the selected camera. Start only when alone." if self.devices.count()
-                     else "No camera. Connect USB or lock and mount your iPhone, then Refresh.")
-        self.update()
+        for uid, name in found:
+            self.devices.addItem(name, uid)
+        snap = self.camera_status.apply_refresh(found, auth_code=auth_code)
+        self.note = snap.note
+        self.controls()
 
     def toggle(self):
         if self.proc:
             self.stop()
             return
-        if not self.devices.currentData():
-            self.find()
-            return
+        if not getattr(self, "synthetic", False):
+            if not self.camera_status.can_start():
+                self.note = self.camera_status.snapshot().note
+                self.controls()
+                return
+            if not self.devices.currentData():
+                self.find()
+                return
+            allowed, snap = self.camera_status.begin_start(self.devices.currentData())
+            if not allowed:
+                self.note = snap.note
+                self.controls()
+                return
+            start_note = snap.note
+        else:
+            if not self.devices.currentData():
+                self.find()
+                return
+            start_note = "Type current Watch BPM. Timing is approximate from first keystroke."
         self.offset = time.time() - time.monotonic()
         self.started = time.monotonic()
         self.last_frame = None
         self.reading_id = 0
-        self.note = "Type current Watch BPM. Timing is approximate from first keystroke."
+        self.note = start_note
         proc = self.proc = QProcess(self)
         proc.readyReadStandardOutput.connect(lambda: self.receive(proc))
         proc.finished.connect(lambda: self.failed(proc))
@@ -155,6 +185,7 @@ class Dashboard(QWidget):
         self.unlink()
         self.watch_stamp = None
         self.watch_state = "Offline"
+        self.camera_status.on_stop()
         proc, self.proc = self.proc, None
         if proc:
             self.elapsed += time.monotonic() - self.started
@@ -175,7 +206,11 @@ class Dashboard(QWidget):
         self.labels.clear()
         self.session = Session()
         self.elapsed = 0
-        self.stop("Refresh to list cameras. Start only when alone and with consent.")
+        self.camera_status.on_reset()
+        snap = self.camera_status.snapshot()
+        reason = (snap.note if not snap.can_start
+                  else "Refresh to list cameras. Start only when alone and with consent.")
+        self.stop(reason)
         self.elapsed = 0
 
     def receive(self, proc):
@@ -185,8 +220,23 @@ class Dashboard(QWidget):
                     return
                 self.header = json.loads(bytes(proc.readLine()))
             meta = self.header
+            if "permission" in meta:
+                self.header = None
+                if meta["permission"] == "pending":
+                    snap = self.camera_status.on_permission_pending()
+                    self.note = snap.note
+                    self.update()
+                continue
             if "error" in meta:
-                self.stop(meta["error"])
+                self.header = None
+                if "camera_code" in meta or "permission_status" in meta:
+                    snap = self.camera_status.on_open_error(
+                        meta.get("camera_code"),
+                        permission_status=meta.get("permission_status"),
+                    )
+                    self.stop(snap.note)
+                else:
+                    self.stop(meta["error"])
                 return
             w, h = meta["w"], meta["h"]
             if proc.bytesAvailable() < 3*w*h:
@@ -196,6 +246,9 @@ class Dashboard(QWidget):
             self.accept(meta, pixels)
 
     def accept(self, meta, pixels):
+        if self.camera_status.permission_pending:
+            snap = self.camera_status.on_first_frame()
+            self.note = snap.note
         t, w, h = meta["time"], meta["w"], meta["h"]
         if "multiple_faces" in meta["result"]["status"]:
             self.stop("Multiple faces detected. Paused for privacy. Restart only when alone.")
@@ -231,21 +284,35 @@ class Dashboard(QWidget):
             self.personal = None
         self.update()
 
+    def status_headline(self):
+        return self.camera_status.status_headline(live=self.proc is not None, result=self.result)
+
+    def apply_camera_event(self, event, *, synced_status=None):
+        res, snap = self.camera_status.apply_event(event, synced_status=synced_status)
+        if self.proc and (
+            snap.permission_status in (
+                PermissionStatus.DENIED,
+                PermissionStatus.RESTRICTED,
+                PermissionStatus.UNKNOWN,
+            )
+            or snap.relaunch_required
+        ):
+            self.stop(snap.note)
+        else:
+            self.note = snap.note
+            self.controls()
+        return res, snap
+
     def guidance(self):
-        if not self.proc:
-            return "Refresh to choose a camera."
-        status = self.result.get("status", "")
-        if status in ("frozen", "repeated_frame"):
-            return "Waiting for fresh frames. Check the camera."
-        if status == "accepted":
-            return "Window  " + charts.local(self.result["window_start"] + self.offset) + " – " + charts.local(self.result["window_end"] + self.offset)
-        if "multiple_faces" in status:
-            return "Pause until you are alone."
-        if "face" in status:
-            return "Center one face in the frame."
-        if "gap" in status or "fps" in status:
-            return "Check camera connection and frame rate."
-        return "Hold still in even light."
+        window_text = None
+        if self.proc and self.result.get("status") == "accepted":
+            window_text = ("Window  " + charts.local(self.result["window_start"] + self.offset)
+                           + " – " + charts.local(self.result["window_end"] + self.offset))
+        return self.camera_status.guidance(
+            live=self.proc is not None,
+            result=self.result,
+            window_text=window_text,
+        )
 
     def edit(self, text):
         if not text:
@@ -284,7 +351,8 @@ class Dashboard(QWidget):
             self.stop("Camera stalled. Restart for a fresh 20-second window.")
             return
         if self.last_frame is None and clock - self.started > 45:
-            self.stop("Camera timed out. Reconnect and refresh.")
+            snap = self.camera_status.on_timeout()
+            self.stop(snap.note)
             return
         if self.receiver:
             self.watch_state = self.receiver.status.capitalize()

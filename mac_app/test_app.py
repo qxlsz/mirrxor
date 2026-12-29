@@ -18,6 +18,8 @@ from macpulse.decoder import PulseDecoder
 from macpulse.verify import FixedFace, synthetic_frames
 from . import capture, native
 from .app import Dashboard
+from .camera_status import CameraStatusController, make_host_environment
+from .preflight import PermissionEvent, PermissionStatus
 from .session import Session, utc
 
 
@@ -228,3 +230,31 @@ class UI(TestCase):
             self.assertEqual(len(ui.session.overlap), 11)
             profile.erase()
             self.assertFalse(list(Path(directory).glob("*.sqlite3")))
+
+    def test_camera_permission_states_and_restart_guidance(self):
+        ui = self.win
+        ui.stop()
+        ui.camera_status = CameraStatusController(env=make_host_environment(frozen=True))
+        with patch.object(native, "discover", return_value=[("cam-1", "USB Cam")]), \
+             patch.object(native, "auth_status", return_value=native.AUTH_DENIED):
+            ui.find()
+        self.assertEqual(ui.status_headline(), "Permission denied")
+        self.assertFalse(ui.action.isEnabled())
+        self.assertIn("System Settings", ui.note)
+        with patch.object(native, "discover", return_value=[("cam-1", "USB Cam")]), \
+             patch.object(native, "auth_status", return_value=native.AUTH_AUTHORIZED):
+            ui.find()
+        self.assertEqual(ui.status_headline(), "Restart required")
+        self.assertIn("Quit and reopen", ui.guidance())
+        self.assertFalse(ui.action.isEnabled())
+        ui.apply_camera_event(PermissionEvent.APP_RELAUNCHED)
+        self.assertTrue(ui.action.isEnabled())
+        with patch.object(native, "discover", return_value=[("cam-1", "USB Cam")]), \
+             patch.object(native, "auth_status", return_value=native.AUTH_RESTRICTED):
+            ui.find()
+        self.assertEqual(ui.status_headline(), "Camera restricted")
+        self.assertIn("Screen Time", ui.guidance())
+        self.assertFalse(ui.action.isEnabled())
+        ui.apply_camera_event(PermissionEvent.RESTRICTION_REMOVED,
+                              synced_status=PermissionStatus.NOT_DETERMINED)
+        self.assertTrue(ui.action.isEnabled())

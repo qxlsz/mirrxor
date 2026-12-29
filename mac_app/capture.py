@@ -7,6 +7,11 @@ import threading
 import cv2
 
 from macpulse.decoder import PulseDecoder
+from .camera_status import (
+    make_host_environment,
+    open_error_payload,
+    read_error_message,
+)
 
 
 def send(meta, pixels=b""):
@@ -17,7 +22,7 @@ def send(meta, pixels=b""):
     stream.flush()
 
 
-def run(path, stop, source, factory=PulseDecoder):
+def run(path, stop, source, factory=PulseDecoder, env=None):
     try:
         decoder = factory(path)
     except Exception:
@@ -29,16 +34,15 @@ def run(path, stop, source, factory=PulseDecoder):
     try:
         cap = source()
         if cap.code != 1:
-            send(dict(error="Allow Camera in System Settings → Privacy & Security → Camera." if cap.code == -2 else "Camera unavailable. Refresh and choose a connected device."))
+            host_env = env or make_host_environment(frozen=getattr(sys, "frozen", False))
+            send(open_error_payload(cap.code, env=host_env))
             return
         while not stop.is_set():
             ok, frame = cap.read()
             if stop.is_set():
                 break
             if not ok:
-                reason = ("Camera time jumped. Restart for a fresh window." if cap.code == -2
-                          else "Camera disconnected. Reconnect and start again.")
-                send(dict(error=reason))
+                send(dict(error=read_error_message(cap.code)))
                 break
             now = cap.stamp
             h, w = frame.shape[:2]
@@ -55,7 +59,7 @@ def run(path, stop, source, factory=PulseDecoder):
 
 
 def main():
-    from .native import Camera, ROOT
+    from .native import AUTH_NOT_DETERMINED, Camera, ROOT, auth_status
     selection = json.loads(sys.stdin.buffer.readline())
     stop = threading.Event()
 
@@ -64,8 +68,13 @@ def main():
         stop.set()
 
     threading.Thread(target=watch_parent, daemon=True).start()
-    run(ROOT / "macpulse" / selection["model"], stop,
-        lambda: Camera(selection["uid"], stop))
+
+    def open_camera():
+        if auth_status() == AUTH_NOT_DETERMINED:
+            send(dict(permission="pending"))
+        return Camera(selection["uid"], stop)
+
+    run(ROOT / "macpulse" / selection["model"], stop, open_camera)
 
 
 if __name__ == "__main__":
