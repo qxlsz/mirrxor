@@ -33,7 +33,7 @@ repository root (no camera access, no prompting, no package rebuild):
 
 ```sh
 python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status
-QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability calibration.test_baseline calibration.test_personal calibration.test_consent
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
 python3.13 -m mac_app.portability --source .
 python3.13 -m compileall -q macpulse mac_app calibration
 swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift
@@ -287,7 +287,8 @@ from before this work.
   tests stay separate and skip without private weights.
 - **Limits.**
   - Synthetic input and cached packages only. The tests ran in a sandbox that denied
-    the camera, microphone, outside network and private folders.
+    the camera, microphone, private folders and outside connections. It did not yet
+    block name lookups. The [corrected rules](#offline-test-sandbox) do.
   - The app was not rebuilt or signed. Existing copies have none of these changes.
   - The gate reads a fixed list of seven files, chosen on a branch without
     `camera_status.py` and `preflight.py`. A separate scan of all 17 bundled modules found
@@ -317,3 +318,32 @@ now have to pass before anything is compiled or packaged.
   Synthetic weights stopped it at the parity tests.
 - **Limits.** The real weights were not available here, so the parity step has never been
   seen to pass inside the build.
+
+## Offline test sandbox
+
+[`mac_app/offline.sb`](../mac_app/offline.sb) runs tests with the camera, the microphone and
+the private folder closed, and no way off this Mac except loopback.
+
+```sh
+HOME="$(mktemp -d)" QT_QPA_PLATFORM=offscreen sandbox-exec -D PRIVATE="$(pwd -P)/.private" \
+  -f mac_app/offline.sb <venv>/bin/python -m unittest mac_app.test_app mac_app.test_loop
+```
+
+**What was wrong.** The first rule was `(allow network* (local ip "localhost:*"))`. While
+it was being tried out, it let one empty connection through to an outside address. It
+judges a connection by its local address. There `0.0.0.0` counts as `localhost`, and that
+is the address of every socket that has not connected yet.
+
+**What changed.** Connections are now judged by destination. Name lookups are closed too,
+because a system service sends those queries itself. `(deny network*)` covers that
+service's Unix socket but not its Mach port, so the port has its own rule.
+
+**How it is checked.** `mac_app/test_offline.py` uses loopback, a temporary Unix socket and
+permission queries, and no outside address. It allows one loopback port and requires a
+second one to be refused. That port stands in for the rest of the network. Putting the
+first rule back opens it again.
+
+**Limits.** This catches mistakes in our own tests. It does not contain hostile code, since
+a process can still ask other apps and services to act for it. A test could also listen on
+every network interface, for the same `0.0.0.0` reason. A sandbox cannot start another
+one, so `test_offline` skips when it is already inside.
