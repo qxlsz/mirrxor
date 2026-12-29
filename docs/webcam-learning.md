@@ -104,15 +104,19 @@ starts before consent.
 ### Deletion is logical, not forensic
 
 After `erase()` no app finds the profile by name, but the values can stay on the
-disk. `python3 -m calibration.residue` stores 100 synthetic labels through the normal
-API in throwaway APFS disk images, erases, then searches each raw image. Three runs
-gave the same counts.
+disk. `python3 -m calibration.residue` stores 100 synthetic labels in throwaway APFS
+disk images, deletes them through the normal APIs, then searches each raw image. Three
+runs gave the same counts. The last three rows test the
+[prototype](#prototype-one-key-per-profile) below.
 
 | Method | Labels readable before | After |
 |---|---:|---:|
 | `erase()` | 100 | 100 |
 | Overwrite with [`secure_delete`](https://www.sqlite.org/pragma.html#pragma_secure_delete), then `erase()` | 100 | 99 |
 | Encrypted image, then `erase()` | 0 | 0 |
+| Prototype with its key kept elsewhere, then `withdraw()` | 0 | 0 |
+| The same, but a copy of the key survives | 100 | 100 |
+| Prototype with its key in a file on the same disk, then `withdraw()` | 100 | 100 |
 
 Overwriting fails because each commit first copies old pages into a rollback
 journal, and SQLite deletes that file without clearing it. In a separate control
@@ -159,11 +163,115 @@ stays readable on an unlocked Mac was not tested.
   - A reading taken during a later pause still leaves its time and hashed ID when
     imported, because consumed misses are what block retries.
   - Pausing one copy of the app does not pause another.
-  - A database file copied to another profile's name is accepted.
-- **Next decision.** Must withdrawn data be unrecoverable? If so, encrypt each profile
-  with its own key and destroy the key on erase, which needs a macOS Keychain step
-  outside this module. Logical deletion is a reasonable choice while the only
-  participant is the owner of a FileVault Mac. Settle this before storing anyone else.
+  - A database file copied to another profile's name is accepted. The prototype
+    refuses it.
+- **Next decision.** Must withdrawn data be unrecoverable? The prototype below tests
+  what that would take. Its [decision](#prototype-decision) replaces this one.
+
+### Prototype: one key per profile
+
+`calibration/encrypted.py` tests another way to withdraw: destroy a key instead of
+chasing copies. It is not part of the app. Each profile gets a random key, which lives
+in a separate key store that the caller passes in. Records are encrypted with
+AES-256-GCM, and each one is tied to its profile and position. `withdraw()` destroys the
+key, then deletes the files.
+
+Everything here used synthetic numbers and a fake key store. No keychain was opened. The
+library is the same `cryptography` version that the Mac app already ships. In a virtual
+environment, run:
+
+```sh
+python3 -m pip install cryptography==51.0.1
+python3 -m unittest calibration.test_encrypted
+python3 -m calibration.residue
+```
+
+**The key decides the outcome.** After withdrawal the encrypted records were still on the
+disk, but no label could be read. With a saved copy of the key, the same scan read all
+100. Backups made before the withdrawal follow the same rule.
+
+| What the backup holds | After `erase()` | After `withdraw()` |
+|---|---|---|
+| The profile folder | Readable | Unreadable |
+| The profile folder and the key store | Readable | Readable |
+
+The key and the file cannot be saved in one step, so a crash can leave one without the
+other. The tests kill the process at each such point, and also move, copy and restore
+files.
+
+| Found at the next start | Likely cause | What the prototype does |
+|---|---|---|
+| A key but no file | Crash during opt-in, or a moved file | Reads as empty. Opting in reuses the key. |
+| A file but no key | Crash during withdrawal, or a lost key | Raises, and never makes a new key for that file. `withdraw()` finishes the job. |
+| A file that does not fit the key | Restored from before a reset, or copied from another profile | Raises and stores nothing. `withdraw()` deletes the file and the current key. |
+| A locked key store | The user has not unlocked it | Raises and changes nothing, even on withdrawal |
+| A half-written commit | Crash while saving | Loses only the record being written |
+
+### Keychain and backup limits
+
+A real key store would be the macOS Keychain. NIST accepts destroying a key as
+sanitization only if every copy of the key can be destroyed and the data was never stored
+in clear. It advises against relying on it when keys were backed up, unless their
+handling is well understood
+([SP 800-88r2, Secs. 3.2.2 and 3.2.3](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-88r2.pdf)).
+The points below come from Apple's pages. None was tested.
+
+| Step | What Apple documents | What follows |
+|---|---|---|
+| Choosing a keychain | Apps get the older, file-based keychain [by default](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains). The newer one needs entitlements authorized by a provisioning profile. | The current app is ad hoc signed, so it is left with the older one. |
+| Keeping the key on one Mac | "This device only" settings [need the newer keychain](https://developer.apple.com/documentation/security/ksecattraccessible). Items sync to iCloud [only if asked](https://developer.apple.com/documentation/security/ksecattrsynchronizable). | The current app cannot use those settings. Never turn syncing on. |
+| Backup | Time Machine [can restore a deleted keychain file](https://support.apple.com/guide/keychain-access/delete-a-keychain-kyca2423/mac), and its password opens it. Since macOS 26.4 it [may also need a protected system file](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains#Backing-up-a-file-based-keychain). | The key can come back together with the data. |
+| Restoring on the same Mac | "This device only" items [can be restored to the device that made the backup](https://developer.apple.com/documentation/security/restricting-keychain-item-accessibility). | Signing the app does not solve this by itself. |
+| Staying out of backups | `WhenPasscodeSetThisDeviceOnly` is the only setting [described as not backed up](https://help.apple.com/pdf/security/en_US/apple-platform-security-guide.pdf) (p. 102). Turning off the password [deletes these items](https://developer.apple.com/documentation/security/ksecattraccessiblewhenpasscodesetthisdeviceonly). | This is the setting to test. The same guide says macOS does not use Data Protection directly for these guarantees (p. 101). |
+| Deleting | [`SecItemDelete`](https://developer.apple.com/documentation/security/secitemdelete%28_%3A%29) deletes matching items. Its page does not mention older copies. | Say "key deleted", not "erased". |
+| Updating the app | An ad hoc signature [is tied to one version of the code](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements), which can cause new keychain prompts. | Treat a refusal as a locked store, never as a missing key. |
+
+### Prototype decision
+
+- **Claim and gap.** Destroying a profile's key should make its leftover copies
+  unreadable. That fails if any copy of the key survives, and nothing here shows that a
+  Mac app can prevent it.
+- **Prior work.** The idea is not new. In 1996
+  [Boneh and Lipton](https://static.usenix.org/publications/library/proceedings/sec96/full_papers/boneh/boneh.txt)
+  removed files from backup tapes by forgetting their keys. They met the same obstacle, a
+  removed key that "can still be found in the backup version of the key-file", and solved
+  it with a new master key at every backup. The Apple pages above describe no such step.
+- **Closest alternative.** [SQLCipher](https://www.zetetic.net/sqlcipher/design/)
+  encrypts a whole SQLite database with one key. The current store ran on it unchanged
+  and passed 23 of its 24 tests. The other one expects a leftover copy to stay readable.
+  In the disk test it matched the prototype, with 0 labels readable without the key and
+  100 with it. Matching one label among 100,000 windows took about 1 ms, against 177 ms
+  for the prototype, which has to decrypt every record.
+- **Decisive test.** A single label readable without the key would have ended this idea.
+  The disk test found none. It does notice leaks: when each value also went through a
+  temporary file, it found 44 of 100.
+- **Decision.** Keep `erase()`, and do not wire this in. If encryption is adopted later,
+  use SQLCipher for storage with this prototype's rules for the key.
+- **Limits.**
+  - The fake key store shows how this code reacts, not how a keychain behaves.
+  - Encrypting an existing profile later would not protect it. Its old blocks already
+    hold the values in clear.
+  - An older copy of the file, or one without its newest records, is accepted without
+    warning.
+  - Anyone with the file can see how many records it has and when it last changed, and
+    can confirm a guessed profile ID.
+  - Keys and values are in memory while in use, and the library
+    [does not wipe them](https://cryptography.io/en/latest/limitations/).
+  - Processes were killed, but power was never cut. In one-off stress runs, 300 random
+    kills lost no confirmed record, and 150 withdrawals during nonstop writes left no
+    file or key. The writer then stopped with an error.
+  - The prototype stores windows only, without the consumed reading IDs or the decision
+    state.
+  - SQLCipher was tried once, with `sqlcipher3` 0.6.5, a fixed key and a temporary
+    wrapper that is not in this repository. It was not tried in the packaged app, and
+    the package was not audited.
+  - The Apple pages above do not say what happens to a key when its app is deleted.
+    Withdraw first.
+- **Next decision, for the owner.** Will anyone else be enrolled, and must their
+  withdrawn data then be out of the owner's own reach? If not, `erase()` with FileVault
+  and the backup exclusion stays a reasonable choice. If so, the app first needs a
+  signing identity and provisioning profile from Apple. Then test on a spare Mac whether
+  Time Machine can bring back a deleted `WhenPasscodeSetThisDeviceOnly` key.
 
 ## Prospective comparison
 
@@ -195,4 +303,5 @@ or clinical guarantee.
 3. Manual rollback() also locks raw. Erase and use fresh dates for a new
    experiment. Do not replay a failed holdout to tune the rule.
 
-Run `python3 -m unittest discover calibration` with synthetic inputs only.
+Run `python3 -m unittest discover calibration` with synthetic inputs only. The
+prototype's tests are skipped if `cryptography` is not installed.
