@@ -278,9 +278,11 @@ class Dashboard(QWidget):
             return
         if r["reading_id"] > self.reading_id and r["window_end"] is not None:
             self.reading_id = r["reading_id"]
+            count = len(self.session.windows)
             self.session.append(r, self.offset)
             row = self.session.windows[-1]
-            if self.profile:
+            # After a clock change the session can skip a window. The last one may predate consent.
+            if self.profile and len(self.session.windows) > count:
                 try:
                     self.personal = self.profile.observe(row.start, row.end, row.camera,
                                                          row.camera is not None)

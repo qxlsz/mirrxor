@@ -54,52 +54,35 @@ report = profile.report()
 | Reset | Withdraw, ask again, then open a new instance | Nothing carries over. Instances opened before the erase cannot store anything. Their next write raises, so drop them. |
 | Restart | Open paused and ask before opting in | An interrupted write rolls back to the last complete one. |
 
-### Changes for the Mac app
+### In the Mac app
 
-These apply to `mac_app/profile_ui.py` on `qxlsz/pulse-mac`. Keep the current rule
-that opting in is only possible while capture is stopped, so that no stored window
-starts before consent.
+`mac_app/profile_ui.py` and `mac_app/app.py` follow this table. Opting in is only
+possible while capture is stopped.
 
-1. Add this function. In `settings()`, call it in place of the three lines that
-   follow the "Erase local data" question.
-
-   ```python
-   def erase_profile(ui, profile):
-       ui.profile = None
-       ui.active = False
-       ui.reset()  # Stops capture and drops queued readings and session windows.
-       try:
-           profile.erase()
-           ui.note = "Local profile deleted. Backups, snapshots and exports are separate."
-       except OSError:
-           ui.note = "Some profile files remain. Unlock them in Finder, then erase again."
-   ```
-
-2. Replace the line `r = profile.report()` with this, at the same indentation, and
-   import `sqlite3`. Today a damaged file raises there and the dialog with the Erase
-   button never opens.
-
-   ```python
-   try:
-       r = profile.report()
-   except sqlite3.DatabaseError:
-       if QMessageBox.question(ui, "Saved profile unreadable", "Delete its local files?",
-               QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
-           erase_profile(ui, profile)
-       return
-   ```
-
-3. Change "Permanently delete the local profile" to "Delete the local profile files".
-   Deletion is only logical, as shown below.
-4. Keep the profile folder on the internal disk. A volume that `mount` lists as
-   `noowners` ignores file ownership, so mode 0600 does not keep other accounts out.
-5. After the first opt-in, exclude the folder from Time Machine with
-   `tmutil addexclusion "$HOME/Library/Application Support/MirrXor Pulse"`.
-   Excluding the database file alone stops working once a reset recreates it.
-   Local snapshots [ignore exclusions](https://eclecticlight.co/2025/05/02/what-isnt-backed-up/)
+1. **Erase.** `erase_profile()` drops the enabled instance first, so nothing more is
+   stored even if a deletion fails. It then stops capture, drops queued readings and
+   session windows, and deletes the files. If a file is locked, the app says so and
+   Erase can be repeated.
+2. **Unreadable files.** If the report fails for any reason, the app offers to delete
+   the files, and No is the default. If another copy of the app replaced the profile,
+   that file is healthy, so the app shows it instead.
+3. **Wording.** No dialog calls the deletion permanent. The settings text says that
+   traces can remain on the disk and in backups.
+4. **Location.** The folder stays in the home folder on the internal disk. A volume
+   that `mount` lists as `noowners` ignores file ownership, so mode 0600 does not keep
+   other accounts out.
+5. **Time Machine.** Each opt-in runs `tmutil addexclusion` on the folder. An excluded
+   database file loses its exclusion once a reset recreates it. The command took 1 to
+   11 seconds, so it runs in the background, and a note appears if it fails. Local
+   snapshots [ignore exclusions](https://eclecticlight.co/2025/05/02/what-isnt-backed-up/)
    and [last 24 hours or longer](https://support.apple.com/en-us/102154).
-6. Add `calibration.test_consent` to the test line in `Build.command`. Replace every
-   older copy of the app, since old builds do not check for an erased profile.
+6. **Builds.** `Build.command` runs `calibration.test_consent`. Replace every older
+   copy of the app, since old builds do not check for an erased profile.
+
+Stopping capture before opt-in was not enough to keep earlier windows out. If the
+clock was set back between captures, the app stored the last window of the previous
+capture again, even one from before consent. It now stores only windows that the
+session has just added.
 
 ### Deletion is logical, not forensic
 
@@ -127,7 +110,9 @@ stays readable on an unlocked Mac was not tested.
 
 ### Evidence, limits and next decision
 
-- **Closest alternative.** Overwriting before deletion, measured above and rejected.
+- **Closest alternative.** For deletion, overwriting first, measured above and
+  rejected. For the Mac app, offering Erase only after a `sqlite3.DatabaseError`, as
+  this brief first proposed.
 - **Decisive test.** `calibration/test_consent.py` kills a process inside its own
   commit, which leaves a real [hot journal](https://www.sqlite.org/atomiccommit.html),
   then requires a paused instance to read the report and erase every file. The
@@ -135,6 +120,20 @@ stays readable on an unlocked Mac was not tested.
   journal, and each one made the paused report raise. After the fix, 80 of 400 did
   and none raised. At one write per second this is rare, but the Mac dialog then
   offered neither Erase nor opt-in.
+
+  For the app, the real dialogs were pressed on synthetic profiles in four versions.
+  The table counts profiles that could not be erased from the app.
+
+  | Version | Crash during a commit | Damaged file |
+  |---|---:|---:|
+  | Before these changes | 56 of 56 | 4,210 of 10,000 |
+  | This module with the old dialogs | 0 of 56 | 4,105 of 10,000 |
+  | Erase only after a `sqlite3.DatabaseError` | 0 of 56 | 43 of 10,000 |
+  | Current | 0 of 56 | 0 of 10,000 |
+
+  Damaged files can also raise `ValueError`, `TypeError` or `AttributeError`.
+  `mac_app.test_app.ProfileUI` keeps a crash, a scrambled file and a lost row as
+  regression tests.
 - **Also reproduced and fixed.**
   - A crash during the first opt-in made the paused report raise.
   - An instance from before an erase could read, write, activate or roll back the
@@ -153,7 +152,13 @@ stays readable on an unlocked Mac was not tested.
   - Processes were killed, but power was never cut. If `erase()` may have been
     interrupted, call it again.
   - Disk images are not an SSD, which may keep or discard more.
-  - The Mac dialog code ran with stubbed widgets, not in the built app.
+  - The Mac app ran from source in real, offscreen Qt. It was not rebuilt, so existing
+    copies still behave the old way.
+  - Damage was random bytes, blank or scrambled blocks, and truncation of a 72 KB file.
+  - A profile that another process keeps locked for over five seconds is also reported
+    as unreadable.
+  - The Time Machine exclusion was read back with `tmutil`, not tested with a backup.
+    Backups made before the exclusion keep their copies.
   - The module has no clock. It stores a window that starts before consent if given
     one, and cannot recognize erased windows that are submitted again.
   - A reading taken during a later pause still leaves its time and hashed ID when
@@ -164,6 +169,7 @@ stays readable on an unlocked Mac was not tested.
   with its own key and destroy the key on erase, which needs a macOS Keychain step
   outside this module. Logical deletion is a reasonable choice while the only
   participant is the owner of a FileVault Mac. Settle this before storing anyone else.
+  Either way, rebuild the app and replace every older copy first.
 
 ## Prospective comparison
 
