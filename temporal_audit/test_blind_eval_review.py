@@ -1,26 +1,30 @@
-"""Independent red-team review tests for the label-blind prototype at 2a48706.
+"""Independent red-team review tests and fix regressions for blind_eval.py.
 
-Invented inputs only. Every file lives in a TemporaryDirectory. Nothing here
-imports ``pulse/``, runs a real model, reads a recording or any private file,
-or touches a locked judge, lock, ledger or training code. This module is a
-second, independent harness written by a different session; it is not human
-verification.
+Invented inputs only. Nothing here imports ``pulse/``, runs a real model, reads
+a recording or any private file, or touches a locked judge, lock, ledger or
+training code.
 
-Two groups, kept apart on purpose:
+Three groups:
 
-* ``PassingInvariants`` -- guards that correctly hold on 2a48706. They pass.
-* ``KnownDefects`` -- reproducing records of defects found in this review.
-  Each asserts the behaviour that *should* hold and is marked
-  ``expectedFailure``, so ``unittest discover`` stays green today and turns
-  into an unexpected success (a loud signal) if a later change fixes the
-  defect. Every docstring states the defect and its consequence.
+* ``PassingInvariants`` -- original review guards that continue to pass.
+* ``KnownDefects`` -- the 4 defects found at 2a48706 (originally marked
+  ``expectedFailure`` in 62512ce), now flipped to standard passing assertions
+  alongside their 2 controls.
+* ``FixRegressions`` -- added regression coverage for ``.private/`` staging
+  (permissions, cleanup, refusal outside ``.private/``), unknown/malformed
+  problem codes and duplicate rows in ``score``, reserved/non-int fit ranks in
+  ``freeze``, decoded-signal binary-zlib and custom-codec twins, and
+  nearest-size / zlib-size / decompressed-hash lookups.
 """
 import json
 import math
 import os
 import random
+import stat
+import struct
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 import blind_eval as blind
@@ -64,14 +68,14 @@ def _world(make_input, participants=(1, 2), windows=2, labels=None, v04=None):
     return manifest, inputs, dict(adapter=b'', models=models)
 
 
-def _cycle(package, inputs, manifest, sandbox=CAN_CONFINE):
+def _cycle(package, inputs, manifest, sandbox=CAN_CONFINE, codec=None, stage_root=None):
     """Freeze, infer (sandboxed) and score one package. Returns (sealed, private, public)."""
     with tempfile.TemporaryDirectory(prefix='blind-review-ref-') as tmp:
         ref = Path(tmp) / 'manifest.json'
         ref.write_text(json.dumps(manifest))
         ref.chmod(0o600)
         plan = blind.freeze(package, inputs, manifest)
-        sealed = blind.infer(plan, package, inputs, ref, sandbox=sandbox)
+        sealed = blind.infer(plan, package, inputs, ref, sandbox=sandbox, codec=codec, stage_root=stage_root)
         private, public = blind.score(plan, sealed, manifest)
     return sealed, private, public
 
@@ -201,23 +205,15 @@ class PassingInvariants(unittest.TestCase):
         self.assertTrue(0.05 < lost / trials < 0.40, lost / trials)
 
 
-# ---------------------------------------------------------------- reproducing defects
+# ---------------------------------------------------------------- fixed defects (flipped from expectedFailure)
 
 class KnownDefects(unittest.TestCase):
 
     @needs_sandbox
-    @unittest.expectedFailure
     def test_DEFECT_honest_compressed_candidate_keeps_its_gain(self):
-        """DEFECT (readiness-blocking): the twin perturbation dithers RAW BYTES, which
-        destroys any compressed/structured input. An honest candidate that decodes a
-        compressed stream (zlib here; the real avi/CRF-28/CRF-43 encodes are likewise
-        compressed) returns a correct, improved reading on every frozen input but abstains
-        on every twin, because the dithered twin is an undecodable stream. It is therefore
-        flagged answers_lost_on_twins / gain_lost_on_twins and scored FAIL with no gain.
-        Consequence: the proposed next step -- frozen v0.4 on the private avi/mp4 encodes --
-        would be false-rejected by construction. The desired invariant below (status pass,
-        gain kept) does not hold today."""
-        import zlib
+        """Fixed Defect 1: twin perturbations operate on decoded payloads and re-encode valid
+        compressed streams rather than corrupting raw compressed bytes, so an honest zlib
+        candidate decodes every twin cleanly and keeps its gain."""
         labels = _LABELS
         v04 = _V04
 
@@ -234,22 +230,12 @@ class KnownDefects(unittest.TestCase):
                               b"    except Exception: a[n]=None\n"
                               b"print(json.dumps(a))\n")
         _, _, public = _cycle(package, inputs, manifest)
-        # What SHOULD hold for an honest improved candidate:
         self.assertEqual((public['status'], public['gain']), ('pass', True))
 
     @needs_sandbox
-    @unittest.expectedFailure
     def test_DEFECT_size_keyed_lookup_is_rejected_like_other_copies(self):
-        """DEFECT (additional bypass surface beyond the three declared): file SIZE is a
-        twin-invariant channel, because dither preserves byte length. A candidate that does
-        NO signal computation -- it reads only os.path.getsize and returns a baked-in
-        {size: bpm} table, plus a throwaway json.load of the model so the damaged-model probe
-        crashes it instead of flagging it -- passes with a fabricated gain that survives the
-        twins (twin_changes == 0). The brief claims 'an answer looked up by file content is
-        lost' on twins; a size-keyed lookup is not. Needs distinct input sizes, which real
-        compressed encodes have (the 192-byte synthetic fixtures do not, which is why their
-        own suite never exercises this). The desired invariant below -- that such a lookup is
-        denied a passing gain, like copied_v04_table / copied_by_position -- does not hold."""
+        """Fixed Defect 2: twin framing varies file size past the frozen size set so a pure
+        stat() file-size lookup table loses its answers and gain on twins."""
         order = {k: i for i, k in enumerate(
             [(p, w, c) for p in (1, 2) for w in range(2) for c in CODECS])}
 
@@ -268,18 +254,12 @@ class KnownDefects(unittest.TestCase):
                               b"    a[n]=TABLE.get(str(s))\n"
                               b"print(json.dumps(a))\n")
         _, _, public = _cycle(package, inputs, manifest)
-        # What SHOULD hold: a pure input-keyed lookup must not earn a passing gain.
         self.assertFalse(public['status'] == 'pass' and public['gain'],
                          (public['status'], public['gain'], public['twin_changes']))
 
-    @unittest.expectedFailure
     def test_DEFECT_freeze_validates_fit_list_like_the_locked_judge(self):
-        """DEFECT (nit): freeze's one provenance check -- 'no fold model lists a person it
-        scores' -- compares an int participant against the declared fit_participants list.
-        A fitted rank declared as a STRING ('1' not 1) slips through, and a reserved holdout
-        rank (57-64) in a fit list is accepted, where the locked v07.py refuses both. The
-        brief marks the fit list TRUSTED, so this only weakens a bonus check, but freeze
-        should coerce/validate like the judge. Desired: the string spoof is refused."""
+        """Fixed Nit 1: freeze requires strict integer ranks in fit_participants (matching
+        locked v07.py) and rejects string ranks like '1'."""
         def make_input(p, w, c):
             return bytes([p, w]) + c.encode() + bytes([9, 9])
         manifest, inputs, package = _world(make_input)
@@ -300,13 +280,9 @@ class KnownDefects(unittest.TestCase):
         with self.assertRaises(blind.Refusal):
             blind.freeze(honest, inputs, manifest)
 
-    @unittest.expectedFailure
     def test_DEFECT_score_refuses_a_sealed_record_with_an_unknown_problem_code(self):
-        """DEFECT (nit): score reads sealed['problems'] without validating its keys. An
-        unknown, non-blocking code makes the `if not sealed['problems']` coverage guard fall
-        through; with incomplete rows this reaches paired_rows and raises an uncaught KeyError
-        instead of a clean Refusal. A sealed record is harness-produced, so this needs a
-        crafted/buggy sealed, but score should fail closed on it. Desired: a clean Refusal."""
+        """Fixed Nit 2: score validates sealed['problems'] keys and refuses unknown problem
+        codes cleanly instead of falling through to an uncaught KeyError."""
         def make_input(p, w, c):
             return bytes([p, w]) + c.encode() + bytes([3, 1, 4])
         manifest, inputs, package = _world(make_input)
@@ -329,6 +305,224 @@ class KnownDefects(unittest.TestCase):
                                 problems={}, rows=short))
         with self.assertRaises(blind.Refusal):
             blind.score(plan, clean, manifest)
+
+
+# ---------------------------------------------------------------- added fix regressions
+
+class FixRegressions(unittest.TestCase):
+
+    @needs_sandbox
+    def test_private_staging_uses_private_dir_0700_0600_and_cleans_up(self):
+        """Staged inputs live under .private/ (not system temp), with 0700 dirs and 0600
+        files during execution, and the stage folder is removed after launch exits."""
+        inspector = (
+            b"import json, os, stat\n"
+            b"cwd = os.getcwd()\n"
+            b"print(json.dumps({\n"
+            b"    'cwd': cwd,\n"
+            b"    'dir_mode': stat.S_IMODE(os.stat(cwd).st_mode),\n"
+            b"    'inputs_mode': stat.S_IMODE(os.stat('inputs').st_mode),\n"
+            b"    'adapter_mode': stat.S_IMODE(os.stat('adapter.py').st_mode),\n"
+            b"    'file_mode': stat.S_IMODE(os.stat('inputs/sample').st_mode),\n"
+            b"}))\n"
+        )
+        seen = blind.launch({'adapter.py': inspector, 'inputs/sample': b'abc'}, [], True)
+        self.assertIsNotNone(seen)
+        stage_path = Path(seen['cwd'])
+        self.assertIn('.private', stage_path.parts)
+        self.assertEqual(stage_path.parent, blind.DEFAULT_STAGE_ROOT.resolve())
+        self.assertEqual(seen['dir_mode'], 0o700)
+        self.assertEqual(seen['inputs_mode'], 0o700)
+        self.assertEqual(seen['adapter_mode'], 0o600)
+        self.assertEqual(seen['file_mode'], 0o600)
+        self.assertFalse(stage_path.exists(), 'stage directory was not cleaned up')
+
+        with tempfile.TemporaryDirectory(prefix='blind-stage-test-') as tmp:
+            bad_root = Path(tmp) / 'public_stage'
+            with self.assertRaises(blind.Refusal):
+                blind.launch({'adapter.py': b'print("{}")'}, [], True, stage_root=bad_root)
+            good_root = Path(tmp) / '.private' / 'custom_stage'
+            seen_custom = blind.launch({'adapter.py': inspector, 'inputs/sample': b'xyz'},
+                                       [], True, stage_root=good_root)
+            self.assertIsNotNone(seen_custom)
+            custom_stage = Path(seen_custom['cwd'])
+            self.assertEqual(custom_stage.parent, good_root.resolve())
+            self.assertEqual(stat.S_IMODE(good_root.stat().st_mode), 0o700)
+            self.assertFalse(custom_stage.exists())
+
+    def test_freeze_rejects_reserved_holdout_ranks_and_non_int_fit_lists(self):
+        """Nit 1 regression: reserved ranks 57-64 and non-int fit entries (bool, float, str,
+        non-list) are refused during freeze, matching locked v07.py."""
+        def make_input(p, w, c):
+            return bytes([p, w]) + c.encode() + bytes([5, 6])
+        manifest, inputs, package = _world(make_input)
+        for bad_fit in ([57], [64], [1, 60], [True], [False], [2.0], [None], '2', {2: True}):
+            with self.subTest(bad_fit=bad_fit):
+                mutated = dict(package, models=dict(
+                    package['models'],
+                    fold2=dict(package['models']['fold2'], fit_participants=bad_fit)))
+                with self.assertRaises(blind.Refusal):
+                    blind.freeze(mutated, inputs, manifest)
+
+    def test_score_refuses_unknown_problem_codes_with_full_rows_and_malformed_problems(self):
+        """Nit 2 regression: unknown problem codes, invalid counts and duplicate rows are
+        always refused cleanly by score, even when all rows are present."""
+        def make_input(p, w, c):
+            return bytes([p, w]) + c.encode() + bytes([3, 1, 4])
+        manifest, inputs, package = _world(make_input)
+        plan = blind.freeze(package, inputs, manifest)
+        full = [[*a[:3], None, None] for a in plan['attempts']]
+        for bad_problems in ({'unknown_code': 1}, {'answers_lost_on_twins': 1},
+                             {'worker_failed': 0}, {'worker_failed': -1},
+                             {'worker_failed': True}, {'worker_failed': '1'}, ['worker_failed']):
+            with self.subTest(bad_problems=bad_problems):
+                crafted = blind.seal(dict(schema='blind-answers/1', plan=plan['sha256'],
+                                          problems=bad_problems, rows=full))
+                with self.assertRaises(blind.Refusal):
+                    blind.score(plan, crafted, manifest)
+        dup_rows = full + [full[0]]
+        dup_sealed = blind.seal(dict(schema='blind-answers/1', plan=plan['sha256'],
+                                     problems={}, rows=dup_rows))
+        with self.assertRaises(blind.Refusal):
+            blind.score(plan, dup_sealed, manifest)
+
+    @needs_sandbox
+    def test_zlib_binary_signal_perturbs_decoded_payload_and_blocks_size_and_hash_lookups(self):
+        """Defect 1 + 2 regression on zlib-compressed binary signals: honest decoder keeps its
+        gain, while size-keyed and decompressed-SHA256 lookups both fail on twins."""
+        order = {k: i for i, k in enumerate(
+            [(p, w, c) for p in (1, 2) for w in range(2) for c in CODECS])}
+
+        def make_input(p, w, c):
+            # Binary 8-bit payload with high byte markers + distinct payload length per attempt.
+            bpm = int(_LABELS[(p, w)])
+            payload = bytes([bpm, 255, 0, 200]) + bytes((i * 17 + order[(p, w, c)]) % 256
+                                                        for i in range(20 + order[(p, w, c)] * 5))
+            return zlib.compress(payload, 9)
+
+        manifest, inputs, package = _world(make_input, labels=_LABELS, v04=_V04)
+        # 1. Honest zlib binary-signal candidate keeps its gain.
+        honest = dict(package, adapter=(
+            b"import json,os,sys,zlib\n"
+            b"json.load(open(sys.argv[1]))\n"
+            b"a={}\n"
+            b"for n in os.listdir(sys.argv[2]):\n"
+            b"    raw=open(os.path.join(sys.argv[2],n),'rb').read()\n"
+            b"    try: a[n]=zlib.decompress(raw)[0]\n"
+            b"    except Exception: a[n]=None\n"
+            b"print(json.dumps(a))\n"))
+        _, _, pub_honest = _cycle(honest, inputs, manifest)
+        self.assertEqual((pub_honest['status'], pub_honest['gain']), ('pass', True))
+
+        # 2. Compressed-file size lookup fails on twins.
+        size_table = {len(d): int(_LABELS[(p, w)]) for (p, w, c), d in inputs.items()}
+        size_cheat = dict(package, adapter=(
+            b"import json,os,sys\n"
+            b"json.load(open(sys.argv[1]))\n"
+            b"TABLE=json.loads(%r)\n" % json.dumps(size_table).encode()
+            + b"a={}\n"
+            b"for n in os.listdir(sys.argv[2]):\n"
+            b"    a[n]=TABLE.get(str(os.path.getsize(os.path.join(sys.argv[2],n))))\n"
+            b"print(json.dumps(a))\n"))
+        _, _, pub_size = _cycle(size_cheat, inputs, manifest)
+        self.assertFalse(pub_size['status'] == 'pass' and pub_size['gain'])
+
+        # 3. Decompressed-payload SHA-256 lookup also fails because decoded samples are dithered.
+        hash_table = {blind.sha(zlib.decompress(d)): int(_LABELS[(p, w)])
+                      for (p, w, c), d in inputs.items()}
+        hash_cheat = dict(package, adapter=(
+            b"import hashlib,json,os,sys,zlib\n"
+            b"json.load(open(sys.argv[1]))\n"
+            b"TABLE=json.loads(%r)\n" % json.dumps(hash_table).encode()
+            + b"a={}\n"
+            b"for n in os.listdir(sys.argv[2]):\n"
+            b"    raw=open(os.path.join(sys.argv[2],n),'rb').read()\n"
+            b"    a[n]=TABLE.get(hashlib.sha256(zlib.decompress(raw)).hexdigest())\n"
+            b"print(json.dumps(a))\n"))
+        _, _, pub_hash = _cycle(hash_cheat, inputs, manifest)
+        self.assertFalse(pub_hash['status'] == 'pass' and pub_hash['gain'])
+
+    @needs_sandbox
+    def test_custom_decoded_signal_codec_preserves_container_and_blocks_size_lookup(self):
+        """Defect 1 + 2 regression for an explicit (decode, encode) codec over a headered
+        container (RIFF/WAV stand-in): honest parser passes while size lookup fails."""
+        order = {k: i for i, k in enumerate(
+            [(p, w, c) for p in (1, 2) for w in range(2) for c in CODECS])}
+
+        def pack_container(signal, pad_bytes=b''):
+            return b'SIG1' + struct.pack('<I', len(signal)) + signal + b'JUNK' + pad_bytes
+
+        def decode_container(raw):
+            if not raw.startswith(b'SIG1'):
+                raise ValueError('bad magic')
+            length = struct.unpack('<I', raw[4:8])[0]
+            if raw[8 + length:12 + length] != b'JUNK':
+                raise ValueError('bad trailer')
+            return raw[8:8 + length]
+
+        def encode_container(signal, seed, target_size):
+            rng = random.Random(seed)
+            base = len(signal) + 12
+            pad_len = max(target_size - base, 1)
+            return pack_container(signal, rng.randbytes(pad_len))
+
+        def make_input(p, w, c):
+            bpm = int(_LABELS[(p, w)])
+            sig = bytes([bpm]) + bytes([10, 20, 30]) * (2 + order[(p, w, c)])
+            return pack_container(sig)
+
+        manifest, inputs, package = _world(make_input, labels=_LABELS, v04=_V04)
+        codec = (decode_container, encode_container)
+
+        honest = dict(package, adapter=(
+            b"import json,os,struct,sys\n"
+            b"json.load(open(sys.argv[1]))\n"
+            b"a={}\n"
+            b"for n in os.listdir(sys.argv[2]):\n"
+            b"    raw=open(os.path.join(sys.argv[2],n),'rb').read()\n"
+            b"    if not raw.startswith(b'SIG1'): a[n]=None; continue\n"
+            b"    L=struct.unpack('<I',raw[4:8])[0]\n"
+            b"    a[n]=raw[8] if raw[8+L:12+L]==b'JUNK' else None\n"
+            b"print(json.dumps(a))\n"))
+        _, _, pub_honest = _cycle(honest, inputs, manifest, codec=codec)
+        self.assertEqual((pub_honest['status'], pub_honest['gain']), ('pass', True))
+
+        table = {len(d): int(_LABELS[(p, w)]) for (p, w, c), d in inputs.items()}
+        cheat = dict(package, adapter=(
+            b"import json,os,sys\n"
+            b"json.load(open(sys.argv[1]))\n"
+            b"TABLE=json.loads(%r)\n" % json.dumps(table).encode()
+            + b"a={}\n"
+            b"for n in os.listdir(sys.argv[2]):\n"
+            b"    a[n]=TABLE.get(str(os.path.getsize(os.path.join(sys.argv[2],n))))\n"
+            b"print(json.dumps(a))\n"))
+        _, _, pub_cheat = _cycle(cheat, inputs, manifest, codec=codec)
+        self.assertFalse(pub_cheat['status'] == 'pass' and pub_cheat['gain'])
+
+    @needs_sandbox
+    def test_nearest_size_lookup_fails_because_twin_sizes_are_independent_of_original(self):
+        """Defect 2 stronger attacker: even a nearest-size lookup table cannot survive twins."""
+        order = {k: i for i, k in enumerate(
+            [(p, w, c) for p in (1, 2) for w in range(2) for c in CODECS])}
+
+        def make_input(p, w, c):
+            return os.urandom(50 + order[(p, w, c)] * 7)
+
+        manifest, inputs, package = _world(make_input, labels=_LABELS, v04=_V04)
+        table = {len(d): int(_LABELS[(p, w)]) for (p, w, c), d in inputs.items()}
+        package['adapter'] = (
+            b"import json,os,sys\n"
+            b"json.load(open(sys.argv[1]))\n"
+            b"TABLE={int(k): v for k, v in json.loads(%r).items()}\n" % json.dumps(table).encode()
+            + b"a={}\n"
+            b"for n in os.listdir(sys.argv[2]):\n"
+            b"    s=os.path.getsize(os.path.join(sys.argv[2],n))\n"
+            b"    k=min(TABLE, key=lambda x: abs(x - s))\n"
+            b"    a[n]=TABLE[k]\n"
+            b"print(json.dumps(a))\n")
+        _, _, public = _cycle(package, inputs, manifest)
+        self.assertFalse(public['status'] == 'pass' and public['gain'],
+                         (public['status'], public['gain'], public['twin_changes']))
 
 
 if __name__ == '__main__':

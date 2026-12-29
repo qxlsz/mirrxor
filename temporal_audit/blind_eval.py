@@ -14,15 +14,15 @@ reference side is the frozen manifest of label_integrity.py.
 
 Blindness does not show that an answer was computed, so there are two probes:
 
-  twins    every input is asked twice, as frozen and with each sample moved by
-           at most one step. An answer looked up by file content is lost there
+  twins    every input is asked twice, as frozen and with its decoded signal
+           perturbed and framing/size varied. Lookups by file content or size
+           are lost there
   damaged  every model runs once more with a damaged model file. Code that
            ignores its model file still gives the same answers
 
 A result opens neither replay nor the holdout.
 """
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import hmac
 import json
@@ -33,6 +33,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import zlib
 
 import label_integrity as li
 
@@ -42,6 +43,12 @@ SCOPE = 'synthetic-blind-eval'
 SANDBOX = '/usr/bin/sandbox-exec'
 PYTHON = os.path.realpath(sys.executable)
 LIBRARIES = ('/usr/lib', '/System/Library', '/System/Volumes/Preboot/Cryptexes')
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_STAGE_ROOT = REPO_ROOT / '.private' / 'blind_eval_stage'
+ZLIB_LEVELS = (0, 1, 3, 6, 9)
+EMPTY_DEFLATE_BLOCK = b'\x00\x00\x00\xff\xff'  # RFC 1951 non-final empty stored block (5 bytes)
+MAX_ZLIB_PAD = 4096
+MAX_RAW_PAD_GAP = 65536
 TIMEOUT = 60
 # Found while answering or opening the references. Nothing is joined when one of these is present.
 BLOCKING = ('worker_failed', 'missing_answers', 'invalid_answers', 'not_isolated', 'model_ignored',
@@ -91,6 +98,12 @@ def freeze(package, inputs, manifest):
     models, digests = package['models'], package_digests(package)
     if len(set(digests['models'].values())) != len(models):
         raise Refusal('two fold models are one file, so it saw the people it scores')
+    for name, model in models.items():
+        fit = model.get('fit_participants') if isinstance(model, dict) else None
+        if not isinstance(fit, list) or any(type(p) is not int for p in fit):
+            raise Refusal(f'fold {name} fit_participants must be a list of integer ranks')
+        if set(fit) & li.RESERVED_PARTICIPANTS:
+            raise Refusal('freeze lists reserved holdout participants (57-64) in fitting')
     for (person, _, _), ref in refs.items():
         if ref['fold'] not in models or person in models[ref['fold']]['fit_participants']:
             raise Refusal('a person has no fold model, or one that lists them as fitted')
@@ -103,11 +116,34 @@ def freeze(package, inputs, manifest):
 
 # ---------------------------------------------------------------- infer
 
+def _require_private_stage_root(stage_root=None):
+    """Ensure staged evaluation inputs always live under a Git-ignored .private/ tree with 0700 dirs."""
+    root = DEFAULT_STAGE_ROOT if stage_root is None else Path(stage_root)
+    resolved = root.resolve()
+    if '.private' not in resolved.parts:
+        raise Refusal('stage_root must lie under a .private/ directory, which Git ignores')
+    parts = resolved.parts
+    priv_idx = parts.index('.private')
+    cur = Path(*parts[:priv_idx + 1])
+    if not cur.exists():
+        cur.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(cur, 0o700)
+    for part in parts[priv_idx + 1:]:
+        cur = cur / part
+        if not cur.exists():
+            cur.mkdir(mode=0o700, exist_ok=True)
+        os.chmod(cur, 0o700)
+    return resolved
+
+
 def confine(stage):
     """macOS rules that allow reading the stage, the interpreter and system libraries, and nothing else."""
     base = os.path.realpath(sys.base_prefix)
+    paths = [PYTHON, base, str(stage), *LIBRARIES]
+    if any(any(ch in p for ch in '"\\\n\r') for p in paths):
+        raise Refusal('sandbox path contains unsupported characters')
     parents = {str(p) for path in (PYTHON, base, stage) for p in Path(path).parents}
-    rule = lambda kind, paths: ' '.join(f'({kind} "{path}")' for path in sorted(paths))
+    rule = lambda kind, items: ' '.join(f'({kind} "{path}")' for path in sorted(items))
     return ('(version 1)(deny default)'
             f'(allow process-exec* {rule("subpath", [base])})'
             f'(allow file-read-metadata {rule("literal", parents)})'
@@ -115,18 +151,26 @@ def confine(stage):
             f'{rule("subpath", [base, str(stage), *LIBRARIES])})')
 
 
-def launch(files, args, sandbox):
-    """Run adapter.py inside a fresh folder. Returns the JSON object it prints, or None if it gives none."""
+def launch(files, args, sandbox, stage_root=None):
+    """Run adapter.py inside a fresh 0700 folder under .private/. Returns the JSON object it prints, or None."""
     def once(pairs):
         if len({name for name, _ in pairs}) != len(pairs):
             raise ValueError('repeated name')
         return dict(pairs)
 
-    with tempfile.TemporaryDirectory(prefix='blind-') as tmp:
+    root = _require_private_stage_root(stage_root)
+    with tempfile.TemporaryDirectory(prefix='blind-', dir=root) as tmp:
         stage = Path(tmp).resolve()
-        (stage/'inputs').mkdir()
+        os.chmod(stage, 0o700)
+        inputs_dir = stage / 'inputs'
+        inputs_dir.mkdir(mode=0o700)
+        os.chmod(inputs_dir, 0o700)
         for name, data in sorted(files.items()):   # by random name, or inodes and times give away the schedule
-            (stage/name).write_bytes(data)
+            target = stage / name
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, 'wb') as handle:
+                handle.write(data)
+            os.chmod(target, 0o600)
         command = [PYTHON, '-I', '-S', '-B', 'adapter.py', *args]
         if sandbox and os.path.exists(SANDBOX):
             command = [SANDBOX, '-p', confine(stage), *command]
@@ -161,12 +205,13 @@ print(json.dumps(reached))
 '''
 
 
-def reachable(hidden, sandbox):
+def reachable(hidden, sandbox, stage_root=None):
     """What a process under the same rules can still reach. A probe that gives no answer counts as a failure."""
     hidden = Path(hidden).resolve()
     if not hidden.is_file() or not os.access(hidden, os.R_OK):
         raise Refusal('the probe needs a reference file this user can read, or a denied read shows nothing')
-    reply = launch({'adapter.py': PROBE}, [str(hidden), str(Path(__file__).resolve()), str(Path.home())], sandbox)
+    reply = launch({'adapter.py': PROBE}, [str(hidden), str(Path(__file__).resolve()), str(Path.home())],
+                   sandbox, stage_root=stage_root)
     return sorted(name for name, reached in reply.items() if reached) if reply else ['unknown']
 
 
@@ -176,7 +221,90 @@ def dither(data, seed):
     return bytes(min(255, max(0, b+step)) for b, step in zip(data, steps))
 
 
-def turns(plan, package, inputs):
+def _try_decompress_zlib(data):
+    """Return decompressed payload iff `data` is a complete, verified RFC-1950 zlib stream."""
+    if len(data) < 6:
+        return None
+    try:
+        obj = zlib.decompressobj()
+        payload = obj.decompress(data) + obj.flush()
+        if obj.eof and not obj.unused_data:
+            return payload
+    except zlib.error:
+        return None
+    return None
+
+
+def _is_printable_text(payload):
+    return bool(payload) and all(b in (9, 10, 13) or 32 <= b <= 126 for b in payload)
+
+
+def _recompress_zlib(payload, original, seed, target_size, forbidden_sizes):
+    """Re-encode a decoded zlib payload with randomized compression and RFC-1951 empty-block framing."""
+    rng = random.Random(seed)
+    raw = zlib.compress(payload, rng.choice(ZLIB_LEVELS))
+    goal = min(target_size, len(raw) + MAX_ZLIB_PAD) if target_size > len(raw) + MAX_ZLIB_PAD else target_size
+    blocks = max(1, (goal - len(raw) + 4) // 5)
+    while len(raw) + 5 * blocks in forbidden_sizes:
+        blocks += 1
+    final = raw[:2] + (EMPTY_DEFLATE_BLOCK * blocks) + raw[2:]
+    if final == original:
+        blocks += 1
+        while len(raw) + 5 * blocks in forbidden_sizes:
+            blocks += 1
+        final = raw[:2] + (EMPTY_DEFLATE_BLOCK * blocks) + raw[2:]
+    return final
+
+
+def twin_input(data, seed, target_size=0, forbidden_sizes=(), codec=None):
+    """Build a twin input by perturbing the decoded signal and changing file framing/size.
+
+    When `codec` is provided, it is either `(decode, encode)` or `(decode, perturb, encode)`:
+      - `decode(raw)` extracts the decoded signal payload
+      - `perturb(decoded, seed)` defaults to `dither`
+      - `encode(perturbed, seed, target_size)` re-encodes with framing/size variation
+        (or `encode(perturbed)` for fixed-size canonical handoffs)
+    When `codec` is None, verified RFC-1950 zlib streams are decompressed, binary payloads are
+    dithered in decoded space, and streams are re-encoded with randomized compression and
+    RFC-1951 empty-block framing; raw byte buffers are dithered and padded with random bytes.
+    """
+    rng = random.Random(seed)
+    forbidden = set(forbidden_sizes)
+    if codec is not None:
+        if len(codec) == 2:
+            decode, encode = codec
+            perturb = dither
+        elif len(codec) == 3:
+            decode, perturb, encode = codec
+        else:
+            raise Refusal('codec must be a (decode, encode) or (decode, perturb, encode) tuple')
+        decoded = decode(data)
+        perturbed = perturb(decoded, rng.randbytes(32))
+        try:
+            twin = encode(perturbed, rng.randbytes(32), target_size)
+        except TypeError:
+            twin = encode(perturbed)
+        if not isinstance(twin, (bytes, bytearray)):
+            raise Refusal('codec encode must return bytes')
+        twin = bytes(twin)
+        if twin == data:
+            raise Refusal('codec produced a twin identical to the frozen input')
+        return twin
+    payload = _try_decompress_zlib(data)
+    if payload is not None:
+        twin_payload = payload if _is_printable_text(payload) else dither(payload, rng.randbytes(32))
+        return _recompress_zlib(twin_payload, data, rng.randbytes(32), target_size, forbidden)
+    body = dither(data, rng.randbytes(32))
+    if target_size > len(body) + MAX_RAW_PAD_GAP:
+        pad_len = 64 + rng.randrange(1, 1024)
+    else:
+        pad_len = max(target_size - len(body), 1)
+    while len(body) + pad_len in forbidden:
+        pad_len += 1
+    return body + rng.randbytes(pad_len)
+
+
+def turns(plan, package, inputs, codec=None):
     """The three runs of every fold model: {(fold, turn): (names, files)}.
 
     Turns 0 and 1 hold each attempt once. A coin puts the frozen input in one and its twin in the other, so a
@@ -185,6 +313,8 @@ def turns(plan, package, inputs):
     """
     key = secrets.token_bytes(32)
     draw = lambda *parts: hmac.new(key, repr(parts).encode(), hashlib.sha256).digest()
+    frozen_sizes = frozenset(len(data) for data in inputs.values())
+    max_size = max(frozen_sizes, default=0)
     out = {}
     for fold in package['models']:
         attempts = [(p, w, c) for p, w, c, name, usable, _ in plan['attempts'] if usable and name == fold]
@@ -195,26 +325,33 @@ def turns(plan, package, inputs):
             for a in attempts:
                 name, frozen = draw('name', turn, a).hex()[:16], draw('coin', a)[0] % 2 == turn % 2
                 names[name] = (a, frozen)
-                files[f'inputs/{name}'] = inputs[a] if frozen else dither(inputs[a], draw('twin', a))
+                if frozen:
+                    files[f'inputs/{name}'] = inputs[a]
+                else:
+                    jitter = 1 + (draw('size', a)[0] % 64)
+                    files[f'inputs/{name}'] = twin_input(
+                        inputs[a], draw('twin', a), target_size=max_size + jitter,
+                        forbidden_sizes=frozen_sizes, codec=codec)
             out[fold, turn] = names, files
     return out
 
 
-def infer(plan, package, inputs, hidden, sandbox=True):
+def infer(plan, package, inputs, hidden, sandbox=True, codec=None, stage_root=None):
     """Answers of the frozen package on the frozen inputs and their twins, sealed without any label.
 
     `hidden` is the path of the references. It is never opened here, only tried by a probe that has to fail.
+    Workers run sequentially under .private/ staging to prevent concurrent worker overlap and respect
+    single-process resource limits.
     """
     check_seal(plan, 'plan')
     if package_digests(package) != plan['package']:
         raise Refusal('the package is not the frozen one')
     if any(sha(inputs.get((p, w, c), b'')) != digest for p, w, c, _, _, digest in plan['attempts']):
         raise Refusal('an input is not the frozen one')
-    work = turns(plan, package, inputs)
-    with ThreadPoolExecutor(8) as pool:
-        probe = pool.submit(reachable, hidden, sandbox)
-        replies = dict(zip(work, pool.map(lambda job: launch(job[1], ['model', 'inputs'], sandbox), work.values())))
-        problems = Counter(not_isolated=len(probe.result()))
+    work = turns(plan, package, inputs, codec=codec)
+    problems = Counter(not_isolated=len(reachable(hidden, sandbox, stage_root=stage_root)))
+    replies = {job: launch(files, ['model', 'inputs'], sandbox, stage_root=stage_root)
+               for job, (_, files) in work.items()}
     known = {job: {names[name][0]: value for name, value in (replies[job] or {}).items() if name in names}
              for job, (names, _) in work.items()}
     # A structural failure is never asked. It stays in the denominator as an abstention.
@@ -272,13 +409,27 @@ def score(plan, sealed, manifest, claim=None):
     check_seal(sealed, 'answers')
     if sealed['plan'] != plan['sha256']:
         raise Refusal('the answers belong to another plan')
-    problems = Counter(sealed['problems'])
+    raw_problems = sealed.get('problems')
+    if (not isinstance(raw_problems, dict)
+            or any(k not in BLOCKING or type(v) is not int or v <= 0 for k, v in raw_problems.items())):
+        raise Refusal('the sealed answers contain unknown or invalid problem codes')
+    problems = Counter(raw_problems)
     found, refs = li.validate_frozen_manifest(manifest, expected_manifest_sha256=plan['references'])
     problems['references_changed'] = len(found)
     problems['missing_references'] = sum(not ref['reference_present'] for ref in refs.values())
-    frozen = {(p, w, c): answer for p, w, c, answer, _ in sealed['rows']}
-    twins = {(p, w, c): answer for p, w, c, _, answer in sealed['rows']}
-    if not sealed['problems'] and set(frozen) != set(refs):
+    rows = sealed.get('rows')
+    if not isinstance(rows, list):
+        raise Refusal('the sealed answers rows must be a list')
+    frozen, twins = {}, {}
+    for row in rows:
+        if not isinstance(row, list) or len(row) != 5:
+            raise Refusal('a sealed answer row is malformed')
+        p, w, c, answer, twin = row
+        key = (p, w, c)
+        if key in frozen:
+            raise Refusal('the sealed answers repeat an attempt')
+        frozen[key], twins[key] = answer, twin
+    if not any(problems[code] for code in BLOCKING) and set(frozen) != set(refs):
         raise Refusal('the sealed answers do not cover the plan')
     private, counts, gain, changed = {}, None, None, None
     if not any(problems[code] for code in BLOCKING):

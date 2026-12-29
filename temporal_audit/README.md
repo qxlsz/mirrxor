@@ -1006,3 +1006,61 @@ of missing lookup-by-content/position, ignored model files and manifest reads.
 * **Bounds:** Passing these checks still does **not** clear a frozen-v0.4 dry
   run or lock by itself; a separate independent review of this fix and a real
   decoded-video codec + pinned package setup remain required first.
+
+### Verification results
+
+Implemented in `temporal_audit/blind_eval.py` and verified in
+`temporal_audit/test_blind_eval_review.py` after locking the fix plan in
+`9d0e944`. Note on an implementation snag caught during verification: the first
+draft used repeated `zlib.Z_SYNC_FLUSH` calls to vary compressed stream length,
+which emits 0 bytes on subsequent empty flushes and at `level=0`. Replacing
+that with closed-form RFC-1951 non-final empty stored blocks
+(`\x00\x00\x00\xff\xff`) immediately after the 2-byte zlib header works in
+$O(1)$ across all compression levels `(0, 1, 3, 6, 9)` and empty/text/binary
+payloads with `eof=True` and zero `unused_data`.
+
+| Item | Status | Verification |
+|---|---|---|
+| Defect 1 — decoded-signal twins (`twin_input`, `codec`, built-in zlib) | **Fixed** | Flipped `test_DEFECT_honest_compressed_candidate_keeps_its_gain` passes (`status='pass'`, `gain=True`); added regressions pass for binary zlib decoded-payload perturbation (blocking decompressed-SHA256 lookup too) and explicit `(decode, encode)` headered-container codec |
+| Defect 2 — `stat()` file-size channel closed | **Fixed** | Flipped `test_DEFECT_size_keyed_lookup_is_rejected_like_other_copies` passes; added regressions confirm nearest-size lookup, compressed zlib size lookup and custom-codec size lookup all fail to retain a passing gain |
+| Nit 1 — `freeze` rank type & reserved 57–64 check | **Fixed** | Flipped `test_DEFECT_freeze_validates_fit_list_like_the_locked_judge` passes alongside int control; added regression refuses `[57]`, `[64]`, `[1, 60]`, `[True]`, `[False]`, `[2.0]`, `[None]`, `'2'`, `{2: True}` |
+| Nit 2 — `score` unknown problem codes & malformed/duplicate rows | **Fixed** | Flipped `test_DEFECT_score_refuses_a_sealed_record_with_an_unknown_problem_code` passes alongside short-row control; added regression refuses unknown codes on full rows, non-positive/non-int counts, non-dict `problems` and duplicate rows |
+| Privacy caveat — `.private/` staging (`0700`/`0600` + cleanup) & single-process `infer` | **Fixed** | Added regression verifies default staging under `<repo>/.private/blind_eval_stage/blind-*`, `0700` dir modes, `0600` file modes, cleanup on exit, refusal of `stage_root` outside `.private/` and intact sandbox confinement (`reachable(..., True) == []`) |
+
+Exact single-threaded verification runs (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`):
+
+* `python3 -m unittest discover -s temporal_audit -p 'test_blind_eval_review.py' -v`: **20 / 20 passed** (all 4 previously-`expectedFailure` defect tests flipped to passing, all 10 original guards/controls green, 6 new regression tests passing).
+* `python3 -m unittest discover -s temporal_audit`: **182 / 182 passed** (0 expected failures, 0 skips).
+* `python3 -m unittest discover -s ratchet`: **42 / 42 passed**.
+* Lock verifications: `temporal_audit.py lock` (`a059728d…`), `v07.py lock` (`cc0c6f55…`) and `ratchet.py lock` (`9a56a409…`) all returned `verdict: "pass"`.
+
+### Remaining limits and readiness recommendation
+
+* **Separate independent review still required:** This fix and its regression
+  tests were authored in one session without an independent second review
+  (and without non-agent human verification).
+* **Real video codec and pinned packages not yet wired:** `blind_eval.py` stays
+  stdlib-only and now provides the explicit `codec=(decode, [perturb,] encode)`
+  hook, but a concrete AVI/CRF-28/CRF-43 video frame codec (or canonical
+  decoded-frame handoff) and pinned read-only package paths for v0.4's
+  dependencies (NumPy, safetensors, OpenCV/PyAV) are not yet built or tested on
+  real encodes.
+* **Printable-text zlib without custom `codec`:** When no `codec` is supplied
+  and a zlib payload is pure printable ASCII (such as `70|avi`), default twin
+  construction re-frames compression and length without mutating ASCII syntax;
+  blocking a decompressed-payload lookup on structured text still requires a
+  format-aware `codec` (binary zlib payloads already dither decoded bytes).
+* **Unchanged prototype bounds:** Near-threshold honest readings still drift on
+  twins (~17% reproduced), offline multi-window v0.4 and the 1,300 controls
+  remain outside scope, `SIGKILL` cannot be trapped in userspace (though any
+  residual files now stay inside `.private/` with `0700`/`0600` permissions),
+  and the three declared limits (labels in model, weights in code, labels wrong
+  at freeze) remain open by design.
+
+**Readiness recommendation:** Defects 1–2, Nits 1–2 and the `.private/` staging
+caveat are resolved on synthetic and compressed/headered fixtures, removing the
+review's construction-level blocker. However, **hold any frozen-v0.4 private
+dry run and any lock update** pending: (1) a separate independent review of
+this fix, and (2) wiring and verifying a real decoded-video `codec` plus pinned
+runtime dependencies for v0.4. Until both are complete, ce8ac16's manifest plus
+a plain re-run remains the safe immediate fallback.
