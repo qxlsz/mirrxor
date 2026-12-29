@@ -26,6 +26,11 @@ struct Pairing {
         token = url.pathComponents[2]
     }
 
+    // One-way digest for in-memory reuse detection without retaining the private link.
+    var fingerprint: Data {
+        Data(SHA256.hash(data: Data("\(host):\(port)/\(pin)/\(token)".utf8)))
+    }
+
     static func connection(host: String, port: UInt16, pin: String) -> NWConnection {
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
@@ -36,8 +41,12 @@ struct Pairing {
             let digest = SHA256.hash(data: SecCertificateCopyData(leaf) as Data)
             complete(digest.map { String(format: "%02x", $0) }.joined() == pin)
         }, .global())
+        let tcp = NWProtocolTCP.Options()
+        tcp.connectionTimeout = 5
+        let parameters = NWParameters(tls: tls, tcp: tcp)
+        parameters.preferNoProxies = true
         return NWConnection(host: NWEndpoint.Host(host),
-                                  port: NWEndpoint.Port(rawValue: port)!,
-                                  using: NWParameters(tls: tls))
+                            port: NWEndpoint.Port(rawValue: port)!,
+                            using: parameters)
     }
 }
