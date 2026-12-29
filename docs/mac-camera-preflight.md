@@ -162,14 +162,30 @@ one of these primary Apple documents:
 | `support_allow_accessories` | [Allow accessories to connect to your Mac](https://support.apple.com/en-us/102282) | Apple silicon Mac laptop USB/Thunderbolt accessory approval settings (**Privacy & Security → Security → Allow accessories to connect**). |
 | `support_legacy_camera` | [If you can't use your camera or video output device after updating to macOS Sonoma 14.1](https://support.apple.com/en-us/108387) | Removal of legacy DAL camera plugins in macOS 14.1+ in favor of CoreMediaIO Camera Extensions that preserve the green camera indicator. |
 
-## Standalone in-memory session quality summary
+## Standalone in-memory session quality summary & read-only UI wiring
 
 [`mac_app/session_quality.py`](../mac_app/session_quality.py) provides an
 ephemeral, pure-stdlib `SessionQualityTracker` and immutable
 `SessionQualitySummary` built strictly from **existing Mac capture events**
 (`PulseDecoder.push` result dicts, `capture.py` IPC JSON headers, `app.py`
-lifecycle/stop reasons, and `CameraUxSnapshot` / `PreflightReport` states)
-without modifying any app file.
+lifecycle/stop reasons, and `CameraUxSnapshot` / `PreflightReport` states),
+wired **read-only** into [`mac_app/app.py`](../mac_app/app.py) (`Dashboard`)
+and rendered in [`mac_app/charts.py`](../mac_app/charts.py) (`coverage_view`
+and `draw`) with zero changes to capture, inference, Watch pairing, or personal
+calibration behavior.
+
+- **Distinct accuracy vs. coverage display**: `mac_app/charts.py` separates the
+  `Watch accuracy` row (`pairs`, `MAE`, `Bias`) from the `Capture coverage (not
+  accuracy)` section, showing duration with a fresh reading (`Fresh`), `Warmup`,
+  `Capture loss` / `Loss` (camera loss + lost frames), `Withheld` (known missed
+  detections + quality abstentions), `Unavail` when pre-capture blockers occur,
+  and explicit `Unknown` / `Unknown cause` callouts whenever `unknown_abstention`,
+  `unknown_unavailable`, or `permission_unknown` occurs.
+- **Privacy & lifecycle semantics**: `Pause / Stop` preserves the in-memory
+  coverage summary alongside `Session` (and stops advancing its clock), while
+  `Reset`, `hide()`, minimize, `ApplicationHidden`, `ApplicationSuspended`, and
+  `close()` wipe `SessionQualityTracker` completely in memory with zero disk
+  persistence.
 
 - **Zero persistence / privacy boundary**: Never writes to disk and never
   stores or exposes frames, pixel buffers, ROIs, optical traces, model scores,
@@ -259,34 +275,32 @@ without modifying any app file.
     real-model parity separate in `mac_app/test_real_model_parity.py` and
     `macpulse/verify.py`.
 - **Decisive test**:
-  1. *Standalone session quality summary (completed offline, zero app edits,
-     pure stdlib on both Python 3.9.6 and Python 3.13.18, no camera access, no
-     private files, no disk writes)*:
-     - `mac_app.test_session_quality` passes **17/17** on both Python 3.9.6 and
-       Python 3.13.18 (`0` failures, `0` errors, `0` skips): AST purity and
-       zero-persistence/zero-clock import proof; read-only contract verification
-       against every status/reason literal in `macpulse/decoder.py`,
-       `macpulse/features.py`, `mac_app/camera_status.py`, `mac_app/capture.py`,
-       and `mac_app/app.py`; compound `"+"`-status precedence; exact
-       hand-computed 7-category irregular synthetic session (`50.5` s total
-       partitioned to `1e-9` across all 7 buckets and cause maps); cadence
-       invariance proving smooth 30 Hz and irregular ~4 Hz streams over the same
-       `10.0` s yield identical `10.0` s `fresh_reading_seconds` while
-       `estimated_dropped_frames` separates them; `1.6` s stale-reading split
-       and recovery; multi-run voluntary pauses, involuntary camera losses, and
-       `reading_id` restarting at `1`; end-to-end `CameraStatusController` /
-       `open_error_payload` unavailable causes and mid-stream permission
-       revocation; full `reset()` wipe with earlier post-reset timestamps and
-       mid-run decoder reset; privacy canary proving sentinel frames, UIDs,
-       names, BPM, `reading_id`, timestamps, and raw unknown strings never
-       appear in `SessionQualitySummary`, `to_dict()`, or post-reset tracker
-       state; non-monotonic/NaN/boundary (`0.55` s vs `0.551` s) and read-only
-       `summary(at_t=...)` projection checks.
-     - Combined pure-stdlib regression run
-       (`python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality calibration.test_baseline calibration.test_personal`)
-       passes **64/64** (and reverse order **48/48** across the three Mac
-       stdlib test modules); `python3.13 -m compileall -q mac_app macpulse calibration`
-       succeeds cleanly.
+  1. *Read-only UI wiring & session quality summary (completed offline using an
+     isolated temporary Python 3.13 venv built strictly from local cached pip
+     wheels with `--no-index`, mocked camera/bridge/permissions before
+     `Dashboard()` init, `QT_QPA_PLATFORM=offscreen`, MLX Metal `Device(gpu, 0)`,
+     no private inputs, no disk writes)*:
+     - Full offline public CI + offscreen Qt suite passes **96/96** (`0`
+       failures, `0` errors, `0` skips) across `macpulse.test_fixtures` (10/10),
+       `mac_app.test_app` (**19/19**, including `SessionQualityUI` 3/3 verifying
+       exact monotonic-clock bucket timing across all 7 categories, explicit
+       `Unknown cause` rendering without echoing raw unknown strings, Watch
+       accuracy vs. capture coverage label separation, `Pause / Stop` retention
+       vs. `reset`/`hide`/minimize/`ApplicationHidden`/`ApplicationSuspended`/`close`
+       wiping, zero widget/card overlap at `1080×724` and `960×644`, worst-case
+       `QFontMetrics` width fit within `508` px, plus `CameraStatusUI` 4/4, `UI`
+       6/6, and `Pairing` 6/6), `mac_app.test_receiver` (3/3),
+       `mac_app.test_preflight` (18/18), `mac_app.test_camera_status` (13/13),
+       `mac_app.test_session_quality` (17/17, also passing on Python 3.9.6), and
+       `calibration` (16/16).
+     - Offscreen Qt synthetic preview rendered at `1080×724` and inspected
+       visually: confirms `Watch accuracy` vs. `Capture coverage (not accuracy)`
+       separation, 6-segment stacked bar, explicit `Unknown cause` detail line,
+       and zero clipping or widget overlap.
+     - Pure-stdlib run (`python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality calibration.test_baseline calibration.test_personal`)
+       passes **64/64** (reverse order **48/48**); `compileall -q mac_app macpulse calibration`
+       and `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`
+       succeed cleanly.
   2. *Prior sprint offline verification (isolated temporary Python 3.13 venv
      built strictly from local cached pip wheels with `--no-index`, no private
      model files, mocked camera/permissions before `Dashboard()` init,
@@ -321,27 +335,18 @@ without modifying any app file.
        and `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`
        typecheck and compile `Camera.swift` for arm64 macOS 15+ without
        executing or accessing any camera.
-  3. *Next integration & on-device gate (not run here)*: Decide whether to wire
-     `SessionQualityTracker` read-only into `mac_app/app.py` / `charts.py`
-     (calling `record_start` / `record_capture_message` / `record_camera_status`
-     / `record_stop` / `reset` in memory with zero persistence) alongside
-     running the full offscreen Qt suite, then on an Apple Silicon Mac (macOS
-     15+) with owner-local frozen `.private/macpulse/model.{safetensors,gguf}`
-     run explicit real-model parity (`python -m macpulse.verify .private/macpulse`
+  3. *Next on-device gate (not run here)*: On an Apple Silicon Mac (macOS 15+)
+     with owner-local frozen `.private/macpulse/model.{safetensors,gguf}`, run
+     explicit real-model parity (`python -m macpulse.verify .private/macpulse`
      and `MIRRXOR_REQUIRE_REAL_MODELS=1 python -m unittest mac_app.test_real_model_parity`),
      rebuild `Camera.dylib` and the private `Pulse.app` bundle locally via
      `mac_app/Build.command`, run the packaged Qt suite and `Pulse --check`,
-     and verify live macOS TCC behavior: first-run `Permission pending` prompt,
-     Deny → System Settings toggle → `Refresh` showing `Restart required` →
-     quit & reopen, and Screen Time / MDM `.restricted` (`-3`) handling across
+     and verify live macOS TCC behavior plus live coverage display across
      built-in, USB, and Continuity cameras.
 - **Limits**:
-  - `mac_app/session_quality.py` is intentionally standalone and not yet wired
-    into `mac_app/app.py` or `mac_app/charts.py`; live dashboard integration
-    requires a follow-up decision and offscreen Qt regression tests.
-  - Session quality verification uses hand-computed synthetic event sequences
-    and injected `CameraStatusController` states only—it does not run live
-    camera hardware or verify real USB/Continuity frame-rate stability or pulse
+  - Session quality UI verification uses injected synthetic events, mocked
+    cameras/permissions, and offscreen Qt only—it does not run live camera
+    hardware or verify real USB/Continuity frame-rate stability or pulse
     accuracy on people.
   - `estimated_dropped_frames` assumes `nominal_fps = 30.0` (matching
     `macpulse/features.py` and `decoder.py`) and is a diagnostic count only;

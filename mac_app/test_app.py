@@ -12,6 +12,8 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 import numpy as np
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import QApplication
 
 from calibration.personal import PersonalCalibration
@@ -19,7 +21,7 @@ from macpulse.decoder import PulseDecoder
 from macpulse.fixtures import load_synthetic_weights, write_synthetic_model_pair
 from macpulse.verify import FixedFace, synthetic_frames
 from macpulse.weights import load_weights
-from . import app as app_mod, capture, native
+from . import app as app_mod, capture, charts, native
 from .app import Dashboard
 from .camera_status import CameraStatusController, make_host_environment, open_error_payload
 from .preflight import PermissionEvent, PermissionStatus
@@ -651,4 +653,288 @@ class CameraStatusUI(TestCase):
         self.assertEqual(ui.result, {})
         self.assertEqual(ui.status_headline(), "Camera restricted")
         self.assertFalse(ui.action.isEnabled())
+        self._render()
+
+
+class SessionQualityUI(TestCase):
+    """Offscreen Qt regressions for read-only SessionQualityTracker UI wiring."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        _SyntheticProcess.instances.clear()
+        self.clock = [1000.0]
+        self.bridge_mock = Mock(side_effect=AssertionError("native.bridge must not run"))
+        self.discover_mock = Mock(return_value=[("cam-1", "Synthetic USB Cam")])
+        self.auth_mock = Mock(return_value=native.AUTH_NOT_DETERMINED)
+        self.camera_mock = Mock(side_effect=AssertionError("native.Camera must not run"))
+        self._patches = [
+            patch.object(native, "bridge", self.bridge_mock),
+            patch.object(native, "discover", self.discover_mock),
+            patch.object(native, "auth_status", self.auth_mock),
+            patch.object(native, "Camera", self.camera_mock),
+            patch.object(app_mod, "QProcess", _SyntheticProcess),
+            patch.object(app_mod.time, "monotonic", side_effect=lambda: self.clock[0]),
+            patch.object(app_mod.time, "time", side_effect=lambda: 1700000000.0 + self.clock[0]),
+            patch.object(charts.time, "monotonic", side_effect=lambda: self.clock[0]),
+        ]
+        for p in self._patches:
+            p.start()
+        self.win = Dashboard()
+        self.win.camera_status = CameraStatusController(
+            env=make_host_environment(frozen=True)
+        )
+        self.win.show()
+        self.app.processEvents()
+        self.discover_mock.assert_not_called()
+        self.auth_mock.assert_not_called()
+        self.bridge_mock.assert_not_called()
+        self.assertEqual(len(_SyntheticProcess.instances), 0)
+
+    def tearDown(self):
+        self.win.close()
+        self.app.processEvents()
+        for p in reversed(self._patches):
+            p.stop()
+
+    def _feed_frame(self, t, status, *, reading_id=0, bpm=None, window_end=None):
+        self.clock[0] = t
+        if status == "accepted" and bpm is None:
+            bpm = 74.0
+        if window_end is None and reading_id > 0:
+            window_end = t
+        meta = {
+            "time": t,
+            "w": 2,
+            "h": 2,
+            "result": {
+                "window_start": (window_end - 20.0) if window_end is not None else None,
+                "window_end": window_end,
+                "bpm": bpm,
+                "reading_id": reading_id,
+                "status": status,
+                "progress": 1.0 if status != "collecting" else 0.5,
+                "trace": [0.2, 0.4, 0.6] if status == "accepted" else [],
+                "bpm_axis": [60, 74, 90] if status == "accepted" else [],
+                "scores": [0.1, 0.9, 0.2] if status == "accepted" else [],
+                "rois": [[0, 0, 1, 1]],
+            },
+        }
+        self.win.proc.feed(json.dumps(meta).encode() + b"\n" + bytes(2 * 2 * 3))
+
+    def _render(self):
+        self.app.processEvents()
+        pixmap = self.win.grab()
+        self.assertFalse(pixmap.isNull())
+        return pixmap
+
+    def test_timing_coverage_buckets_accuracy_separation_and_unknown_explicit(self):
+        ui = self.win
+        self.auth_mock.return_value = native.AUTH_NOT_DETERMINED
+        ui.find()
+
+        # Start at t=1000.0 with macOS permission prompt pending for 2.0 s.
+        self.clock[0] = 1000.0
+        ui.toggle()
+        self.assertTrue(ui.camera_status.permission_pending)
+
+        # Warmup: 1002.0 -> 1004.0 (2.0 s irregular steps).
+        self._feed_frame(1002.0, "collecting", reading_id=0)
+        self._feed_frame(1002.3, "collecting", reading_id=0)
+        self._feed_frame(1002.7, "collecting", reading_id=0)
+        self._feed_frame(1003.2, "collecting", reading_id=0)
+        self._feed_frame(1003.5, "collecting", reading_id=0)
+
+        # Fresh readings: 1004.0 -> 1005.5 (1.5 s across reading_id 1 and 2).
+        self._feed_frame(1004.0, "accepted", reading_id=1, bpm=74.0)
+        self._feed_frame(1004.4, "accepted", reading_id=1, bpm=74.0)
+        self._feed_frame(1004.9, "accepted", reading_id=2, bpm=75.0)
+        self._feed_frame(1005.2, "accepted", reading_id=2, bpm=75.0)
+
+        # Capture loss: repeated_frame (0.3 s) + frozen (0.3 s) = 0.6 s.
+        self._feed_frame(1005.5, "repeated_frame", reading_id=2)
+        self._feed_frame(1005.8, "frozen", reading_id=2)
+
+        # Known withheld: face (0.4 s) + weak_peak (0.4 s) = 0.8 s.
+        self._feed_frame(1006.1, "face", reading_id=2)
+        self._feed_frame(1006.5, "weak_peak", reading_id=3)
+
+        # Unknown cause: unrecognized status (0.4 s) must surface explicitly, never echo raw token.
+        self._feed_frame(1006.9, "mystery_vendor_flag", reading_id=4)
+
+        # Clean Pause/Stop at 1007.3 preserves summary in memory without advancing further.
+        self.clock[0] = 1007.3
+        ui.stop()
+        self.clock[0] = 1020.0  # Advancing clock while stopped must not change stopped totals.
+
+        q = ui.quality_summary()
+        self.assertAlmostEqual(q.active_seconds, 7.3, places=6)
+        self.assertAlmostEqual(q.unavailable_seconds, 2.0, places=6)
+        self.assertAlmostEqual(q.warmup_seconds, 2.0, places=6)
+        self.assertAlmostEqual(q.fresh_reading_seconds, 1.5, places=6)
+        self.assertAlmostEqual(q.camera_loss_seconds + q.lost_frame_seconds, 0.6, places=6)
+        self.assertAlmostEqual(q.missed_detection_seconds, 0.4, places=6)
+        self.assertAlmostEqual(q.quality_abstention_seconds, 0.8, places=6)
+        self.assertAlmostEqual(q.quality_abstention_cause_seconds["weak_peak"], 0.4, places=6)
+        self.assertAlmostEqual(q.quality_abstention_cause_seconds["unknown_abstention"], 0.4, places=6)
+
+        cov = charts.coverage_view(q, elapsed_seconds=ui.elapsed)
+        self.assertTrue(cov["has_unknown"])
+        self.assertAlmostEqual(cov["fresh_seconds"], 1.5, places=6)
+        self.assertAlmostEqual(cov["warmup_seconds"], 2.0, places=6)
+        self.assertAlmostEqual(cov["capture_loss_seconds"], 0.6, places=6)
+        self.assertAlmostEqual(cov["withheld_seconds"], 0.8, places=6)
+        self.assertAlmostEqual(cov["unavailable_seconds"], 2.0, places=6)
+        self.assertAlmostEqual(cov["unknown_seconds"], 0.4, places=6)
+        self.assertIn("Fresh 1.5s", cov["summary_line"])
+        self.assertIn("Warmup 2.0s", cov["summary_line"])
+        self.assertIn("Loss 0.6s", cov["summary_line"])
+        self.assertIn("Withheld 0.8s", cov["summary_line"])
+        self.assertIn("Unavail 2.0s", cov["summary_line"])
+        self.assertIn("Unknown 0.4s", cov["summary_line"])
+        self.assertTrue(cov["detail_line"].startswith("Unknown cause 0.4s (1)"))
+
+        # Privacy: no raw unknown token, BPM, device ID, or timestamp leaks into summary or UI view.
+        leaked_surface = repr(q.to_dict()) + "\n" + repr(cov)
+        for canary in ("mystery_vendor_flag", "cam-1", "Synthetic USB Cam", "74.0", "1700000000"):
+            self.assertNotIn(canary, leaked_surface)
+
+        # Read-only guarantee: session windows and Watch stats remain untouched by coverage tracking.
+        self.assertEqual(len(ui.session.windows), 4)  # ids 1, 2, 3, 4
+        self.assertEqual(ui.session.usable, 2)
+        self.assertEqual(ui.session.pair(1700001003.8, 72.0, "CSV"), "Paired")
+        self.assertEqual(ui.session.stats(), (1, 2.0, 2.0))
+
+        # Offscreen Qt paint succeeds cleanly at default and minimum window sizes.
+        self._render()
+        ui.resize(960, 644)
+        self._render()
+
+    def test_reset_hide_minimize_suspend_and_close_clear_quality_summary(self):
+        ui = self.win
+        self.auth_mock.return_value = native.AUTH_AUTHORIZED
+        ui.find()
+
+        def populate_active():
+            self.clock[0] += 10.0
+            t0 = self.clock[0]
+            ui.toggle()
+            self._feed_frame(t0, "collecting", reading_id=0)
+            self._feed_frame(t0 + 0.4, "accepted", reading_id=1)
+            self._feed_frame(t0 + 0.8, "accepted", reading_id=1)
+            q = ui.quality_summary()
+            self.assertGreater(q.active_seconds, 0.7)
+            self.assertGreater(q.fresh_reading_seconds, 0.3)
+
+        def assert_cleared():
+            q = ui.quality_summary()
+            self.assertEqual(q.active_seconds, 0.0)
+            self.assertEqual(q.fresh_reading_seconds, 0.0)
+            self.assertEqual(q.warmup_seconds, 0.0)
+            self.assertEqual(q.camera_loss_seconds, 0.0)
+            self.assertEqual(q.missed_detection_seconds, 0.0)
+            self.assertEqual(q.lost_frame_seconds, 0.0)
+            self.assertEqual(q.quality_abstention_seconds, 0.0)
+            self.assertEqual(q.unavailable_seconds, 0.0)
+            self.assertEqual(q.run_count, 0)
+            self.assertEqual(q.frame_count, 0)
+            self.assertEqual(q.unavailable_events, 0)
+            self.assertEqual(q.unavailable_cause_counts, {})
+            self.assertEqual(len(ui.session.windows), 0)
+
+        # 1. Pause/Stop preserves summary in memory; Reset clears it completely.
+        populate_active()
+        ui.stop()
+        self.assertGreater(ui.quality_summary().fresh_reading_seconds, 0.3)
+        ui.reset()
+        assert_cleared()
+
+        # 2. Reset while permission is DENIED must still leave summary completely zeroed.
+        self.auth_mock.return_value = native.AUTH_DENIED
+        ui.find()
+        self.assertEqual(ui.quality_summary().unavailable_cause_counts.get("permission_denied"), 1)
+        ui.reset()
+        assert_cleared()
+        self.assertEqual(ui.status_headline(), "Permission denied")
+
+        # Restore authorized state for hide / minimize / suspend / close checks.
+        ui.apply_camera_event(PermissionEvent.SYSTEM_SETTINGS_ALLOWED)
+        ui.apply_camera_event(PermissionEvent.APP_RELAUNCHED)
+        ui.reset()
+
+        # 3. hide() clears quality summary.
+        populate_active()
+        ui.hide()
+        assert_cleared()
+        ui.show()
+
+        # 4. ApplicationHidden and ApplicationSuspended clear quality summary.
+        for state in (Qt.ApplicationHidden, Qt.ApplicationSuspended):
+            populate_active()
+            ui.state_changed(state)
+            assert_cleared()
+
+        # 5. Minimize clears quality summary.
+        populate_active()
+        with patch.object(ui, "isMinimized", return_value=True):
+            ui.changeEvent(QEvent(QEvent.WindowStateChange))
+        assert_cleared()
+
+        # 6. close() clears quality summary.
+        populate_active()
+        ui.close()
+        assert_cleared()
+
+    def test_layout_bounds_no_widget_overlap_and_distinct_coverage_accuracy_labels(self):
+        ui = self.win
+        # Verify distinct Watch accuracy vs Capture coverage labels in charts.py.
+        charts_src = (Path(__file__).resolve().parent / "charts.py").read_text(encoding="utf-8")
+        self.assertIn("Watch accuracy", charts_src)
+        self.assertIn("Capture coverage (not accuracy)", charts_src)
+
+        # Verify zero overlap between interactive widgets and Session/BPM coverage card.
+        for width, height in ((charts.WIDTH, charts.HEIGHT), (960, 644)):
+            ui.resize(width, height)
+            self.app.processEvents()
+            sx, sy = ui.width() / charts.WIDTH, ui.height() / charts.HEIGHT
+            card_top = round(424 * sy)
+            card_bottom = round((424 + 215) * sy)
+            card_left = round(506 * sx)
+            card_right = round((506 + 550) * sx)
+            rects = [w.geometry() for w, _ in ui.items]
+            for i, r1 in enumerate(rects):
+                # No widget overlaps the Session/BPM + coverage card.
+                overlaps_card = not (
+                    r1.right() < card_left
+                    or r1.left() > card_right
+                    or r1.bottom() < card_top
+                    or r1.top() > card_bottom
+                )
+                self.assertFalse(overlaps_card, f"Widget {i} overlaps Session/BPM card at {width}x{height}")
+                for j in range(i + 1, len(rects)):
+                    self.assertFalse(
+                        r1.intersects(rects[j]),
+                        f"Widgets {i} and {j} overlap at {width}x{height}",
+                    )
+
+        # Verify worst-case 6-bucket coverage summary line fits cleanly within 508 px card width.
+        ui.resize(charts.WIDTH, charts.HEIGHT)
+        self.auth_mock.return_value = native.AUTH_NOT_DETERMINED
+        ui.find()
+        self.clock[0] = 2000.0
+        ui.toggle()
+        self._feed_frame(2002.5, "collecting", reading_id=0)
+        self._feed_frame(2003.0, "accepted", reading_id=1)
+        self._feed_frame(2003.5, "frozen", reading_id=1)
+        self._feed_frame(2004.0, "face", reading_id=1)
+        self._feed_frame(2004.5, "mystery_flag", reading_id=2)
+        self.clock[0] = 2005.0
+        ui.stop()
+        cov = charts.coverage_view(ui.quality_summary(), elapsed_seconds=ui.elapsed)
+        font = QFont("Helvetica Neue")
+        font.setPixelSize(11 if len(cov["summary_line"]) > 74 else 12)
+        width_px = QFontMetrics(font).horizontalAdvance(cov["summary_line"])
+        self.assertLessEqual(width_px, 508, f"Coverage summary line too wide: {width_px}px")
         self._render()

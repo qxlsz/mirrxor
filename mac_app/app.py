@@ -14,6 +14,7 @@ from . import charts, native
 from .camera_status import CameraStatusController, make_host_environment
 from .preflight import PermissionStatus
 from .session import Session
+from .session_quality import SessionQualityTracker
 
 
 class Dashboard(QWidget):
@@ -32,6 +33,8 @@ class Dashboard(QWidget):
         self.camera_status = CameraStatusController(
             env=make_host_environment(frozen=getattr(sys, "frozen", False))
         )
+        self.quality = SessionQualityTracker()
+        self._quality_error_meta = None
         self.setStyleSheet("""
             QWidget {color:#edf3ff; font: 14px 'Helvetica Neue';}
             QPushButton, QComboBox, QLineEdit {background:#233145; border:1px solid #35445a;
@@ -130,12 +133,14 @@ class Dashboard(QWidget):
             auth_code = native.auth_status()
         except OSError:
             snap = self.camera_status.apply_bridge_missing()
+            self.quality.record_camera_status(snap)
             self.note = snap.note
             self.controls()
             return
         for uid, name in found:
             self.devices.addItem(name, uid)
         snap = self.camera_status.apply_refresh(found, auth_code=auth_code)
+        self.quality.record_camera_status(snap)
         if not snap.can_start:
             self.result = {}
             self.image = self.personal = None
@@ -148,7 +153,9 @@ class Dashboard(QWidget):
             return
         if not getattr(self, "synthetic", False):
             if not self.camera_status.can_start():
-                self.note = self.camera_status.snapshot().note
+                snap = self.camera_status.snapshot()
+                self.quality.record_camera_status(snap)
+                self.note = snap.note
                 self.controls()
                 return
             if not self.devices.currentData():
@@ -156,6 +163,7 @@ class Dashboard(QWidget):
                 return
             allowed, snap = self.camera_status.begin_start(self.devices.currentData())
             if not allowed:
+                self.quality.record_camera_status(snap)
                 self.note = snap.note
                 self.controls()
                 return
@@ -167,6 +175,10 @@ class Dashboard(QWidget):
             start_note = "Type current Watch BPM. Timing is approximate from first keystroke."
         self.offset = time.time() - time.monotonic()
         self.started = time.monotonic()
+        self.quality.record_start(
+            self.started,
+            permission_pending=self.camera_status.permission_pending,
+        )
         self.last_frame = None
         self.reading_id = 0
         self.result = {}
@@ -191,6 +203,17 @@ class Dashboard(QWidget):
         self.watch_stamp = None
         self.watch_state = "Offline"
         self.camera_status.on_stop()
+        err_meta, self._quality_error_meta = self._quality_error_meta, None
+        stop_t = time.monotonic()
+        if getattr(self, "last_frame", None) is not None and stop_t < self.last_frame:
+            stop_t = self.last_frame
+        self.quality.record_stop(
+            stop_t,
+            reason=reason,
+            camera_code=err_meta.get("camera_code") if err_meta else None,
+            permission_status=err_meta.get("permission_status") if err_meta else None,
+            finding_code=err_meta.get("finding_code") if err_meta else None,
+        )
         proc, self.proc = self.proc, None
         if proc:
             self.elapsed += time.monotonic() - self.started
@@ -217,6 +240,15 @@ class Dashboard(QWidget):
                   else "Refresh to list cameras. Start only when alone and with consent.")
         self.stop(reason)
         self.elapsed = 0
+        self.quality.reset()
+        self.update()
+
+    def quality_summary(self, *, at_t=None):
+        if at_t is not None:
+            return self.quality.summary(at_t=at_t)
+        if self.proc is not None:
+            return self.quality.summary(at_t=time.monotonic())
+        return self.quality.summary()
 
     def receive(self, proc):
         while proc is self.proc:
@@ -229,6 +261,7 @@ class Dashboard(QWidget):
                 self.header = None
                 if meta["permission"] == "pending":
                     snap = self.camera_status.on_permission_pending()
+                    self.quality.record_permission_pending(time.monotonic())
                     self.result = {}
                     self.image = self.personal = None
                     self.note = snap.note
@@ -236,6 +269,7 @@ class Dashboard(QWidget):
                 continue
             if "error" in meta:
                 self.header = None
+                self._quality_error_meta = meta
                 if "camera_code" in meta or "permission_status" in meta:
                     snap = self.camera_status.on_open_error(
                         meta.get("camera_code"),
@@ -269,6 +303,7 @@ class Dashboard(QWidget):
             self.stop("Frame gap. Restart for a fresh 20-second window.")
             return
         self.last_frame = t
+        self.quality.record_decoder_result(t, meta["result"])
         self.image = QImage(pixels, w, h, 3*w, QImage.Format_BGR888).copy()
         r = self.result = meta["result"]
         if r["status"] in ("frozen", "repeated_frame", "gap"):
@@ -304,8 +339,13 @@ class Dashboard(QWidget):
             )
             or snap.relaunch_required
         ):
+            self._quality_error_meta = {
+                "permission_status": snap.permission_status.value,
+                "finding_code": snap.finding_code,
+            }
             self.stop(snap.note)
         else:
+            self.quality.record_camera_status(snap)
             if not snap.can_start:
                 self.result = {}
                 self.image = self.personal = None
