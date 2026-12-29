@@ -58,6 +58,25 @@ CAMERA_SWIFT_PATH = REPO_ROOT / "mac_app" / "Camera.swift"
 SESSION_PATH = REPO_ROOT / "mac_app" / "session.py"
 
 
+def _written(path: Path, *, calls=(), names=()) -> set[str]:
+    """Words the source passes to these calls, or gives to these names, arguments or keys."""
+    words: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        values: list[ast.AST] = []
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Attribute) and node.func.attr in calls:
+                values += node.args
+            values += [k.value for k in node.keywords if k.arg in names]
+        elif isinstance(node, ast.Assign):
+            target = node.targets[0]
+            if isinstance(target, ast.Subscript):
+                target = target.slice
+            if getattr(target, "id", getattr(target, "value", None)) in names:
+                values.append(node.value)
+        words |= {n.value for v in values for n in ast.walk(v) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    return words - set(names)  # A lookup such as row["reasons"] is not a word it can emit.
+
+
 def _frame_result(
     status: str,
     *,
@@ -176,12 +195,11 @@ class PurityAndExistingAppContractTests(TestCase):
         self.assertIn("MAX_LAG = 1.6", SESSION_PATH.read_text(encoding="utf-8"))
 
     def test_all_existing_decoder_and_feature_statuses_classify_explicitly(self) -> None:
-        decoder_src = DECODER_PATH.read_text(encoding="utf-8")
-        features_src = FEATURES_PATH.read_text(encoding="utf-8")
         expected_map = {
             "accepted": (QualityCategory.FRESH_READING, "accepted"),
             "collecting": (QualityCategory.WARMUP, "collecting"),
             "frozen": (QualityCategory.CAMERA_LOSS, "frozen"),
+            "stale": (QualityCategory.CAMERA_LOSS, "loop"),
             "gap": (QualityCategory.LOST_FRAMES, "gap"),
             "repeated_frame": (QualityCategory.LOST_FRAMES, "repeated_frame"),
             "low_fps": (QualityCategory.LOST_FRAMES, "low_fps"),
@@ -207,10 +225,24 @@ class PurityAndExistingAppContractTests(TestCase):
             "weak_peak": (QualityCategory.QUALITY_ABSTENTION, "weak_peak"),
             "competing_peak": (QualityCategory.QUALITY_ABSTENTION, "competing_peak"),
         }
-        combined_src = decoder_src + "\n" + features_src
+        # Read them from the source, so a new status cannot slip into "unknown" unseen.
+        emitted = set().union(*(
+            _written(path, calls=("add", "_invalidate", "_blank", "_block"), names=("status", "reason", "reasons"))
+            for path in (CAPTURE_PATH, DECODER_PATH, FEATURES_PATH)
+        ))
+        self.assertEqual({word for word in emitted if word.isidentifier()}, set(expected_map))
         for token, expected in expected_map.items():
-            self.assertIn(token, combined_src)
             self.assertEqual(classify_decoder_status(token), expected)
+
+    def test_every_stop_reason_the_app_can_give_is_recognized(self) -> None:
+        reasons = _written(APP_PATH, calls=("stop",), names=("error",)) | _written(CAPTURE_PATH, names=("error",))
+        self.assertGreaterEqual(len(reasons), 7)
+        reasons |= {read_error_message(code) for code in range(-9, 0)}
+        for code in range(BRIDGE_AUTH_UNKNOWN, 0):
+            reasons.add(CameraStatusController(env=make_host_environment(frozen=True)).on_open_error(code).note)
+        for reason in reasons:
+            with self.subTest(reason):
+                self.assertNotIn(classify_capture_error(reason), (None, (QualityCategory.UNAVAILABLE, "unknown_unavailable")))
 
     def test_all_existing_bridge_open_and_read_errors_classify_explicitly(self) -> None:
         env = make_host_environment(frozen=True)
@@ -746,6 +778,32 @@ class HandComputedIrregularSyntheticSessionTests(TestCase):
             s.camera_loss_cause_counts,
             {"capture_failed": 1, "camera_permission_revoked": 1},
         )
+
+
+class OverlapTests(TestCase):
+    """A busy window can handle a message after the next frame was captured. No moment counts twice."""
+
+    def test_frames_older_than_the_last_message_add_no_time(self) -> None:
+        for name, handled, frames in [
+            ("prompt handled late", 103.0, (102.5, 102.9, 103.3, 103.7)),
+            ("frame from before Start", None, (99.6, 100.0, 100.4, 100.8)),
+            ("missing frames across the overlap", 103.0, (102.5, 103.3, 103.7)),
+        ]:
+            with self.subTest(name):
+                tracker = SessionQualityTracker()
+                tracker.record_start(100.0, permission_pending=handled is not None)
+                if handled is not None:
+                    tracker.record_permission_pending(handled)
+                for t in frames:
+                    tracker.record_decoder_result(t, _frame_result("collecting"))
+                self.assertAlmostEqual(tracker.summary(at_t=frames[-1] + 0.2).active_seconds, frames[-1] - 99.8, places=9)
+                tracker.record_stop(frames[-1] + 0.3)
+                s = tracker.summary()
+                _assert_partition_exact(self, s)
+                self.assertAlmostEqual(s.active_seconds, frames[-1] - 99.7, places=9)
+                self.assertAlmostEqual(s.unavailable_seconds, handled - 100 if handled else 0, places=9)
+                self.assertAlmostEqual(s.lost_frame_seconds, 0.3 if len(frames) == 3 else 0, places=9)
+                self.assertEqual(s.non_monotonic_events, 0)  # The frames themselves were in order.
 
 
 class ResetAndIsolationTests(TestCase):

@@ -56,6 +56,7 @@ class QualityCategory(str, Enum):
 CAMERA_LOSS_CAUSES: frozenset[str] = frozenset(
     {
         "frozen",
+        "loop",
         "camera_disconnected",
         "camera_stalled",
         "camera_time_jumped",
@@ -168,6 +169,7 @@ UNAVAILABLE_CAUSES: frozenset[str] = frozenset(
 # Deterministic precedence for compound "+"-joined decoder/feature statuses.
 _DECODER_PRIORITY: tuple[tuple[str, QualityCategory, str], ...] = (
     ("frozen", QualityCategory.CAMERA_LOSS, "frozen"),
+    ("stale", QualityCategory.CAMERA_LOSS, "loop"),  # capture.RepeatGuard, on images it has seen before.
     ("gap", QualityCategory.LOST_FRAMES, "gap"),
     ("repeated_frame", QualityCategory.LOST_FRAMES, "repeated_frame"),
     ("low_fps", QualityCategory.LOST_FRAMES, "low_fps"),
@@ -834,14 +836,17 @@ class SessionQualityTracker:
             self._awaiting_first_frame = False
             self._permission_pending = False
             self._had_frame = True
-            self._cursor_t = now
+            # A busy UI can handle the permission message after this frame was captured.
+            # That time is already counted, so never move back over it.
+            self._cursor_t = now if self._cursor_t is None else max(self._cursor_t, now)
             self._frame_count += 1
             self._apply_incoming_frame_state(category, cause, seq, now, implicit_gap=False)
             return
 
         self._frame_count += 1
-        assert self._cursor_t is not None
-        dt = now - self._cursor_t
+        assert self._cursor_t is not None and self._last_frame_t is not None
+        dt = now - self._last_frame_t  # Order and gaps are judged between frames.
+        uncounted = max(0.0, now - self._cursor_t)
 
         if dt <= 0.0:
             self._non_monotonic_events += 1
@@ -857,18 +862,18 @@ class SessionQualityTracker:
         self._estimated_dropped_frames += _estimate_dropped_frames(dt, self.nominal_fps)
 
         if dt > self.max_frame_gap + 1e-12:
-            self._credit_duration(QualityCategory.LOST_FRAMES, "gap", dt)
+            self._credit_duration(QualityCategory.LOST_FRAMES, "gap", uncounted)
             self._record_event_count(QualityCategory.LOST_FRAMES, "gap")
             self._fresh_age = None
             self._stale_counted_for_reading = False
-            self._cursor_t = now
+            self._cursor_t = max(self._cursor_t, now)
             self._state_cat = QualityCategory.LOST_FRAMES
             self._state_cause = "gap"
             self._apply_incoming_frame_state(category, cause, seq, now, implicit_gap=True)
             return
 
-        self._credit_active_state(dt)
-        self._cursor_t = now
+        self._credit_active_state(uncounted)
+        self._cursor_t = max(self._cursor_t, now)
         self._apply_incoming_frame_state(category, cause, seq, now, implicit_gap=False)
 
     def _apply_incoming_frame_state(
