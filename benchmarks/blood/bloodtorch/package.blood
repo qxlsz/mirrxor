@@ -1,0 +1,5 @@
+Package {
+    name: "pulse_bench"
+    entry: "pulse_bench.main"
+    deps: [Dep { name: "bloodtorch", source: .Path { path: "../lib" } }]
+}

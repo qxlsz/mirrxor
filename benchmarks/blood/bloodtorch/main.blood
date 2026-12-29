@@ -1,0 +1,90 @@
+namespace pulse_bench
+
+// Full-batch gradient descent on the synthetic pulse ranking objective with the
+// BloodTorch 0.5.0 reverse-mode tape. Public functions of the library only.
+//
+//   pulse-bloodtorch <fixture dir> <rows> <cols> <steps> <rate bits> <penalty bits>
+//
+// loss = mean((X w - y)^2) + penalty * sum(w^2), with penalty = ridge / rows.
+// Every float leaves the program as its IEEE-754 bit pattern so the harness
+// compares exact FP32 values. Times are nanoseconds from std.perf.now_ns.
+
+@derive(Copy, Eq, Show)
+enum Refusal { BadArgs }
+
+fn say(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out("${text}\n")? }
+
+fn load_f32(path: str, n: u64) -> Vec<f32> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let bytes = std.sys.Fs.read(path)?
+    if bytes.len() != n*4 { fail std.Malformed { at: bytes.len() } }
+    let r = std.bytes.Reader.new(bytes.view_of())
+    let data = Vec.with_capacity<f32>(n)
+    for _ in 0..n { data.push(std.f32.from_bits(r.u32_le() ?? 0x7fc00000)) }
+    data
+}
+
+fn bits_arg(text: str) -> f32 fails { std.Malformed, std.Overflow } { std.f32.from_bits(std.num.parse_u64(text)?.to_u32()) }
+
+// The library refuses CUDA tensors on every host. Report what it says here.
+fn cuda_probe() -> str {
+    try {
+        let t = bloodtorch.Tensor.zeros([1])?
+        let _ = t.to(.Cuda { index: 0 })?
+        "available"
+    } catch { e => "${e}" }
+}
+
+pub fn main() fails { bloodtorch.TensorError, bloodtorch.TapeError, std.sys.IoError, std.Malformed, std.Overflow, Refusal } {
+    provide { std.sys.Host } {
+        let start = std.perf.now_ns()
+        let args = std.os.args()
+        if args.len() != 6 { fail Refusal.BadArgs }
+        let dir = args[0]
+        let rows = std.num.parse_u64(args[1])?
+        let cols = std.num.parse_u64(args[2])?
+        let steps = std.num.parse_u64(args[3])?
+        let rate = bits_arg(args[4])?
+        let penalty = bits_arg(args[5])?
+        say("cuda,${cuda_probe()}")?
+
+        let x = bloodtorch.Tensor.from_vec(load_f32("${dir}/x.f32",rows*cols)?,[rows,cols])?
+        let y = bloodtorch.Tensor.from_vec(load_f32("${dir}/y.f32",rows)?,[rows,1])?
+        let ps = bloodtorch.ParamSet.new()
+        let w = ps.add(bloodtorch.Tensor.from_vec(load_f32("${dir}/w0.f32",cols)?,[cols,1])?)?
+        say("setup_ns,${std.perf.now_ns()-start}")?
+        say("rss_setup,${std.perf.rss_bytes() ?? 0}")?
+
+        for step in 0..steps {
+            // The tape owns its inputs, so each graph needs its own copy of X and y.
+            let t0 = std.perf.now_ns()
+            let t = bloodtorch.GradTape.new(true)
+            let xv = t.input(x.clone())
+            let yv = t.input(y.clone())
+            let cv = t.input(bloodtorch.Tensor.from_vec(Vec.filled<f32>(1,penalty),[])?)
+            let t1 = std.perf.now_ns()
+            let wv = t.param(ps,w)?
+            let r = t.sub(ps,t.matmul(ps,xv,wv)?,yv)?
+            let fit = t.mean(ps,t.mul(ps,r,r)?,[0,1],false)?
+            let size = t.sum(ps,t.mul(ps,wv,wv)?,[0,1],false)?
+            let loss = t.add(ps,fit,t.mul(ps,size,cv)?)?
+            let t2 = std.perf.now_ns()
+            ps.zero_grad()
+            t.backward(mut ps,loss)?
+            let value = t.value(ps,loss).at([])
+            let t3 = std.perf.now_ns()
+            if step == 0 {
+                let g = ps.grad(w).values()
+                for k in 0..g.len() { say("grad,${k},${g[k].to_bits()}")? }
+            }
+            let t4 = std.perf.now_ns()
+            ps.step_sgd(rate)
+            bloodtorch.GradTape.release(move t)
+            let t5 = std.perf.now_ns()
+            say("step,${step},${value.to_bits()},${t1-t0},${t2-t1},${t3-t2},${t5-t4}")?
+        }
+        let v = ps.value(w).values()
+        for k in 0..v.len() { say("weight,${k},${v[k].to_bits()}")? }
+        say("rss_end,${std.perf.rss_bytes() ?? 0}")?
+        say("total_ns,${std.perf.now_ns()-start}")?
+    }
+}
