@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "synthetic_only": true,
+  "window_s": 30.0,
+  "session_s": 300.0,
+  "capture_with_tail_s": 330,
+  "bench_characterization": {
+    "true_smoothing_window_s": 16,
+    "clock_offset_s": -4.5139,
+    "clock_drift_ppm": 53.65,
+    "midpoint_max_residual_ms": 15.63,
+    "midpoint_passed": true,
+    "frozen_bench_lag_s": 8.5,
+    "bench_lag_mae_bpm": 0.701
+  },
+  "scenarios": {
+    "passive_desk_legacy": {
+      "description": "Passive non-workout desk mode (Series <=11 / SE 3): ~240 s cadence across 330 s, uncalibrated -4.5 s offset",
+      "n_watch_samples": 2,
+      "clock_midpoint_max_residual_ms": 9.34,
+      "clock_midpoint_passed": true,
+      "baseline_nearest_wallclock": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 10.441,
+        "bias_bpm": 6.77,
+        "max_abs_err_bpm": 33.003,
+        "change_mae_bpm": 8.337
+      },
+      "baseline_linear_interp_wallclock": {
+        "accepted": 9,
+        "total": 10,
+        "coverage": 0.9,
+        "mae_bpm": 9.465,
+        "bias_bpm": 9.465,
+        "max_abs_err_bpm": 15.194,
+        "change_mae_bpm": 3.081
+      },
+      "proposed_support_gated": {
+        "accepted": 0,
+        "total": 10,
+        "coverage": 0.0,
+        "mae_bpm": null,
+        "bias_bpm": null,
+        "max_abs_err_bpm": null,
+        "change_mae_bpm": null
+      },
+      "proposed_reject_reasons": {
+        "insufficient_samples": 10,
+        "boundary_gap": 1,
+        "low_span_coverage": 1
+      }
+    },
+    "workout_steady_rest": {
+      "description": "HKWorkoutSession seated rest: ~5 s cadence, 2.7% missingness (Bent 2020), -4.5 s offset",
+      "n_watch_samples": 64,
+      "clock_midpoint_max_residual_ms": 13.99,
+      "clock_midpoint_passed": true,
+      "baseline_nearest_wallclock": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 1.269,
+        "bias_bpm": 0.145,
+        "max_abs_err_bpm": 3.268,
+        "change_mae_bpm": 2.362
+      },
+      "baseline_linear_interp_wallclock": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 1.009,
+        "bias_bpm": -0.12,
+        "max_abs_err_bpm": 1.961,
+        "change_mae_bpm": 1.888
+      },
+      "proposed_support_gated": {
+        "accepted": 9,
+        "total": 10,
+        "coverage": 0.9,
+        "mae_bpm": 0.158,
+        "bias_bpm": -0.055,
+        "max_abs_err_bpm": 0.374,
+        "change_mae_bpm": 0.199
+      },
+      "proposed_reject_reasons": {
+        "internal_gap": 1
+      }
+    },
+    "workout_post_walk_recovery": {
+      "description": "HKWorkoutSession post-walk seated recovery (115->68 BPM): tests combined clock offset (-4.5 s) + smoothing lag (~8 s)",
+      "n_watch_samples": 65,
+      "clock_midpoint_max_residual_ms": 43.57,
+      "clock_midpoint_passed": true,
+      "baseline_nearest_wallclock": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 3.062,
+        "bias_bpm": 3.062,
+        "max_abs_err_bpm": 6.231,
+        "change_mae_bpm": 1.572
+      },
+      "baseline_linear_interp_wallclock": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 1.823,
+        "bias_bpm": 1.823,
+        "max_abs_err_bpm": 4.637,
+        "change_mae_bpm": 0.86
+      },
+      "proposed_support_gated": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 0.635,
+        "bias_bpm": -0.176,
+        "max_abs_err_bpm": 2.089,
+        "change_mae_bpm": 1.11
+      },
+      "proposed_reject_reasons": {}
+    },
+    "workout_typing_dropouts": {
+      "description": "HKWorkoutSession desk typing: 14 s & 16 s dropout gaps during HR spikes + negative typing bias (-2.0 BPM)",
+      "n_watch_samples": 59,
+      "clock_midpoint_max_residual_ms": 18.69,
+      "clock_midpoint_passed": true,
+      "baseline_nearest_wallclock": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 2.504,
+        "bias_bpm": -2.157,
+        "max_abs_err_bpm": 4.093,
+        "change_mae_bpm": 1.859
+      },
+      "baseline_linear_interp_wallclock": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 3.041,
+        "bias_bpm": -2.699,
+        "max_abs_err_bpm": 4.983,
+        "change_mae_bpm": 2.701
+      },
+      "proposed_support_gated": {
+        "accepted": 8,
+        "total": 10,
+        "coverage": 0.8,
+        "mae_bpm": 2.147,
+        "bias_bpm": -2.147,
+        "max_abs_err_bpm": 2.888,
+        "change_mae_bpm": 0.877
+      },
+      "proposed_reject_reasons": {
+        "insufficient_samples": 2,
+        "internal_gap": 2
+      }
+    },
+    "workout_dynamic_lag_stress": {
+      "description": "Stress test (Bent 2020): internal watch lag drifts +22 s across early recovery beyond frozen bench lag",
+      "n_watch_samples": 65,
+      "clock_midpoint_max_residual_ms": 23.17,
+      "clock_midpoint_passed": true,
+      "baseline_nearest_wallclock": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 4.401,
+        "bias_bpm": 4.401,
+        "max_abs_err_bpm": 9.241,
+        "change_mae_bpm": 1.297
+      },
+      "baseline_linear_interp_wallclock": {
+        "accepted": 10,
+        "total": 10,
+        "coverage": 1.0,
+        "mae_bpm": 4.12,
+        "bias_bpm": 4.12,
+        "max_abs_err_bpm": 7.953,
+        "change_mae_bpm": 1.106
+      },
+      "proposed_support_gated": {
+        "accepted": 9,
+        "total": 10,
+        "coverage": 0.9,
+        "mae_bpm": 2.2,
+        "bias_bpm": 2.2,
+        "max_abs_err_bpm": 4.504,
+        "change_mae_bpm": 0.637
+      },
+      "proposed_reject_reasons": {
+        "internal_gap": 1
+      }
+    }
+  }
+}
