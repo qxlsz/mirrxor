@@ -1,0 +1,496 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "protocol": "training-strategy.md",
+  "observations": [
+    {
+      "source": "../results-v02.json",
+      "participants": 4,
+      "windows_each": 1,
+      "columns": [
+        "condition",
+        "pos_n",
+        "pos_mae_bpm",
+        "rhythmformer_n",
+        "rhythmformer_mae_bpm"
+      ],
+      "rows": [
+        [
+          "original",
+          3,
+          0.3333333333333333,
+          3,
+          0
+        ],
+        [
+          "crf28",
+          3,
+          22.666666666666668,
+          2,
+          28
+        ],
+        [
+          "crf43",
+          0,
+          null,
+          0,
+          null
+        ]
+      ]
+    },
+    {
+      "source": "../training/results.json",
+      "target": "mcd",
+      "participants": 2,
+      "columns": [
+        "condition",
+        "accepted",
+        "total",
+        "pos_mae_bpm",
+        "mcd_fit_mae_bpm",
+        "empd_fit_mae_bpm",
+        "pooled_mae_bpm",
+        "singleton_suppressed"
+      ],
+      "rows": [
+        [
+          "original",
+          10,
+          16,
+          10.3,
+          13.9,
+          12.9,
+          13.9,
+          false
+        ],
+        [
+          "crf28",
+          10,
+          16,
+          26.0,
+          26.1,
+          24.4,
+          26.1,
+          false
+        ],
+        [
+          "crf43",
+          0,
+          16,
+          null,
+          null,
+          null,
+          null,
+          false
+        ]
+      ]
+    },
+    {
+      "source": "../training/results.json",
+      "target": "empd",
+      "participants": 2,
+      "columns": [
+        "condition",
+        "accepted",
+        "total",
+        "pos_mae_bpm",
+        "mcd_fit_mae_bpm",
+        "empd_fit_mae_bpm",
+        "pooled_mae_bpm",
+        "singleton_suppressed"
+      ],
+      "rows": [
+        [
+          "original",
+          1,
+          2,
+          null,
+          null,
+          null,
+          null,
+          true
+        ],
+        [
+          "crf28",
+          1,
+          2,
+          null,
+          null,
+          null,
+          null,
+          true
+        ],
+        [
+          "crf43",
+          0,
+          2,
+          null,
+          null,
+          null,
+          null,
+          false
+        ]
+      ]
+    }
+  ],
+  "required_before_use": [
+    "documented_rights_by_use",
+    "consent_scope",
+    "site_approval",
+    "independent_participant_manifest",
+    "locked_analysis"
+  ],
+  "split": {
+    "unit": "participant",
+    "group": [
+      "all_dates",
+      "views",
+      "derivatives",
+      "modalities"
+    ],
+    "strata": [
+      "source",
+      "site"
+    ],
+    "seed": 42,
+    "fit_validation_internal_test": [
+      0.7,
+      0.15,
+      0.15
+    ],
+    "development_stress": "leave_one_dataset_out",
+    "external": "fresh_site_and_people_once_per_lock",
+    "exclude_from_tests": [
+      "prior_fixtures",
+      "pretraining_people",
+      "uncertain_overlap"
+    ]
+  },
+  "pulse": {
+    "timing": {
+      "outer_markers": "affine",
+      "held_out_midpoint_max_ms_including_uncertainty": 100,
+      "video_gap_max_ms": 200,
+      "reference_gap_max_ms": 100,
+      "transcode_max_ms": 40,
+      "require_same_frame_count": true
+    },
+    "reference": {
+      "channel": "reviewed_finger_ppg",
+      "new_capture_min_hz": 100,
+      "min_peaks": 2,
+      "bpm": "60*(n-1)/(last_s-first_s)"
+    },
+    "input": {
+      "channels": "RGB",
+      "hz": 30,
+      "seconds": 20,
+      "shape_thwc": [
+        600,
+        128,
+        128,
+        3
+      ],
+      "chunk_frames": 160,
+      "starts": [
+        0,
+        147,
+        293,
+        440
+      ],
+      "normalize": "window_zscore",
+      "stitch": "standardize_chunks_crossfade"
+    },
+    "training": {
+      "sources_pending_clearance": [
+        "MCD-rPPG",
+        "EMPD"
+      ],
+      "uniform_sample_order": [
+        "dataset",
+        "participant",
+        "recording",
+        "eligible_start"
+      ],
+      "arms": [
+        "single_source_head",
+        "pooled_head",
+        "pooled_head_and_last_stage"
+      ],
+      "codec_probabilities": [
+        {
+          "original": 1
+        },
+        {
+          "original": 0.5,
+          "crf28": 0.5
+        }
+      ],
+      "power": "hann",
+      "bpm_grid_start_stop_step": [
+        42,
+        180,
+        1
+      ],
+      "epsilon": 1e-08,
+      "loss": "cross_entropy(gaussian_target,power_distribution)+0.1*smooth_l1((expected_bpm-target_bpm)/5)",
+      "target_sigma_bpm": 3,
+      "inference": "argmax",
+      "optimizer": "AdamW",
+      "lr_head": 0.0001,
+      "lr_backbone": 1e-05,
+      "weight_decay": 0.01,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "confirmation_seed": 42,
+      "microbatch": 1,
+      "accumulation": 8,
+      "max_updates": 2000,
+      "validation_interval": 100,
+      "patience_checks": 5,
+      "selection": "participant_macro_mae_at_matched_coverage",
+      "estimated_gpu_gb": 24,
+      "assumed_seconds_per_update": [
+        2,
+        10
+      ]
+    },
+    "evaluation": {
+      "conditions": [
+        "original",
+        "crf28"
+      ],
+      "stress": [
+        "crf43",
+        "unseen_encoder"
+      ],
+      "controls": [
+        "POS",
+        "frozen_RhythmFormer"
+      ],
+      "masks": [
+        "intersection",
+        "top_80_percent_reference_valid_without_restoring_rejects"
+      ],
+      "bootstrap": {
+        "unit": "participant",
+        "strata": "site",
+        "paired": true,
+        "replicates": 10000,
+        "seed": 42,
+        "percentiles": [
+          2.5,
+          97.5
+        ]
+      },
+      "groups": [
+        "self_reported_skin_tone",
+        "age_band",
+        "lighting",
+        "motion",
+        "camera",
+        "site",
+        "prespecified_intersections"
+      ],
+      "zero_coverage_mae": null
+    },
+    "promote_all": {
+      "locks": [
+        "internal",
+        "external"
+      ],
+      "min_reference_valid_fraction": 0.9,
+      "min_scorable_fraction": 0.8,
+      "min_common_fraction": 0.7,
+      "max_mae_bpm": 5,
+      "max_fraction_over_10_bpm": 0.1,
+      "min_crf28_gain_bpm": 2,
+      "crf28_gain_lower95_gt": 0,
+      "source_regression_upper95_max_bpm": 1,
+      "min_evaluable_per_primary_group": 30,
+      "group_excess_mae_upper95_max_bpm": 2,
+      "group_coverage_deficit_upper95_max": 0.1,
+      "required_rejection_fixture_fraction": 1
+    },
+    "hold": [
+      "insufficient_precision",
+      "missing_coverage",
+      "unknown_independence"
+    ],
+    "stop": [
+      "failed_rejection_fixture",
+      "clear_regression"
+    ]
+  },
+  "personal": {
+    "protocol": "calibration-pilot.md",
+    "window_s": 30,
+    "minutes": [
+      0,
+      1,
+      5,
+      30
+    ],
+    "nested_windows": [
+      0,
+      2,
+      10,
+      60
+    ],
+    "fit_days": [
+      1,
+      2,
+      3
+    ],
+    "locked_days": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "primary_minutes": 5,
+    "controls": [
+      "raw_POS",
+      "prefix_reference_median"
+    ],
+    "slope_penalty": 400,
+    "metrics": [
+      "absolute_mae",
+      "change_mae"
+    ],
+    "min_reference_valid": 0.9,
+    "min_scheduled_pair_coverage": 0.8,
+    "min_scorable_days": 6,
+    "min_days_with_common_abs_change_ge_5_bpm": 4,
+    "min_gain_each_bpm": 1,
+    "paired_day_bootstrap_lower95_gt": 0
+  },
+  "browser": {
+    "warm_runs": 30,
+    "p95_max_seconds_after_capture": 5,
+    "max_peak_mib": 512,
+    "max_bpm_difference": 1,
+    "require_identical_abstentions": true,
+    "media_egress": false
+  },
+  "sequence": [
+    {
+      "priority": 1,
+      "id": "P0",
+      "name": "timing",
+      "input": "video and finger PPG",
+      "comparison": "audit clocks and rights",
+      "criterion": "valid reference fraction"
+    },
+    {
+      "priority": 2,
+      "id": "P1",
+      "name": "replay",
+      "input": "authorized fixtures",
+      "comparison": "POS vs frozen RhythmFormer",
+      "criterion": "counts exact and MAE within 0.01 BPM"
+    },
+    {
+      "priority": 3,
+      "id": "P2",
+      "name": "supervised transfer",
+      "input": "participant-disjoint sources",
+      "comparison": "single vs pooled adaptation",
+      "criterion": "pulse.promote_all"
+    },
+    {
+      "priority": 4,
+      "id": "P3",
+      "name": "compression",
+      "input": "paired video parents",
+      "comparison": "source vs mixed CRF training",
+      "criterion": "pulse.promote_all"
+    },
+    {
+      "priority": 5,
+      "id": "P4",
+      "name": "abstention",
+      "input": "out-of-fold quality features",
+      "comparison": "logistic risk vs fixed quality",
+      "criterion": "pulse.promote_all"
+    },
+    {
+      "priority": 6,
+      "id": "P5",
+      "name": "personal",
+      "input": "future dates",
+      "comparison": "ridge vs raw and median",
+      "criterion": "personal"
+    },
+    {
+      "priority": 7,
+      "id": "S1",
+      "name": "respiration",
+      "input": "nonlexical speech and effort belt",
+      "comparison": "temporal Huber vs pause ridge",
+      "criterion": "breaths/min MAE"
+    },
+    {
+      "priority": 8,
+      "id": "S2",
+      "name": "TCM appearance",
+      "input": "tongue and face with human ratings",
+      "comparison": "masked cross-entropy vs histogram",
+      "criterion": "macro F1"
+    },
+    {
+      "priority": 9,
+      "id": "S3",
+      "name": "blink",
+      "input": "eye clips and timed annotations",
+      "comparison": "temporal BCE vs aperture",
+      "criterion": "event F1"
+    },
+    {
+      "priority": 10,
+      "id": "S4",
+      "name": "wearable supervision",
+      "input": "wrist PPG and motion with ECG reference",
+      "comparison": "auxiliary Huber vs video alone",
+      "criterion": "ECG rate MAE"
+    },
+    {
+      "priority": 11,
+      "id": "S5",
+      "name": "MRI supervision",
+      "input": "cine MRI and reviewed ventricular masks",
+      "comparison": "Dice vs atlas",
+      "criterion": "volume MAE mL"
+    },
+    {
+      "priority": 12,
+      "id": "S6",
+      "name": "consented self-supervision",
+      "input": "disjoint unlabeled video",
+      "comparison": "spectral contrast vs random initialization",
+      "criterion": "pulse.promote_all plus positive gain"
+    },
+    {
+      "priority": 13,
+      "id": "S7",
+      "name": "missing modalities",
+      "input": "paired same-target predictions and masks",
+      "comparison": "masked Huber gate vs fixed fusion",
+      "criterion": "per-mask noninferiority and all-missing rejection"
+    },
+    {
+      "priority": 14,
+      "id": "S8",
+      "name": "optional offline RL",
+      "input": "supported logged sensor choices",
+      "comparison": "cost-sensitive policy vs supervised router",
+      "criterion": "energy reduction >=20%, upper95 MAE regression <=1 BPM and coverage floor"
+    }
+  ]
+}
