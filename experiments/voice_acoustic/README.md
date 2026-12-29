@@ -80,7 +80,7 @@ The ten that survive parsing hide a message in places such as a repeated key, an
 - **`export` can fail outside `ContractError`.** The largest floats overflow. An unknown task name is repeated in a `KeyError`.
 - **A reason need not fit its null**, and 150 pauses of 20 s in one minute pass.
 - **Store the bytes.** Parsing a payload and writing it again turns 0.60 into 0.6, which is refused.
-- **115 of the 128 attacks tested less than they claim.** They were refused for that same number spelling. Rebuilt on valid bytes, all 115 are still refused.
+- **115 of the 128 attacks prove less than intended.** They also carry that number spelling, which is refused on its own. Rebuilt on valid bytes, all 115 are still refused.
 
 ## What it gets wrong
 
