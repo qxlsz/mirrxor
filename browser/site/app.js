@@ -257,16 +257,23 @@ function frame(s,time) {
   }
 }
 
+function stopHiddenCamera() {
+  if (!document.hidden || !current?.camera) return false
+  stop('Camera stopped while hidden · Select Start camera to restart')
+  return true
+}
+
 let ready
 async function begin(file) {
-  const s=current={samples:[],motion:0,neural:$('method').value==='neural',next:0,bytes:file?.size}
+  const s=current={camera:!file,samples:[],motion:0,neural:$('method').value==='neural',next:0,bytes:file?.size}
+  if (stopHiddenCamera()) return
   $('start').disabled=$('open').disabled=$('method').disabled=true
   $('stop').disabled=false
   feedback('Preparing face detector…')
   try {
     if (!video.requestVideoFrameCallback) return stop('Use a current browser with video frame support')
     s.cv=await (ready ||= prepare())
-    if (s!==current) return
+    if (s!==current || stopHiddenCamera()) return
     if (file) {
       s.url=URL.createObjectURL(file)
       video.src=s.url
@@ -278,6 +285,7 @@ async function begin(file) {
       })
       if (s!==current) return stream.getTracks().forEach(track=>track.stop())
       s.stream=stream
+      if (stopHiddenCamera()) return
       video.srcObject=stream
       stream.getVideoTracks()[0].onended=()=>{if (current===s && s.stream) stop('Camera disconnected')}
     }
@@ -325,4 +333,5 @@ $('file').onchange=()=>{
   if (file) begin(file)
 }
 $('stop').onclick=()=>stop()
+document.addEventListener('visibilitychange',stopHiddenCamera)
 window.addEventListener('pagehide',()=>stop())
