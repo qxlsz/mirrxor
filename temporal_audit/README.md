@@ -172,6 +172,56 @@ python3 temporal_audit/development.py --baseline .private/dev/v04.json \
 
 A development result is a diagnostic. It opens neither replay nor holdout.
 
+## Hybrid v0.5 development
+
+`hybrid.py` audits the v0.5 hybrid on grouped FIT development against
+single-window v0.4. It is locked by `hybrid.sha256`, which pins
+[hybrid-lock.json](hybrid-lock.json), the evaluator, `development.py` and
+the temporal lock above. The SHA-256 of that manifest is the hybrid lock
+id, printed by `python3 temporal_audit/hybrid.py lock`. The lock was
+committed before any hybrid output existed.
+
+The input is one private file of derived outputs, schema `hybrid-pairs/1`.
+It holds no frames, traces, features or weights:
+
+```json
+{"schema": "hybrid-pairs/1",
+ "freeze": {"model": "v0.5 hybrid", "commit": "<40 hex>", "lock": "<hybrid lock id>",
+            "folds": {"fold0": {"checkpoint_sha256": "<64 hex>", "fit_participants": [1, 2, 6]},
+                      "fold1": {}, "fold2": {}, "fold3": {},
+                      "full": {"checkpoint_sha256": "<64 hex>", "fit_participants": [1, 2, 4]}}},
+ "windows": [{"participant": 1, "window": 0, "codec": "avi", "label": 96, "fold": "fold1",
+              "v04": 95, "hybrid": 96}],
+ "controls": [{"kind": "shared", "seed": 0, "fold": "full", "v04": null, "hybrid": null}]}
+```
+
+* 672 `windows` rows, one per FIT rank, window and encode. `fold` names
+  the model that produced both estimates. `fit_participants` lists every
+  rank used to fit or select that model. A `temporal` column is optional
+  and only described.
+* 1,300 `controls` rows, 13 kinds on seeds 0–99, scored by the full refit.
+* The rows are adapted to the grouped development format, so every check
+  in the table above runs unchanged. Four checks are added:
+
+| Check | Fails when |
+|---|---|
+| `fixed_coverage` | the hybrid accepts any attempt v0.4 abstained on, or withholds any v0.4 reading |
+| `fold_exclusion` | a window was not scored by its rank-modulo fold model, a model lists a participant it scores, or lists a rank outside FIT. Models sharing a checkpoint share their fit lists |
+| `encode_yield` | within-5 readings on originals, CRF 28 or CRF 43 fall below v0.4 |
+| `encode_over10` | errors over 10 BPM on originals, CRF 28 or CRF 43 exceed v0.4 |
+| `baseline_controls` | given v0.4 control outputs do not reproduce the tracked accepts. Warns when none are given |
+
+```sh
+python3 temporal_audit/hybrid.py pairs .private/hybrid/pairs.json --out .private/hybrid/audit
+```
+
+`report-<tag>.json` is private. `public-<tag>.json` holds counts only.
+`receipts.json` logs each scoring, and a later candidate scored under the
+same lock gets a `lock` warning, because it was chosen on these
+participants. A pass sets `decision` to `may_propose_replay`. Replay and
+the holdout stay closed either way. The fit lists and checkpoint digests
+are declarations. This audit cannot verify them against weights or data.
+
 ## Gaps
 
 * No candidate exporter exists. The temporal branch must write its rows in

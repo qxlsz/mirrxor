@@ -1,0 +1,17 @@
+{
+  "schema": "hybrid-audit-lock/1",
+  "candidate": "v0.5 hybrid",
+  "scope": "grouped FIT development",
+  "pairs_schema": "hybrid-pairs/1",
+  "baseline": "single",
+  "folds": 4,
+  "control_seeds": [0, 99],
+  "gates": {
+    "new_accepts": 0,
+    "new_abstentions": 0,
+    "fold_leaks": 0,
+    "encode_within5_decrease": 0,
+    "encode_over10_increase": 0
+  },
+  "opens": {"replay": false, "holdout": false}
+}
