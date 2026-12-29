@@ -23,6 +23,15 @@ The custom reader accepts only this canonical GGUF v3 layout with one
 SHA-256 is `82eb47b31a9208fac41418bef21715b1cc2b5d3cce5f2f291bab14a219a00bc1`.
 The application owns the architecture and preprocessing.
 
+For public CI without owner-local weights, `macpulse/fixtures.py` generates
+deterministic runtime-only synthetic `.safetensors` and GGUF v3 fixtures with
+a distinct non-production architecture (`mirrxor_pulse_synthetic_fixture`) and
+disjoint SHA-256 digests. Production loaders (`macpulse.weights.load_weights`,
+default `PulseDecoder(path)`, `mac_app.capture.run`, and `pulse/v04.py`) reject
+these fixtures by default (`python -m unittest macpulse.test_fixtures`).
+Explicit real-model parity tests remain separate in `macpulse/verify.py` and
+`mac_app/test_real_model_parity.py`.
+
 ## Streaming
 
 ```python

@@ -16,7 +16,9 @@ from PySide6.QtWidgets import QApplication
 
 from calibration.personal import PersonalCalibration
 from macpulse.decoder import PulseDecoder
+from macpulse.fixtures import load_synthetic_weights, write_synthetic_model_pair
 from macpulse.verify import FixedFace, synthetic_frames
+from macpulse.weights import load_weights
 from . import app as app_mod, capture, native
 from .app import Dashboard
 from .camera_status import CameraStatusController, make_host_environment, open_error_payload
@@ -66,54 +68,72 @@ class Pairing(TestCase):
                 s.load(source)
 
     def test_decoder_invalidations(self):
-        decoder = PulseDecoder(native.ROOT/"macpulse/model.gguf")
-        decoder.detector = FixedFace()
-        for i, frame in enumerate(synthetic_frames()):
-            r = decoder.push(frame, i/30)
-        self.assertEqual(r["bpm"], 90)
-        self.assertIsNone(decoder.push(frame, 20.6)["bpm"])
-        for faces, reason in [([], "face"), ([[0, 0, 80, 80]]*2, "multiple_faces"),
-                              ([[80, 80, 80, 80]], "motion")]:
-            decoder.reset()
-            decoder.detector = FixedFace()
-            decoder.push(frame, 0)
-            decoder.detector = Mock()
-            decoder.detector.detectMultiScale.return_value = np.array(faces)
-            r = decoder.push(frame, .3)
-            self.assertEqual(r["status"], reason)
-            self.assertIsNone(r["bpm"])
-        decoder.reset()
-        self.assertFalse(decoder.batch)
-
-    def test_freeze_noise_recovery_and_clock(self):
-        for suffix in ("gguf", "safetensors"):
-            decoder = PulseDecoder(native.ROOT/f"macpulse/model.{suffix}")
+        with tempfile.TemporaryDirectory() as directory:
+            _, gguf_path = write_synthetic_model_pair(directory)
+            decoder = PulseDecoder(gguf_path, weight_loader=load_synthetic_weights)
             decoder.detector = FixedFace()
             for i, frame in enumerate(synthetic_frames()):
                 r = decoder.push(frame, i/30)
             self.assertEqual(r["bpm"], 90)
-            rng = np.random.default_rng(2026)
-            for i in range(90):
-                noisy = frame if i < 30 else (frame + rng.integers(-1, 2, frame.shape)).astype(np.uint8)
-                r = decoder.push(noisy, 20+i/30)
-                self.assertIsNone(r["bpm"])
-                self.assertFalse(r["scores"] or r["trace"])
-                self.assertEqual(r["reading_id"], 1)
-            self.assertEqual(r["status"], "frozen")
-            for i, frame in enumerate(synthetic_frames()):
-                r = decoder.push(frame, 23+i/30)
-                if i < 599:
-                    self.assertIsNone(r["bpm"])
-            if not r["bpm"]:
-                r = decoder.push(next(synthetic_frames()), 43)
-            self.assertEqual(r["bpm"], 90)
-            self.assertGreaterEqual(r["window_start"], 23)
-            for t in (41, 42, 44, float("nan")):
+            self.assertIsNone(decoder.push(frame, 20.6)["bpm"])
+            for faces, reason in [([], "face"), ([[0, 0, 80, 80]]*2, "multiple_faces"),
+                                  ([[80, 80, 80, 80]], "motion")]:
                 decoder.reset()
-                decoder.push(frame, 42)
-                r = decoder.push(frame, t)
-                self.assertEqual(r["status"], "gap")
-                self.assertFalse(r["bpm"] or r["trace"] or r["scores"] or decoder.batch)
+                decoder.detector = FixedFace()
+                decoder.push(frame, 0)
+                decoder.detector = Mock()
+                decoder.detector.detectMultiScale.return_value = np.array(faces)
+                r = decoder.push(frame, .3)
+                self.assertEqual(r["status"], reason)
+                self.assertIsNone(r["bpm"])
+            decoder.reset()
+            self.assertFalse(decoder.batch)
+
+    def test_freeze_noise_recovery_and_clock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            safetensors_path, gguf_path = write_synthetic_model_pair(directory)
+            for path in (gguf_path, safetensors_path):
+                decoder = PulseDecoder(path, weight_loader=load_synthetic_weights)
+                decoder.detector = FixedFace()
+                for i, frame in enumerate(synthetic_frames()):
+                    r = decoder.push(frame, i/30)
+                self.assertEqual(r["bpm"], 90)
+                rng = np.random.default_rng(2026)
+                for i in range(90):
+                    noisy = frame if i < 30 else (frame + rng.integers(-1, 2, frame.shape)).astype(np.uint8)
+                    r = decoder.push(noisy, 20+i/30)
+                    self.assertIsNone(r["bpm"])
+                    self.assertFalse(r["scores"] or r["trace"])
+                    self.assertEqual(r["reading_id"], 1)
+                self.assertEqual(r["status"], "frozen")
+                for i, frame in enumerate(synthetic_frames()):
+                    r = decoder.push(frame, 23+i/30)
+                    if i < 599:
+                        self.assertIsNone(r["bpm"])
+                if not r["bpm"]:
+                    r = decoder.push(next(synthetic_frames()), 43)
+                self.assertEqual(r["bpm"], 90)
+                self.assertGreaterEqual(r["window_start"], 23)
+                for t in (41, 42, 44, float("nan")):
+                    decoder.reset()
+                    decoder.push(frame, 42)
+                    r = decoder.push(frame, t)
+                    self.assertEqual(r["status"], "gap")
+                    self.assertFalse(r["bpm"] or r["trace"] or r["scores"] or decoder.batch)
+
+    def test_production_loaders_reject_synthetic_fixtures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            st_path, gguf_path = write_synthetic_model_pair(directory)
+            for path in (gguf_path, st_path):
+                with self.assertRaises(ValueError):
+                    load_weights(path)
+                with self.assertRaises(ValueError):
+                    PulseDecoder(path)
+                source = Mock(side_effect=AssertionError("camera source must not open"))
+                with patch.object(capture, "send") as send:
+                    capture.run(path, threading.Event(), source)
+                source.assert_not_called()
+                self.assertIn("Model unavailable", send.call_args.args[0]["error"])
 
     def test_disconnect(self):
         cap, decoder = Mock(code=1), Mock()

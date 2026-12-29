@@ -4,9 +4,15 @@ This document describes the pure preflight module
 [`mac_app/preflight.py`](../mac_app/preflight.py), its v2 camera UX state
 controller [`mac_app/camera_status.py`](../mac_app/camera_status.py), the
 updated Swift bridge contract in [`mac_app/Camera.swift`](../mac_app/Camera.swift)
-and [`mac_app/native.py`](../mac_app/native.py), and their synthetic offline
-test suites ([`mac_app/test_preflight.py`](../mac_app/test_preflight.py) and
-[`mac_app/test_camera_status.py`](../mac_app/test_camera_status.py)).
+and [`mac_app/native.py`](../mac_app/native.py), deterministic synthetic decoder
+test fixtures ([`macpulse/fixtures.py`](../macpulse/fixtures.py),
+[`macpulse/test_fixtures.py`](../macpulse/test_fixtures.py)) with separate
+owner-local real-model parity tests
+([`mac_app/test_real_model_parity.py`](../mac_app/test_real_model_parity.py)),
+and the offline synthetic test suites
+([`mac_app/test_preflight.py`](../mac_app/test_preflight.py),
+[`mac_app/test_camera_status.py`](../mac_app/test_camera_status.py), and
+[`mac_app/test_app.py`](../mac_app/test_app.py)).
 
 ## Design boundary
 
@@ -27,7 +33,8 @@ repository root (no camera access, no prompting, no package rebuild):
 
 ```sh
 python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status
-python3.13 -m compileall -q mac_app
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status calibration.test_baseline calibration.test_personal
+python3.13 -m compileall -q macpulse mac_app calibration
 swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift
 swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift
 ```
@@ -153,64 +160,90 @@ one of these primary Apple documents:
 
 ## Research-value-loop record
 
-- **Closest alternative**: Keeping `preflight.py` standalone with ad hoc
-  post-failure strings in `capture.py` / `app.py` (which collapse `.denied` and
-  `.restricted` into `-2`, show generic `"Starting"` / `"Hold still"` while the
-  macOS camera prompt is blocking, and lack post-Settings restart gating), or
-  calling `AVCaptureDevice` directly inside `Dashboard` widgets at launch
-  (which breaks no-discovery-before-refresh and no-request-before-consent
-  invariants and prevents deterministic offline testing across denied,
-  restricted, pending, relaunch, and compatibility-blocked states).
+- **Closest alternative**:
+  - *Camera preflight & v2 UX*: Keeping `preflight.py` standalone with ad hoc
+    post-failure strings in `capture.py` / `app.py` (which collapse `.denied`
+    and `.restricted` into `-2`, show generic `"Starting"` / `"Hold still"`
+    while the macOS camera prompt is blocking, and lack post-Settings restart
+    gating), or calling `AVCaptureDevice` directly inside `Dashboard` widgets at
+    launch (which breaks no-discovery-before-refresh and
+    no-request-before-consent invariants and prevents deterministic offline
+    testing).
+  - *Public CI decoder weight dependencies*: (a) Skipping
+    `test_decoder_invalidations` and `test_freeze_noise_recovery_and_clock` in
+    public CI whenever `.private/macpulse/model.*` are absent (leaves real
+    `PulseDecoder` invalidation, freeze/noise detection, recovery, and MLX Metal
+    execution untested in public CI); (b) mocking `PulseDecoder.rank()` /
+    `estimate()` (bypasses real safetensors/GGUF container loading and Metal GPU
+    execution); or (c) adding an `allow_synthetic` flag or environment variable
+    bypass inside `macpulse/weights.py` (weakens production weight-integrity
+    guarantees). Instead, `macpulse/fixtures.py` deterministically generates
+    valid canonical safetensors and GGUF v3 test fixtures on the fly in
+    temporary directories using a tiny analytic non-learned ranker (`w[0]=0.5`,
+    `w[4]=0.5`), a disjoint architecture (`mirrxor_pulse_synthetic_fixture`),
+    explicit `fixture_only`/`not_for_production` metadata, and disjoint SHA-256
+    digests—loaded only via explicit keyword-only
+    `PulseDecoder(path, weight_loader=load_synthetic_weights)` while leaving
+    `macpulse/weights.py` completely unchanged and keeping owner-local
+    real-model parity separate in `mac_app/test_real_model_parity.py` and
+    `macpulse/verify.py`.
 - **Decisive test**:
-  1. *Completed offline (synthetic transitions + compile/typecheck, no camera
-     access or prompting, no package rebuild)*:
-     - `python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status calibration.test_baseline calibration.test_personal`
-       verifies pure-stdlib AST import boundaries (`preflight.py` and
-       `camera_status.py`), Swift bridge source contract (`.denied` `-2` vs
-       `.restricted` `-3` vs `.notDetermined` `0`/`-4` vs unknown `-5`,
-       no audio input, preserved `discontinuity` / `0.55` s freeze guard),
-       injected synthetic transitions across `CameraStatusController`,
-       `capture.run()` open/read error payloads, and `Dashboard` UX flows
-       (permission pending, denied, Settings-to-relaunch restart gate,
-       restricted refusal, compatibility blockers, timeout differentiation,
-       and preserved `frozen` / `repeated_frame` / discontinuity invalidation).
-     - Offscreen real-dependency run (isolated temporary venv built strictly
-       from local cached pip wheels with `--no-index`, no package rebuild, no
-       private model files, camera/permissions mocked before `Dashboard()`
-       init): `QT_QPA_PLATFORM=offscreen` passes **63/63** across
+  1. *Completed offline (isolated temporary Python 3.13 venv built strictly
+     from local cached pip wheels with `--no-index`, no private model files,
+     mocked camera/permissions before `Dashboard()` init,
+     `QT_QPA_PLATFORM=offscreen`, MLX Metal `Device(gpu, 0)`)*:
+     - Full public CI suite passes **76/76** (`0` failures, `0` errors, `0`
+       skips) across `macpulse.test_fixtures` (**10/10**: byte-for-byte
+       determinism, valid safetensors + GGUF v3 container structure, independent
+       `gguf.GGUFReader` validation, bit-flip/truncation/extension tamper
+       rejection, synthetic GGUF-vs-safetensors MLX Metal score parity, AST
+       proof that zero production modules import `fixtures` and
+       `macpulse/weights.py` exposes no synthetic/env-var bypass, default
+       production-loader rejection proofs across `load_weights`, `export`,
+       `PulseDecoder`, `capture.run` without opening camera, `v04.load_model`,
+       and `RealModelParityTests` separation/spoof rejection),
+       `mac_app.test_app` (**16/16**, including `test_decoder_invalidations`,
+       `test_freeze_noise_recovery_and_clock`,
+       `test_production_loaders_reject_synthetic_fixtures`, `CameraStatusUI`
+       4/4 real offscreen PySide6 paint, `UI` 6/6, and `Pairing` 6/6),
        `mac_app.test_receiver` (3/3 real `cryptography` TLS loopback),
-       `mac_app.test_app.CameraStatusUI` (4/4 real `PySide6` offscreen paint
-       for denial, restrictions, pending-to-ready, restart, and stale-output
-       clearing), `mac_app.test_app.UI` (6/6), non-private
-       `mac_app.test_app.Pairing` (3/3), `mac_app.test_camera_status` (13/13,
-       tested in both forward and reverse order with `test_app`),
-       `mac_app.test_preflight` (18/18), and `calibration` (16/16). Full
-       `mac_app.test_app` passes **13/15**; the remaining 2 tests
-       (`Pairing.test_decoder_invalidations`,
-       `Pairing.test_freeze_noise_recovery_and_clock`) error solely with
-       `FileNotFoundError` for `.private/macpulse/model.{gguf,safetensors}`.
-     - `python3.13 -m compileall -q mac_app` compiles all Mac app Python
-       modules cleanly.
+       `mac_app.test_preflight` (18/18), `mac_app.test_camera_status` (13/13,
+       verified in both forward and reverse order with `test_app` and
+       `test_fixtures`), and `calibration` (16/16).
+     - Separate real-model parity module `mac_app.test_real_model_parity` skips
+       cleanly (**3/3 skipped**) when owner-local
+       `.private/macpulse/model.{gguf,safetensors}` are absent, fails loudly
+       under `MIRRXOR_REQUIRE_REAL_MODELS=1`, and raises `ValueError` if pointed
+       at synthetic fixtures renamed to `model.{gguf,safetensors}`.
+     - Pure-stdlib run (`python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status calibration.test_baseline calibration.test_personal`)
+       passes **47/47**.
+     - `compileall -q macpulse mac_app calibration` compiles all modules cleanly.
      - `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`
        and `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`
        typecheck and compile `Camera.swift` for arm64 macOS 15+ without
        executing or accessing any camera.
-  2. *Next on-device gate (not run here)*: Rebuild `Camera.dylib` and the
-     private `Pulse.app` bundle locally via `mac_app/Build.command`, run the
-     packaged Qt suite (`.private/package/bin/python -m unittest mac_app.test_app mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status calibration.test_personal calibration.test_baseline`)
-     and `Pulse --check`, then verify live macOS TCC behavior on an Apple
-     Silicon Mac (macOS 15+): first-run `Permission pending` prompt, Deny →
-     System Settings toggle → `Refresh` showing `Restart required` → quit &
-     reopen, and Screen Time / MDM `.restricted` (`-3`) handling across
+  2. *Next on-device gate (not run here)*: On an Apple Silicon Mac (macOS 15+)
+     with owner-local frozen `.private/macpulse/model.{safetensors,gguf}`, run
+     explicit real-model parity (`python -m macpulse.verify .private/macpulse`
+     and `MIRRXOR_REQUIRE_REAL_MODELS=1 python -m unittest mac_app.test_real_model_parity`),
+     rebuild `Camera.dylib` and the private `Pulse.app` bundle locally via
+     `mac_app/Build.command`, run the packaged Qt suite and `Pulse --check`,
+     then verify live macOS TCC behavior: first-run `Permission pending` prompt,
+     Deny → System Settings toggle → `Refresh` showing `Restart required` →
+     quit & reopen, and Screen Time / MDM `.restricted` (`-3`) handling across
      built-in, USB, and Continuity cameras.
 - **Limits**:
-  - Offline verification uses pure injected synthetic states and mocks only; it
-    never opens a camera, enumerates hardware, triggers `requestAccess`, reads
-    private model weights, or rebuilds `.private/Camera.dylib` or `Pulse.app`.
-  - Without owner-local private model files (`.private/macpulse/model.gguf` and
-    `.private/macpulse/model.safetensors`), the two decoder weight-loading tests
-    in `mac_app/test_app.py` (`test_decoder_invalidations` and
-    `test_freeze_noise_recovery_and_clock`) cannot execute in this worktree.
+  - Synthetic fixture weights (`w[0]=0.5, w[4]=0.5` analytic spectral selector)
+    validate container parsing, MLX Metal execution, ROI resampling, and
+    decoder invalidation/freeze/recovery mechanics only—they carry **no**
+    trained Pulse v0.4 parameters and do not prove real-model accuracy,
+    gate-boundary tie-breaking, or frozen GGUF-vs-safetensors parity (those
+    remain separately verified by owner-local `macpulse/verify.py` and
+    `mac_app/test_real_model_parity.py`).
+  - Offline verification uses synthetic fixtures, injected states, and mocked
+    camera/permissions only; it never opens a camera, enumerates hardware,
+    triggers `requestAccess`, reads private model weights, distributes model
+    files, or rebuilds/signs `.private/Camera.dylib` or `Pulse.app`.
   - Cannot verify live macOS TCC prompt timing, ad hoc code-signing TCC
     identity persistence across rebuilds, physical USB/Continuity frame
     stability, or rPPG accuracy on people.

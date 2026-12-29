@@ -62,8 +62,8 @@ class PulseDecoder:
                                for x, y, w, h in rois])
         return colors, flags, rois
 
-    def __init__(self, model_path):
-        weights = load_weights(model_path)
+    def __init__(self, model_path, *, weight_loader=load_weights):
+        weights = weight_loader(model_path)
         if not mx.metal.is_available():
             raise RuntimeError("PulseDecoder requires MLX Metal")
         self.weights = mx.array(weights)
