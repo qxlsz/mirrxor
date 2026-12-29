@@ -4,29 +4,67 @@ Pure Python standard library implementation (Python 3.9+) designed for
 offline, deterministic synthetic testing and Mac CPU prototyping without
 external model weights or third-party dependencies.
 
-Implements two interpretable estimators on 2D grayscale shoulder/upper-chest
-ROI sequences plus an abstention gate:
-  1. vertical_profile_fft (closest baseline):
+Implements interpretable zero-weight estimators on 2D grayscale
+shoulder/upper-chest ROI sequences plus explicit abstention gates:
+  1. vertical_profile_fft (closest spectral baseline):
      Tracks vertical luminance-profile shift in bilateral shoulder + upper-chest
      ROIs (matching Massaroni / Bartula / resPyre profile1D baselines), applies
      0.10-0.50 Hz bandpass filtering, and takes the Hann-windowed DFT peak.
-  2. compensated_onset_hybrid (speech-aware comparator):
+  2. compensated_onset_hybrid (speech-aware baseline from 08b9e43):
      Subtracts a rigid reference ROI (head/background common-mode sway),
      checks bilateral shoulder coherence, masks brief unilateral gesture
      transients, and estimates respiratory rate from asymmetric inspiratory
      upstroke onsets (`60 * (N - 1) / (t_last - t_first)`) so non-stationary,
      sawtooth-like speech breathing does not trigger FFT harmonic doubling.
+  3. motion_abstention_hybrid (predeclared motion-abstention prototype):
+     Addresses the 08b9e43 non-rigid symmetric shoulder-bobbing failure with
+     predeclared physiological excursion/downward-velocity ceilings, symmetric
+     non-harmonic dual-tone interference gating, and narrowband onset-spectrum
+     consistency checks (3-ROI drop-in), plus an optional 4-ROI upper-chest /
+     sternum kinematic coupling mode (`upper_chest`) for spatial consistency.
+  4. amplitude_cap_only (naive single-gate 3-ROI ablation):
+     Adds only a bilateral RMS ceiling to `compensated_onset_hybrid` to
+     isolate what a simple pixel-amplitude threshold can and cannot solve.
 """
 
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from statistics import mean, median
 from typing import Dict, List, Optional, Sequence, Tuple
 
 MIN_BPM = 6.0   # 0.10 Hz
 MAX_BPM = 30.0  # 0.50 Hz
 BPM_STEP = 0.25
+
+
+@dataclass(frozen=True)
+class MotionAbstentionConfig:
+    """Predeclared, physically motivated thresholds for non-rigid motion abstention.
+
+    Frozen from README §1.3 webcam clavicular kinematics (~0.1-0.6 px normal
+    clavicular elevation vs >=0.75-15 px shrugs/bobbing) and first-principles
+    two-tone spectral/correlation geometry before evaluating on new seeds.
+    """
+
+    # Gate 1 (3-ROI physiological clavicular excursion & expiratory speed ceiling)
+    max_bilateral_rms_px: float = 0.45
+    max_excursion_p95_p05_px: float = 1.35
+    max_downward_vel_p90_px_s: float = 1.05
+    # Gate 2 (symmetric non-harmonic competing periodic motion)
+    symmetry_ratio_cutoff: float = 1.55
+    min_competing_peak_sep_bpm: float = 3.0
+    harmonic_exclusion_tol_bpm: float = 2.0
+    max_nonharmonic_peak_ratio: float = 0.20
+    min_dual_peak_concentration: float = 0.72
+    # Gate 3 (narrowband onset-vs-dominant-spectrum consistency)
+    min_narrowband_concentration: float = 0.45
+    max_onset_spectrum_diff_bpm: float = 2.0
+    # Optional 4-ROI spatial coupling (shoulders vs central upper-chest / sternum)
+    min_shoulder_chest_coherence: float = 0.78
+    max_shoulder_to_chest_rms_ratio: float = 1.65
+    min_chest_rms_px: float = 0.003
 
 
 def _vertical_profile(patch: Sequence[Sequence[float]]) -> List[float]:
@@ -444,4 +482,433 @@ def estimate_compensated_onset_hybrid(
         "quality": round(quality, 4),
         "reasons": [],
         "detected_onsets": len(onsets),
+    }
+
+
+def _quantile(sorted_vals: Sequence[float], q: float) -> float:
+    """Linearly interpolated quantile on a pre-sorted non-empty sequence."""
+    n = len(sorted_vals)
+    if n == 0:
+        return 0.0
+    if n == 1:
+        return sorted_vals[0]
+    pos = max(0.0, min(1.0, q)) * (n - 1)
+    lo = int(math.floor(pos))
+    hi = min(n - 1, lo + 1)
+    frac = pos - lo
+    return sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac
+
+
+def _directional_velocity_p90(
+    signal: Sequence[float],
+    timestamps_s: Sequence[float],
+    fps: float,
+) -> Tuple[float, float]:
+    """Return 90th-percentile upward (inspiratory) and downward (expiratory) speeds (px/s)."""
+    n = len(signal)
+    if n < 10:
+        return 0.0, 0.0
+    sm_hw = max(1, int(round(fps * 0.20)))
+    sm = _moving_average(signal, sm_hw)
+    stride = max(1, int(round(fps * 0.25)))
+    pos_v: List[float] = []
+    neg_v: List[float] = []
+    for i in range(stride, n):
+        dt = timestamps_s[i] - timestamps_s[i - stride]
+        if dt <= 0.0:
+            continue
+        v = (sm[i] - sm[i - stride]) / dt
+        if v > 0.0:
+            pos_v.append(v)
+        elif v < 0.0:
+            neg_v.append(-v)
+    pos_v.sort()
+    neg_v.sort()
+    return _quantile(pos_v, 0.90), _quantile(neg_v, 0.90)
+
+
+def _spectral_interference_metrics(
+    signal: Sequence[float],
+    fps: float,
+    cfg: MotionAbstentionConfig,
+) -> Dict[str, float]:
+    """Compute primary peak concentration and strongest non-harmonic competing peak."""
+    bpms, powers = _hann_spectrum(signal, fps)
+    if not powers:
+        return {
+            "primary_peak_bpm": 0.0,
+            "primary_concentration": 0.0,
+            "secondary_peak_bpm": 0.0,
+            "nonharmonic_peak_ratio": 0.0,
+            "dual_peak_concentration": 0.0,
+        }
+    p1_idx = max(range(len(powers)), key=lambda i: powers[i])
+    f1 = bpms[p1_idx]
+    p1 = powers[p1_idx]
+    c1 = _spectral_concentration(powers, p1_idx, half_bins=4)
+
+    p2_idx: Optional[int] = None
+    p2 = 0.0
+    harmonics = (2.0 * f1, 3.0 * f1, 0.5 * f1, f1 / 3.0)
+    for i in range(1, len(powers) - 1):
+        if powers[i] >= powers[i - 1] and powers[i] >= powers[i + 1]:
+            f = bpms[i]
+            if abs(f - f1) < cfg.min_competing_peak_sep_bpm:
+                continue
+            if any(abs(f - h) <= cfg.harmonic_exclusion_tol_bpm for h in harmonics):
+                continue
+            if powers[i] > p2:
+                p2 = powers[i]
+                p2_idx = i
+
+    if p2_idx is None or p1 <= 1e-12:
+        r21 = 0.0
+        c12 = c1
+        f2 = 0.0
+    else:
+        r21 = p2 / p1
+        c2 = _spectral_concentration(powers, p2_idx, half_bins=4)
+        c12 = min(1.0, c1 + c2)
+        f2 = bpms[p2_idx]
+
+    return {
+        "primary_peak_bpm": round(f1, 2),
+        "primary_concentration": round(c1, 4),
+        "secondary_peak_bpm": round(f2, 2),
+        "nonharmonic_peak_ratio": round(r21, 4),
+        "dual_peak_concentration": round(c12, 4),
+    }
+
+
+def _extract_compensated_bilateral(
+    timestamps_s: Sequence[float],
+    left_shoulder: Sequence[Sequence[Sequence[float]]],
+    right_shoulder: Sequence[Sequence[Sequence[float]]],
+    rigid_ref: Optional[Sequence[Sequence[Sequence[float]]]] = None,
+    min_duration_s: float = 19.0,
+) -> Tuple[Optional[Dict[str, object]], Optional[Dict[str, object]]]:
+    """Shared rigid-compensated, artifact-masked bilateral shoulder preprocessing.
+
+    Returns (None, preprocessed_dict) on success or (abstention_result, None) on failure.
+    """
+    reasons, fps = _check_structural_gates(
+        timestamps_s, left_shoulder, right_shoulder, min_duration_s=min_duration_s
+    )
+    if reasons:
+        return {"bpm": None, "quality": 0.0, "reasons": reasons}, None
+
+    disp_l, energy_l, frozen_l = _extract_roi_displacement_series(left_shoulder)
+    disp_r, energy_r, frozen_r = _extract_roi_displacement_series(right_shoulder)
+
+    if min(energy_l, energy_r) < 1e-3:
+        reasons.append("low_roi_contrast")
+    if max(frozen_l, frozen_r) > 0.80:
+        reasons.append("frozen_video")
+    if reasons:
+        return {"bpm": None, "quality": 0.0, "reasons": reasons}, None
+
+    disp_ref: Optional[List[float]] = None
+    if rigid_ref is not None and len(rigid_ref) == len(timestamps_s):
+        cand_ref, energy_ref, _ = _extract_roi_displacement_series(rigid_ref)
+        if energy_ref >= 1e-3:
+            disp_ref = cand_ref
+            disp_l = [a - r for a, r in zip(disp_l, disp_ref)]
+            disp_r = [b - r for b, r in zip(disp_r, disp_ref)]
+
+    n = len(disp_l)
+    valid_mask = [True] * n
+    masked_count = 0
+    clean_l = [disp_l[0]]
+    clean_r = [disp_r[0]]
+    step_cap = 0.22
+    for i in range(1, n):
+        dl = disp_l[i] - disp_l[i - 1]
+        dr = disp_r[i] - disp_r[i - 1]
+        asym = abs(dl - dr)
+        is_artifact = max(abs(dl), abs(dr)) > step_cap or asym > 0.16
+        if is_artifact:
+            valid_mask[i] = False
+            masked_count += 1
+            clean_l.append(clean_l[-1])
+            clean_r.append(clean_r[-1])
+        else:
+            clean_l.append(clean_l[-1] + dl)
+            clean_r.append(clean_r[-1] + dr)
+
+    masked_frac = masked_count / max(1, n - 1)
+    if masked_frac > 0.25:
+        return (
+            {
+                "bpm": None,
+                "quality": round(max(0.0, 1.0 - masked_frac), 4),
+                "reasons": ["excessive_motion"],
+            },
+            None,
+        )
+
+    filt_l = _bandpass_smooth(clean_l, fps)
+    filt_r = _bandpass_smooth(clean_r, fps)
+
+    coherence = _pearson(filt_l, filt_r)
+    if coherence < 0.35:
+        return (
+            {
+                "bpm": None,
+                "quality": round(max(0.0, coherence), 4),
+                "reasons": ["low_bilateral_coherence"],
+            },
+            None,
+        )
+
+    pooled = [0.5 * (a + b) for a, b in zip(filt_l, filt_r)]
+    pooled_rms = _std(pooled)
+    if pooled_rms < 0.003:
+        return {"bpm": None, "quality": 0.0, "reasons": ["insufficient_motion"]}, None
+
+    return None, {
+        "fps": fps,
+        "disp_ref": disp_ref,
+        "valid_mask": valid_mask,
+        "masked_frac": masked_frac,
+        "coherence": coherence,
+        "pooled": pooled,
+        "pooled_rms": pooled_rms,
+    }
+
+
+def estimate_amplitude_cap_hybrid(
+    timestamps_s: Sequence[float],
+    left_shoulder: Sequence[Sequence[Sequence[float]]],
+    right_shoulder: Sequence[Sequence[Sequence[float]]],
+    rigid_ref: Optional[Sequence[Sequence[Sequence[float]]]] = None,
+    min_duration_s: float = 19.0,
+    max_bilateral_rms_px: float = 0.45,
+) -> Dict[str, object]:
+    """Naive 3-ROI single-gate ablation: compensated_onset_hybrid + bilateral RMS ceiling."""
+    abstain, prep = _extract_compensated_bilateral(
+        timestamps_s, left_shoulder, right_shoulder, rigid_ref=rigid_ref, min_duration_s=min_duration_s
+    )
+    if abstain is not None or prep is None:
+        return abstain or {"bpm": None, "quality": 0.0, "reasons": ["internal_error"]}
+
+    pooled = prep["pooled"]
+    pooled_rms = float(prep["pooled_rms"])
+    fps = float(prep["fps"])
+    valid_mask = prep["valid_mask"]
+    coherence = float(prep["coherence"])
+    masked_frac = float(prep["masked_frac"])
+
+    if pooled_rms > max_bilateral_rms_px:
+        return {
+            "bpm": None,
+            "quality": 0.0,
+            "reasons": ["excess_shoulder_excursion"],
+            "diagnostics": {"bilateral_rms_px": round(pooled_rms, 4)},
+        }
+
+    onsets = _detect_inspiratory_onsets(pooled, timestamps_s, fps, valid_mask)
+    if len(onsets) < 3:
+        return {
+            "bpm": None,
+            "quality": round(max(0.0, coherence * (1.0 - masked_frac)), 4),
+            "reasons": ["insufficient_breaths"],
+        }
+
+    span_s = onsets[-1] - onsets[0]
+    if span_s <= 0.0:
+        return {"bpm": None, "quality": 0.0, "reasons": ["insufficient_breaths"]}
+
+    bpm = 60.0 * (len(onsets) - 1) / span_s
+    if bpm < MIN_BPM or bpm > MAX_BPM:
+        return {
+            "bpm": None,
+            "quality": round(max(0.0, coherence * (1.0 - masked_frac)), 4),
+            "reasons": ["out_of_band_rate"],
+        }
+
+    ibis = [onsets[i] - onsets[i - 1] for i in range(1, len(onsets))]
+    if median(ibis) < 1.8:
+        return {"bpm": None, "quality": 0.0, "reasons": ["burst_artifact"]}
+
+    quality = max(0.0, min(1.0, coherence * (1.0 - masked_frac)))
+    return {
+        "bpm": round(bpm, 2),
+        "quality": round(quality, 4),
+        "reasons": [],
+        "detected_onsets": len(onsets),
+        "diagnostics": {"bilateral_rms_px": round(pooled_rms, 4)},
+    }
+
+
+def estimate_motion_abstention_hybrid(
+    timestamps_s: Sequence[float],
+    left_shoulder: Sequence[Sequence[Sequence[float]]],
+    right_shoulder: Sequence[Sequence[Sequence[float]]],
+    rigid_ref: Optional[Sequence[Sequence[Sequence[float]]]] = None,
+    upper_chest: Optional[Sequence[Sequence[Sequence[float]]]] = None,
+    min_duration_s: float = 19.0,
+    config: MotionAbstentionConfig = MotionAbstentionConfig(),
+) -> Dict[str, object]:
+    """Predeclared motion-abstention prototype addressing 08b9e43 non-rigid shoulder bobbing.
+
+    When `upper_chest` is omitted (3-ROI drop-in mode), enforces three predeclared
+    abstention gates on the rigid-compensated bilateral shoulder trajectory:
+      1. Physiological clavicular excursion & sustained downward-velocity bounds.
+      2. Symmetric non-harmonic dual-tone interference detection.
+      3. Narrowband onset-vs-dominant-spectrum consistency.
+
+    When `upper_chest` (sternum/manubrium ROI) is supplied (4-ROI spatial-coupling
+    mode), replaces the camera-distance-dependent pixel amplitude ceiling with
+    shoulder-to-chest coherence and RMS ratio gates while retaining Gates 2-3.
+    """
+    abstain, prep = _extract_compensated_bilateral(
+        timestamps_s, left_shoulder, right_shoulder, rigid_ref=rigid_ref, min_duration_s=min_duration_s
+    )
+    if abstain is not None or prep is None:
+        return abstain or {"bpm": None, "quality": 0.0, "reasons": ["internal_error"]}
+
+    pooled: List[float] = prep["pooled"]  # type: ignore[assignment]
+    pooled_rms = float(prep["pooled_rms"])
+    fps = float(prep["fps"])
+    valid_mask: List[bool] = prep["valid_mask"]  # type: ignore[assignment]
+    coherence = float(prep["coherence"])
+    masked_frac = float(prep["masked_frac"])
+    disp_ref: Optional[List[float]] = prep["disp_ref"]  # type: ignore[assignment]
+
+    sorted_pooled = sorted(pooled)
+    excursion_p95_p05 = _quantile(sorted_pooled, 0.95) - _quantile(sorted_pooled, 0.05)
+    up_vel_p90, down_vel_p90 = _directional_velocity_p90(pooled, timestamps_s, fps)
+    vel_asym = up_vel_p90 / max(down_vel_p90, 1e-6)
+    is_symmetric = vel_asym < config.symmetry_ratio_cutoff
+    spec = _spectral_interference_metrics(pooled, fps, config)
+
+    diagnostics: Dict[str, object] = {
+        "mode": "4roi_chest_coupled" if upper_chest is not None else "3roi_kinematic",
+        "bilateral_rms_px": round(pooled_rms, 4),
+        "excursion_p95_p05_px": round(excursion_p95_p05, 4),
+        "up_vel_p90_px_s": round(up_vel_p90, 4),
+        "down_vel_p90_px_s": round(down_vel_p90, 4),
+        "velocity_asymmetry": round(vel_asym, 3),
+        "primary_peak_bpm": spec["primary_peak_bpm"],
+        "primary_concentration": spec["primary_concentration"],
+        "nonharmonic_peak_ratio": spec["nonharmonic_peak_ratio"],
+        "dual_peak_concentration": spec["dual_peak_concentration"],
+    }
+
+    gate_reasons: List[str] = []
+
+    if upper_chest is None:
+        # Gate 1 (3-ROI): physiological clavicular excursion & sustained expiratory speed
+        if (
+            pooled_rms > config.max_bilateral_rms_px
+            or excursion_p95_p05 > config.max_excursion_p95_p05_px
+        ):
+            gate_reasons.append("excess_shoulder_excursion")
+        if down_vel_p90 > config.max_downward_vel_p90_px_s:
+            gate_reasons.append("excess_downward_velocity")
+    else:
+        # Spatial coupling gate (4-ROI): verify shoulders track central upper chest
+        if len(upper_chest) != len(timestamps_s):
+            gate_reasons.append("invalid_chest_roi_length")
+        else:
+            disp_c, energy_c, frozen_c = _extract_roi_displacement_series(upper_chest)
+            if energy_c < 1e-3 or frozen_c > 0.80:
+                gate_reasons.append("low_chest_roi_quality")
+            else:
+                if disp_ref is not None:
+                    disp_c = [c - r for c, r in zip(disp_c, disp_ref)]
+                clean_c = [disp_c[0]]
+                for i in range(1, len(disp_c)):
+                    dc = disp_c[i] - disp_c[i - 1]
+                    if not valid_mask[i] or abs(dc) > 0.22:
+                        clean_c.append(clean_c[-1])
+                    else:
+                        clean_c.append(clean_c[-1] + dc)
+                filt_c = _bandpass_smooth(clean_c, fps)
+                chest_rms = _std(filt_c)
+                diagnostics["chest_rms_px"] = round(chest_rms, 4)
+                if chest_rms < config.min_chest_rms_px:
+                    gate_reasons.append("insufficient_chest_signal")
+                else:
+                    sc_coherence = _pearson(pooled, filt_c)
+                    sc_ratio = pooled_rms / chest_rms
+                    diagnostics["shoulder_chest_coherence"] = round(sc_coherence, 4)
+                    diagnostics["shoulder_to_chest_rms_ratio"] = round(sc_ratio, 4)
+                    if sc_coherence < config.min_shoulder_chest_coherence:
+                        gate_reasons.append("shoulder_chest_decoherence")
+                    if sc_ratio > config.max_shoulder_to_chest_rms_ratio:
+                        gate_reasons.append("shoulder_chest_ratio_excess")
+
+    # Gate 2: symmetric non-harmonic competing periodic motion (dual-tone bobbing)
+    if (
+        is_symmetric
+        and spec["nonharmonic_peak_ratio"] >= config.max_nonharmonic_peak_ratio
+        and spec["dual_peak_concentration"] >= config.min_dual_peak_concentration
+    ):
+        gate_reasons.append("competing_periodic_motion")
+
+    if gate_reasons:
+        return {
+            "bpm": None,
+            "quality": 0.0,
+            "reasons": gate_reasons,
+            "diagnostics": diagnostics,
+        }
+
+    onsets = _detect_inspiratory_onsets(pooled, timestamps_s, fps, valid_mask)
+    if len(onsets) < 3:
+        return {
+            "bpm": None,
+            "quality": round(max(0.0, coherence * (1.0 - masked_frac)), 4),
+            "reasons": ["insufficient_breaths"],
+            "diagnostics": diagnostics,
+        }
+
+    span_s = onsets[-1] - onsets[0]
+    if span_s <= 0.0:
+        return {
+            "bpm": None,
+            "quality": 0.0,
+            "reasons": ["insufficient_breaths"],
+            "diagnostics": diagnostics,
+        }
+
+    bpm = 60.0 * (len(onsets) - 1) / span_s
+    if bpm < MIN_BPM or bpm > MAX_BPM:
+        return {
+            "bpm": None,
+            "quality": round(max(0.0, coherence * (1.0 - masked_frac)), 4),
+            "reasons": ["out_of_band_rate"],
+            "diagnostics": diagnostics,
+        }
+
+    ibis = [onsets[i] - onsets[i - 1] for i in range(1, len(onsets))]
+    if median(ibis) < 1.8:
+        return {
+            "bpm": None,
+            "quality": 0.0,
+            "reasons": ["burst_artifact"],
+            "diagnostics": diagnostics,
+        }
+
+    # Gate 3: narrowband onset-vs-dominant-spectrum consistency (catches beating drift)
+    if (
+        is_symmetric
+        and spec["primary_concentration"] >= config.min_narrowband_concentration
+        and abs(bpm - spec["primary_peak_bpm"]) > config.max_onset_spectrum_diff_bpm
+    ):
+        return {
+            "bpm": None,
+            "quality": 0.0,
+            "reasons": ["onset_spectrum_mismatch"],
+            "diagnostics": diagnostics,
+        }
+
+    quality = max(0.0, min(1.0, coherence * (1.0 - masked_frac)))
+    return {
+        "bpm": round(bpm, 2),
+        "quality": round(quality, 4),
+        "reasons": [],
+        "detected_onsets": len(onsets),
+        "diagnostics": diagnostics,
     }
