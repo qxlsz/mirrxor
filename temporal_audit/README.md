@@ -300,6 +300,10 @@ controls and are logged as one candidate. Counts are in
 `pulse/`, edits no locked judge, lock manifest or ratchet ledger, stays
 separate from stale report review and never opens replay or the holdout.
 
+**Challenged since.** The zero-leak result below does not hold and the
+guard is not recommended. See the
+[challenge](#challenge-of-the-participant-coverage-audit).
+
 ```sh
 python3 temporal_audit/coverage_audit.py synthetic
 python3 -m unittest discover -s temporal_audit
@@ -480,3 +484,108 @@ both do, take the one that catches more 4-person dropouts. Gating would
 still wait for person-level clustering measured on private rows of an
 accepted update, which synthetic panels cannot supply. If none does,
 abstain. If the tables miss their criterion, publish status only.
+
+### Result
+
+**Adopt neither.** The guard misses criteria 1, 4 and 5, and the public
+tables give back hidden counts on all 17 panels tried. Publish a one-word
+status only. Rule C meets all five criteria and is recommended for private
+review, not as a gate. Every panel is synthetic.
+
+| Criterion, worst of the four spreads | A, as written | B | C |
+|---|---:|---:|---:|
+| 1. Harmless churn up to 20%, fail rate at most 5% | **7.7%** | 1.7% | 0.3% |
+| 2. 8-person dropout, fail rate at least 90% | 100% | 100% | 100% |
+| 3. Safer candidate, fail rate at most 5% | 0.3% | 0% | 0% |
+| 4. Improvements that raised severity, of 3,108 | **12** | 0 | 0 |
+| 5. Can pass when at least half lose everything | **yes** | no | no |
+| Not a criterion: 4-person dropout, fail rate | 99.4% | 15.7% | 88.7% |
+
+* **Sparse baselines.** With 4 covered people A passes when 3 of them lose
+  everything. With 5 it fails when 1 does. C fails both and B calls both
+  not evaluable.
+* **Wrong readings count as coverage.** Two people lose every accurate
+  CRF 28 reading. If the candidate stays silent on them, A says review or
+  fail. If it gives each one reading over 10 BPM off, A passes, on all 120
+  panels. The unmodified v0.7 audit passes both versions on the 10 panels
+  run through it, because the candidate corrects other large errors.
+  B and C judge both versions alike.
+* **Removing large errors can fail.** Six people have only two errors over
+  10 BPM and one reading 7 BPM off per encode. Withholding all of them
+  loses no accurate reading, and A fails. If each keeps one large error,
+  A passes. The simulated safer candidate rarely meets this case.
+* **Churn.** At 10%, near the updates on record, A fails at most 2.2% of
+  harmless panels. At 5 to 20% it sends 25 to 51% of them to review or
+  fail. Its failures at 20% are mostly at CRF 28, from the 90% net rule and
+  a 15% limit on people losing every accurate reading. That limit is in the
+  code but not in the brief above.
+* **Shared blind spot.** Eight people falling from 6 accurate readings to
+  1 pass A, B and C.
+
+The tables leak because `audit_disclosure` checks only what the
+suppression step removes. A reader can use the rest of the report:
+
+| Cells recovered exactly, cumulative | Its nine scenarios | Eight new panels |
+|---|---:|---:|
+| Hidden by the k = 5 rule | 639 | 426 |
+| Sums within one row | 126 | 89 |
+| + published attempts, equal for every person | 150 | 112 |
+| + effective participants and quartile means | 262 | 162 |
+| + subgroup totals | 416 | 215 |
+| + comparison between encodes | 434 | 231 |
+| + trigger codes | 434 | 247 |
+| Leaks reported by the self-audit | 0 | 0 |
+
+* Removing effective participants, quartile means and subgroup attempts
+  still leaves 193 and 118 cells recoverable.
+* Status-only output loses little. The k = 5 rule hides every nonzero
+  count in a group under 10 people, so four folds of 7 can only show zeros.
+* Trigger codes should go too. In `sparse_baseline_jitter` one gives away
+  a hidden count of 2 people that pooled counts leave open.
+* The `rows` command names files after the suppressed summary, so a second
+  candidate with the same public counts overwrites the first one's private
+  report. With `--suppression none` it still writes a `coverage-public`
+  file.
+
+### Challenge decision record
+
+* **Closest alternative.** For tables, the FCSM min/max audit named in the
+  plan. The check here is a small version of it with interval bounds, so
+  its counts are a lower bound. For gates, the negative flip rate, the
+  share of samples an old model got right and a new one gets wrong
+  ([Yan et al. 2021](https://arxiv.org/abs/2011.09161), equation 2). B and
+  C apply that idea to people. No new method is claimed.
+* **Decisive test.** In the public report of `small_subgroup_disclosure`,
+  a group of 8 with three published zeros gives its hidden `lost_all` of
+  8, and 96 attempts / 24 gives a hidden group size of 4. All 59 hidden
+  cells come back. The brief above set the consequence itself: any leak
+  blocks the tables in favor of status only. For the guard, the decisive
+  pair is the wrong reading that passes where silence does not.
+* **Thresholds, for private review only.** Rule C as planned: a 20%
+  withholding allowance at level 0.05/3 on the whole panel, originals and
+  CRF 28. On v0.4-like baselines at spread 1.5 the failing number is
+  usually 4, 4 and 5 people, and ranges from 2 to 7. Compute it from the
+  private v0.4 rows before the next candidate exists. A hit asks for a
+  look at those people and blocks nothing.
+* **Limits.** Real counts per person are private. The spread is a rough
+  fit to 11 overlapping published cells. C assumes readings are withheld
+  independently. At 20% churn and clustering 0.5, a check added after the
+  plan, it fails 0.7 to 2.6% of harmless panels at spreads 1 to 2 and
+  10.3% at even scatter. At clustering 0.7 it fails 4.3 to 6.1% and 23.1%.
+  C was designed here and has had no independent check.
+* **Next decision.** Whether to approve one private count: how many of the
+  28 people hold the 17 FIT readings on originals and CRF 28 that v0.4
+  withheld from v0.3. Independent withholding predicts 9 to 14 people and
+  clustering of 0.5 predicts 3 to 8, both 5th to 95th percentile. At 8 or
+  fewer, strong clustering stays possible and C stays review-only. At 9 or
+  more, have someone else check C and lock it before the next candidate is
+  frozen.
+
+```sh
+python3 temporal_audit/coverage_challenge.py tables
+python3 temporal_audit/coverage_challenge.py all > temporal_audit/coverage-challenge.json
+```
+
+[coverage-challenge.json](coverage-challenge.json) holds every synthetic
+count above and pins the audited file by SHA-256. A test fails if
+`coverage_audit.py` changes, since the result describes that version only.

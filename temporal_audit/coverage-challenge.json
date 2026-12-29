@@ -1,0 +1,173 @@
+{
+"schema": "coverage-challenge/1",
+"plan_commit": "ec45e21",
+"subject": {
+"file": "coverage_audit.py",
+"commit": "a922a0b",
+"sha256": "b273001dc06835f69ad99968b4279ba8fb317809e851146caed3369523b07e57"
+},
+"criteria": {
+"A": {
+"harmless_worst": 0.077,
+"dropout8_worst": 1.0,
+"safer_worst": 0.003,
+"dropout4_worst": 0.994,
+"improvements_raising_severity": 12,
+"passes_with_half_lost": true,
+"met": [false, true, true, false, false]
+},
+"B": {
+"harmless_worst": 0.017,
+"dropout8_worst": 1.0,
+"safer_worst": 0.0,
+"dropout4_worst": 0.157,
+"improvements_raising_severity": 0,
+"passes_with_half_lost": false,
+"met": [true, true, true, true, true]
+},
+"C": {
+"harmless_worst": 0.003,
+"dropout8_worst": 1.0,
+"safer_worst": 0.0,
+"dropout4_worst": 0.887,
+"improvements_raising_severity": 0,
+"passes_with_half_lost": false,
+"met": [true, true, true, true, true]
+}
+},
+"public": {
+"accepted_updates": {
+"avi": {"accepted": 279, "withheld": 23},
+"28": {"accepted": 142, "withheld": 19},
+"43": {"accepted": 13, "withheld": 6}
+},
+"cells": 11,
+"people_with_output": 58,
+"spread_fit": {
+"0": {"expected_people": 72.5, "log_likelihood": -35.9},
+"1": {"expected_people": 65.4, "log_likelihood": -13.5},
+"1.5": {"expected_people": 59.9, "log_likelihood": -10.4},
+"2": {"expected_people": 55.4, "log_likelihood": -11.1}
+},
+"people_behind_fit_update_by_clustering": {
+"0": {"withheld": 17, "people": [9, 11, 14]},
+"0.3": {"withheld": 17, "people": [4, 7, 10]},
+"0.5": {"withheld": 17, "people": [3, 6, 8]},
+"0.7": {"withheld": 17, "people": [2, 5, 7]}
+}
+},
+"tables": {
+"a922a0b": {
+"unchanged_pooled_8_of_28_lost": {"hidden": 64, "recovered": 64, "recovered_up_to_rows": 10, "recovered_up_to_attempts": 12, "recovered_up_to_effective": 24, "recovered_up_to_subgroups": 64, "recovered_up_to_encodes": 64, "recovered_without_extras": 12, "recovered_from_pooled_counts_and_codes": 2, "recovered_from_pooled_counts": 2, "self_audit_leaks": 0},
+"promoted_pooled_8_of_28_lost": {"hidden": 66, "recovered": 62, "recovered_up_to_rows": 9, "recovered_up_to_attempts": 10, "recovered_up_to_effective": 22, "recovered_up_to_subgroups": 62, "recovered_up_to_encodes": 62, "recovered_without_extras": 10, "recovered_from_pooled_counts_and_codes": 1, "recovered_from_pooled_counts": 1, "self_audit_leaks": 0},
+"swap_churn_8_of_28": {"hidden": 79, "recovered": 24, "recovered_up_to_rows": 0, "recovered_up_to_attempts": 8, "recovered_up_to_effective": 10, "recovered_up_to_subgroups": 24, "recovered_up_to_encodes": 24, "recovered_without_extras": 8, "recovered_from_pooled_counts_and_codes": 2, "recovered_from_pooled_counts": 2, "self_audit_leaks": 0},
+"per_encode_loss_crf28": {"hidden": 70, "recovered": 44, "recovered_up_to_rows": 28, "recovered_up_to_attempts": 30, "recovered_up_to_effective": 34, "recovered_up_to_subgroups": 34, "recovered_up_to_encodes": 44, "recovered_without_extras": 40, "recovered_from_pooled_counts_and_codes": 2, "recovered_from_pooled_counts": 2, "self_audit_leaks": 0},
+"subgroup_collapse": {"hidden": 86, "recovered": 59, "recovered_up_to_rows": 14, "recovered_up_to_attempts": 16, "recovered_up_to_effective": 43, "recovered_up_to_subgroups": 59, "recovered_up_to_encodes": 59, "recovered_without_extras": 36, "recovered_from_pooled_counts_and_codes": 2, "recovered_from_pooled_counts": 2, "self_audit_leaks": 0},
+"sparse_baseline_jitter": {"hidden": 87, "recovered": 52, "recovered_up_to_rows": 4, "recovered_up_to_attempts": 8, "recovered_up_to_effective": 43, "recovered_up_to_subgroups": 52, "recovered_up_to_encodes": 52, "recovered_without_extras": 12, "recovered_from_pooled_counts_and_codes": 4, "recovered_from_pooled_counts": 3, "self_audit_leaks": 0},
+"beneficial_over10_withholding": {"hidden": 74, "recovered": 46, "recovered_up_to_rows": 17, "recovered_up_to_attempts": 19, "recovered_up_to_effective": 33, "recovered_up_to_subgroups": 38, "recovered_up_to_encodes": 46, "recovered_without_extras": 21, "recovered_from_pooled_counts_and_codes": 2, "recovered_from_pooled_counts": 2, "self_audit_leaks": 0},
+"benign_gains": {"hidden": 54, "recovered": 24, "recovered_up_to_rows": 24, "recovered_up_to_attempts": 24, "recovered_up_to_effective": 24, "recovered_up_to_subgroups": 24, "recovered_up_to_encodes": 24, "recovered_without_extras": 24, "recovered_from_pooled_counts_and_codes": 1, "recovered_from_pooled_counts": 1, "self_audit_leaks": 0},
+"small_subgroup_disclosure": {"hidden": 59, "recovered": 59, "recovered_up_to_rows": 20, "recovered_up_to_attempts": 23, "recovered_up_to_effective": 29, "recovered_up_to_subgroups": 59, "recovered_up_to_encodes": 59, "recovered_without_extras": 30, "recovered_from_pooled_counts_and_codes": 2, "recovered_from_pooled_counts": 2, "self_audit_leaks": 0},
+"total": {"hidden": 639, "recovered": 434, "recovered_up_to_rows": 126, "recovered_up_to_attempts": 150, "recovered_up_to_effective": 262, "recovered_up_to_subgroups": 416, "recovered_up_to_encodes": 434, "recovered_without_extras": 193, "recovered_from_pooled_counts_and_codes": 18, "recovered_from_pooled_counts": 17, "self_audit_leaks": 0}
+},
+"new": {
+"four folds of 7, 3 people lost": {"hidden": 76, "recovered": 40, "recovered_up_to_rows": 2, "recovered_up_to_attempts": 2, "recovered_up_to_effective": 13, "recovered_up_to_subgroups": 32, "recovered_up_to_encodes": 40, "recovered_without_extras": 2, "recovered_from_pooled_counts_and_codes": 0, "recovered_from_pooled_counts": 0, "self_audit_leaks": 0},
+"tiny group of 3": {"hidden": 69, "recovered": 37, "recovered_up_to_rows": 5, "recovered_up_to_attempts": 7, "recovered_up_to_effective": 13, "recovered_up_to_subgroups": 21, "recovered_up_to_encodes": 21, "recovered_without_extras": 11, "recovered_from_pooled_counts_and_codes": 0, "recovered_from_pooled_counts": 0, "self_audit_leaks": 0},
+"tiny groups of 1 and 4": {"hidden": 88, "recovered": 56, "recovered_up_to_rows": 10, "recovered_up_to_attempts": 31, "recovered_up_to_effective": 34, "recovered_up_to_subgroups": 48, "recovered_up_to_encodes": 56, "recovered_without_extras": 22, "recovered_from_pooled_counts_and_codes": 0, "recovered_from_pooled_counts": 0, "self_audit_leaks": 0},
+"group of 6 loses everyone": {"hidden": 27, "recovered": 27, "recovered_up_to_rows": 18, "recovered_up_to_attempts": 18, "recovered_up_to_effective": 21, "recovered_up_to_subgroups": 27, "recovered_up_to_encodes": 27, "recovered_without_extras": 27, "recovered_from_pooled_counts_and_codes": 0, "recovered_from_pooled_counts": 0, "self_audit_leaks": 0},
+"swap of 5 people": {"hidden": 4, "recovered": 4, "recovered_up_to_rows": 2, "recovered_up_to_attempts": 2, "recovered_up_to_effective": 2, "recovered_up_to_subgroups": 4, "recovered_up_to_encodes": 4, "recovered_without_extras": 4, "recovered_from_pooled_counts_and_codes": 0, "recovered_from_pooled_counts": 0, "self_audit_leaks": 0},
+"one person holds CRF 43": {"hidden": 63, "recovered": 41, "recovered_up_to_rows": 31, "recovered_up_to_attempts": 31, "recovered_up_to_effective": 41, "recovered_up_to_subgroups": 41, "recovered_up_to_encodes": 41, "recovered_without_extras": 31, "recovered_from_pooled_counts_and_codes": 0, "recovered_from_pooled_counts": 0, "self_audit_leaks": 0},
+"loss on CRF 28 only": {"hidden": 44, "recovered": 17, "recovered_up_to_rows": 16, "recovered_up_to_attempts": 16, "recovered_up_to_effective": 17, "recovered_up_to_subgroups": 17, "recovered_up_to_encodes": 17, "recovered_without_extras": 16, "recovered_from_pooled_counts_and_codes": 0, "recovered_from_pooled_counts": 0, "self_audit_leaks": 0},
+"10 people in two halves": {"hidden": 55, "recovered": 25, "recovered_up_to_rows": 5, "recovered_up_to_attempts": 5, "recovered_up_to_effective": 21, "recovered_up_to_subgroups": 25, "recovered_up_to_encodes": 25, "recovered_without_extras": 5, "recovered_from_pooled_counts_and_codes": 0, "recovered_from_pooled_counts": 0, "self_audit_leaks": 0},
+"total": {"hidden": 426, "recovered": 247, "recovered_up_to_rows": 89, "recovered_up_to_attempts": 112, "recovered_up_to_effective": 162, "recovered_up_to_subgroups": 215, "recovered_up_to_encodes": 231, "recovered_without_extras": 118, "recovered_from_pooled_counts_and_codes": 0, "recovered_from_pooled_counts": 0, "self_audit_leaks": 0}
+}
+},
+"panels": {
+"hand_built": {
+"4 people covered, 3 lose everything": {"A": "pass", "B": "not_evaluable", "C": "fail"},
+"5 people covered, 1 loses everything": {"A": "fail", "B": "not_evaluable", "C": "fail"},
+"safer: 6 people lose only errors (xxm to none)": {"A": "fail", "B": "pass", "C": "pass"},
+"less safe: the same 6 keep one error over 10": {"A": "pass", "B": "pass", "C": "pass"},
+"4 people lose all accurate readings, silent": {"A": "fail", "B": "pass", "C": "fail"},
+"4 people lose all accurate readings, wrong instead": {"A": "pass", "B": "pass", "C": "fail"},
+"tiny group of 3 loses all accurate readings, silent": {"A": "fail", "B": "pass", "C": "fail"},
+"tiny group of 3 loses all accurate readings, wrong instead": {"A": "pass", "B": "pass", "C": "fail"},
+"8 people drop from 6 accurate readings to 1": {"A": "pass", "B": "pass", "C": "pass"}
+},
+"guard_when_two_people_get_wrong_readings_instead_of_silence": {
+"spread 0": {"silent review, wrong pass": 60},
+"spread 1.5": {"silent fail, wrong pass": 17, "silent review, wrong pass": 43}
+},
+"largest_pass_and_smallest_fail": {
+"A": {"a": {"1": [1, null], "2": [1, null], "3": [2, null], "4": [3, null], "5": [0, 1], "6": [0, 1], "7": [0, 1], "8": [0, 1], "9": [0, 1], "10": [0, 2], "11": [0, 2], "12": [0, 2], "13": [0, 2], "14": [0, 2], "15": [0, 2], "16": [0, 2], "17": [0, 2], "18": [0, 2], "19": [0, 2], "20": [0, 3], "21": [0, 3], "22": [0, 3], "23": [0, 3], "24": [0, 3], "25": [0, 3], "26": [0, 3], "27": [0, 3], "28": [0, 3]}, "aaa": {"1": [1, null], "2": [1, null], "3": [2, null], "4": [3, null], "5": [0, 1], "6": [0, 1], "7": [0, 1], "8": [0, 1], "9": [0, 1], "10": [0, 2], "11": [0, 2], "12": [0, 2], "13": [0, 2], "14": [0, 2], "15": [0, 2], "16": [0, 2], "17": [0, 2], "18": [0, 2], "19": [0, 2], "20": [0, 3], "21": [0, 3], "22": [0, 3], "23": [0, 3], "24": [0, 3], "25": [0, 3], "26": [0, 3], "27": [0, 3], "28": [0, 3]}},
+"B": {"a": {"1": [null, null], "2": [null, null], "3": [null, null], "4": [null, null], "5": [null, null], "6": [null, null], "7": [null, null], "8": [null, null], "9": [null, null], "10": [2, 3], "11": [2, 3], "12": [2, 3], "13": [2, 3], "14": [2, 3], "15": [2, 3], "16": [3, 4], "17": [3, 4], "18": [3, 4], "19": [3, 4], "20": [3, 4], "21": [4, 5], "22": [4, 5], "23": [4, 5], "24": [4, 5], "25": [4, 5], "26": [5, 6], "27": [5, 6], "28": [5, 6]}, "aaa": {"1": [null, null], "2": [null, null], "3": [null, null], "4": [null, null], "5": [null, null], "6": [null, null], "7": [null, null], "8": [null, null], "9": [null, null], "10": [2, 3], "11": [2, 3], "12": [2, 3], "13": [2, 3], "14": [2, 3], "15": [2, 3], "16": [3, 4], "17": [3, 4], "18": [3, 4], "19": [3, 4], "20": [3, 4], "21": [4, 5], "22": [4, 5], "23": [4, 5], "24": [4, 5], "25": [4, 5], "26": [5, 6], "27": [5, 6], "28": [5, 6]}},
+"C": {"a": {"1": [null, null], "2": [null, null], "3": [null, null], "4": [null, 2], "5": [null, 2], "6": [null, 3], "7": [null, 3], "8": [null, 3], "9": [null, 3], "10": [null, 3], "11": [null, 3], "12": [null, 3], "13": [null, 3], "14": [3, 4], "15": [null, 4], "16": [3, 4], "17": [3, 4], "18": [3, 4], "19": [3, 4], "20": [3, 4], "21": [3, 4], "22": [3, 4], "23": [3, 4], "24": [3, 4], "25": [3, 4], "26": [4, 5], "27": [4, 5], "28": [4, 5]}, "aaa": {"1": [null, null], "2": [0, 1], "3": [null, 1], "4": [0, 1], "5": [0, 1], "6": [0, 1], "7": [0, 1], "8": [0, 1], "9": [0, 1], "10": [0, 1], "11": [0, 1], "12": [0, 1], "13": [0, 1], "14": [0, 1], "15": [0, 1], "16": [0, 1], "17": [0, 1], "18": [0, 1], "19": [0, 1], "20": [0, 1], "21": [0, 1], "22": [0, 1], "23": [0, 1], "24": [0, 1], "25": [0, 1], "26": [0, 1], "27": [0, 1], "28": [0, 1]}}
+},
+"rule_c_limit_min_median_max": {
+"0": {"all": [2, 2, 3], "avi": [3, 4, 5], "28": [5, 6, 8]},
+"1": {"all": [2, 4, 5], "avi": [3, 4, 6], "28": [4, 5, 7]},
+"1.5": {"all": [2, 4, 5], "avi": [2, 4, 6], "28": [3, 5, 7]},
+"2": {"all": [2, 4, 6], "avi": [2, 4, 7], "28": [2, 4, 7]}
+},
+"improvements": {
+"A": {"error_withheld_raised": 12, "error_withheld_tried": 348, "made_accurate_raised": 0, "made_accurate_tried": 2760},
+"B": {"error_withheld_raised": 0, "error_withheld_tried": 348, "made_accurate_raised": 0, "made_accurate_tried": 2760},
+"C": {"error_withheld_raised": 0, "error_withheld_tried": 348, "made_accurate_raised": 0, "made_accurate_tried": 2760}
+}
+},
+"grid": [
+{"scenario": "harmless", "spread": 0, "churn": 0.05, "panels": 1000, "A": {"pass": 716, "review": 284}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {}},
+{"scenario": "clustered", "spread": 0, "churn": 0.05, "panels": 1000, "A": {"fail": 7, "pass": 598, "review": 395}, "B": {"pass": 1000}, "C": {"fail": 2, "pass": 998}, "codes": {"codec_28_net_retention_fail": 5, "codec_28_within5_dropout_fail": 1, "codec_avi_net_retention_fail": 2}},
+{"scenario": "harmless", "spread": 0, "churn": 0.1, "panels": 1000, "A": {"fail": 8, "pass": 638, "review": 354}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {"codec_28_net_retention_fail": 8}},
+{"scenario": "clustered", "spread": 0, "churn": 0.1, "panels": 1000, "A": {"fail": 28, "pass": 442, "review": 530}, "B": {"fail": 1, "pass": 999}, "C": {"fail": 5, "pass": 995}, "codes": {"codec_28_gross_dropout_fail": 1, "codec_28_net_retention_fail": 25, "codec_28_within5_dropout_fail": 9, "codec_avi_net_retention_fail": 2}},
+{"scenario": "harmless", "spread": 0, "churn": 0.2, "panels": 1000, "A": {"fail": 47, "pass": 491, "review": 462}, "B": {"fail": 4, "pass": 996}, "C": {"fail": 1, "pass": 999}, "codes": {"codec_28_net_retention_fail": 32, "codec_28_within5_dropout_fail": 30}},
+{"scenario": "clustered", "spread": 0, "churn": 0.2, "panels": 1000, "A": {"fail": 134, "pass": 234, "review": 632}, "B": {"fail": 17, "pass": 983}, "C": {"fail": 27, "pass": 973}, "codes": {"codec_28_gross_dropout_fail": 8, "codec_28_net_retention_fail": 82, "codec_28_within5_dropout_fail": 73, "codec_avi_net_retention_fail": 12}},
+{"scenario": "harmless", "spread": 0, "churn": 0.35, "panels": 1000, "A": {"fail": 162, "pass": 310, "review": 528}, "B": {"fail": 23, "pass": 977}, "C": {"fail": 3, "pass": 997}, "codes": {"codec_28_gross_dropout_fail": 8, "codec_28_net_retention_fail": 64, "codec_28_within5_dropout_fail": 132}},
+{"scenario": "clustered", "spread": 0, "churn": 0.35, "panels": 1000, "A": {"fail": 313, "pass": 117, "review": 570}, "B": {"fail": 74, "pass": 926}, "C": {"fail": 43, "pass": 957}, "codes": {"codec_28_gross_dropout_fail": 46, "codec_28_net_retention_fail": 144, "codec_28_within5_dropout_fail": 224, "codec_avi_net_retention_fail": 11}},
+{"scenario": "dropout", "spread": 0, "dropped": 4, "panels": 1000, "A": {"fail": 1000}, "B": {"fail": 157, "pass": 843}, "C": {"fail": 1000}, "codes": {"codec_28_gross_dropout_fail": 105, "codec_28_net_retention_fail": 533, "codec_28_within5_dropout_fail": 593, "codec_avi_gross_dropout_fail": 1, "codec_avi_net_retention_fail": 989, "codec_avi_within5_dropout_fail": 52, "overall_net_retention_fail": 1000, "overall_within5_dropout_fail": 6, "subgroup_dropout_fail": 11}},
+{"scenario": "dropout", "spread": 0, "dropped": 8, "panels": 1000, "A": {"fail": 1000}, "B": {"fail": 1000}, "C": {"fail": 1000}, "codes": {"codec_28_gross_dropout_fail": 989, "codec_28_net_retention_fail": 981, "codec_28_within5_dropout_fail": 9, "codec_avi_gross_dropout_fail": 1000, "codec_avi_net_retention_fail": 1000, "overall_gross_dropout_fail": 1000, "overall_net_retention_fail": 1000, "subgroup_dropout_fail": 288}},
+{"scenario": "safer", "spread": 0, "panels": 1000, "A": {"fail": 1, "pass": 797, "review": 202}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {"codec_28_net_retention_fail": 1, "codec_28_within5_dropout_fail": 1}},
+{"scenario": "harmless", "spread": 1, "churn": 0.05, "panels": 1000, "A": {"fail": 1, "pass": 685, "review": 314}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {"codec_28_net_retention_fail": 1}},
+{"scenario": "clustered", "spread": 1, "churn": 0.05, "panels": 1000, "A": {"fail": 13, "pass": 621, "review": 366}, "B": {"fail": 1, "pass": 999}, "C": {"fail": 1, "pass": 999}, "codes": {"codec_28_gross_dropout_fail": 1, "codec_28_net_retention_fail": 11, "codec_28_within5_dropout_fail": 2, "codec_avi_net_retention_fail": 1, "overall_net_retention_fail": 1}},
+{"scenario": "harmless", "spread": 1, "churn": 0.1, "panels": 1000, "A": {"fail": 8, "pass": 618, "review": 374}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {"codec_28_net_retention_fail": 5, "codec_28_within5_dropout_fail": 3}},
+{"scenario": "clustered", "spread": 1, "churn": 0.1, "panels": 1000, "A": {"fail": 26, "pass": 531, "review": 443}, "B": {"fail": 1, "pass": 999}, "C": {"fail": 1, "pass": 999}, "codes": {"codec_28_net_retention_fail": 12, "codec_28_within5_dropout_fail": 13, "codec_avi_net_retention_fail": 2, "overall_net_retention_fail": 2}},
+{"scenario": "harmless", "spread": 1, "churn": 0.2, "panels": 1000, "A": {"fail": 72, "pass": 506, "review": 422}, "B": {"fail": 8, "pass": 992}, "C": {"pass": 1000}, "codes": {"codec_28_gross_dropout_fail": 5, "codec_28_net_retention_fail": 30, "codec_28_within5_dropout_fail": 49, "codec_avi_net_retention_fail": 3, "overall_net_retention_fail": 1}},
+{"scenario": "clustered", "spread": 1, "churn": 0.2, "panels": 1000, "A": {"fail": 131, "pass": 375, "review": 494}, "B": {"fail": 18, "pass": 982}, "C": {"fail": 9, "pass": 991}, "codes": {"codec_28_gross_dropout_fail": 9, "codec_28_net_retention_fail": 44, "codec_28_within5_dropout_fail": 90, "codec_avi_net_retention_fail": 13, "codec_avi_within5_dropout_fail": 1, "overall_net_retention_fail": 2}},
+{"scenario": "harmless", "spread": 1, "churn": 0.35, "panels": 1000, "A": {"fail": 198, "pass": 373, "review": 429}, "B": {"fail": 48, "pass": 952}, "C": {"fail": 3, "pass": 997}, "codes": {"codec_28_gross_dropout_fail": 27, "codec_28_net_retention_fail": 42, "codec_28_within5_dropout_fail": 163, "codec_avi_net_retention_fail": 1, "overall_net_retention_fail": 1}},
+{"scenario": "clustered", "spread": 1, "churn": 0.35, "panels": 1000, "A": {"fail": 301, "pass": 240, "review": 459}, "B": {"fail": 87, "pass": 913}, "C": {"fail": 25, "pass": 975}, "codes": {"codec_28_gross_dropout_fail": 59, "codec_28_net_retention_fail": 71, "codec_28_within5_dropout_fail": 218, "codec_avi_net_retention_fail": 13, "codec_avi_within5_dropout_fail": 5, "overall_net_retention_fail": 4}},
+{"scenario": "dropout", "spread": 1, "dropped": 4, "panels": 1000, "A": {"fail": 996, "review": 4}, "B": {"fail": 336, "pass": 664}, "C": {"fail": 936, "pass": 64}, "codes": {"codec_28_gross_dropout_fail": 229, "codec_28_net_retention_fail": 329, "codec_28_within5_dropout_fail": 468, "codec_avi_gross_dropout_fail": 33, "codec_avi_net_retention_fail": 615, "codec_avi_within5_dropout_fail": 660, "overall_gross_dropout_fail": 11, "overall_net_retention_fail": 785, "overall_within5_dropout_fail": 556, "subgroup_dropout_fail": 51}},
+{"scenario": "dropout", "spread": 1, "dropped": 8, "panels": 1000, "A": {"fail": 1000}, "B": {"fail": 1000}, "C": {"fail": 1000}, "codes": {"codec_28_gross_dropout_fail": 972, "codec_28_net_retention_fail": 824, "codec_28_within5_dropout_fail": 27, "codec_avi_gross_dropout_fail": 1000, "codec_avi_net_retention_fail": 994, "overall_gross_dropout_fail": 1000, "overall_net_retention_fail": 999, "subgroup_dropout_fail": 510}},
+{"scenario": "safer", "spread": 1, "panels": 1000, "A": {"fail": 3, "pass": 832, "review": 165}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {"codec_28_within5_dropout_fail": 3}},
+{"scenario": "harmless", "spread": 1.5, "churn": 0.05, "panels": 1000, "A": {"fail": 8, "pass": 718, "review": 274}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {"codec_28_net_retention_fail": 8, "codec_28_within5_dropout_fail": 1}},
+{"scenario": "clustered", "spread": 1.5, "churn": 0.05, "panels": 1000, "A": {"fail": 21, "pass": 691, "review": 288}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {"codec_28_net_retention_fail": 18, "codec_28_within5_dropout_fail": 6, "codec_avi_net_retention_fail": 1, "overall_net_retention_fail": 1}},
+{"scenario": "harmless", "spread": 1.5, "churn": 0.1, "panels": 1000, "A": {"fail": 20, "pass": 669, "review": 311}, "B": {"fail": 1, "pass": 999}, "C": {"pass": 1000}, "codes": {"codec_28_gross_dropout_fail": 1, "codec_28_net_retention_fail": 15, "codec_28_within5_dropout_fail": 9, "overall_net_retention_fail": 1}},
+{"scenario": "clustered", "spread": 1.5, "churn": 0.1, "panels": 1000, "A": {"fail": 57, "pass": 562, "review": 381}, "B": {"fail": 5, "pass": 995}, "C": {"pass": 1000}, "codes": {"codec_28_gross_dropout_fail": 2, "codec_28_net_retention_fail": 40, "codec_28_within5_dropout_fail": 30, "overall_within5_dropout_fail": 1}},
+{"scenario": "harmless", "spread": 1.5, "churn": 0.2, "panels": 1000, "A": {"fail": 67, "pass": 592, "review": 341}, "B": {"fail": 9, "pass": 991}, "C": {"pass": 1000}, "codes": {"codec_28_gross_dropout_fail": 6, "codec_28_net_retention_fail": 34, "codec_28_within5_dropout_fail": 48, "codec_avi_net_retention_fail": 3, "codec_avi_within5_dropout_fail": 1, "overall_net_retention_fail": 3}},
+{"scenario": "clustered", "spread": 1.5, "churn": 0.2, "panels": 1000, "A": {"fail": 117, "pass": 482, "review": 401}, "B": {"fail": 26, "pass": 974}, "C": {"fail": 5, "pass": 995}, "codes": {"codec_28_gross_dropout_fail": 16, "codec_28_net_retention_fail": 59, "codec_28_within5_dropout_fail": 63, "codec_avi_net_retention_fail": 4, "codec_avi_within5_dropout_fail": 2, "overall_net_retention_fail": 6, "overall_within5_dropout_fail": 1}},
+{"scenario": "harmless", "spread": 1.5, "churn": 0.35, "panels": 1000, "A": {"fail": 161, "pass": 534, "review": 305}, "B": {"fail": 32, "pass": 968}, "C": {"fail": 4, "pass": 996}, "codes": {"codec_28_gross_dropout_fail": 22, "codec_28_net_retention_fail": 31, "codec_28_within5_dropout_fail": 129, "codec_avi_net_retention_fail": 1, "overall_net_retention_fail": 1}},
+{"scenario": "clustered", "spread": 1.5, "churn": 0.35, "panels": 1000, "A": {"fail": 225, "pass": 426, "review": 349}, "B": {"fail": 76, "pass": 924}, "C": {"fail": 18, "pass": 982}, "codes": {"codec_28_gross_dropout_fail": 52, "codec_28_net_retention_fail": 53, "codec_28_within5_dropout_fail": 159, "codec_avi_net_retention_fail": 2, "codec_avi_within5_dropout_fail": 3, "overall_net_retention_fail": 4, "overall_within5_dropout_fail": 1}},
+{"scenario": "dropout", "spread": 1.5, "dropped": 4, "panels": 1000, "A": {"fail": 995, "review": 5}, "B": {"fail": 485, "pass": 515}, "C": {"fail": 887, "pass": 113}, "codes": {"codec_28_gross_dropout_fail": 375, "codec_28_net_retention_fail": 372, "codec_28_within5_dropout_fail": 362, "codec_avi_gross_dropout_fail": 98, "codec_avi_net_retention_fail": 343, "codec_avi_within5_dropout_fail": 739, "overall_gross_dropout_fail": 70, "overall_net_retention_fail": 510, "overall_within5_dropout_fail": 825, "subgroup_dropout_fail": 93}},
+{"scenario": "dropout", "spread": 1.5, "dropped": 8, "panels": 1000, "A": {"fail": 1000}, "B": {"fail": 1000}, "C": {"fail": 1000}, "codes": {"codec_28_gross_dropout_fail": 983, "codec_28_net_retention_fail": 723, "codec_28_within5_dropout_fail": 11, "codec_avi_gross_dropout_fail": 1000, "codec_avi_net_retention_fail": 840, "overall_gross_dropout_fail": 1000, "overall_net_retention_fail": 933, "subgroup_dropout_fail": 711}},
+{"scenario": "safer", "spread": 1.5, "panels": 1000, "A": {"fail": 1, "pass": 900, "review": 99}, "B": {"not_evaluable": 18, "pass": 982}, "C": {"pass": 1000}, "codes": {"codec_28_net_retention_fail": 1}},
+{"scenario": "harmless", "spread": 2, "churn": 0.05, "panels": 1000, "A": {"fail": 8, "pass": 747, "review": 245}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {"codec_28_net_retention_fail": 8}},
+{"scenario": "clustered", "spread": 2, "churn": 0.05, "panels": 1000, "A": {"fail": 18, "pass": 734, "review": 248}, "B": {"pass": 1000}, "C": {"pass": 1000}, "codes": {"codec_28_net_retention_fail": 17, "codec_28_within5_dropout_fail": 1, "codec_avi_net_retention_fail": 1}},
+{"scenario": "harmless", "spread": 2, "churn": 0.1, "panels": 1000, "A": {"fail": 22, "pass": 704, "review": 274}, "B": {"fail": 1, "pass": 999}, "C": {"pass": 1000}, "codes": {"codec_28_gross_dropout_fail": 1, "codec_28_net_retention_fail": 15, "codec_28_within5_dropout_fail": 2, "codec_avi_net_retention_fail": 4, "codec_avi_within5_dropout_fail": 2, "overall_net_retention_fail": 3, "subgroup_dropout_fail": 1}},
+{"scenario": "clustered", "spread": 2, "churn": 0.1, "panels": 1000, "A": {"fail": 41, "pass": 643, "review": 316}, "B": {"fail": 5, "pass": 995}, "C": {"pass": 1000}, "codes": {"codec_28_gross_dropout_fail": 2, "codec_28_net_retention_fail": 36, "codec_28_within5_dropout_fail": 19, "subgroup_dropout_fail": 1}},
+{"scenario": "harmless", "spread": 2, "churn": 0.2, "panels": 1000, "A": {"fail": 77, "pass": 691, "review": 232}, "B": {"fail": 17, "pass": 983}, "C": {"fail": 3, "pass": 997}, "codes": {"codec_28_gross_dropout_fail": 13, "codec_28_net_retention_fail": 51, "codec_28_within5_dropout_fail": 38, "codec_avi_net_retention_fail": 3, "codec_avi_within5_dropout_fail": 2, "overall_net_retention_fail": 1, "overall_within5_dropout_fail": 1}},
+{"scenario": "clustered", "spread": 2, "churn": 0.2, "panels": 1000, "A": {"fail": 75, "pass": 605, "review": 320}, "B": {"fail": 28, "pass": 972}, "C": {"fail": 5, "pass": 995}, "codes": {"codec_28_gross_dropout_fail": 20, "codec_28_net_retention_fail": 38, "codec_28_within5_dropout_fail": 32, "codec_avi_within5_dropout_fail": 3, "overall_net_retention_fail": 2, "overall_within5_dropout_fail": 1}},
+{"scenario": "harmless", "spread": 2, "churn": 0.35, "panels": 1000, "A": {"fail": 88, "pass": 669, "review": 243}, "B": {"fail": 26, "not_evaluable": 1, "pass": 973}, "C": {"pass": 1000}, "codes": {"codec_28_gross_dropout_fail": 16, "codec_28_net_retention_fail": 20, "codec_28_within5_dropout_fail": 62}},
+{"scenario": "clustered", "spread": 2, "churn": 0.35, "panels": 1000, "A": {"fail": 160, "pass": 522, "review": 318}, "B": {"fail": 62, "pass": 938}, "C": {"fail": 17, "pass": 983}, "codes": {"codec_28_gross_dropout_fail": 41, "codec_28_net_retention_fail": 41, "codec_28_within5_dropout_fail": 105, "codec_avi_net_retention_fail": 3, "codec_avi_within5_dropout_fail": 4, "overall_net_retention_fail": 1}},
+{"scenario": "dropout", "spread": 2, "dropped": 4, "panels": 1000, "A": {"fail": 994, "review": 6}, "B": {"fail": 626, "not_evaluable": 1, "pass": 373}, "C": {"fail": 902, "pass": 98}, "codes": {"codec_28_gross_dropout_fail": 472, "codec_28_net_retention_fail": 311, "codec_28_within5_dropout_fail": 245, "codec_avi_gross_dropout_fail": 232, "codec_avi_net_retention_fail": 190, "codec_avi_within5_dropout_fail": 659, "overall_gross_dropout_fail": 161, "overall_net_retention_fail": 275, "overall_within5_dropout_fail": 803, "subgroup_dropout_fail": 157}},
+{"scenario": "dropout", "spread": 2, "dropped": 8, "panels": 1000, "A": {"fail": 1000}, "B": {"fail": 1000}, "C": {"fail": 1000}, "codes": {"codec_28_gross_dropout_fail": 971, "codec_28_net_retention_fail": 566, "codec_28_within5_dropout_fail": 16, "codec_avi_gross_dropout_fail": 1000, "codec_avi_net_retention_fail": 533, "overall_gross_dropout_fail": 1000, "overall_net_retention_fail": 676, "subgroup_dropout_fail": 830}},
+{"scenario": "safer", "spread": 2, "panels": 1000, "A": {"pass": 949, "review": 51}, "B": {"not_evaluable": 154, "pass": 846}, "C": {"pass": 1000}, "codes": {}}
+],
+"added_after_plan": [
+{"scenario": "clustered", "spread": 0, "churn": 0.2, "clustering": 0.5, "panels": 1000, "A": {"fail": 246, "pass": 120, "review": 634}, "B": {"fail": 38, "pass": 962}, "C": {"fail": 103, "pass": 897}, "codes": {"codec_28_gross_dropout_fail": 17, "codec_28_net_retention_fail": 152, "codec_28_within5_dropout_fail": 147, "codec_avi_net_retention_fail": 36, "codec_avi_within5_dropout_fail": 1, "overall_net_retention_fail": 5}},
+{"scenario": "clustered", "spread": 0, "churn": 0.2, "clustering": 0.7, "panels": 1000, "A": {"fail": 367, "pass": 50, "review": 583}, "B": {"fail": 58, "pass": 942}, "C": {"fail": 231, "pass": 769}, "codes": {"codec_28_gross_dropout_fail": 28, "codec_28_net_retention_fail": 186, "codec_28_within5_dropout_fail": 178, "codec_avi_gross_dropout_fail": 1, "codec_avi_net_retention_fail": 126, "codec_avi_within5_dropout_fail": 4, "overall_net_retention_fail": 22}},
+{"scenario": "clustered", "spread": 1, "churn": 0.2, "clustering": 0.5, "panels": 1000, "A": {"fail": 193, "pass": 223, "review": 584}, "B": {"fail": 31, "pass": 969}, "C": {"fail": 26, "pass": 974}, "codes": {"codec_28_gross_dropout_fail": 21, "codec_28_net_retention_fail": 66, "codec_28_within5_dropout_fail": 122, "codec_avi_net_retention_fail": 30, "codec_avi_within5_dropout_fail": 12, "overall_net_retention_fail": 14, "overall_within5_dropout_fail": 1}},
+{"scenario": "clustered", "spread": 1, "churn": 0.2, "clustering": 0.7, "panels": 1000, "A": {"fail": 300, "pass": 132, "review": 568}, "B": {"fail": 67, "pass": 933}, "C": {"fail": 61, "pass": 939}, "codes": {"codec_28_gross_dropout_fail": 39, "codec_28_net_retention_fail": 110, "codec_28_within5_dropout_fail": 184, "codec_avi_gross_dropout_fail": 1, "codec_avi_net_retention_fail": 66, "codec_avi_within5_dropout_fail": 24, "overall_net_retention_fail": 36, "overall_within5_dropout_fail": 4}},
+{"scenario": "clustered", "spread": 1.5, "churn": 0.2, "clustering": 0.5, "panels": 1000, "A": {"fail": 193, "pass": 353, "review": 454}, "B": {"fail": 40, "pass": 960}, "C": {"fail": 14, "pass": 986}, "codes": {"codec_28_gross_dropout_fail": 29, "codec_28_net_retention_fail": 80, "codec_28_within5_dropout_fail": 103, "codec_avi_gross_dropout_fail": 3, "codec_avi_net_retention_fail": 15, "codec_avi_within5_dropout_fail": 7, "overall_net_retention_fail": 7, "overall_within5_dropout_fail": 3, "subgroup_dropout_fail": 1}},
+{"scenario": "clustered", "spread": 1.5, "churn": 0.2, "clustering": 0.7, "panels": 1000, "A": {"fail": 295, "pass": 188, "review": 517}, "B": {"fail": 83, "pass": 917}, "C": {"fail": 61, "pass": 939}, "codes": {"codec_28_gross_dropout_fail": 61, "codec_28_net_retention_fail": 125, "codec_28_within5_dropout_fail": 160, "codec_avi_gross_dropout_fail": 1, "codec_avi_net_retention_fail": 29, "codec_avi_within5_dropout_fail": 31, "overall_net_retention_fail": 18, "overall_within5_dropout_fail": 11}},
+{"scenario": "clustered", "spread": 2, "churn": 0.2, "clustering": 0.5, "panels": 1000, "A": {"fail": 133, "pass": 455, "review": 412}, "B": {"fail": 34, "pass": 966}, "C": {"fail": 7, "pass": 993}, "codes": {"codec_28_gross_dropout_fail": 25, "codec_28_net_retention_fail": 68, "codec_28_within5_dropout_fail": 62, "codec_avi_net_retention_fail": 6, "codec_avi_within5_dropout_fail": 8, "overall_net_retention_fail": 7, "overall_within5_dropout_fail": 2, "subgroup_dropout_fail": 1}},
+{"scenario": "clustered", "spread": 2, "churn": 0.2, "clustering": 0.7, "panels": 1000, "A": {"fail": 208, "pass": 277, "review": 515}, "B": {"fail": 68, "pass": 932}, "C": {"fail": 43, "pass": 957}, "codes": {"codec_28_gross_dropout_fail": 51, "codec_28_net_retention_fail": 98, "codec_28_within5_dropout_fail": 84, "codec_avi_gross_dropout_fail": 3, "codec_avi_net_retention_fail": 13, "codec_avi_within5_dropout_fail": 29, "overall_gross_dropout_fail": 1, "overall_net_retention_fail": 12, "overall_within5_dropout_fail": 9, "subgroup_dropout_fail": 1}}
+]
+}
