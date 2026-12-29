@@ -1,0 +1,20 @@
+{
+  "model_type": "mirrxor_pulse_v03",
+  "window_seconds": 20,
+  "sampling_hz": 30,
+  "search_bpm": [
+    42,
+    180
+  ],
+  "output_bpm": [
+    55,
+    165
+  ],
+  "training_people": 19,
+  "training_windows": {
+    "avi": 126,
+    "28": 126,
+    "43": 133
+  },
+  "sha256": "6b70aa9efc557249f84e544abebfaa43d5a48687d1b80fc3f1cae4af8bfaeff7"
+}
