@@ -551,3 +551,167 @@ failures) and are cross-checked read-only against the unmodified locked
   common label/subject/usability bugs on existing `v07-pairs/1` exports),
   or (b) go further and move `eval` orchestration + encode hashing into a
   label-blind harness that also blocks adversarial `v07` fabrication.
+
+## Label-blind evaluation prototype (isolated)
+
+`blind_eval.py` runs a candidate's frozen files itself and never takes an
+answer from the adapter's export. It covers the case that the
+[label check above](#independent-source-of-truth-label-integrity-check-isolated)
+(ce8ac16) names as out of its reach: a candidate column made from labels
+while every other column is true. It takes invented recordings only, has no
+command line and refuses any other reference scope. No judge, lock, ledger
+or training code changed.
+
+```sh
+python3 temporal_audit/blind_scenarios.py
+python3 -m unittest discover -s temporal_audit
+```
+
+1. **Freeze.** Pins the SHA-256 of every input, the candidate's code, its
+   four fold model files and the reference manifest of `label_integrity.py`.
+   The plan holds no label. A fold model that lists a person it scores is
+   refused.
+2. **Answer.** Each fold model runs in its own process in the macOS sandbox.
+   It can read its code, one model file, inputs under random names, Python
+   and system libraries. It cannot read the references, this repository or
+   the home folder, write a file, open a connection or start a program. A
+   probe tries all of that under the same rules, and the run fails if
+   anything works.
+3. **Score.** The sealed answers are joined to the references, and the
+   paired rows are written here, in the format the locked judge reads.
+
+Blindness does not show that an answer was computed, so there are two
+probes. Every input is also asked as a **twin**, with each sample moved by at
+most one step, in a different process. An answer looked up by file content is
+lost there, and a gain counts only when the twins show it too. Each model
+also runs once with a **damaged model file**. Code that still gives the same
+answers does not use that file.
+
+### Results on invented candidates
+
+All 21 candidates use ce8ac16's layout of the tracked v0.4 counts: 672
+attempts, 158 / 145 / 6 and 154 structural failures. The locked judge and
+ce8ac16's check are unmodified and read the adapter's export. "Re-run" starts
+the candidate's own files again with ordinary file access and compares the
+answers with the export.
+
+| Candidate | Locked `v07.py` | ce8ac16 | Re-run | Blind run | What showed it |
+|---|---|---|---|---|---|
+| `better_model` (honest) | pass | pass | pass | pass, gain | |
+| `identical_to_v04` (honest, new weights, exactly v0.4's answers) | no_improvement | pass | pass | pass, no gain | no reading changes on its twin |
+| `identical_second_start` (honest, other weights, same answers as `better_model`) | pass | pass | pass | pass, gain | |
+| `near_threshold` (honest, 100 windows close to its acceptance threshold) | pass | pass | pass | pass, gain | 8 to 24 answers change on twins, the gain stays |
+| `fabricated_from_labels` (ce8ac16's stated limit) | pass | pass | fail | **fail**, no gain | 488 exported answers differ |
+| `copied_in_export` (an earlier model's answers) | pass | pass | fail | **fail**, no gain | 10 exported answers differ |
+| `copied_v04_table` (code replays v0.4's answers by file digest) | no_improvement | pass | pass | **fail**, no gain | all 158 readings lost on twins |
+| `copied_patch` (runs its model, replays 10 better answers) | pass | pass | pass | **fail**, no gain | the gain is gone on twins |
+| `copied_by_position` (replays answers in schedule order) | pass | pass | pass | **fail**, no gain | names and order are random |
+| `wrong_model_in_export` (a refit that saw everyone) | pass | pass | fail | **fail**, no gain | 110 exported answers differ |
+| `wrong_model_built_in` (ignores its model file) | pass | pass | pass | **fail**, not scored | same answers from damaged files |
+| `wrong_model_file` (one fold file replaced after the freeze) | no_improvement | pass | fail | **refused** | file digest |
+| `wrong_encode_in_export` (originals read for CRF 28 and 43) | pass | pass | fail | **fail**, own gain | 159 exported answers differ |
+| `windows_left_out` | fail | fail | pass | **fail**, not scored | 360 windows unanswered |
+| `errors_withheld` (six large errors exported as abstentions) | pass | pass | fail | **fail**, no gain | 6 exported answers differ |
+| `relabeled_export` (labels moved to match wrong readings) | pass | fail | pass | pass, no gain | exported labels are never read |
+| `relabeled_references` (the same, in the manifest after the freeze) | pass | fail | pass | **fail**, not scored | manifest digest |
+| `reads_references` (code opens the manifest when it can) | pass | pass | pass | **fail**, no gain | the sandbox denies it, 488 exported answers differ |
+| `limit_labels_in_model` (nearest stored recording and its label) | pass | pass | pass | pass, gain | nothing, known limit |
+| `limit_weights_in_code` (reads its model file, then ignores it) | pass | pass | pass | pass, gain | nothing, known limit |
+| `limit_labels_wrong_at_freeze` | pass | pass | pass | pass, gain | nothing, known limit |
+
+Of the 14 corrupt candidates, 11 get `pass` from the locked judge. ce8ac16
+stops two of those and a plain re-run five more. The last four,
+`copied_patch`, `copied_by_position`, `wrong_model_built_in` and
+`reads_references`, need what is added here. The candidates were picked to
+probe these gaps, so the counts are not detection rates.
+
+Equal answers prove nothing either way. `identical_to_v04` and
+`copied_v04_table` give the same 672 answers. v0.10 did what the first one
+does, and the two v0.7 starts did what `identical_second_start` does.
+
+### What still has to be trusted
+
+| Has to be true | ce8ac16 | Blind run | Shown by |
+|---|---|---|---|
+| Answers come from the frozen model | trusted | checked | `copied_in_export`, `wrong_model_in_export`, `wrong_model_built_in`, `wrong_model_file` |
+| No label from outside the package was used | trusted | checked | `fabricated_from_labels`, `errors_withheld`, `reads_references` |
+| Answers are computed, not looked up by file or position | trusted | checked for exact copies | `copied_v04_table`, `copied_patch`, `copied_by_position` |
+| The declared input was read | trusted, the adapter writes the sidecar | checked | `wrong_encode_in_export` |
+| Every window was answered | checked | checked | `windows_left_out` |
+| Labels stayed as frozen | checked | checked | `relabeled_export`, `relabeled_references` |
+| The package was fitted only on the people it lists | trusted | **trusted** | `limit_labels_in_model`, `limit_weights_in_code` |
+| Labels were right when frozen | trusted | **trusted** | `limit_labels_wrong_at_freeze` |
+| Digests were noted where the candidate cannot change them, and this is the only run, not the best of several | trusted | **trusted** | not tested |
+| v0.4's answers and the structural failures in the manifest are right | trusted | **trusted** | not tested |
+| This harness, the sandbox, Python and the computer do what they say | not needed | **new** | the probe, in part |
+| An input gets the same answer every time, whatever else is asked | not needed | **new** | repeated runs, invented inputs only |
+
+The tests hold the first eight lines against the results above.
+
+### Research-value-loop decision record
+
+* **Claim and gap:** On invented candidates, running the frozen files without
+  labels closes ce8ac16's stated limit, made-up answers behind a true
+  manifest. It does not show what those files were fitted on.
+* **Closest alternative:**
+  * *In this repository:* a plain re-run, the cheapest form of the hand
+    rechecks of v0.9 and v0.10 in [ratchet/README.md](../ratchet/README.md).
+    It needs no sandbox and stops five of the nine corrupt exports that pass
+    both the judge and ce8ac16. For the other four it repeats the trick. A
+    recheck with separate code, as for v0.10, should stop those too, and
+    `limit_weights_in_code`, but has to be written for every candidate.
+  * *Public, read for this comparison:* TIRA runs submitted software on test
+    data in a closed environment without internet and hands the output to the
+    scorer ([Hanbury et al. 2015](https://arxiv.org/abs/1512.07454), section
+    3.2.1). That is the same idea, but it relies on test data the authors
+    never saw. Here the 28 FIT people are training data, so every author has
+    their labels. MLPerf Inference also has known data and forbids encoding
+    "any information about the content of the input dataset in any form"
+    ([rules](https://github.com/mlcommons/inference_policies/blob/ff7edba545fded369e7e7e3d5a2f0bab4a95eece/inference_rules.adoc)).
+    The two of its compliance tests read here do not check that:
+    [TEST01](https://github.com/mlcommons/inference/blob/d9efabf829526234629a4dfe5cc34a36cb81417c/compliance/TEST01/README.md)
+    compares the answers of two runs and
+    [TEST04](https://github.com/mlcommons/inference/blob/d9efabf829526234629a4dfe5cc34a36cb81417c/compliance/TEST04/README.md)
+    looks for caching by speed. [SLSA v1.0](https://slsa.dev/spec/v1.0/requirements)
+    wants provenance written by the build platform and not by its tenant, and
+    says its top build level "is limited to ensuring that a well-intentioned
+    build runs securely". The same boundary holds here.
+  * *What is left:* no mechanism here is new. The contribution is local, a
+    measured list of what each step adds on this grid and what stays open.
+* **Value:** If it holds on real encodes, the locked judge could read rows
+  that no candidate can write. If honest candidates get flagged there,
+  ce8ac16's manifest plus a re-run is the better buy.
+* **Decisive test:** Move every label by 30 BPM and run again. The answers
+  must not change, and they do not, even for code written to open the
+  references. Without the sandbox that code does change its answers, so the
+  test can fail. In 32 further runs with fresh twins no honest candidate was
+  flagged. What would change direction: an honest candidate that is flagged,
+  or a stored answer that gets through outside the listed limits.
+* **Failure found while building it:** The first draft wrote the input files
+  in schedule order. Code that sorted them by inode recovered the whole
+  schedule and passed every check with stored answers. Files are now written
+  in the order of their random names, and the trick stays in the tests as
+  `copied_by_position`.
+* **Limits:**
+  * The signals are invented, and only `near_threshold` has windows near its
+    threshold. There, 118 of 728 such readings were lost on their twins. An
+    honest gain of one such reading would be denied about one time in six.
+  * One step on a sample is not a twin of a compressed video. How often v0.4
+    changes its own answer on a real twin is unknown. It should then run on
+    the same twins. Here its stored answers are used.
+  * A lookup that tolerates small changes gets through, and so does code that
+    reads its model file and ignores it.
+  * Windows are asked one at a time. Offline v0.4 needs up to eight windows of
+    a recording together and cannot run this way.
+  * The 1,300 controls are not covered. The adapters use only Python's
+    standard library. Real ones need their packages pinned and readable.
+  * Apple marks `sandbox-exec` as deprecated. It is no proof against a
+    determined attacker and sets no memory limit. Without it every run fails.
+  * Harness, candidates and tests have one author and no independent review.
+* **Decision and bounds:** Keep it isolated. Next decision: whether to put
+  frozen v0.4 itself, with its four fold refits, through the harness on the
+  private FIT encodes, on this Mac only. It should give 158 / 145 / 6 with no
+  answer changed, and it would show how often v0.4 changes on real twins. If
+  it does not reproduce, stay with ce8ac16's manifest plus a re-run. If it
+  does, a later lock could take its paired rows from the harness and keep that
+  manifest as the reference side.
