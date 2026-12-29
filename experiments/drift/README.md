@@ -16,6 +16,9 @@ every gate below. The pilot's current fit passed on no label schedule.
 The [protocol](PROTOCOL.md) and code were committed before the locked seed was
 scored. All six expectations written there held. [Full results](results.json).
 
+A [follow-up](#guarding-a-correction-with-watch-labels) puts a guard around such a
+correction and tests it against wrong Watch labels, exercise and another person.
+
 ## Decisive test
 
 Fit once on day 1, then let the same person live through different months.
@@ -199,3 +202,41 @@ Only the bibliographic record was checked for
 [Robinson 1991](https://doi.org/10.1214/ss/1177011926) on shrinking random
 effects and [Page 1954](https://doi.org/10.1093/biomet/41.1-2.100) on
 cumulative sum monitoring, the ideas behind `shrunk` and rollback.
+
+## Guarding a correction with Watch labels
+
+Follow-up to this trial. Synthetic people only, no cameras, recordings or participant data. The
+[locked protocol](../personal_guard/PROTOCOL.md) holds every rule, scenario, limit and prediction.
+
+**Not run yet.** This record and the protocol were committed before any policy was scored.
+
+### Decision record
+
+- **Claim and gap.** Above, a shrunk offset with rollback qualified on two correct labels a week. A
+  Watch could give one to five a day, and any of them may be wrong. The
+  [Mac matching review](https://github.com/qxlsz/mirrxor/blob/db59867/docs/webcam-learning.md#mac-matching-review)
+  paused Personalize because no label's window or reuse can be proven today. The
+  [source audit](https://github.com/qxlsz/mirrxor/blob/69dcbce/watch_reference/README.md#watch-source-provenance-audit)
+  found other sensors passing as the Watch, and the
+  [clock trials](https://github.com/qxlsz/mirrxor/blob/ed9122a/experiments/clock/README.md) found that a
+  clock step can look like a late delivery. Untested is whether any rule keeps the gain of a personal
+  offset on frozen v0.4 when labels themselves can be wrong.
+- **Closest alternatives.** In this repository, the two-strike rule above and the paused profile's own
+  check before and after switching on. In print, [Podkopaev and Ramdas](https://arxiv.org/abs/2110.06177)
+  test a deployed model for harmful shifts as labels arrive, against its own earlier risk (their
+  equation 1), and leave the response open. [Feng, Emerson and Simon](https://arxiv.org/abs/1912.12413)
+  approve model updates one after another, assuming a constant population. Comparing only with the last
+  approved model let quality creep down, so this guard always compares with frozen v0.4.
+  [Shin, Ramdas and Rinaldo](https://arxiv.org/abs/2203.03532) bound how often such alarms are false and
+  mention a corrupted share of the data. Feng et al. set noisy labels aside (section 2.2). None asks
+  whether two labels are one measurement or belong to this person. No novelty is claimed.
+- **Value.** A pass gives Personalize a rule for the day its labels can be trusted. A failure means that
+  day would not be enough. Neither shows that v0.4 has a lasting personal bias. On its 35 readings of
+  independent original videos [v0.4 was off by 1.09 BPM](https://github.com/qxlsz/mirrxor/blob/db59867/pulse/v04-results.json)
+  on average, so there an offset could only reach the usual 1 BPM target by making nearly every
+  reading exact.
+- **Decisive evidence.** Twelve gated scenarios and ten gates, set before the run. The sharpest test is
+  a pair of histories with identical events, where either the camera or the Watch moved. A rule that
+  follows labels must be wrong in one of them.
+- **Decision and bounds.** Code only in `experiments/personal_guard/`. The Mac app, its profile and the
+  ratchet are not touched. Personalize stays paused whatever the result.

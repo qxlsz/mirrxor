@@ -477,7 +477,8 @@ class Command(unittest.TestCase):
 class Published(unittest.TestCase):
     def setUp(self):
         self.results = json.loads((HERE / "results.json").read_text())
-        self.readme = (HERE / "README.md").read_text()
+        # The follow-up below this heading has its own results and tests in experiments/personal_guard.
+        self.readme = (HERE / "README.md").read_text().split("\n## Guarding a correction with Watch labels\n")[0]
 
     def test_locked_files_are_unchanged(self):
         self.assertEqual(drift.locked(), [])
