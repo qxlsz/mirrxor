@@ -12,7 +12,7 @@ tags:
 
 # MirrXor
 
-See the [topic roadmap](ROADMAP.md) and [v0.2 benchmark](MODEL-v02.md).
+See the [topic roadmap](ROADMAP.md), [v0.2 benchmark](MODEL-v02.md) and [transfer results](training/README.md).
 No weights are bundled. Run the training steps below before v0.1 inference.
 
 ## Mirror v0.1 model card

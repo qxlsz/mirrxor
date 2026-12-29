@@ -1,0 +1,230 @@
+{
+  "training": {
+    "mcd": {
+      "participants": 3,
+      "contributing": 1,
+      "total": 32,
+      "accepted": 14,
+      "flags": {
+        "motion": 16,
+        "cut": 2,
+        "insufficient_signal": 1
+      }
+    },
+    "empd": {
+      "participants": 2,
+      "contributing": 2,
+      "total": 2,
+      "accepted": 2,
+      "flags": {}
+    },
+    "pooled": {
+      "participants": 5,
+      "contributing": 3,
+      "total": 34,
+      "accepted": 16,
+      "flags": {
+        "motion": 16,
+        "cut": 2,
+        "insufficient_signal": 1
+      }
+    }
+  },
+  "tests": {
+    "mcd": {
+      "participants": 2,
+      "conditions": {
+        "original": {
+          "total": 16,
+          "accepted": 10,
+          "coverage": 0.625,
+          "flags": {
+            "insufficient_signal": 4,
+            "cut": 2
+          },
+          "pos": {
+            "mae": 10.3,
+            "rmse": 19.269146322554096
+          },
+          "mcd": {
+            "mae": 13.9,
+            "rmse": 25.236877778362363
+          },
+          "empd": {
+            "mae": 12.9,
+            "rmse": 21.764650238402638
+          },
+          "pooled": {
+            "mae": 13.9,
+            "rmse": 25.236877778362363
+          }
+        },
+        "crf28": {
+          "total": 16,
+          "accepted": 10,
+          "coverage": 0.625,
+          "flags": {
+            "insufficient_signal": 3,
+            "cut": 2,
+            "multiple_faces": 1
+          },
+          "pos": {
+            "mae": 26.0,
+            "rmse": 29.782545223670862
+          },
+          "mcd": {
+            "mae": 26.1,
+            "rmse": 29.888124732073774
+          },
+          "empd": {
+            "mae": 24.4,
+            "rmse": 29.075763102625526
+          },
+          "pooled": {
+            "mae": 26.1,
+            "rmse": 29.827839345148686
+          }
+        },
+        "crf43": {
+          "total": 16,
+          "accepted": 0,
+          "coverage": 0.0,
+          "flags": {
+            "compression": 16,
+            "cut": 2
+          },
+          "pos": null,
+          "mcd": null,
+          "empd": null,
+          "pooled": null
+        }
+      },
+      "matched": {
+        "crf28": {
+          "original": {
+            "total": 6,
+            "accepted": 6,
+            "coverage": 1.0,
+            "flags": {},
+            "pos": {
+              "mae": 2.3333333333333335,
+              "rmse": 3.7859388972001824
+            },
+            "mcd": {
+              "mae": 1.3333333333333333,
+              "rmse": 2.886751345948129
+            },
+            "empd": {
+              "mae": 2.5,
+              "rmse": 4.06201920231798
+            },
+            "pooled": {
+              "mae": 1.3333333333333333,
+              "rmse": 2.886751345948129
+            }
+          },
+          "encoded": {
+            "total": 6,
+            "accepted": 6,
+            "coverage": 1.0,
+            "flags": {},
+            "pos": {
+              "mae": 17.666666666666668,
+              "rmse": 21.455380055672126
+            },
+            "mcd": {
+              "mae": 18.333333333333332,
+              "rmse": 21.8936824982307
+            },
+            "empd": {
+              "mae": 18.166666666666668,
+              "rmse": 21.76771309378487
+            },
+            "pooled": {
+              "mae": 18.5,
+              "rmse": 22.147234590350102
+            }
+          }
+        },
+        "crf43": {
+          "original": null,
+          "encoded": null
+        }
+      }
+    },
+    "empd": {
+      "participants": 2,
+      "conditions": {
+        "original": {
+          "total": 2,
+          "accepted": 1,
+          "coverage": 0.5,
+          "flags": {
+            "insufficient_face": 1
+          },
+          "pos": null,
+          "mcd": null,
+          "empd": null,
+          "pooled": null,
+          "singleton_suppressed": true
+        },
+        "crf28": {
+          "total": 2,
+          "accepted": 1,
+          "coverage": 0.5,
+          "flags": {
+            "insufficient_face": 1
+          },
+          "pos": null,
+          "mcd": null,
+          "empd": null,
+          "pooled": null,
+          "singleton_suppressed": true
+        },
+        "crf43": {
+          "total": 2,
+          "accepted": 0,
+          "coverage": 0.0,
+          "flags": {
+            "compression": 2,
+            "insufficient_face": 1
+          },
+          "pos": null,
+          "mcd": null,
+          "empd": null,
+          "pooled": null
+        }
+      },
+      "matched": {
+        "crf28": {
+          "original": {
+            "total": 1,
+            "accepted": 1,
+            "coverage": 1.0,
+            "flags": {},
+            "pos": null,
+            "mcd": null,
+            "empd": null,
+            "pooled": null,
+            "singleton_suppressed": true
+          },
+          "encoded": {
+            "total": 1,
+            "accepted": 1,
+            "coverage": 1.0,
+            "flags": {},
+            "pos": null,
+            "mcd": null,
+            "empd": null,
+            "pooled": null,
+            "singleton_suppressed": true
+          }
+        },
+        "crf43": {
+          "original": null,
+          "encoded": null
+        }
+      }
+    }
+  }
+}

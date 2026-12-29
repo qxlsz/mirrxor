@@ -71,6 +71,10 @@ def summarize(rows, models):
     result = scores["pooled"].copy()
     result.pop("fitted")
     result.update({name: score["fitted"] for name, score in scores.items()})
+    if result["accepted"] == 1:
+        result["singleton_suppressed"] = True
+        for name in ("pos", *models):
+            result[name] = None
     return result
 
 

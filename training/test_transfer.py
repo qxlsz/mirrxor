@@ -28,6 +28,14 @@ class TransferTests(unittest.TestCase):
             self.assertIsNone(target["conditions"]["crf43"]["pooled"])
             self.assertIsNone(target["matched"]["crf43"]["encoded"])
 
+    def test_singleton(self):
+        self.rows["sample3", "original"] = [(None, 82, ["motion"])]
+        result = report(self.rows)["tests"]["empd"]
+        for entry in (result["conditions"]["original"], result["matched"]["crf28"]["encoded"]):
+            self.assertTrue(entry["singleton_suppressed"])
+            self.assertIsNone(entry["pooled"])
+            self.assertIsNone(entry["pos"])
+
     def test_mismatch(self):
         self.rows["c", "crf28"] = [(None, 99, ["motion"])]
         with self.assertRaisesRegex(ValueError, "unmatched"):
