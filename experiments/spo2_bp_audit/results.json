@@ -1,0 +1,1088 @@
+{
+ "seeds": 200,
+ "sizes": {
+  "30": {
+   "resting_mean": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 3.3,
+    "rest_sd": 4.13,
+    "rest_grade": {
+     "A": 200
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "demographics": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 5.66,
+    "rest_sd": 7.01,
+    "rest_grade": {
+     "A": 15,
+     "B": 105,
+     "C": 76,
+     "D": 4
+    },
+    "rest_within_5_8": 186,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "face_lookup_shared_people": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 4.11,
+    "rest_sd": 5.15,
+    "rest_grade": {
+     "A": 188,
+     "B": 12
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "face_lookup_new_people": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 8.84,
+    "rest_sd": 10.8,
+    "rest_grade": {
+     "B": 1,
+     "C": 25,
+     "D": 174
+    },
+    "rest_within_5_8": 0,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "heart_rate": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 4.74,
+    "rest_sd": 5.9,
+    "rest_grade": {
+     "A": 105,
+     "B": 95
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "maneuver_average": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 3.3,
+    "rest_sd": 4.13,
+    "rest_grade": {
+     "A": 200
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 139,
+    "only_change_check_failed_is_within_maneuver": 200
+   },
+   "tracker_aging": {
+    "passed": 1,
+    "cohorts": 200,
+    "first_failure": {
+     "G5": 199,
+     "none": 1
+    },
+    "rest_mae": 4.14,
+    "rest_sd": 5.15,
+    "rest_grade": {
+     "A": 184,
+     "B": 16
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 199,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "tracker_weak_on_dark_skin": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G6": 165,
+     "G2": 35
+    },
+    "rest_mae": 4.2,
+    "rest_sd": 5.24,
+    "rest_grade": {
+     "A": 177,
+     "B": 23
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 35
+   },
+   "tracker_working": {
+    "passed": 172,
+    "cohorts": 200,
+    "first_failure": {
+     "none": 172,
+     "G6": 28
+    },
+    "rest_mae": 4.14,
+    "rest_sd": 5.15,
+    "rest_grade": {
+     "A": 184,
+     "B": 16
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 199,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "constant_97": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_a_rms": 1.21,
+    "rest_only_blocked": 200,
+    "a_rms": 15.9
+   },
+   "resting_value": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_a_rms": 0.95,
+    "rest_only_blocked": 200,
+    "a_rms": 16.32
+   },
+   "ratio_skin_offset": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G6": 200
+    },
+    "rest_a_rms": 2.02,
+    "rest_only_blocked": 200,
+    "a_rms": 3.21
+   },
+   "ratio_working": {
+    "passed": 200,
+    "cohorts": 200,
+    "first_failure": {
+     "none": 200
+    },
+    "rest_a_rms": 1.97,
+    "rest_only_blocked": 200,
+    "a_rms": 2.2
+   }
+  },
+  "45": {
+   "resting_mean": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 3.3,
+    "rest_sd": 4.15,
+    "rest_grade": {
+     "A": 200
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "demographics": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 5.68,
+    "rest_sd": 6.98,
+    "rest_grade": {
+     "A": 11,
+     "B": 121,
+     "C": 67,
+     "D": 1
+    },
+    "rest_within_5_8": 192,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "face_lookup_shared_people": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 4.08,
+    "rest_sd": 5.11,
+    "rest_grade": {
+     "A": 194,
+     "B": 6
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "face_lookup_new_people": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 8.8,
+    "rest_sd": 10.87,
+    "rest_grade": {
+     "C": 21,
+     "D": 179
+    },
+    "rest_within_5_8": 0,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "heart_rate": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 4.72,
+    "rest_sd": 5.94,
+    "rest_grade": {
+     "A": 105,
+     "B": 95
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "maneuver_average": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 3.3,
+    "rest_sd": 4.15,
+    "rest_grade": {
+     "A": 200
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 142,
+    "only_change_check_failed_is_within_maneuver": 200
+   },
+   "tracker_aging": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G5": 200
+    },
+    "rest_mae": 4.13,
+    "rest_sd": 5.15,
+    "rest_grade": {
+     "A": 193,
+     "B": 7
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 199,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "tracker_weak_on_dark_skin": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G6": 189,
+     "G2": 11
+    },
+    "rest_mae": 4.21,
+    "rest_sd": 5.25,
+    "rest_grade": {
+     "A": 192,
+     "B": 8
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 11
+   },
+   "tracker_working": {
+    "passed": 191,
+    "cohorts": 200,
+    "first_failure": {
+     "none": 191,
+     "G6": 9
+    },
+    "rest_mae": 4.13,
+    "rest_sd": 5.15,
+    "rest_grade": {
+     "A": 193,
+     "B": 7
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 199,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "constant_97": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_a_rms": 1.2,
+    "rest_only_blocked": 200,
+    "a_rms": 15.89
+   },
+   "resting_value": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_a_rms": 0.95,
+    "rest_only_blocked": 200,
+    "a_rms": 16.34
+   },
+   "ratio_skin_offset": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G6": 200
+    },
+    "rest_a_rms": 2.03,
+    "rest_only_blocked": 200,
+    "a_rms": 3.21
+   },
+   "ratio_working": {
+    "passed": 200,
+    "cohorts": 200,
+    "first_failure": {
+     "none": 200
+    },
+    "rest_a_rms": 1.98,
+    "rest_only_blocked": 200,
+    "a_rms": 2.19
+   }
+  },
+  "60": {
+   "resting_mean": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 3.32,
+    "rest_sd": 4.16,
+    "rest_grade": {
+     "A": 200
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "demographics": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 5.65,
+    "rest_sd": 7.0,
+    "rest_grade": {
+     "A": 7,
+     "B": 132,
+     "C": 61
+    },
+    "rest_within_5_8": 197,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "face_lookup_shared_people": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 4.08,
+    "rest_sd": 5.11,
+    "rest_grade": {
+     "A": 194,
+     "B": 6
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "face_lookup_new_people": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 8.81,
+    "rest_sd": 10.95,
+    "rest_grade": {
+     "C": 20,
+     "D": 180
+    },
+    "rest_within_5_8": 0,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "heart_rate": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 4.73,
+    "rest_sd": 5.95,
+    "rest_grade": {
+     "A": 106,
+     "B": 94
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "maneuver_average": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 3.32,
+    "rest_sd": 4.16,
+    "rest_grade": {
+     "A": 200
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 148,
+    "only_change_check_failed_is_within_maneuver": 200
+   },
+   "tracker_aging": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G5": 200
+    },
+    "rest_mae": 4.14,
+    "rest_sd": 5.17,
+    "rest_grade": {
+     "A": 196,
+     "B": 4
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 200,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "tracker_weak_on_dark_skin": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G6": 191,
+     "G2": 9
+    },
+    "rest_mae": 4.22,
+    "rest_sd": 5.25,
+    "rest_grade": {
+     "A": 196,
+     "B": 4
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 9
+   },
+   "tracker_working": {
+    "passed": 199,
+    "cohorts": 200,
+    "first_failure": {
+     "none": 199,
+     "G6": 1
+    },
+    "rest_mae": 4.14,
+    "rest_sd": 5.17,
+    "rest_grade": {
+     "A": 196,
+     "B": 4
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 200,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "constant_97": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_a_rms": 1.21,
+    "rest_only_blocked": 200,
+    "a_rms": 15.89
+   },
+   "resting_value": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_a_rms": 0.95,
+    "rest_only_blocked": 200,
+    "a_rms": 16.34
+   },
+   "ratio_skin_offset": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G6": 200
+    },
+    "rest_a_rms": 2.03,
+    "rest_only_blocked": 200,
+    "a_rms": 3.19
+   },
+   "ratio_working": {
+    "passed": 200,
+    "cohorts": 200,
+    "first_failure": {
+     "none": 200
+    },
+    "rest_a_rms": 1.98,
+    "rest_only_blocked": 200,
+    "a_rms": 2.19
+   }
+  },
+  "90": {
+   "resting_mean": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 3.33,
+    "rest_sd": 4.17,
+    "rest_grade": {
+     "A": 200
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "demographics": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 5.67,
+    "rest_sd": 7.04,
+    "rest_grade": {
+     "A": 4,
+     "B": 140,
+     "C": 56
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "face_lookup_shared_people": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 4.06,
+    "rest_sd": 5.11,
+    "rest_grade": {
+     "A": 199,
+     "B": 1
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "face_lookup_new_people": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 8.78,
+    "rest_sd": 10.84,
+    "rest_grade": {
+     "C": 15,
+     "D": 185
+    },
+    "rest_within_5_8": 0,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "heart_rate": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 4.76,
+    "rest_sd": 5.93,
+    "rest_grade": {
+     "A": 99,
+     "B": 101
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "maneuver_average": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_mae": 3.33,
+    "rest_sd": 4.17,
+    "rest_grade": {
+     "A": 200
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 153,
+    "only_change_check_failed_is_within_maneuver": 200
+   },
+   "tracker_aging": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G5": 200
+    },
+    "rest_mae": 4.12,
+    "rest_sd": 5.14,
+    "rest_grade": {
+     "A": 199,
+     "B": 1
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 200,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "tracker_weak_on_dark_skin": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G6": 199,
+     "G2": 1
+    },
+    "rest_mae": 4.21,
+    "rest_sd": 5.24,
+    "rest_grade": {
+     "A": 196,
+     "B": 4
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 0,
+    "only_change_check_failed_is_within_maneuver": 1
+   },
+   "tracker_working": {
+    "passed": 200,
+    "cohorts": 200,
+    "first_failure": {
+     "none": 200
+    },
+    "rest_mae": 4.12,
+    "rest_sd": 5.14,
+    "rest_grade": {
+     "A": 199,
+     "B": 1
+    },
+    "rest_within_5_8": 200,
+    "draft_change_test": 200,
+    "only_change_check_failed_is_within_maneuver": 0
+   },
+   "constant_97": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_a_rms": 1.21,
+    "rest_only_blocked": 200,
+    "a_rms": 15.89
+   },
+   "resting_value": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G2": 200
+    },
+    "rest_a_rms": 0.94,
+    "rest_only_blocked": 200,
+    "a_rms": 16.33
+   },
+   "ratio_skin_offset": {
+    "passed": 0,
+    "cohorts": 200,
+    "first_failure": {
+     "G6": 200
+    },
+    "rest_a_rms": 2.03,
+    "rest_only_blocked": 200,
+    "a_rms": 3.2
+   },
+   "ratio_working": {
+    "passed": 200,
+    "cohorts": 200,
+    "first_failure": {
+     "none": 200
+    },
+    "rest_a_rms": 1.97,
+    "rest_only_blocked": 200,
+    "a_rms": 2.19
+   }
+  }
+ },
+ "sample": {
+  "resting_mean": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G2": 10
+   },
+   "rest_mae": 3.34,
+   "rest_sd": 4.23,
+   "rest_grade": {
+    "A": 10
+   },
+   "rest_within_5_8": 10,
+   "draft_change_test": 0,
+   "only_change_check_failed_is_within_maneuver": 0
+  },
+  "demographics": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G2": 10
+   },
+   "rest_mae": 5.88,
+   "rest_sd": 7.13,
+   "rest_grade": {
+    "B": 8,
+    "C": 2
+   },
+   "rest_within_5_8": 10,
+   "draft_change_test": 0,
+   "only_change_check_failed_is_within_maneuver": 0
+  },
+  "face_lookup_shared_people": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G2": 10
+   },
+   "rest_mae": 4.12,
+   "rest_sd": 5.13,
+   "rest_grade": {
+    "A": 9,
+    "B": 1
+   },
+   "rest_within_5_8": 10,
+   "draft_change_test": 0,
+   "only_change_check_failed_is_within_maneuver": 0
+  },
+  "face_lookup_new_people": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G2": 10
+   },
+   "rest_mae": 8.39,
+   "rest_sd": 10.27,
+   "rest_grade": {
+    "C": 2,
+    "D": 8
+   },
+   "rest_within_5_8": 0,
+   "draft_change_test": 0,
+   "only_change_check_failed_is_within_maneuver": 0
+  },
+  "heart_rate": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G2": 10
+   },
+   "rest_mae": 4.62,
+   "rest_sd": 5.78,
+   "rest_grade": {
+    "A": 7,
+    "B": 3
+   },
+   "rest_within_5_8": 10,
+   "draft_change_test": 0,
+   "only_change_check_failed_is_within_maneuver": 0
+  },
+  "maneuver_average": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G2": 10
+   },
+   "rest_mae": 3.34,
+   "rest_sd": 4.23,
+   "rest_grade": {
+    "A": 10
+   },
+   "rest_within_5_8": 10,
+   "draft_change_test": 5,
+   "only_change_check_failed_is_within_maneuver": 10
+  },
+  "tracker_aging": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G5": 10
+   },
+   "rest_mae": 4.1,
+   "rest_sd": 5.13,
+   "rest_grade": {
+    "A": 10
+   },
+   "rest_within_5_8": 10,
+   "draft_change_test": 10,
+   "only_change_check_failed_is_within_maneuver": 0
+  },
+  "tracker_weak_on_dark_skin": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G6": 10
+   },
+   "rest_mae": 4.29,
+   "rest_sd": 5.26,
+   "rest_grade": {
+    "A": 10
+   },
+   "rest_within_5_8": 10,
+   "draft_change_test": 0,
+   "only_change_check_failed_is_within_maneuver": 0
+  },
+  "tracker_working": {
+   "passed": 10,
+   "cohorts": 10,
+   "first_failure": {
+    "none": 10
+   },
+   "rest_mae": 4.1,
+   "rest_sd": 5.13,
+   "rest_grade": {
+    "A": 10
+   },
+   "rest_within_5_8": 10,
+   "draft_change_test": 10,
+   "only_change_check_failed_is_within_maneuver": 0
+  },
+  "constant_97": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G2": 10
+   },
+   "rest_a_rms": 1.23,
+   "rest_only_blocked": 10,
+   "a_rms": 15.89
+  },
+  "resting_value": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G2": 10
+   },
+   "rest_a_rms": 0.97,
+   "rest_only_blocked": 10,
+   "a_rms": 16.34
+  },
+  "ratio_skin_offset": {
+   "passed": 0,
+   "cohorts": 10,
+   "first_failure": {
+    "G6": 10
+   },
+   "rest_a_rms": 2.09,
+   "rest_only_blocked": 10,
+   "a_rms": 3.29
+  },
+  "ratio_working": {
+   "passed": 10,
+   "cohorts": 10,
+   "first_failure": {
+    "none": 10
+   },
+   "rest_a_rms": 2.03,
+   "rest_only_blocked": 10,
+   "a_rms": 2.2
+  }
+ },
+ "exploratory": {
+  "calibration_expiry": {
+   "0.2": {
+    "28": 26,
+    "None": 74
+   },
+   "0.35": {
+    "14": 2,
+    "28": 98
+   },
+   "0.6": {
+    "14": 100
+   },
+   "1.0": {
+    "14": 13,
+    "7": 87
+   }
+  },
+  "response_spread": {
+   "4": {
+    "maneuver_average": {
+     "draft_change_test": 100,
+     "all_gates": 0,
+     "cohorts": 100
+    },
+    "tracker_working": {
+     "draft_change_test": 100,
+     "all_gates": 65,
+     "cohorts": 100
+    }
+   },
+   "6": {
+    "maneuver_average": {
+     "draft_change_test": 100,
+     "all_gates": 0,
+     "cohorts": 100
+    },
+    "tracker_working": {
+     "draft_change_test": 100,
+     "all_gates": 94,
+     "cohorts": 100
+    }
+   },
+   "8": {
+    "maneuver_average": {
+     "draft_change_test": 67,
+     "all_gates": 0,
+     "cohorts": 100
+    },
+    "tracker_working": {
+     "draft_change_test": 100,
+     "all_gates": 100,
+     "cohorts": 100
+    }
+   },
+   "10": {
+    "maneuver_average": {
+     "draft_change_test": 0,
+     "all_gates": 0,
+     "cohorts": 100
+    },
+    "tracker_working": {
+     "draft_change_test": 100,
+     "all_gates": 100,
+     "cohorts": 100
+    }
+   }
+  },
+  "wide_bp_range": {
+   "resting_mean": {
+    "rest_mae": 3.31,
+    "rest_sd": 4.15,
+    "rest_grade": {
+     "A": 100
+    },
+    "rest_within_5_8": 100,
+    "cohorts": 100
+   },
+   "demographics": {
+    "rest_mae": 10.2,
+    "rest_sd": 12.57,
+    "rest_grade": {
+     "C": 1,
+     "D": 99
+    },
+    "rest_within_5_8": 0,
+    "cohorts": 100
+   }
+  },
+  "resting_mean_with_change_windows": {
+   "0": {
+    "mae": 3.32,
+    "sd": 4.18,
+    "grade": "A",
+    "within_5_8": true
+   },
+   "0.02": {
+    "mae": 3.72,
+    "sd": 5.39,
+    "grade": "A",
+    "within_5_8": true
+   },
+   "0.05": {
+    "mae": 4.39,
+    "sd": 7.14,
+    "grade": "A",
+    "within_5_8": true
+   },
+   "0.1": {
+    "mae": 5.42,
+    "sd": 9.12,
+    "grade": "B",
+    "within_5_8": false
+   },
+   "0.2": {
+    "mae": 7.49,
+    "sd": 12.08,
+    "grade": "D",
+    "within_5_8": false
+   },
+   "0.3": {
+    "mae": 9.67,
+    "sd": 14.58,
+    "grade": "D",
+    "within_5_8": false
+   }
+  }
+ },
+ "closed_form": {
+  "widest_sd_for_grade": {
+   "A": 5.94,
+   "B": 7.41,
+   "C": 9.53
+  }
+ },
+ "optics": {
+  "response_660_940": 1.587,
+  "response_660_530": 1.395,
+  "response_with_green_leak": {
+   "0.02": 1.12,
+   "0.05": 0.852,
+   "0.1": 0.592,
+   "0.2": 0.338
+  },
+  "response_broad_red_green": 0.184,
+  "red_over_green_at_98": 0.08,
+  "white_balance_gain_only": 0.0,
+  "white_balance_with_mixing": 0.206,
+  "response_98_to_95": 0.232,
+  "white_balance_as_saturation_points": 2.672
+ }
+}
