@@ -1714,3 +1714,108 @@ and zero external network access:
   and every Mac v3/v4 safety invariant passed with zero failures and zero errors; only
   owner-local real weights, app bundling/signing, and physical Apple Silicon / iPhone
   hardware verification remain.
+
+## Mac v4 smoothed log-channel-ratio AWB step guard integration (`research-value-loop`)
+
+29 December 2026, `qxlsz/sprint-mac-v4-awb` (based on `origin/qxlsz/sprint-mac-v4-unified`
+`724406c`). Integrates the winning smoothed log-channel-ratio AWB step guard
+`awb_coherent_v2_dual` validated on `origin/qxlsz/sprint-awb-step-guard` (`acd5fb3`,
+inspected read-only via `git show`) directly into production Mac v4 preprocessing
+(`macpulse/features.py:resample`) and wires its withhold reason (`"awb_step"`) across
+session coverage, allowlisted Trace export, and `mac_app/Build.command`.
+
+### Pre-integration risks, closest rivals, hypotheses, and pass/fail criteria
+
+- **Claim and gap.** `origin/qxlsz/sprint-awb-step-guard` (`acd5fb3`) proved in an
+  isolated offline benchmark (`1,200` primary + `2,400` unseen held-out + `120` Item 394
+  `b1`/`b4` windows) that `awb_coherent_v2_dual` cuts periodic AWB hunting false-accept
+  rate from `50/780` (`6.4%`, `13.3%` on Item 394 `b4`) to `0/780` (`0.0%`) and single-step
+  no-pulse FAR from `4/180` (`2.2%`) to `0/180` (`0.0%`) with `0.0%` false abstention on
+  noisy clean pulse (`σ = 0.65–1.50`), low-SNR VFR, slow flushing trends, and single-ROI
+  glitches at `0.602–0.754 ms` p50 preprocessing CPU. However, `acd5fb3` never touched
+  production `macpulse/` or `mac_app/`, leaving six concrete integration risks on top of
+  the unified Mac v4 release candidate (`724406c`):
+  1. **Periodic AWB hunting FAR & single-step rejection (`A1`):** Porting
+     `awb_coherent_v2_dual` (O(T) single shared `np.cumsum` over stacked
+     `ln(R/G), ln(B/G), ln(R/B), ln(G)` × 3 ROIs, dual-scale `W = 6` / `W = 10` +
+     `W_edge = 3`, symmetric same-sign flanking ramp cancellation, VFR-safe
+     `max(lag-1, lag-2)` MAD noise-adaptive SNR gating, branchless 3-of-3 / 2-of-3
+     multi-ROI sign coherence) into `macpulse/features.py:resample` (right after the
+     existing `p95 color_jump` check, preserving linear monotonic resampling unchanged)
+     must preserve `0%` FAR on periodic AWB hunting with per-ROI drift (square, ramped,
+     wideband, and VFR) as well as severe single-step and edge-margin AWB jumps.
+  2. **Zero false abstentions on noisy clean pulse, slow flushing, and existing fixtures (`A2`):**
+     Production `detect_awb_step` must produce `0%` false `awb_step` abstentions across
+     noisy clean pulse streams (`σ = 0.65–1.50`), slow perfusion and fast ambient flushing
+     ramps, single-ROI glitches, and every existing clean synthetic fixture across
+     `macpulse`, `mac_app`, and `calibration` (`synthetic_frames`, `test_soak`,
+     `test_mlx_guardrails`, `test_v4_interactions`, `test_comparison`, `test_app`,
+     `test_loop`).
+  3. **Withhold reason `"awb_step"` wiring into coverage, Trace export, `ExactIncrementalSession`, and `Erase` (`A3`):**
+     Without explicit registration, `mac_app/session_quality.py` would bucket `"awb_step"`
+     under `unknown_abstention` (**Unknown**) and fail its AST completeness invariant
+     (`test_all_existing_decoder_and_feature_statuses_classify_explicitly`), while
+     `mac_app/comparison.py` (`REASONS`) would collapse `"awb_step"` to `"other"`.
+     Registering `"awb_step"` in both modules must route AWB-withheld windows to
+     `QualityCategory.QUALITY_ABSTENTION` (`cause="awb_step"`, `0` `unknown_abstention`),
+     export `status="withheld"`, `reasons=["awb_step"]`, `camera_bpm=None`, `quality=None`
+     (with `green_ac_10hz` omitted / `None`) in `allow_nan=False` Trace JSON, reject Watch
+     pairing (`"Camera abstained"`) without disturbing `ExactSum` accumulators (`stats()`,
+     `latest_pair()`, `typed_count()`), and clear cleanly on `Reset` / `Erase`.
+  4. **Interaction with `NaN`/`Inf` fail-closed guardrails (`A4`):**
+     Because IEEE-754 comparisons with `NaN` evaluate to `False`, non-finite values
+     reaching `detect_awb_step` could silently bypass AWB gating or emit `RuntimeWarning`s.
+     `resample()` must fail closed with `non_finite_input` if `times[valid]` or the
+     interpolated `(600, 3, 3)` RGB array contains any non-finite value before running
+     `color_jump` or `detect_awb_step`; direct calls to `detect_awb_step()` on non-finite
+     RGB must fail closed (`True`) with zero `RuntimeWarning`s; and all MLX `float32`-only,
+     `cpu_float32` fallback, contiguity, and `0/24` NaN/Inf fail-closed invariants must
+     remain intact.
+  5. **Per-window CPU overhead & 12-hour soak / paint latency impact (`A5`):**
+     Running strictly single-threaded (`OMP/OPENBLAS/MKL/VECLIB=1`), `detect_awb_step`
+     must stay `< 1.0 ms` p50 (`< 2.0 ms` p95) per 20 s window, keep peak process RSS
+     under `500 MiB`, and leave `mac_app.test_soak` under `mac_app/offline.sb` (41 real
+     MLX Metal evaluations per format + 12-hour dense v4+perf parity, paint, and heap caps)
+     green with zero timing or memory regressions.
+  6. **Preservation of all Mac v4 unified safety invariants, `Build.command` wiring, and attribution (`A6`):**
+     Wire `mac_app.test_awb_guard` into `mac_app/Build.command` (on the pre-packaging unit
+     gate strictly before sandboxed `mac_app.test_soak` and mandatory
+     `MIRRXOR_REQUIRE_REAL_MODELS=1` real-weight parity), preserve `mac_app/offline.sb`
+     loopback-only isolation, Multi-LAN, Session coverage, window-close finality, paused
+     Personalize (`PAUSED = True`), `Erase`, `portability --source .` (`0` errors / `0`
+     warnings), `compileall`, `swiftc`, and `qxlsz <qxlsz@users.noreply.github.com>` as
+     both Git author and committer on every commit.
+- **Closest rivals evaluated:**
+  1. *Ship `qxlsz/sprint-mac-v4-unified` (`724406c`) without an AWB step guard*: leaves
+     the `13.3%` Item 394 `b4` (`50/780` pooled) periodic AWB-hunting false-accept path
+     open under uncontrolled lighting. Rejected.
+  2. *Port `awb_proto_1sample` (Item 394) or fixed-threshold `awb_median_short` / `awb_dual_scale_box`*:
+     causes `88–100%` false abstentions under noisy clean streams (`σ = 1.50`) or `50%`
+     false abstentions on slow flushing trends (`acd5fb3`). Rejected.
+  3. *Port `awb_coherent_v2_single` (`W = 7`) instead of `awb_coherent_v2_dual` (`W = 6, 10`)*:
+     saves only `~0.04 ms` per window while dropping `0.40–0.60 s` AWB convergence ramp
+     capture from `60/60` (`100%`) to `19/60` (`31.7%`) and `+3%` single-channel step
+     capture from `59/60` (`98.3%`) to `53/60` (`88.3%`). Rejected in favor of
+     `awb_coherent_v2_dual`.
+- **Value:** Closes the remaining verified periodic AWB-hunting false-accept path directly
+  inside the unified Mac v4 release candidate before the owner-local `Build.command`
+  rebuild, while keeping all v4 safety/perf/fail-closed invariants and sub-1 ms CPU
+  overhead verified end-to-end.
+- **Decisive evidence and fixed pass/fail criteria (locked prior to editing):**
+  - *Pass (Go — integrate into Mac v4 RC prior to owner-local rebuild):* `A1`–`A6` all pass
+    with `0` failures and `0` errors across: standalone `mac_app.test_awb_guard` forward &
+    reverse under `mac_app/offline.sb`; full combined synthetic suite forward & reverse
+    under `mac_app/offline.sb`; standalone sandboxed `mac_app.test_soak`; unsandboxed
+    `mac_app.test_offline` + `mac_app.test_portability`; `mac_app.test_real_model_parity`
+    skip (`3/3`) and fail-loud (`3/3` errors when required); pure-stdlib suite;
+    `mac_app.portability --source .` (`0` errors / `0` warnings); `compileall`; and
+    `swiftc` (`-typecheck` and `-emit-object`), all run strictly single-threaded with peak
+    RSS `< 500 MiB` and zero leftover temp venvs.
+  - *Fail (No-Go / revert or narrow):* Any periodic AWB hunting false accept (`> 0%` FAR),
+    any false abstention on noisy clean pulse (`σ = 0.65–1.50`), slow flushing, or existing
+    synthetic fixtures, any NaN/Inf bypass or `RuntimeWarning`, any `SessionQualityTracker`
+    / Trace / `ExactSum` / `Erase` accounting defect, `>= 1.0 ms` p50 per-window guard CPU
+    overhead, or any regression in `test_soak`, `Build.command`, portability, Swift, or
+    attribution.
+- **Status:** Pre-integration risks, rivals, hypotheses, and pass/fail criteria locked on
+  `qxlsz/sprint-mac-v4-awb` before editing `macpulse/` or `mac_app/`.
