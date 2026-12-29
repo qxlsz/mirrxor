@@ -35,7 +35,35 @@ for invalid in [link + "/", String(link.dropLast()), link.replacingOccurrences(o
     precondition(Pairing(invalid) == nil)
 }
 precondition(rejected.dropFirst(3).allSatisfy { $0.frame == nil })
-let data = sample(5.125, 72.5).frame!
+// Exercise the Watch packet encoder and the iPhone gate before the real TLS hop.
+var gate = WorkoutGate(opened: start)
+let key = UUID()
+func deliver(_ kind: WorkoutMessage.Kind, _ offset: Double, _ now: Double,
+             _ bpm: Double? = nil, id: UUID = key) -> WorkoutGate.Result {
+    let packet = WorkoutMessage(id, kind, at: start.addingTimeInterval(offset), bpm: bpm)
+    return gate.receive(packet.encoded!, now: start.addingTimeInterval(now))
+}
+precondition(deliver(.sample, 1, 1, 70) == .reject)
+precondition(deliver(.begin, 2, 2) == .ready)
+precondition(deliver(.begin, 2, 3) == .reject)
+precondition(deliver(.sample, 1, 3, 70) == .skip)
+precondition(deliver(.sample, 4, 3, 70) == .skip)
+precondition(deliver(.sample, 4, 4, 70, id: UUID()) == .reject)
+precondition(deliver(.sample, 4, 4, 301) == .skip)
+guard case .forward(let measured, let data) = deliver(.sample, 5.125, 8, 72.5) else {
+    fatalError("Expected workout sample")
+}
+precondition(measured == start.addingTimeInterval(5.125))
+precondition(data == sample(5.125, 72.5).frame)
+precondition(deliver(.sample, 5.125, 9, 72.5) == .skip)
+precondition(deliver(.sample, 4.875, 10, 70) == .skip)
+precondition(deliver(.check, 20, 20) == .ready)
+precondition(deliver(.sample, 6, 22, 70) == .skip)
+precondition(gate.expired(at: start.addingTimeInterval(35)))
+precondition(deliver(.end, 23, 23) == .ended)
+precondition(deliver(.sample, 24, 24, 70) == .reject)
+precondition(deliver(.begin, 25, 25) == .reject)
+precondition(WorkoutGate(opened: start).expired(at: start.addingTimeInterval(900)))
 precondition(String(decoding: data, as: UTF8.self) ==
     "{\"timestamp_utc\":\"2026-01-02T03:04:05.125Z\",\"bpm\":72.5}\n")
 

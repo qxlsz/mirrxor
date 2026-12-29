@@ -28,6 +28,7 @@ private struct ReferenceView: View {
     @State private var preview: Preview?
     @StateObject private var relay = Relay()
     @State private var link = ""
+    @State private var workout = false
     @Environment(\.scenePhase) private var phase
     private let timer = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
@@ -46,9 +47,13 @@ private struct ReferenceView: View {
                                 }
                             }
                         } else {
+                            Picker("Source", selection: $workout) {
+                                Text("Desk · Health sync").tag(false)
+                                Text("Watch workout").tag(true)
+                            }
                             SecureField("Paste private Mac pairing link", text: $link)
                             Button("Pair and share for 15 minutes") {
-                                relay.start(link)
+                                relay.start(link, workout: workout)
                                 link = ""
                             }
                             .disabled(link.isEmpty || loading)
@@ -57,7 +62,9 @@ private struct ReferenceView: View {
                     } header: {
                         Text("Live relay to Mac")
                     } footer: {
-                        Text("Trust only your own Mac’s link. Sends new Watch timestamps and BPM as Health syncs. No workout. Gaps may reflect delayed sync or missing access. Keep this app open.")
+                        Text(workout
+                             ? "Use your own Mac’s link. Start a real indoor walk on Watch after pairing. Keep this screen open. Stopping sharing ends the walk on the next Watch check or timeout. Confirm on Watch."
+                             : "Trust only your own Mac’s link. Sends new Watch timestamps and BPM as Health syncs. No workout. Gaps may reflect delayed sync or missing access. Keep this app open.")
                     }
                 }
                 Section {

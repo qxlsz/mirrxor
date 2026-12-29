@@ -14,8 +14,14 @@ final class Relay: ObservableObject {
     private var deadline = Date.distantPast
     private var lastResponse = Date.distantPast
     private var connected = false
+    private var workout = false
+    private var gate: WorkoutGate?
+    #if os(iOS)
+    private let bridge = PhoneBridge()
+    #endif
 
     func stop(_ message: String = "Stopped") {
+        gate = nil
         task?.cancel()
         task = nil
         connection?.cancel()
@@ -25,17 +31,22 @@ final class Relay: ObservableObject {
         status = message
     }
 
-    func start(_ text: String) {
+    func start(_ text: String, workout: Bool) {
         guard !active else { return }
         guard let pairing = Pairing(text) else {
             status = "Paste a fresh pairing link from a Mac on a private IPv4 network."
             return
         }
         active = true
+        self.workout = workout
         sent = 0
         skipped = 0
         latest = nil
         status = "Requesting read access…"
+        if workout {
+            connect(pairing, store: HKHealthStore())
+            return
+        }
         task = Task {
             let store = HKHealthStore()
             let type = HKQuantityType(.heartRate)
@@ -102,6 +113,7 @@ final class Relay: ObservableObject {
             stop("Connection timed out. Pair again.")
         } else if connected {
             if Date() >= deadline { stop("15-minute session ended.") }
+            else if gate?.expired(at: Date()) == true { stop("Watch disconnected.") }
             else { send(Data("PING\n".utf8), to: client) }
         }
     }
@@ -111,6 +123,15 @@ final class Relay: ObservableObject {
         status = "Connected · waiting for Watch samples"
         let start = Date()
         deadline = start.addingTimeInterval(900)
+        if workout {
+            gate = WorkoutGate(opened: start)
+            status = "Mac connected. Start an indoor walk on Watch."
+            #if os(iOS)
+            bridge.receive = { [weak self] in self?.receiveWorkout($0) ?? false }
+            bridge.activate()
+            #endif
+            return
+        }
         let dates = HKQuery.predicateForSamples(withStart: start, end: deadline,
                                                options: .strictStartDate)
         let query = HKAnchoredObjectQueryDescriptor(
@@ -138,5 +159,21 @@ final class Relay: ObservableObject {
                 if !Task.isCancelled { stop("Health stream unavailable.") }
             }
         }
+    }
+
+    private func receiveWorkout(_ bytes: Data) -> Bool {
+        guard connected, let client = connection, let result = gate?.receive(bytes, now: Date())
+        else { return false }
+        switch result {
+        case .reject: return false
+        case .ended: stop("Watch workout ended.")
+        case .ready: status = "Watch connected"
+        case .skip: skipped += 1
+        case .forward(let date, let data):
+            latest = date
+            sent += 1
+            send(data, to: client)
+        }
+        return true
     }
 }

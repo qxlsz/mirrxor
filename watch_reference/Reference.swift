@@ -9,15 +9,11 @@ struct Reading {
 
     var valid: Bool { !manual && bpm.isFinite && bpm > 0 && bpm <= 300 }
 
-    var timestamp: String {
-        let utc = ISO8601DateFormatter()
-        utc.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return utc.string(from: start)
-    }
+    var timestamp: String { utcTimestamp(start) }
 
     var frame: Data? {
         guard valid, isWatch else { return nil }
-        return Data("{\"timestamp_utc\":\"\(timestamp)\",\"bpm\":\(bpm)}\n".utf8)
+        return sampleFrame(timestamp, bpm)
     }
 
     // Require both an Apple source and Watch hardware, never a display name.
