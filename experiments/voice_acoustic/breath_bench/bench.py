@@ -388,12 +388,16 @@ def _summarize_decoys(rows, est_name):
     )
 
 
-def run():
+def run(workers=None):
     """Run the full locked prospective synthetic bench and return the structured report."""
     scenarios = build_scenarios()
-    workers = min(2, os.cpu_count() or 1)
-    with ProcessPoolExecutor(workers) as pool:
-        rows = list(pool.map(_eval_scenario, scenarios))
+    if workers is None:
+        workers = int(os.environ.get("MIRRXOR_WORKERS", "1"))
+    if workers <= 1:
+        rows = [_eval_scenario(s) for s in scenarios]
+    else:
+        with ProcessPoolExecutor(min(workers, 2, os.cpu_count() or 1)) as pool:
+            rows = list(pool.map(_eval_scenario, scenarios))
 
     primary_breath = [r for r in rows if r["group"] == "primary_breath"]
     stress_breath = [r for r in rows if r["group"] == "stress_breath"]
@@ -486,7 +490,7 @@ def run():
             transcript_or_word_leaks=0 if (all_contract_valid and attacks_accepted == 0) else 1,
             verify_attacks_tested=len(catalogue),
             verify_attacks_accepted=attacks_accepted,
-            capacity_bits_per_minute=round(contract.capacity_bits("quiet_breathing"), 1),
+            capacity_bits_per_payload=round(contract.capacity_bits("quiet_breathing"), 1),
         ),
         estimators=est_summary,
         per_scenario=rows,

@@ -148,8 +148,8 @@
     "total": 20000,
     "accepted": 0
   },
-  "capacity_bits_per_minute": {
-    "quiet_breathing": 33.5,
+  "capacity_bits_per_payload": {
+    "quiet_breathing": 32.1,
     "sustained_vowel": 52.7,
     "speech": 52.7
   },

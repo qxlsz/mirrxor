@@ -25,7 +25,7 @@
 
 - **H1 (Accuracy under realistic room & noise conditions):** On clean and moderate-SNR (`+5` to `+20 dB`) synthetic quiet nasal/mouth breathing (8–24 bpm) with room reverberation (`RT60` 0.2–0.6 s) and microphone high-pass roll-off (`80–200 Hz`), `spectral_flux_veto` will achieve MAE `<= 1.0` breaths/min at `>= 80%` coverage and outperform `envelope_autocorr` on changing-rate and colored-noise conditions because per-bin stationary noise subtraction and event-level cycle pairing resist stationary fan/HVAC floors and non-stationary rates.
 - **H2 (Decoy abstention):** On spontaneous voiced speech-pause decoys, laptop fan/HVAC colored noise, and bursty keyboard typing clicks, `spectral_flux_veto` will achieve `<= 5%` false-accept rate while `bandpass_rms_peaks` will suffer elevated false accepts on bursty typing clicks and `envelope_autocorr` will suffer rate doubling on symmetric I:E and missed abstentions on bursty periodic typing.
-- **H3 (Zero contract leakage):** Every estimator output exported via `contract.export(..., "quiet_breathing")` and checked via `contract.check(...)` will exhibit `0%` transcript/word leakage (0 accepted attack payloads, strict finite grammar compliance, `<= 33.5` bits/min capacity).
+- **H3 (Zero contract leakage):** Every estimator output exported via `contract.export(..., "quiet_breathing")` and checked via `contract.check(...)` will exhibit `0%` transcript/word leakage (0 accepted attack payloads, strict finite grammar compliance, `<= 33.5` bits per payload upper bound; `<= 33.5` bits/min when paired with one payload per 60 s window).
 - **H4 (Named physical failure modes):** Two conditions are predicted to remain hard limits even for `spectral_flux_veto`:
   1. `0 dB` SNR broadband fan/HVAC noise floor (coverage collapse and/or MAE > 1.0 bpm as quiet breath turbulence drops into the noise floor).
   2. Unvoiced whispered speech without vocal-fold periodicity (absence of glottal pitch harmonics weakens the pitch-periodicity veto, risking false accepts unless syllabic-rate modulation / formant structure flags it).
@@ -105,7 +105,7 @@ Every window contains **no** clean quiet-breathing target and **must abstain** (
 |---|---|---:|---|
 | **G-ACC** | MAE on `primary_breath` (8–24 bpm, clean + moderate SNR `>= +5 dB`) | `<= 1.0` breaths/min (at `>= 80%` coverage) | Scored on `contract.py`-exported `slow_cycles_per_min`; abstained windows counted as missing, never as zero error |
 | **G-ABST** | False-accept rate on `primary_decoys` (voiced speech-pause + fan/HVAC + typing clicks) | `<= 5.0%` (`<= 1 / 36`) | Also report per-category false-accept rates and `whisper_probe` separately |
-| **G-CONT** | Transcript/word leakage through `contract.py` | `0%` (0 attacks accepted, 100% outputs pass `contract.check`) | Verified against all 128 attacks from `verify.py` + breath-bench payloads; capacity `<= 33.5` bits/min |
+| **G-CONT** | Transcript/word leakage through `contract.py` | `0%` (0 attacks accepted, 100% outputs pass `contract.check`) | Verified against all 128 attacks from `verify.py` + breath-bench payloads; capacity `<= 33.5` bits per payload (at most one payload per 60 s window under `WindowGate`) |
 | **G-DET** | Determinism across fresh processes (`PYTHONHASHSEED=1` vs `2`) | `100%` byte-identical | Verified via subprocess check |
 | **G-ISO** | Pure-stdlib & acoustic-only isolation | `0` forbidden imports/calls | AST check on all `breath_bench/*.py` |
 

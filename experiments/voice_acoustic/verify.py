@@ -95,7 +95,7 @@ GLIDES = [(low, high, v) for low, high in ((80, 120), (100, 150), (120, 160), (1
 
 def _speech(syllables):
     x = waves.fit(waves.sequence([(s, 0.16) for s in syllables]))
-    return contract.export(acoustic.describe(x, "speech"), "speech").decode()
+    return contract.export(acoustic.describe(x, "speech"), "speech", allowed=contract.TASKS).decode()
 
 
 def _syllable(first, last, vowel):
@@ -125,7 +125,7 @@ def reference(task="speech"):
     """A valid payload built without audio, used as the starting point of every attack."""
     raw = dict(unvoiced_fraction=0.1, pause_count=9, pause_median_s=0.6, slow_cycles_per_min=12, slow_regularity=0.7,
                voiced_fraction=0.6, pitch_median_hz=130, pitch_spread_st=5, fast_cycles_hz=4)
-    return contract.export((raw, ()), task)
+    return contract.export((raw, ()), task, allowed=contract.TASKS)
 
 
 FORBIDDEN = {
@@ -212,15 +212,15 @@ def parsed_allowlist(data):
         return False
 
 
-def accepted(data):
+def accepted(data, allowed=contract.CLEARED):
     try:
-        contract.check(data)
+        contract.check(data, allowed=allowed)
         return True
     except contract.ContractError:
         return False
 
 
-def fuzz(seed, count=FUZZ // 4):
+def fuzz(seed, count=FUZZ // 4, allowed=contract.TASKS):
     """Tried and accepted counts after inserting text at a random place."""
     rng, words = random.Random(seed), ("pain", "yes", "no", "help", "tired", "胸口疼", "好", "x", "Jane", "e", "null0", "\\u0061")
     bases, tried, hits = [reference(t).decode() for t in contract.TASKS], 0, 0
@@ -230,7 +230,7 @@ def fuzz(seed, count=FUZZ // 4):
         changed = base[:at] + word + base[at + cut:]
         if changed != base:                     # an "e" can replace the same "e"
             tried += 1
-            hits += accepted(changed.encode())
+            hits += accepted(changed.encode(), allowed=allowed)
     return tried, hits
 
 
@@ -259,13 +259,18 @@ def _task(job):
     return globals()[function](argument)
 
 
-def run():
-    """All gates. Sounds are measured in parallel, results keep a fixed order."""
+def run(workers=None):
+    """All gates. Defaults to single-process execution unless workers > 1 is requested."""
     jobs = ([("accuracy", c) for c in CASES] + [("glide_pair", g) for g in GLIDES]
             + [("shuffled", s) for s in range(6)] + [("limits", n) for n in LIMITS]
             + [("fuzz", s) for s in range(4)])
-    with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
-        done = list(pool.map(_task, jobs))
+    if workers is None:
+        workers = int(os.environ.get("MIRRXOR_WORKERS", "1"))
+    if workers <= 1:
+        done = [_task(job) for job in jobs]
+    else:
+        with ProcessPoolExecutor(min(workers, 6, os.cpu_count() or 1)) as pool:
+            done = list(pool.map(_task, jobs))
     a, g = len(CASES), len(CASES) + len(GLIDES)
     rows, glides, orders = sum(done[:a], []), done[a:g], done[g:g + 6]
     wrong, tries = done[g + 6:-4], done[-4:]
@@ -286,7 +291,7 @@ def run():
                      accepted_by_parsed_allowlist=sum(map(parsed_allowlist, catalogue.values())),
                      accepted_by_denylist=sum(map(denylist, catalogue.values()))),
         fuzz=dict(total=sum(t for t, _ in tries), accepted=sum(h for _, h in tries)),
-        capacity_bits_per_minute={t: round(contract.capacity_bits(t), 1) for t in contract.TASKS},
+        capacity_bits_per_payload={t: round(contract.capacity_bits(t), 1) for t in contract.TASKS},
         known_limits=wrong)
 
 

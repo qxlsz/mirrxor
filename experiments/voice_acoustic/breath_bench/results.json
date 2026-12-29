@@ -16,7 +16,7 @@
     "transcript_or_word_leaks": 0,
     "verify_attacks_tested": 128,
     "verify_attacks_accepted": 0,
-    "capacity_bits_per_minute": 33.5
+    "capacity_bits_per_payload": 32.1
   },
   "estimators": {
     "envelope_autocorr": {

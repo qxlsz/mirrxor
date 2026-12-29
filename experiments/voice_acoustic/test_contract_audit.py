@@ -2,8 +2,9 @@
 
     python3 -m unittest experiments.voice_acoustic.test_contract_audit
 
-A2 to A17 are the attacks locked in section 11a of docs/voice-acoustic-evidence.md. Tests named `gap` pin
-something the contract gets wrong today. A stricter contract should break them, and they can then be deleted.
+A2 to A17 are the attacks locked in section 11a of docs/voice-acoustic-evidence.md.
+All five contract gaps pinned in section 11g are now enforced as strict passing security assertions
+(section 12a).
 """
 from itertools import permutations, product
 import json
@@ -28,8 +29,12 @@ FIELDS = ((b"unvoiced_fraction", 0, 100, 5, 2), (b"pause_count", 0, 150, 1, 0), 
           (b"voiced_fraction", 0, 100, 5, 2), (b"pitch_median_hz", 60, 500, 10, 0),
           (b"pitch_spread_st", 0, 24, 1, 0), (b"fast_cycles_hz", 10, 120, 5, 1))
 TASKS = {b"quiet_breathing": FIELDS[:5], b"sustained_vowel": FIELDS, b"speech": FIELDS}
+CLEARED = (b"quiet_breathing",)
 WHOLE = (b"window_length", b"clipped", b"silence", b"voice_present")
 PART = (b"no_voicing", b"no_slow_cycle", b"no_fast_cycle", b"out_of_range")
+WHOLE_BY_TASK = {b"quiet_breathing": WHOLE, b"sustained_vowel": WHOLE[:3], b"speech": WHOLE[:3]}
+PART_BY_TASK = {b"quiet_breathing": (b"no_slow_cycle", b"out_of_range"), b"sustained_vowel": PART, b"speech": PART}
+REASON_SLOTS = {b"no_voicing": frozenset((6, 7)), b"no_slow_cycle": frozenset((3, 4)), b"no_fast_cycle": frozenset((8,))}
 HEAD = b'{"schema":"mirrxor-voice-acoustic/1","source":"synthetic","task":"%s","window_s":60,"descriptors":{'
 
 
@@ -44,12 +49,32 @@ def write(task, values, reasons=()):
     return HEAD % task + body + b'},"reasons":[' + b",".join(b'"%s"' % r for r in reasons) + b"]}"
 
 
-def read(data):
+def _window_ok(values):
+    uf = values[0]
+    vf = values[5] if len(values) > 5 else None
+    if uf is not None and vf is not None and uf + vf > 100:
+        return False
+    pauses, median_t = values[1], values[2]
+    if pauses is not None and pauses > 0 and median_t is not None:
+        min_pause_cs = ((pauses - 1) // 2) * 30 + (pauses // 2 + 1) * max(30, median_t * 10 - 5)
+        if min_pause_cs > 6000:
+            return False
+        n_sound = (uf is not None) + (vf is not None)
+        if n_sound:
+            min_sound_cs = max(0, ((uf or 0) + (vf or 0)) * 60 - 150 * n_sound - 8 * pauses)
+            if min_sound_cs + min_pause_cs > 6000:
+                return False
+    return True
+
+
+def read(data, allowed=CLEARED):
     """Task, values and reasons, or None when the bytes are not one of the allowed payloads."""
     for task, fields in TASKS.items():
         head = HEAD % task
         if not data.startswith(head):
             continue
+        if task not in allowed:
+            return None
         body, mark, tail = data[len(head):].partition(b'},"reasons":[')
         parts = body.split(b",")
         if not mark or len(parts) != len(fields):
@@ -65,15 +90,25 @@ def read(data):
         reasons = tuple(r[1:-1] for r in tail[:-2].split(b",")) if tail != b"]}" else ()
         if write(task, values, reasons) != data:            # exactly one spelling
             return None
-        nulls = values.count(None)
+        nulls = {idx for idx, value in enumerate(values) if value is None}
         if values[1] == 0:                                  # no pause has no length
             if values[2] is not None:
                 return None
-            nulls -= 1
-        if set(reasons) & set(WHOLE):
-            good = len(reasons) == 1 and nulls == len(fields)
+            nulls.remove(2)
+        whole = WHOLE_BY_TASK[task]
+        part_list = PART_BY_TASK[task]
+        if set(reasons) & set(whole):
+            good = len(reasons) == 1 and len(nulls) == len(fields)
         else:
-            good = reasons == tuple(r for r in PART if r in reasons) and bool(nulls) == bool(reasons)
+            if reasons != tuple(r for r in part_list if r in reasons):
+                return None
+            explained = set()
+            for r in reasons:
+                if r in REASON_SLOTS:
+                    if not REASON_SLOTS[r] <= nulls:
+                        return None
+                    explained |= REASON_SLOTS[r]
+            good = ((b"out_of_range" in reasons) == bool(nulls - explained)) and _window_ok(values)
         return (task, values, reasons) if good else None
     return None
 
@@ -84,36 +119,166 @@ def grid(field):
 
 
 def draw(rng, task=None):
-    """A random allowed payload. A third have nulls."""
+    """A random allowed payload under the hardened contract."""
     task = task or rng.choice(list(TASKS))
     fields, kind = TASKS[task], rng.randrange(6)
     if kind == 0:
-        return write(task, [None] * len(fields), (rng.choice(WHOLE),))
-    values = [rng.choice(grid(f)) for f in fields]
-    if kind == 1:
-        for k in rng.sample(range(len(fields)), rng.randint(1, len(fields))):
-            values[k] = None
-    if values[1] == 0:
-        values[2] = None
-    missing = values.count(None) - (values[1] == 0)
-    return write(task, values, [r for r in PART if rng.random() < 0.5] or (PART[3],) if missing else ())
+        return write(task, [None] * len(fields), (rng.choice(WHOLE_BY_TASK[task]),))
+    while True:
+        values = [rng.choice(grid(f)) for f in fields]
+        if len(values) > 5 and values[0] + values[5] > 100:
+            values[5] = rng.choice([v for v in grid(FIELDS[5]) if values[0] + v <= 100])
+        if values[1] == 0:
+            values[2] = None
+        else:
+            # Bias pause length into the physically feasible 60 s region.
+            valid_m = [m for m in grid(FIELDS[2]) if _window_ok([values[0], values[1], m, *values[3:]])]
+            if not valid_m:
+                continue
+            values[2] = rng.choice(valid_m)
+        reasons = []
+        if kind == 1:
+            part_list = PART_BY_TASK[task]
+            specific = [r for r in part_list if r != b"out_of_range" and rng.random() < 0.4]
+            for r in specific:
+                for idx in REASON_SLOTS[r]:
+                    values[idx] = None
+                reasons.append(r)
+            if not specific or rng.random() < 0.5:
+                candidates = [k for k in range(len(fields)) if values[k] is not None and not (k == 2 and values[1] == 0)]
+                if candidates:
+                    for k in rng.sample(candidates, rng.randint(1, min(3, len(candidates)))):
+                        values[k] = None
+                    if values[1] == 0:
+                        values[2] = None
+                    reasons.append(b"out_of_range")
+            reasons = tuple(r for r in part_list if r in reasons)
+        data = write(task, values, reasons)
+        if read(data, allowed=tuple(TASKS)) is not None:
+            return data
+
+
+def _pause_counts(sound_pct, n_sound):
+    """(valid_non_null_pause_states, valid_with_pause_null_states) for a given sound fraction."""
+    ok = 1                                                  # pause_count == 0, pause_median_s is None
+    for c in grid(FIELDS[1])[1:]:
+        for m in grid(FIELDS[2]):
+            min_pause_cs = ((c - 1) // 2) * 30 + (c // 2 + 1) * max(30, m * 10 - 5)
+            if min_pause_cs > 6000:
+                continue
+            if n_sound:
+                min_sound_cs = max(0, sound_pct * 60 - 150 * n_sound - 8 * c)
+                if min_sound_cs + min_pause_cs > 6000:
+                    continue
+            ok += 1
+    with_null = 1 + len(grid(FIELDS[2])) + len(grid(FIELDS[1])[1:])     # (None,None), (None,m), (c>0,None)
+    return ok, with_null
 
 
 def count(task):
-    """How many payloads of one task are allowed, by arithmetic."""
-    sizes = [len(grid(f)) for f in TASKS[task]]
-    pauses, medians = sizes[1] - 1, sizes[2]
-    full, loose = 1 + pauses * medians, 1 + (pauses + 1) * (medians + 1)
-    for n in sizes[:1] + sizes[3:]:
-        full, loose = full * n, loose * (n + 1)
-    return len(WHOLE) + full + (2 ** len(PART) - 1) * (loose - full)
+    """How many payloads of one task are allowed, by exact arithmetic."""
+    uf_vals = list(grid(FIELDS[0]))
+    sc, sr = len(grid(FIELDS[3])), len(grid(FIELDS[4]))
+    slow_ok, slow_null = sc * sr, sc + sr + 1
+    if task == b"quiet_breathing":
+        sp_ok, sp_null = 0, 0
+        for uf in uf_vals:
+            p_ok, p_null = _pause_counts(uf, 1)
+            sp_ok += p_ok
+            sp_null += p_null
+        p_ok_none, p_null_none = _pause_counts(0, 0)
+        sp_null += p_ok_none + p_null_none
+        # Whole rejections + no-reason + no_slow_cycle + (no_slow_cycle,out_of_range) + out_of_range
+        c_none = sp_ok * slow_ok
+        c_nosc = sp_ok
+        c_nosc_oor = sp_null
+        c_oor = (sp_ok + sp_null) * (slow_ok + slow_null) - c_none
+        return len(WHOLE_BY_TASK[task]) + c_none + c_nosc + c_nosc_oor + c_oor
+    # Voice tasks (sustained_vowel / speech)
+    vf_vals = list(grid(FIELDS[5]))
+    pmh, ps, fc = len(grid(FIELDS[6])), len(grid(FIELDS[7])), len(grid(FIELDS[8]))
+    pitch_ok, pitch_null = pmh * ps, pmh + ps + 1
+    fast_ok, fast_null = fc, 1
+    sp_ok, sp_null = 0, 0
+    for uf in uf_vals:
+        for vf in vf_vals:
+            if uf + vf <= 100:
+                p_ok, p_null = _pause_counts(uf + vf, 2)
+                sp_ok += p_ok
+                sp_null += p_null
+    for uf in uf_vals:
+        p_ok, p_null = _pause_counts(uf, 1)
+        sp_null += p_ok + p_null
+    for vf in vf_vals:
+        p_ok, p_null = _pause_counts(vf, 1)
+        sp_null += p_ok + p_null
+    p_ok_none, p_null_none = _pause_counts(0, 0)
+    sp_null += p_ok_none + p_null_none
+    total = len(WHOLE_BY_TASK[task])
+    for nv in (0, 1):
+        for ns in (0, 1):
+            for nf in (0, 1):
+                groups = [(sp_ok, sp_null)]
+                if not ns:
+                    groups.append((slow_ok, slow_null))
+                if not nv:
+                    groups.append((pitch_ok, pitch_null))
+                if not nf:
+                    groups.append((fast_ok, fast_null))
+                all_ok, all_any = 1, 1
+                for ok, nu in groups:
+                    all_ok *= ok
+                    all_any *= ok + nu
+                total += all_any                            # oor=False gives all_ok; oor=True gives all_any - all_ok
+    return total
 
 
 LETTERS = " abcdefghijklmnopqrstuvwxyz"
 
 
+_VOICE_SAFE_FIELDS = (
+    (0, (0, 5, 10, 15, 20, 25, 30)),                        # uf <= 0.30
+    (1, tuple(range(1, 26))),                               # 1..25 pauses
+    (2, tuple(range(3, 15))),                               # 0.3..1.4 s median (min_pause_cs <= 2115)
+    (3, tuple(grid(FIELDS[3]))),
+    (4, tuple(grid(FIELDS[4]))),
+    (5, (0, 5, 10, 15, 20, 25, 30)),                        # vf <= 0.30 (uf+vf<=60% -> min_sound_cs <= 3300)
+    (6, tuple(grid(FIELDS[6]))),
+    (7, tuple(grid(FIELDS[7]))),
+    (8, tuple(grid(FIELDS[8]))),
+)
+
+
 def hide(word, task):
-    """Spell a word in the numbers of one allowed payload without nulls."""
+    """Spell a word in the numbers of one allowed payload without nulls (uses valid physical pairs)."""
+    message = 0
+    for letter in word:
+        message = message * len(LETTERS) + LETTERS.index(letter)
+    if task == b"quiet_breathing":
+        # Enumerate valid (uf, pc, pm) triples cleanly so encoded breathing payloads pass physical checks.
+        triples = [(uf, 0, None) for uf in grid(FIELDS[0])]
+        for uf in grid(FIELDS[0]):
+            for c in grid(FIELDS[1])[1:]:
+                for m in grid(FIELDS[2]):
+                    if _window_ok([uf, c, m, 120, 7]):
+                        triples.append((uf, c, m))
+        message, t_idx = divmod(message, len(triples))
+        uf, c, m = triples[t_idx]
+        sc_steps, sr_steps = grid(FIELDS[3]), grid(FIELDS[4])
+        message, sc_i = divmod(message, len(sc_steps))
+        message, sr_i = divmod(message, len(sr_steps))
+        assert not message, "does not fit"
+        return write(task, [uf, c, m, sc_steps[sc_i], sr_steps[sr_i]])
+    values = [None] * 9
+    for idx, steps in _VOICE_SAFE_FIELDS:
+        message, k = divmod(message, len(steps))
+        values[idx] = steps[k]
+    assert not message, "does not fit"
+    return write(task, values)
+
+
+def hide_legacy(word, task):
+    """Original pre-hardening unconstrained numeric encoder from audit 6e99583."""
     message = 0
     for letter in word:
         message = message * len(LETTERS) + LETTERS.index(letter)
@@ -127,11 +292,21 @@ def hide(word, task):
 
 
 def reveal(data, length):
-    task, values, _ = read(data)
+    task, values, _ = read(data, allowed=tuple(TASKS))
     message, scale, word = 0, 1, ""
-    for field, value in zip(TASKS[task], values):
-        steps = grid(field)[1:] if field[0] == b"pause_count" else grid(field)
-        message, scale = message + scale * steps.index(value), scale * len(steps)
+    if task == b"quiet_breathing":
+        triples = [(uf, 0, None) for uf in grid(FIELDS[0])]
+        for uf in grid(FIELDS[0]):
+            for c in grid(FIELDS[1])[1:]:
+                for m in grid(FIELDS[2]):
+                    if _window_ok([uf, c, m, 120, 7]):
+                        triples.append((uf, c, m))
+        t_idx = triples.index((values[0], values[1], values[2]))
+        sc_steps, sr_steps = grid(FIELDS[3]), grid(FIELDS[4])
+        message = t_idx + len(triples) * (sc_steps.index(values[3]) + len(sc_steps) * sr_steps.index(values[4]))
+    else:
+        for idx, steps in _VOICE_SAFE_FIELDS:
+            message, scale = message + scale * steps.index(values[idx]), scale * len(steps)
     for _ in range(length):
         message, k = divmod(message, len(LETTERS))
         word = LETTERS[k] + word
@@ -140,9 +315,9 @@ def reveal(data, length):
 
 # --- What is attacked ------------------------------------------------------------------------------------------
 
-def accepts(data):
+def accepts(data, allowed=contract.CLEARED):
     """True or False. Any error other than ContractError fails the test that caused it."""
-    return verify.accepted(data)
+    return verify.accepted(data, allowed=allowed)
 
 
 SPEECH = write(b"speech", [10, 9, 6, 120, 7, 60, 130, 5, 40])
@@ -166,25 +341,29 @@ class Reader(unittest.TestCase):
 
     def test_agrees_with_the_published_reference_and_attacks(self):
         for task in contract.TASKS:
-            self.assertIsNotNone(read(verify.reference(task)))
-        self.assertEqual((read(SPEECH)[0], read(BREATH)[0]), (b"speech", b"quiet_breathing"))
-        self.assertEqual(sum(read(d) is not None for d in verify.attacks().values()), 0)
+            ref = verify.reference(task)
+            self.assertIsNotNone(read(ref, allowed=tuple(TASKS)))
+            self.assertEqual(read(ref) is not None, task == "quiet_breathing")
+            self.assertEqual(accepts(ref), task == "quiet_breathing")
+        self.assertEqual((read(SPEECH, allowed=tuple(TASKS))[0], read(BREATH)[0]), (b"speech", b"quiet_breathing"))
+        self.assertEqual(sum(read(d, allowed=tuple(TASKS)) is not None for d in verify.attacks().values()), 0)
 
     def test_random_allowed_payloads_pass_both(self):
         rng = random.Random(1)
         for data in (draw(rng) for _ in range(5000)):
-            self.assertIsNotNone(read(data), data)
-            self.assertTrue(accepts(data), data)
+            self.assertIsNotNone(read(data, allowed=tuple(TASKS)), data)
+            self.assertTrue(accepts(data, allowed=contract.TASKS), data)
+            self.assertEqual(read(data) is not None, accepts(data), data)
 
 
 class Bytes(unittest.TestCase):
     """A2, A3, A4, A8 and A14: other bytes for the same looking payload."""
 
-    def refused(self, cases, least):
+    def refused(self, cases, least, allowed=contract.TASKS):
         total = 0
         for data in cases:
             total += 1
-            self.assertFalse(accepts(data), data[:500])
+            self.assertFalse(accepts(data, allowed=allowed), data[:500])
         self.assertGreaterEqual(total, least)
 
     def test_a2_lookalike_characters(self):
@@ -217,11 +396,11 @@ class Bytes(unittest.TestCase):
                 for value in range(256):
                     one = bytes((value,))
                     for data in (before + one + after, before + one + rest):
-                        if accepts(data):
+                        if accepts(data, allowed=contract.TASKS):
                             passed.add(data)
-                if accepts(before + rest):
+                if accepts(before + rest, allowed=contract.TASKS):
                     passed.add(before + rest)
-            self.assertEqual({d for d in passed if read(d) is None}, set())
+            self.assertEqual({d for d in passed if read(d, allowed=tuple(TASKS)) is None}, set())
             # Only another number on the grid can come out. Everything around the numbers stays the same.
             self.assertGreater(len(passed), 20)
             self.assertEqual({re.sub(rb"[0-9.]+", b"#", d) for d in passed}, {re.sub(rb"[0-9.]+", b"#", base)})
@@ -236,7 +415,7 @@ class Bytes(unittest.TestCase):
         self.assertEqual(len(tokens), 9)
         self.refused((data for m in tokens for s in spelled
                       for data in [(text[:m.start()] + s.format(m.group()) + text[m.end():]).encode()]
-                      if read(data) is None), 300)
+                      if read(data, allowed=tuple(TASKS)) is None), 300)
 
     def test_a8_text_in_the_digits(self):
         code = "".join("%03d" % ord(c) for c in SECRET)
@@ -250,14 +429,18 @@ class Bytes(unittest.TestCase):
                 middle, seen = low + 2 * step, set()
                 for k in range(40):
                     fine = middle + step * float("0.%d" % int(code[k % 20:k % 20 + 9] or "1")) * 0.49 * (-1) ** k
-                    seen.add(contract.export(({**{n: 1 for n in fields}, "slow_cycles_per_min": 12, "pitch_median_hz": 100,
-                                               name: fine}, ()), task))
+                    raw = {**{n: 0 for n in fields}, "pause_count": 1, "pause_median_s": 0.4,
+                           "slow_cycles_per_min": 12, "slow_regularity": 0.7,
+                           "pitch_median_hz": 100, "pitch_spread_st": 4, "fast_cycles_hz": 4, name: fine}
+                    if raw["pause_count"] == 0:
+                        raw["pause_median_s"] = None
+                    seen.add(contract.export((raw, ()), task, allowed=contract.TASKS))
                 self.assertEqual(len(seen), 1, name)
 
     def test_a14_only_real_bytes(self):
         class Sub(bytes):
             def decode(self, *_):
-                return SPEECH.decode()
+                return BREATH.decode()
 
             def __len__(self):
                 return 1
@@ -266,15 +449,15 @@ class Bytes(unittest.TestCase):
             __class__ = bytes
 
             def __bytes__(self):
-                return SPEECH
-        for data in (Sub(b"chest pain"), Sub(SPEECH), Poser(), bytearray(SPEECH), memoryview(SPEECH), SPEECH.decode(), 1, []):
+                return BREATH
+        for data in (Sub(b"chest pain"), Sub(BREATH), Poser(), bytearray(BREATH), memoryview(BREATH), BREATH.decode(), 1, []):
             with self.assertRaises(contract.ContractError) as caught:
                 contract.check(data)
             self.assertEqual(caught.exception.args, ("not_bytes",))
-        buffer = bytearray(SPEECH)
+        buffer = bytearray(BREATH)
         payload = contract.check(bytes(buffer))
         buffer[:] = b"x" * len(buffer)
-        self.assertEqual(payload["task"], "speech")
+        self.assertEqual(payload["task"], "quiet_breathing")
 
 
 class Shape(unittest.TestCase):
@@ -283,8 +466,9 @@ class Shape(unittest.TestCase):
     def test_a6_deep_nesting_and_shared_objects(self):
         for depth in (1, 40, 100000):
             for left, right in ((b"[", b"]"), (b'{"a":', b"}")):
-                self.assertFalse(accepts(left * depth + b"1" + right * depth))
-                self.assertFalse(accepts(SPEECH.replace(b":130", b":" + left * depth + b"130" + right * depth)))
+                self.assertFalse(accepts(left * depth + b"1" + right * depth, allowed=contract.TASKS))
+                self.assertFalse(accepts(SPEECH.replace(b":130", b":" + left * depth + b"130" + right * depth),
+                                         allowed=contract.TASKS))
         shared = {"text": SECRET}
         raw, reasons = {**RAW, "extra": shared, "again": shared}, []
         first = contract.export((raw, reasons), "quiet_breathing")
@@ -306,124 +490,209 @@ class Shape(unittest.TestCase):
         rng = random.Random(7)
         for _ in range(1000):
             order = rng.sample(range(9), 9)
-            self.assertEqual(accepts(swapped(SPEECH, order)), order == list(range(9)))
+            self.assertEqual(accepts(swapped(SPEECH, order), allowed=contract.TASKS), order == list(range(9)))
         parsed = list(json.loads(SPEECH.replace(b"0.10", b'"0.10"').replace(b"0.60", b'"0.60"')).items())
         same = [o for o in permutations(parsed)
-                if accepts(json.dumps(dict(o), separators=(",", ":")).replace('"0.10"', "0.10").replace('"0.60"', "0.60").encode())]
+                if accepts(json.dumps(dict(o), separators=(",", ":")).replace('"0.10"', "0.10").replace('"0.60"', "0.60").encode(),
+                           allowed=contract.TASKS)]
         self.assertEqual(same, [tuple(parsed)])
         # The exporter gives one answer for every order of its input.
         self.assertEqual(len({contract.export((dict(o), ()), "quiet_breathing") for o in permutations(RAW.items())}), 1)
 
     def test_a7_reasons_have_one_order_and_no_repeats(self):
         names = [n.decode() for n in WHOLE + PART]
-        passed = {True: [], False: []}
+        passed_partial, passed_all = [], []
         for size in range(5):
             for reasons in product(names, repeat=size):
                 listed = tuple(r.encode() for r in reasons)
-                for everything in (True, False):
-                    values = [None] * 5 if everything else [10, 9, 6, None, None]
-                    if accepts(write(b"quiet_breathing", values, listed)):
-                        passed[everything].append(listed)
-        sets = [tuple(r for k, r in enumerate(PART) if bits >> k & 1) for bits in range(1, 16)]
-        self.assertEqual(set(passed[False]), set(sets))
-        self.assertEqual(set(passed[True]), set(sets) | {(r,) for r in WHOLE})
-        self.assertEqual((len(passed[False]), len(passed[True])), (15, 19))
+                if accepts(write(b"quiet_breathing", [10, 9, 6, None, None], listed)):
+                    passed_partial.append(listed)
+                if accepts(write(b"quiet_breathing", [None] * 5, listed)):
+                    passed_all.append(listed)
+        # Only slow_cycles_per_min and slow_regularity are null -> only ["no_slow_cycle"] or ["out_of_range"].
+        self.assertEqual(set(passed_partial), {(b"no_slow_cycle",), (b"out_of_range",)})
+        # All five null -> 4 whole rejections, ["out_of_range"], or ["no_slow_cycle", "out_of_range"].
+        self.assertEqual(set(passed_all), {(r,) for r in WHOLE} | {(b"out_of_range",), (b"no_slow_cycle", b"out_of_range")})
+        self.assertEqual((len(passed_partial), len(passed_all)), (2, 6))
 
     def test_a11_size_and_time(self):
         cases = [SPEECH + b" " * (n - len(SPEECH)) for n in (contract.MAX_BYTES, contract.MAX_BYTES + 1, 10 ** 6, 10 ** 8)]
         cases += [SPEECH[:-1], SPEECH[:-1] + b"]", b'{"' * 196, b"0" * contract.MAX_BYTES, SPEECH[:200] * 2]
-        longest = write(b"quiet_breathing", [None] * 5, PART)
+        longest_breath = write(b"quiet_breathing", [None] * 5, PART_BY_TASK[b"quiet_breathing"])
+        longest_speech = write(b"speech", [None] * 9, PART)
         for data in cases:
             best = math.inf
             for _ in range(3):
                 start = time.process_time()
-                self.assertFalse(accepts(data))
+                self.assertFalse(accepts(data, allowed=contract.TASKS))
                 best = min(best, time.process_time() - start)
             self.assertLess(best, 0.05, len(data))
-        self.assertTrue(accepts(longest))
+        self.assertTrue(accepts(longest_breath))
+        self.assertTrue(accepts(longest_speech, allowed=contract.TASKS))
         for task, fields in TASKS.items():
-            self.assertLessEqual(len(write(task, [f[2] for f in fields], PART)), contract.MAX_BYTES)
+            self.assertLessEqual(len(write(task, [f[2] for f in fields], PART_BY_TASK[task])), contract.MAX_BYTES)
 
     def test_a12_every_grid_value_survives_two_exports(self):
         for task, fields in TASKS.items():
             for k, field in enumerate(fields):
                 for units in grid(field):
-                    values = [10, 9, 6, 120, 7, 60, 130, 5, 40][:len(fields)]
+                    # Choose a physically feasible base so sweeping any single field stays inside a valid 60 s window.
+                    values = [0, 1, 3, 120, 7, 0, 130, 5, 40][:len(fields)]
                     values[k] = units
                     if values[1] == 0:
                         values[2] = None
                     data = write(task, values)
-                    payload = contract.check(data)
-                    self.assertEqual(contract.export((payload["descriptors"], payload["reasons"]), task.decode()), data)
+                    payload = contract.check(data, allowed=contract.TASKS)
+                    self.assertEqual(contract.export((payload["descriptors"], payload["reasons"]), task.decode(),
+                                                     allowed=contract.TASKS), data)
 
     def test_a12_a_rewritten_payload_is_the_same_bytes_or_refused(self):
         rng, same, refused = random.Random(12), 0, 0
         for data in (draw(rng) for _ in range(4000)):
-            again = json.dumps(contract.check(data), separators=(",", ":")).encode()
-            same, refused = same + (again == data), refused + (not accepts(again))
-            self.assertEqual(accepts(again), again == data)
+            again = json.dumps(contract.check(data, allowed=contract.TASKS), separators=(",", ":")).encode()
+            same, refused = same + (again == data), refused + (not accepts(again, allowed=contract.TASKS))
+            self.assertEqual(accepts(again, allowed=contract.TASKS), again == data)
         # Parsing turns 0.60 into 0.6. Whoever stores a payload has to store its bytes.
         self.assertGreater(refused, same / 2)
         self.assertGreater(same, 0)
 
 
 class Capacity(unittest.TestCase):
-    """A9: how much fits into the numbers."""
+    """A9: how much fits into the numbers, profile gating, and cadence enforcement."""
 
     def test_a9_exact_count_is_below_the_published_bound(self):
         exact = {task.decode(): round(math.log2(count(task)), 1) for task in TASKS}
-        self.assertEqual(exact, dict(quiet_breathing=30.7, sustained_vowel=50.6, speech=50.6))
-        for task, bits in exact.items():                    # published as 33.5 and 52.7
+        self.assertEqual(exact, dict(quiet_breathing=25.6, sustained_vowel=43.7, speech=43.7))
+        self.assertLessEqual(round(contract.capacity_bits("quiet_breathing"), 1), 33.5)
+        for task, bits in exact.items():
             self.assertLess(bits, contract.capacity_bits(task))
-        # The arithmetic, checked against the contract on all 30,248 pairs of pause count and length.
+        # Exhaustively cross-check the contract on all 30,248 (pause_count, pause_median_s) pairs at uf=0.10.
         pairs = [(c, m) for c in (*grid(FIELDS[1]), None) for m in (*grid(FIELDS[2]), None)]
         clean = sum(accepts(write(b"quiet_breathing", [10, c, m, 120, 7])) for c, m in pairs)
-        loose = sum(accepts(write(b"quiet_breathing", [10, c, m, 120, 7], PART[:1])) for c, m in pairs)
-        self.assertEqual((len(pairs), clean, clean + loose), (30248, 1 + 150 * 198, 1 + 151 * 199))
+        loose = sum(accepts(write(b"quiet_breathing", [10, c, m, 120, 7], (b"out_of_range",))) for c, m in pairs)
+        p_ok, p_null = _pause_counts(10, 1)
+        self.assertEqual((len(pairs), clean, loose), (30248, p_ok, p_null))
+        # Exhaustively cross-check all 484 (unvoiced_fraction, voiced_fraction) pairs on speech.
+        sound_pairs = [(u, v) for u in (*grid(FIELDS[0]), None) for v in (*grid(FIELDS[5]), None)]
+        s_clean = sum(accepts(write(b"speech", [u, 0, None, 120, 7, v, 130, 5, 40]), allowed=contract.TASKS)
+                      for u, v in sound_pairs)
+        self.assertEqual((len(sound_pairs), s_clean), (484, 21 * 22 // 2))
 
-    def test_a9_six_letters_fit_into_one_breathing_payload(self):
-        # Declared in the README as the limit for a hostile extractor.
-        for word in ("i hurt", "zzzzzz", "      "):
+    def test_a9_six_letters_no_longer_fit_five_letters_remain_declared_limit(self):
+        # Tightening reasons and impossible 60 s windows cuts quiet_breathing below 27^6 = 387,420,489 states.
+        self.assertLess(count(b"quiet_breathing"), len(LETTERS) ** 6)
+        with self.assertRaises(AssertionError):
+            hide("i hurt", b"quiet_breathing")
+        for word in ("chest", "zzzzz", "     "):
             data = hide(word, b"quiet_breathing")
             self.assertTrue(accepts(data))
-            self.assertEqual(reveal(data, 6), word)
+            self.assertEqual(reveal(data, 5), word)
 
-    def test_a9_gap_check_does_not_hold_back_the_voice_profile(self):
-        # The brief clears only the breathing profile. `check` takes no task and accepts all three.
-        data = hide(SECRET, b"speech")
-        self.assertTrue(accepts(data))
-        self.assertEqual(reveal(data, len(SECRET)), SECRET)
-        self.assertEqual(round(math.log2(sum(map(count, TASKS))), 1), 51.6)
+    def test_a9_check_rejects_uncleared_voice_profiles_and_chest_pain_payload(self):
+        # Gap 1 closed: only cleared quiet_breathing passes default `check` and `export`.
+        # The exact legacy "chest pain" numeric-encoding payload (47.5 bits) is now doubly blocked:
+        # rejected as `task_not_allowed` by default AND as `impossible_window` even with opt-in `TASKS`.
+        self.assertLess(count(b"speech"), len(LETTERS) ** len(SECRET))
+        for task in (b"speech", b"sustained_vowel"):
+            legacy_chest_pain = hide_legacy(SECRET, task)
+            self.assertFalse(accepts(legacy_chest_pain))
+            with self.assertRaises(contract.ContractError) as caught:
+                contract.check(legacy_chest_pain)
+            self.assertEqual(caught.exception.args, ("task_not_allowed",))
+            with self.assertRaises(contract.ContractError) as optin_caught:
+                contract.check(legacy_chest_pain, allowed=contract.TASKS)
+            self.assertEqual(optin_caught.exception.args, ("impossible_window",))
+            # A physically valid voice payload carrying an 8-letter message is still rejected by default.
+            short_secret = "pain now"
+            data = hide(short_secret, task)
+            self.assertFalse(accepts(data))
+            with self.assertRaises(contract.ContractError) as caught:
+                contract.check(data)
+            self.assertEqual(caught.exception.args, ("task_not_allowed",))
+            with self.assertRaises(contract.ContractError) as exp_caught:
+                contract.export((RAW, ()), task.decode())
+            self.assertEqual(exp_caught.exception.args, ("task_not_allowed",))
+            # Opt-in still validates syntax/semantics for experimental harness testing.
+            self.assertTrue(accepts(data, allowed=contract.TASKS))
+            self.assertEqual(reveal(data, len(short_secret)), short_secret)
 
-    def test_a9_gap_nothing_ties_a_payload_to_one_minute(self):
-        # The format holds no time and no counter, so any number of payloads a minute passes.
+    def test_a9_window_gate_enforces_one_payload_per_minute(self):
+        # Gap 2 closed: WindowGate enforces at most one payload per non-overlapping 60 s interval.
         word = "i have chest pain and i am very tired today"
-        sent = [hide(word[k:k + 6].ljust(6), b"quiet_breathing") for k in range(0, len(word), 6)]
-        self.assertTrue(all(map(accepts, sent)))
-        self.assertEqual("".join(reveal(d, 6) for d in sent).rstrip(), word)
+        chunks = [hide(word[k:k + 5].ljust(5), b"quiet_breathing") for k in range(0, len(word), 5)]
+        gate = contract.WindowGate()
+        # First chunk accepted at t = 0 s; all remaining chunks inside the same minute are rejected.
+        self.assertEqual(gate.check(chunks[0], 0.0)["task"], "quiet_breathing")
+        for idx, data in enumerate(chunks[1:], start=1):
+            with self.assertRaises(contract.ContractError) as caught:
+                gate.check(data, float(idx))
+            self.assertEqual(caught.exception.args, ("rate_limited",))
+        # Boundary, backwards, non-finite, huge-int, and bool timestamps are rejected without advancing state.
+        for bad_t in (59.999, -10.0, math.nan, math.inf, -math.inf, 10 ** 400, True, "60"):
+            with self.assertRaises(contract.ContractError) as caught:
+                gate.check(chunks[1], bad_t)
+            self.assertEqual(caught.exception.args, ("rate_limited",))
+        # Uncleared voice profiles are still rejected by WindowGate even after 60 s, without advancing state.
+        with self.assertRaises(contract.ContractError) as caught:
+            gate.check(hide("pain now", b"speech"), 60.0)
+        self.assertEqual(caught.exception.args, ("task_not_allowed",))
+        # A valid quiet_breathing payload at t = 60.0 s (next non-overlapping minute) is accepted.
+        self.assertEqual(gate.check(chunks[1], 60.0)["task"], "quiet_breathing")
+        # Gate cannot be configured below WINDOW_S (60 s).
+        for bad_interval in (0, 30, 59.9, math.nan, math.inf, 10 ** 400, True):
+            with self.assertRaises(contract.ContractError) as caught:
+                contract.WindowGate(min_interval_s=bad_interval)
+            self.assertEqual(caught.exception.args, ("rate_limited",))
 
 
 class Meaning(unittest.TestCase):
-    """A10: allowed payloads that cannot describe one minute of sound."""
+    """A10: strict null-reason consistency and rejection of impossible 60 s windows."""
 
-    def test_a10_gap_reasons_need_not_fit(self):
+    def test_a10_mismatched_reasons_are_rejected(self):
+        # Gap 5a closed: every partial reason must match its exact null fields and task applicability.
         wrong = (
-            (b"speech", [10, 9, 6, 120, 7, 60, None, 5, 40], (b"no_slow_cycle",)),              # pitch is missing
-            (b"speech", [None, 9, 6, 120, 7, 60, 130, 5, 40], (b"no_voicing",)),                # with 60% voice
-            (b"quiet_breathing", [10, 9, 6, None, 7], (b"no_voicing", b"no_fast_cycle")),       # never made for breathing
-            (b"quiet_breathing", [10, 9, None, 120, 7], (b"no_slow_cycle",)))                   # next to a slow cycle
-        for case in wrong:
-            self.assertTrue(accepts(write(*case)), case)
+            (b"speech", [10, 9, 6, 120, 7, 60, None, 5, 40], (b"no_slow_cycle",), "nulls_do_not_match_reasons"),
+            (b"speech", [None, 9, 6, 120, 7, 60, 130, 5, 40], (b"no_voicing",), "nulls_do_not_match_reasons"),
+            (b"speech", [None] * 9, (b"voice_present",), "not_in_grammar"),
+            (b"quiet_breathing", [10, 9, 6, None, 7], (b"no_voicing", b"no_fast_cycle"), "not_in_grammar"),
+            (b"quiet_breathing", [10, 9, None, 120, 7], (b"no_slow_cycle",), "nulls_do_not_match_reasons"),
+            (b"quiet_breathing", [10, 9, 6, None, 7], (b"no_slow_cycle",), "nulls_do_not_match_reasons"),
+            (b"quiet_breathing", [10, 9, 6, None, None], (b"no_slow_cycle", b"out_of_range"), "nulls_do_not_match_reasons"),
+            (b"quiet_breathing", [10, 0, None, 120, 7], (b"out_of_range",), "nulls_do_not_match_reasons"),
+        )
+        for task, vals, reasons, code in wrong:
+            data = write(task, vals, reasons)
+            with self.assertRaises(contract.ContractError, msg=(task, vals, reasons)) as caught:
+                contract.check(data, allowed=contract.TASKS)
+            self.assertEqual(caught.exception.args, (code,))
+            self.assertIsNone(read(data, allowed=tuple(TASKS)))
 
-    def test_a10_gap_impossible_minutes(self):
-        self.assertTrue(accepts(write(b"quiet_breathing", [0, 150, 200, 120, 7])))              # 50 minutes of pause
-        self.assertTrue(accepts(write(b"speech", [100, 9, 6, 120, 7, 100, 130, 5, 40])))        # 200% sound
-        # Half of the pauses are at least as long as the median, so many pairs cannot fit into 60 s.
+    def test_a10_impossible_minutes_are_rejected(self):
+        # Gap 5b closed: impossible pause durations and >100% sound fractions are strictly rejected.
+        impossible_cases = (
+            write(b"quiet_breathing", [0, 150, 200, 120, 7]),                   # 50 minutes of pause
+            write(b"quiet_breathing", [0, 4, 200, 120, 7]),                     # 4 pauses median 20 s (> 60 s)
+            write(b"quiet_breathing", [100, 3, 200, 120, 7]),                   # 100% sound + >= 40 s of pauses
+            write(b"speech", [100, 9, 6, 120, 7, 100, 130, 5, 40]),             # 200% sound
+            write(b"speech", [60, 9, 6, 120, 7, 45, 130, 5, 40]),               # 105% sound
+        )
+        for data in impossible_cases:
+            with self.assertRaises(contract.ContractError, msg=data) as caught:
+                contract.check(data, allowed=contract.TASKS)
+            self.assertEqual(caught.exception.args, ("impossible_window",))
+            self.assertIsNone(read(data, allowed=tuple(TASKS)))
+        # Every impossible (pause_count, pause_median_s) pair is rejected (>86% of the grid).
         pairs = [(c, m) for c in grid(FIELDS[1])[1:] for m in grid(FIELDS[2])]
-        impossible = sum((c + 1) // 2 * m + c // 2 * 3 > 600 for c, m in pairs)
-        self.assertGreater(impossible / len(pairs), 0.75)
+        rejected = 0
+        for c, m in pairs:
+            possible = ((c - 1) // 2) * 30 + (c // 2 + 1) * max(30, m * 10 - 5) <= 6000
+            ok = accepts(write(b"quiet_breathing", [0, c, m, 120, 7]))
+            self.assertEqual(ok, possible, (c, m))
+            rejected += not ok
+        self.assertGreater(rejected / len(pairs), 0.85)
 
-    def test_a10_gap_source_is_a_label_and_not_a_check(self):
+    def test_a10_declared_limit_source_is_a_label_and_not_a_check(self):
+        # Declared architectural limit: `source` is a schema label, not hardware provenance.
         measured = contract.export((dict(RAW, origin="phone recording"), ()), "quiet_breathing")
         self.assertIn(b'"source":"synthetic"', measured)
 
@@ -431,12 +700,12 @@ class Meaning(unittest.TestCase):
 class Errors(unittest.TestCase):
     """A5, A13 and A17: hostile input to the exporter, and what an error gives away."""
 
-    def attempt(self, value=0.1, reasons=(), task="quiet_breathing"):
-        return contract.export(({**RAW, "unvoiced_fraction": value}, reasons), task)
+    def attempt(self, value=0.1, reasons=(), task="quiet_breathing", allowed=contract.CLEARED):
+        return contract.export(({**RAW, "unvoiced_fraction": value}, reasons), task, allowed=allowed)
 
-    def refusal(self, data):
+    def refusal(self, data, allowed=contract.CLEARED):
         try:                                                # assertRaises would throw the traceback away
-            contract.check(data)
+            contract.check(data, allowed=allowed)
         except contract.ContractError as error:
             return error
         self.fail("accepted")
@@ -448,16 +717,34 @@ class Errors(unittest.TestCase):
         for value in (0.0, -0.0, 5e-324, -5e-324, 0.024, -0.024, False):
             self.assertIn(b'"unvoiced_fraction":0.00,', self.attempt(value))
 
-    def test_a5_gap_huge_numbers_escape_as_other_errors(self):
-        # Finite, so `isfinite` lets them through. Dividing by the step then overflows.
-        for value in (sys.float_info.max, -sys.float_info.max, 10 ** 400):
-            with self.assertRaises(OverflowError):
-                self.attempt(value)
+    def test_a5_huge_numbers_become_null_without_overflow(self):
+        # Gap 3 closed: extreme finite floats and huge ints never raise OverflowError.
+        for value in (sys.float_info.max, -sys.float_info.max, 10 ** 400, -(10 ** 400)):
+            payload = contract.check(self.attempt(value))
+            self.assertEqual((payload["descriptors"]["unvoiced_fraction"], payload["reasons"]), (None, ["out_of_range"]))
 
-    def test_a5_gap_an_unknown_task_is_repeated_in_the_error(self):
-        with self.assertRaises(KeyError) as caught:
-            self.attempt(task=SECRET)
-        self.assertIn(SECRET, str(caught.exception))
+    def test_a5_unknown_task_raises_sanitized_contract_error(self):
+        # Gap 4 closed: unknown task names raise fixed ContractError without echoing input.
+        calls = (
+            lambda: self.attempt(task=SECRET),
+            lambda: contract.export((RAW, ()), 123),
+            lambda: contract.capacity_bits(SECRET),
+            lambda: contract.check(BREATH, allowed=(SECRET,)),
+            lambda: contract.check(BREATH, allowed=SECRET),
+            lambda: contract.WindowGate(allowed=(SECRET,)),
+        )
+        for call in calls:
+            try:
+                call()
+            except contract.ContractError as error:
+                self.assertEqual(error.args, ("unknown_task",))
+                self.assertIsNone(error.__cause__)
+                self.assertIsNone(error.__context__)
+                told = "".join([str(error), repr(error), repr(error.__dict__),
+                                *traceback.format_exception(type(error), error, error.__traceback__)])
+                self.assertNotIn(SECRET, told)
+            else:
+                self.fail("expected ContractError('unknown_task')")
 
     def test_a5_other_types_never_reach_the_output(self):
         loop = {}
@@ -479,19 +766,21 @@ class Errors(unittest.TestCase):
                             *traceback.format_exception(type(error), error, error.__traceback__)])
             self.assertNotIn(SECRET, told)
 
-    def test_a13_gap_a_report_with_local_variables_repeats_it(self):
+    def test_a13_declared_limit_report_with_local_variables_repeats_it(self):
         # True of any Python function that is given the document. Crash reporters often store locals.
         error = self.refusal(verify.attacks()["word as task"])
         report = traceback.TracebackException(type(error), error, error.__traceback__, capture_locals=True)
         self.assertIn(SECRET, "".join(report.format()))
 
     def test_a17_refusals_do_not_depend_on_asserts(self):
-        code = ("import sys; from experiments.voice_acoustic import verify;"
-                "sys.stdout.write('%d %d %s' % (sum(map(verify.accepted, verify.attacks().values())),"
-                "verify.accepted(verify.reference()), __debug__))")
+        code = ("import sys; from experiments.voice_acoustic import contract, verify;"
+                "sys.stdout.write('%d %d %d %s' % ("
+                "sum(verify.accepted(d, allowed=contract.TASKS) for d in verify.attacks().values()),"
+                "verify.accepted(verify.reference('quiet_breathing')),"
+                "verify.accepted(verify.reference('speech')), __debug__))")
         done = subprocess.run([sys.executable, "-O", "-B", "-c", code], cwd=verify.RESULTS.parents[2], check=True,
                               capture_output=True, text=True)
-        self.assertEqual(done.stdout, "0 1 False")
+        self.assertEqual(done.stdout, "0 1 0 False")
 
 
 # --- A15, structured changes ------------------------------------------------------------------------------------
@@ -535,24 +824,27 @@ def change(rng, data):
 
 
 def disagreements(seed, total):
-    """Payloads on which the contract and the second reader differ, and how many both accept."""
-    rng, wrong, passed = random.Random(seed), [], 0
+    """Payloads on which the contract and the second reader differ (under both CLEARED and TASKS)."""
+    rng, wrong, passed_cleared, passed_all = random.Random(seed), [], 0, 0
     for _ in range(total):
         data = draw(rng)
         for _ in range(rng.randint(1, 3)):
             data = change(rng, data)
-        mine, theirs = read(data) is not None, accepts(data)
-        passed += mine and theirs
-        if mine != theirs:
+        mine_c, theirs_c = read(data) is not None, accepts(data)
+        mine_a, theirs_a = read(data, allowed=tuple(TASKS)) is not None, accepts(data, allowed=contract.TASKS)
+        passed_cleared += mine_c and theirs_c
+        passed_all += mine_a and theirs_a
+        if mine_c != theirs_c or mine_a != theirs_a:
             wrong.append(data)
-    return wrong, passed
+    return wrong, passed_cleared, passed_all
 
 
 class Difference(unittest.TestCase):
     def test_a15_both_readers_agree(self):
-        wrong, passed = disagreements(15, 40000)
+        wrong, passed_cleared, passed_all = disagreements(15, 40000)
         self.assertEqual(wrong, [])
-        self.assertGreater(passed, 4000)
+        self.assertGreater(passed_cleared, 500)
+        self.assertGreater(passed_all, 2500)
 
 
 # --- A1 and A16, how much the published checks could have noticed ------------------------------------------------
@@ -606,7 +898,8 @@ def weakened():
             sorted(m.group().split(","), key=lambda p: order.get(p.split(":")[0].strip('"'), 99))), text)
 
     def contract_after(tidy, read_bytes=ascii_text):
-        return lambda data: real(tidy(read_bytes(data)).encode() if type(data) is bytes else data)
+        return lambda data, allowed=contract.CLEARED: real(
+            tidy(read_bytes(data)).encode() if type(data) is bytes else data, allowed=allowed)
     return {
         "prefix is enough": contract_after(part(grammar.match)),
         "found anywhere": contract_after(part(grammar.search)),
@@ -637,34 +930,38 @@ class Published(unittest.TestCase):
     def test_a1_the_counts_repeat(self):
         attacks = verify.attacks()
         self.assertEqual((len(attacks), sum(map(accepts, attacks.values()))), (128, 0))
+        self.assertEqual((len(attacks), sum(accepts(d, allowed=contract.TASKS) for d in attacks.values())), (128, 0))
         self.assertEqual([verify.fuzz(seed) for seed in range(4)], [(5000, 0)] * 4)
+        self.assertEqual([verify.fuzz(seed, allowed=contract.CLEARED) for seed in range(4)], [(5000, 0)] * 4)
         self.assertEqual(verify.fuzz(1000, 50000), (50000, 0))
 
     def test_a1_most_published_attacks_rode_on_a_refused_payload(self):
         # Parsing and writing again turns 0.10 into 0.1. That alone is refused, with no attack in it.
-        self.assertTrue(accepts(verify.reference()))
-        self.assertFalse(accepts(json.dumps(json.loads(verify.reference()), separators=(",", ":")).encode()))
+        self.assertTrue(accepts(verify.reference(), allowed=contract.TASKS))
+        self.assertFalse(accepts(json.dumps(json.loads(verify.reference()), separators=(",", ":")).encode(),
+                                 allowed=contract.TASKS))
         spoiled = {n for n, d in verify.attacks().items() if b'"unvoiced_fraction":0.1,' in d or b'"voiced_fraction":0.6,' in d}
         self.assertEqual(len(spoiled), 115)
-        # The same 115 in bytes that are valid without them.
+        # The same 115 in bytes that are valid without them (still 0 accepted under both CLEARED and TASKS).
         again = rebuilt()
         self.assertEqual(set(again), spoiled)
-        self.assertEqual([name for name, data in again.items() if accepts(data) or read(data)], [])
+        self.assertEqual([name for name, data in again.items()
+                          if accepts(data) or accepts(data, allowed=contract.TASKS) or read(data, allowed=tuple(TASKS))], [])
 
     def test_a16_each_mistake_is_real(self):
         weak = weakened()
         self.assertEqual((len(weak), set(weak)), (12, set(PROBES)))
         for name, check in weak.items():
             with self.subTest(name):
-                self.assertEqual(check(SPEECH), check(PROBES[name]))        # the probe passes as a good payload
-                self.assertFalse(accepts(PROBES[name]))
-                self.assertIsNone(read(PROBES[name]))
+                self.assertEqual(check(SPEECH, allowed=contract.TASKS), check(PROBES[name], allowed=contract.TASKS))
+                self.assertFalse(accepts(PROBES[name], allowed=contract.TASKS))
+                self.assertIsNone(read(PROBES[name], allowed=tuple(TASKS)))
 
     def test_a16_three_mistakes_pass_both_published_checks(self):
         by_list, by_fuzz = set(), set()
         for name, check in weakened().items():
             with mock.patch.object(contract, "check", check):
-                if not any(map(accepts, verify.attacks().values())):
+                if not any(accepts(d, allowed=contract.TASKS) for d in verify.attacks().values()):
                     by_list.add(name)
                 if not any(verify.fuzz(seed)[1] for seed in range(4)):
                     by_fuzz.add(name)

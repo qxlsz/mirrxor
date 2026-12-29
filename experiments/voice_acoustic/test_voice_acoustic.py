@@ -18,7 +18,7 @@ TASKS = tuple(contract.TASKS)
 
 
 def summarize(x, task):
-    return contract.export(acoustic.describe(x, task), task)
+    return contract.export(acoustic.describe(x, task), task, allowed=contract.TASKS)
 
 
 def syllables(level=1.0, offset=0.0):
@@ -58,10 +58,10 @@ class Extraction(unittest.TestCase):
         cases = (("silence", [0.0] * 480000), ("clipped", loud), ("window_length", waves.noise(2)))
         for reason, x in cases:
             for task in TASKS:
-                payload = contract.check(summarize(x, task))
+                payload = contract.check(summarize(x, task), allowed=contract.TASKS)
                 self.assertEqual(payload["reasons"], [reason])
                 self.assertEqual(set(payload["descriptors"].values()), {None})
-        steady = contract.check(summarize(waves.noise(60), "speech"))
+        steady = contract.check(summarize(waves.noise(60), "speech"), allowed=contract.TASKS)
         self.assertEqual(steady["reasons"], ["no_voicing", "no_slow_cycle", "no_fast_cycle"])
         self.assertIsNone(steady["descriptors"]["pitch_median_hz"])
 
@@ -72,9 +72,9 @@ class Extraction(unittest.TestCase):
 
 
 class Contract(unittest.TestCase):
-    def refuse(self, data, code):
+    def refuse(self, data, code, allowed=contract.CLEARED):
         with self.assertRaises(contract.ContractError) as caught:
-            contract.check(data)
+            contract.check(data, allowed=allowed)
         error = caught.exception
         self.assertEqual(error.args, (code,))
         # A chained parser error would carry the refused document with it.
@@ -82,10 +82,14 @@ class Contract(unittest.TestCase):
         self.assertIsNone(error.__cause__)
 
     def test_attacks_are_refused_without_repeating_them(self):
-        contract.check(verify.reference())
+        contract.check(verify.reference("quiet_breathing"))
+        self.refuse(verify.reference("speech"), "task_not_allowed")
+        self.refuse(verify.reference("sustained_vowel"), "task_not_allowed")
+        contract.check(verify.reference("speech"), allowed=contract.TASKS)
         for name, data in verify.attacks().items():
             with self.subTest(name):
                 self.refuse(data, "not_in_grammar")
+                self.refuse(data, "not_in_grammar", allowed=contract.TASKS)
 
     def test_only_bytes_are_accepted(self):
         good = verify.reference()
@@ -112,9 +116,12 @@ class Contract(unittest.TestCase):
     def test_grammar_is_exactly_the_grid(self):
         fields = contract.TASKS["speech"]
         base = {name: contract._tokens(*spec)[1] for name, spec in fields.items()}
+        base["unvoiced_fraction"] = "0.00"
+        base["voiced_fraction"] = "0.00"
 
         def accepted(name, token):
-            return verify.accepted(contract._render("speech", {**base, name: token}, "[]").encode())
+            return verify.accepted(contract._render("speech", {**base, name: token}, "[]").encode(),
+                                   allowed=contract.TASKS)
 
         for name, (low, high, step, decimals) in fields.items():
             tokens = contract._tokens(low, high, step, decimals)
@@ -145,7 +152,11 @@ class Contract(unittest.TestCase):
         good = verify.reference().decode()
         for old, new in (('"reasons":[]', '"reasons":["no_voicing"]'), ('"reasons":[]', '"reasons":["silence"]'),
                          ('"pitch_median_hz":130', '"pitch_median_hz":null'), ('"pause_count":9', '"pause_count":0')):
-            self.refuse(good.replace(old, new).encode(), "nulls_do_not_match_reasons")
+            self.refuse(good.replace(old, new).encode(), "nulls_do_not_match_reasons", allowed=contract.TASKS)
+        breath = verify.reference("quiet_breathing").decode()
+        for old, new in (('"reasons":[]', '"reasons":["no_slow_cycle"]'), ('"reasons":[]', '"reasons":["silence"]'),
+                         ('"slow_cycles_per_min":12.0', '"slow_cycles_per_min":null'), ('"pause_count":9', '"pause_count":0')):
+            self.refuse(breath.replace(old, new).encode(), "nulls_do_not_match_reasons")
 
     def test_values_outside_the_range_become_null(self):
         for value in (1000.0, float("nan"), float("inf")):
