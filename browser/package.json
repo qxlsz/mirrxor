@@ -1,0 +1,13 @@
+{
+  "name": "mirrxor-browser",
+  "private": true,
+  "scripts": {
+    "test": "node test.cjs",
+    "parity": "node parity.cjs"
+  },
+  "dependencies": {
+    "@techstark/opencv-js": "4.11.0-release.1",
+    "onnxruntime-web": "1.22.0",
+    "playwright": "1.60.0"
+  }
+}

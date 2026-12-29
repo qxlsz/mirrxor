@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'self'; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>MirrXor · Pulse study</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script defer src="opencv.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11"/><path d="M6 19h6l4-10 5 18 3-8h6" stroke="#baffaf" fill="none" stroke-width="2.5" stroke-linejoin="round"/></svg>MirrXor</div>
+  <span class="privacy"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M8 12l3 3 5-6"/></svg>On this device only</span>
+</header>
+<main>
+<div class="intro"><div><h1>Pulse study</h1><p>Stay still in even light for 20 seconds. Keep one face in view.</p></div>
+<label class="method">Method <select id="method"><option value="pos">POS · fallback</option><option value="neural">RhythmFormer v0.2</option></select></label></div>
+<div class="layout">
+<section class="source">
+<div class="stage">
+<video muted playsinline disablepictureinpicture></video>
+<svg class="guide" viewBox="0 0 300 280" aria-hidden="true">
+<path class="corners" d="M50 57V31q0-9 9-9h26m130 0h26q9 0 9 9v26M50 222v26q0 9 9 9h26m130 0h26q9 0 9-9v-26"/>
+<ellipse cx="150" cy="138" rx="81" ry="107" stroke-dasharray="4 6"/>
+<g id="portrait"><path d="M92 114C93 36 207 36 208 114L205 151Q201 181 166 207Q150 217 134 207Q99 181 95 151Z M106 117q14-8 29-1m30 0q15-7 29 1M110 132q9 5 20 0m40 0q11 5 20 0M149 132l-5 23 9 2m-18 20q15 7 30 0M119 196q1 30-22 35m84-35q-1 30 22 35"/></g>
+</svg>
+<span id="state">Camera off</span><strong id="hint" role="status">Choose a source to begin</strong>
+</div>
+<div class="actions">
+<button id="start"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></svg>Start camera</button>
+<button id="open"><svg viewBox="0 0 24 24"><path d="M2 19V5h8l2 3h10v11Z"/></svg>Open video</button>
+<button id="stop" disabled><span></span>Stop</button>
+</div>
+<input hidden type="file" id="file" accept="video/*">
+</section>
+<section class="readings">
+<div class="clock"><div class="row"><span id="phase">Warmup</span><output id="time">0 / 20 s</output></div><progress max="20" value="0"></progress></div>
+<div class="stats">
+<div>Estimated pulse<div><output id="pulse">—</output> bpm</div></div>
+<div>Signal quality<div><output id="quality">—</output> %</div></div>
+</div>
+<div class="trace"><div class="row">Waveform <small id="label">POS</small></div>
+<div class="plot"><canvas width="800" height="230"></canvas><span id="empty">Waiting for signal</span></div>
+<div class="row axis"><span>0 s</span><span id="span">20 s</span></div></div>
+</section>
+</div>
+<footer><p><b>Experimental · Not for medical use.</b> Motion, lighting, skin tone and video compression can affect results. Quality measures spectral concentration, not accuracy.</p><p>Camera or local file only. No microphone, recording or uploads. Stop clears this session.</p></footer>
+</main>
+<dialog><h2>Before you begin</h2><p>Use only video of yourself or one adult who has agreed to pulse analysis. The first 20 seconds of usable video are processed in memory on this device.</p><p id="consent"></p><div class="actions"><button id="cancel">Cancel</button><button id="agree">I have consent</button></div></dialog>
+</body></html>
