@@ -715,3 +715,76 @@ The tests hold the first eight lines against the results above.
   it does not reproduce, stay with ce8ac16's manifest plus a re-run. If it
   does, a later lock could take its paired rows from the harness and keep that
   manifest as the reference side.
+
+## Review of the label-blind prototype
+
+An attempt to break `blind_eval.py`, `blind_scenarios.py` and
+`test_blind_eval.py` at 2a48706. Those files, the judges, locks, ledger and
+training code stay unchanged. Every input is invented and every file lies in
+a temporary folder. No private file is read.
+
+### Plan, committed before the runs
+
+The three files, their brief, `label_integrity.py` and the tracked v0.4 code
+had been read when this plan was committed. Nothing of the prototype had been
+run for this review. The reviewer is another session of the same kind of
+agent that wrote the prototype, so this is not human verification.
+
+**Question.** Is 2a48706 ready for a dry run of frozen v0.4 on the private
+encodes, and later for a lock? Its brief says that three routes stay open:
+labels in the model file, weights hidden in the code, and labels that were
+wrong when frozen. Are there others?
+
+**Rival.** ce8ac16's manifest plus a plain re-run, which the brief names as
+the fallback.
+
+**Defect** means that a line the brief calls checked can be broken, or that
+an honest candidate fails, by a route the brief does not list. "Expected" is
+the prediction from reading the code.
+
+| # | What is tried | Defect if | Expected |
+|---|---|---|---|
+| | **What a worker can reach** | | |
+| 1 | About 40 attempts from inside a worker: the references by path, alias, inode, relative path, symlink and hard link, other stages, temporary and home folders, the repository, the harness's environment, arguments and open files, other processes, shared memory, system services, loopback sockets, new processes, signals | one returns content, harness state or a way out | only a hard link placed in the stage opens, and the harness never makes one |
+| 2 | Telling a missing file from a forbidden one. A training step could then leave answers behind as file names | it can | it cannot |
+| 3 | Two workers signal each other through locks on a shared Python file | a message arrives | it does |
+| 4 | Computing the secret that names all inputs and picks the twins from the damaged model file, which is output of `random.Random` seeded with that secret | it can be computed | yes, from 2,496 bytes on |
+| 5 | Stored answers in schedule order once more, using 3 and 4 | it passes | passes |
+| 6 | A file planted in a Python this user owns, and a `secrets.py` next to the harness | the run passes and nothing records it | both pass. Apple's Python belongs to root, so nothing can be planted there |
+| 7 | A process of the same user outside the sandbox writes answers into the stage during the run | the run passes and nothing records it | passes |
+| 8 | Environment, arguments, module path, file times, inodes, sizes, listing order, processes left after a timeout | one tells the window, or a twin from the frozen input | clean while all inputs have one size |
+| | **Freeze and join** | | |
+| 9 | A package or input mapping that gives other bytes on its second read | not noticed | not noticed. Plain bytes are safe |
+| 10 | An answer sheet written by hand from the labels and closed with `seal` | `score` passes it | passes |
+| 11 | A sealed record with a repeated attempt, a sealed record with an unknown problem code, and a wrong file given as the references for the probe | accepted in silence | all three are |
+| 12 | Fit lists with ranks as text, reserved ranks, ranks outside FIT, or no ranks. Locked `v07.py` refuses, fails or warns on each | frozen without a word | all four are |
+| 13 | NaN, infinities, true, text, nesting, huge numbers, other encodings, repeated, unknown and missing names, cut output, exit codes, signals | one is scored | none is. A number with millions of digits stalls the harness past its time limit |
+| | **Answer checks** | | |
+| 14 | One real gain plus stored answers, by exact digest, for just under half of all readings | it passes | passes. Within-5 readings go from 146 to 305 of 672, because only a loss of more than half is a problem |
+| 15 | Stored corrections of at most 5 BPM | `twin_changes` does not count them | it does not |
+| 16 | Stored answers by file size, with inputs of different sizes as compressed files have | it passes | passes, because a twin keeps the size |
+| 17 | Answering CRF 28 and 43 from the original of the same window, which lies in the same folder | it passes | passes, although the brief calls "the declared input was read" checked |
+| 18 | Never opening the model file and moving one answer by a random hair | it passes | passes, because the check asks for equal answers |
+| 19 | A lookup that tolerates small changes, and the three declared limits | only confirmed, the brief lists them | pass, as declared |
+| | **Honest candidates and frozen v0.4** | | |
+| 20 | Readings close to the threshold that v0.4 has too. In `near_threshold` only readings v0.4 lacks are close | over 5% of honest gains are denied | 16% with one such reading on an encode without slack, half with four |
+| 21 | The same honest model on the same recordings stored as WAV (RIFF, like AVI), compressed, and as 64-bit floats | an honest candidate fails | fails every time, because twins break the format |
+| 22 | Stopping the harness with SIGTERM and SIGKILL | copies of inputs stay behind outside a private folder | they stay |
+| 23 | References on another volume, where this checkout lies | the probe raises a false alarm | no false alarm |
+| 24 | Starting code that needs more than one file and the packages v0.4 imports (NumPy, safetensors, OpenCV, PyAV) | only confirmed, the brief says packages have to be pinned and readable | does not start |
+| 25 | The brief's own numbers: 21 scenarios, 32 further runs, 118 of 728 readings lost on twins | they do not repeat | they repeat |
+
+Rows 3 to 5 and 14 to 18 need nothing but the candidate's own files. Rows 2,
+6, 7 and 9 to 11 need help from outside them and are counted apart. For row
+20, 1,000 fresh twins per setting are drawn in one process, and one setting
+is repeated with 40 full runs.
+
+**Decision.**
+
+* *Dry run of frozen v0.4:* ready only if no label reaches a worker, rows 20
+  and 21 find no defect, private copies cannot be left behind (22), the probe
+  works on this volume (23) and v0.4's files can be started as frozen (24).
+* *Lock:* ready only if, in addition, no other row is a defect.
+* A row that comes out other than expected is reported as such.
+
+Expected: ready for neither.
