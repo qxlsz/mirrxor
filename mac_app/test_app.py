@@ -2,24 +2,32 @@
 import os
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
+from contextlib import closing
 import csv
 import json
 from pathlib import Path
+import signal
+import sqlite3
+import stat
+import subprocess
+import sys
 import tempfile
 import threading
 import time
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
 
 import numpy as np
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from calibration.personal import PersonalCalibration
+from calibration.test_consent import CRASH
 from macpulse.decoder import PulseDecoder
 from macpulse.fixtures import load_synthetic_weights, write_synthetic_model_pair
 from macpulse.verify import FixedFace, synthetic_frames
 from macpulse.weights import load_weights
-from . import app as app_mod, capture, native
+from . import app as app_mod, capture, native, profile_ui
 from .app import Dashboard
 from .camera_status import CameraStatusController, make_host_environment, open_error_payload
 from .preflight import PermissionEvent, PermissionStatus
@@ -652,3 +660,161 @@ class CameraStatusUI(TestCase):
         self.assertEqual(ui.status_headline(), "Camera restricted")
         self.assertFalse(ui.action.isEnabled())
         self._render()
+
+
+class ProfileUI(TestCase):
+    """Real dialogs over synthetic profiles. HOME is a temporary folder."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        for p in (patch.dict(os.environ, HOME=root.name),
+                  patch.object(profile_ui, "QProcess", _SyntheticProcess)):
+            p.start()
+            self.addCleanup(p.stop)
+        _SyntheticProcess.instances.clear()
+        self.folder = Path(root.name)/"Library/Application Support/MirrXor Pulse"
+        self.ui = Dashboard()
+        self.addCleanup(self.ui.close)
+        self.ui.show()
+
+    def personalize(self, *answers):
+        """Press Personalize, answer each dialog in turn and return what they said."""
+        shown, clicked = [], []
+
+        def answer():
+            box = QApplication.activeModalWidget()
+            if box:
+                name = answers[len(clicked)] if len(clicked) < len(answers) else None
+                button = {b.text().replace("&", ""): b for b in box.buttons() if b.isEnabled()}.get(name)
+                shown.append(box.text() + "\n" + box.informativeText())
+                clicked.append(name if button else None)
+                button.click() if button else box.done(0)
+
+        timer = QTimer(interval=0)
+        timer.timeout.connect(answer)
+        timer.start()
+        self.ui.train.click()
+        timer.stop()
+        self.assertEqual(clicked, list(answers), shown)
+        return shown
+
+    def capture(self, *ends):
+        """Accept one 20-second window for each end, given in seconds from now."""
+        ui = self.ui
+        ui.proc = Mock()
+        ui.started = ui.last_frame = time.monotonic()
+        ui.offset = time.time() - ui.started
+        ui.reading_id = 0
+        ui.controls()
+        for i, end in enumerate(ends, 1):
+            ui.accept(dict(time=ui.started, w=1, h=1, result=result(ui.started+end, 90, i)), bytes(3))
+
+    def files(self):
+        return {f.name: f.read_bytes() for f in self.folder.iterdir()}
+
+    def sql(self, query, rows=()):
+        path, = self.folder.glob("*.sqlite3")
+        with closing(sqlite3.connect(path)) as db, db:
+            return (db.executemany(query, rows) if rows else db.execute(query)).fetchall()
+
+    def test_erase_is_reachable_after_a_torn_commit(self):
+        PersonalCalibration(self.folder, "local-owner", opted_in=True)
+        self.sql("INSERT INTO observations(end,start,raw) VALUES(?,?,77.5)",
+                 [(i+.5, i-19.5) for i in range(3000)])
+        child = subprocess.run([sys.executable, "-c", CRASH.replace('"a"', '"local-owner"'),
+                                str(self.folder), "65536"], cwd=Path(__file__).resolve().parents[1])
+        self.assertEqual(child.returncode, -signal.SIGXFSZ)
+        self.assertEqual(sorted(name.split("-")[-1] for name in self.files())[-1], "journal")
+        self.ui.session.append(result(100), 0)
+        self.personalize("Erase profile", "Yes")
+        self.assertEqual(self.files(), {})
+        self.assertFalse(self.ui.session.windows)
+        self.assertIn("Backups, snapshots and exports are separate", self.ui.note)
+
+    def test_unreadable_profile_can_be_kept_or_erased(self):
+        def scramble():
+            path, = self.folder.iterdir()
+            path.write_bytes(b"not a database" * 99)
+        # A lost row raises TypeError instead of a database error.
+        for damage in (scramble, lambda: self.sql("DELETE FROM state")):
+            self.personalize("Opt in and save")
+            damage()
+            before = self.files()
+            text, = self.personalize("No")
+            self.assertIn("unreadable", text)
+            self.assertEqual(self.files(), before)
+            self.assertIsNone(self.ui.profile)
+            self.personalize("Yes")
+            self.assertEqual(self.files(), {})
+
+    def test_withdrawal_stops_capture_and_every_later_write(self):
+        self.personalize("Opt in and save")
+        ui, old = self.ui, self.ui.profile
+        self.capture(-60, -30)
+        self.assertEqual(self.sql("SELECT count(*) FROM observations"), [(2,)])
+        self.assertFalse(ui.train.isEnabled())
+        label = time.time()-30.5, 92, "csv"
+        ui.labels.append(label)
+        profile_ui.erase_profile(ui, old)
+        self.assertIsNone(ui.proc)
+        self.assertFalse(ui.labels or ui.session.windows or ui.active)
+        self.capture(-10)
+        ui.attach(*label)
+        self.assertEqual(old.observe(0, 20, 88, True), 88)
+        self.assertFalse(old.pair("late", 19.5, 88, "watch"))
+        self.assertEqual(self.files(), {})
+
+    @skipUnless(hasattr(os, "chflags"), "needs the macOS Locked flag")
+    def test_locked_file_is_reported_and_erase_can_be_repeated(self):
+        self.personalize("Opt in and save")
+        path, = self.folder.iterdir()
+        os.chflags(path, stat.UF_IMMUTABLE)
+        self.addCleanup(lambda: path.exists() and os.chflags(path, 0))
+        self.personalize("Erase profile", "Yes")
+        self.assertIn("Unlock them in Finder", self.ui.note)
+        self.assertIsNone(self.ui.profile)
+        os.chflags(path, 0)
+        self.personalize("Erase profile", "Yes")
+        self.assertEqual(self.files(), {})
+
+    def test_window_from_before_consent_is_never_stored(self):
+        self.capture(0)
+        self.ui.stop()
+        self.personalize("Opt in and save")
+        self.capture(-600)  # The clock was set back, so the session skips this window.
+        self.assertEqual(self.sql("SELECT count(*) FROM observations"), [(0,)])
+        self.capture(30)
+        self.assertEqual(self.sql("SELECT count(*) FROM observations"), [(1,)])
+
+    def test_profile_replaced_by_another_copy_is_not_offered_for_deletion(self):
+        self.personalize("Opt in and save")
+        PersonalCalibration(self.folder, "local-owner").erase()
+        PersonalCalibration(self.folder, "local-owner", opted_in=True)
+        self.personalize("Opt in and save")
+        self.assertEqual(self.ui.profile.report()["mode"], "collecting")
+
+    def test_opt_in_excludes_the_folder_from_time_machine(self):
+        self.personalize("Opt in and save")
+        proc, = _SyntheticProcess.instances
+        self.assertEqual(proc.started_args, ("/usr/bin/tmutil", ["addexclusion", str(self.folder)]))
+        proc.finished.emit(0, None)
+        self.assertEqual(self.ui.note, "Profile enabled for future windows.")
+        for signal_, args in ((proc.finished, (162, None)), (proc.errorOccurred, (None,))):
+            self.ui.note = ""
+            signal_.emit(*args)
+            self.assertIn("may still back up", self.ui.note)
+        self.personalize("Turn off")
+        self.assertIsNone(self.ui.profile)
+        self.assertEqual(len(_SyntheticProcess.instances), 1)
+
+    def test_dialogs_do_not_promise_permanent_deletion(self):
+        settings, question = self.personalize("Erase profile", "No")
+        self.assertIn("traces can remain on the disk and in backups", settings)
+        self.assertIn("Delete the local profile files", question)
+        for word in ("permanent", "secure", "wipe", "unrecoverable"):
+            self.assertNotIn(word, (settings + question).lower())
