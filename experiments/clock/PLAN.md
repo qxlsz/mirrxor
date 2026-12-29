@@ -181,3 +181,27 @@ the phone's clock is the prompt reply and not the yield. Most one_sided refusals
 **Decision.** Fail 1, 2 or 5, reject the design. Fail 3, drop the phone's clock. Fail 4, use
 it for 30 s windows only. All pass, propose one device bench. Whatever the result, every
 label stays provisional and no live tolerance changes because of a simulation.
+
+## Amendments before scoring
+
+Written after the code existed and had run on development seeds only (10000 and up). None of
+the locked seeds had been scored.
+
+- **Measurement identity,** requested by the coordinator after the lock. The walk ID and a
+  reading ID given once name a measurement. Sending it again repeats both with new send
+  stamps. New scenario `resend`: 30% of readings are sent again once or twice within 30 s, 10%
+  of radio messages arrive twice, and in a third of sessions 1–3 IDs are given out twice.
+  It is not part of combined.
+- **New gate 8, identity.** Every measurement that arrived is listed once, however often it was
+  sent. Exactly the IDs that arrived with two contents are conflicts, and those get no content
+  and no time. A measurement whose time is refused stays listed.
+- **Decisive pair 1 corrected.** The locked text made the radio 2 s slower in the second history.
+  That is impossible, because the Watch times its own round trip to the phone. Only the way
+  from phone to Mac can hide 2 s, so the second history slows that instead.
+- **One idle check removed.** Trial 7's contradiction test changed nothing in 1,200 development
+  sessions once a reading's earliest time was required to come before its latest. That simpler
+  test alone stopped 189 wrong times the other missed.
+- **One extra walk arm, reported but not gated.** Disordered schedules with both clocks agreeing
+  show what the candidate's hello costs by itself.
+- **Gate 4, ahead.** "Exactly the same" means the same readings with times within 10 µs, because
+  another wall clock rounds each date differently.
