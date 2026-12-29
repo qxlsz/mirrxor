@@ -511,3 +511,21 @@ seeds had been run.
   each walk of those 100 schedules now repeats one stamp, and the first of the two readings is lost.
 - **Hidden readings** are neither numbered nor sent. Those are the lines of the second decisive pair.
 - **No new check for a reused clock.** Rule 2 refuses times that contradict each other, as it did before.
+
+## First contract scoring failed
+
+Commit 115db8a, seeds 0–199 and the old schedules. `trace_contract/results.json` in the commit that adds this
+section is that run, unedited. **By the rules above, the contract frozen there is not proposed.** Both halves broke.
+
+- **Gate 1 failed by one window.** With a proper app no window was wrong, 0 of 40,689 on the old schedules and 0 of
+  1,298,889 in the new sessions, and all 321,846 bounds held. With an app that repeats both number and ID, one of
+  7,655 was. It is `everything 15`, the session behind the old defect. The app gave reading 12 the whole stamp of
+  reading 10. Reading 10 was lost, and so was reading 13, the only one whose link would have shown it.
+- **Gate 2 failed in all six scenarios whose pulse keeps changing.** 0.87–1.83% of their labels were over 2 BPM off,
+  and one in 71,131 was 5.15 BPM off. Perfect clocks give the same, so this is the gate's own error. In the
+  other scenarios it was 0.01–0.13%, and over everything 996 of 479,785, or 0.21%. In the worst cases a slow
+  fall and a sudden rise cancel out within the 80 s it looks at.
+- **The use rule did not save it.** It left 5% of the labels of those six scenarios and 1.29% of these were
+  wrong. In `lossy` one file passed, with 17 wrong labels of 201. Few windows can be judged there, so a
+  majority of them says little.
+- Gates 3, 4, 5 and 7 passed. Gate 6 passed too, and `workout_mode` proved idle as predicted.

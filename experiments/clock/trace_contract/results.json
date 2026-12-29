@@ -1,0 +1,2876 @@
+{
+ "rule": "two-hop/2",
+ "gate": "conservative_bracket_gate",
+ "seeds": [
+  0,
+  199
+ ],
+ "new_sessions": {
+  "calm": {
+   "sessions": 200,
+   "windows": 176004,
+   "windows_with_readings_all_around": 161926,
+   "ways": {
+    "clock only": {
+     "labelled": 166404,
+     "share_of_windows": 0.9455,
+     "kept": 0.9574,
+     "over_2_bpm": 10676,
+     "over_2_bpm_share": 0.0642,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.503,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "contract": {
+     "labelled": 144369,
+     "share_of_windows": 0.8203,
+     "kept": 0.9997,
+     "over_2_bpm": 19,
+     "over_2_bpm_share": 0.0001,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.104,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 144369,
+     "share_of_windows": 0.8203,
+     "kept": 0.9997,
+     "over_2_bpm": 19,
+     "over_2_bpm_share": 0.0001,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.104,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "contract, mostly steady files": {
+     "labelled": 144369,
+     "share_of_windows": 0.8203,
+     "kept": 0.9997,
+     "over_2_bpm": 19,
+     "over_2_bpm_share": 0.0001,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.104,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "gate only": {
+     "labelled": 144394,
+     "share_of_windows": 0.8204,
+     "kept": 0.9992,
+     "over_2_bpm": 19,
+     "over_2_bpm_share": 0.0001,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.104,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "live": {
+     "labelled": 35167,
+     "share_of_windows": 0.1998,
+     "kept": 0.1991,
+     "over_2_bpm": 12486,
+     "over_2_bpm_share": 0.355,
+     "over_5_bpm": 704,
+     "worst_bpm": 9.688,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 144368,
+     "share_of_windows": 0.8203,
+     "kept": 0.9997,
+     "over_2_bpm": 19,
+     "over_2_bpm_share": 0.0001,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.104,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "perfect clocks": {
+     "labelled": 144374,
+     "share_of_windows": 0.8203,
+     "kept": 1.0,
+     "over_2_bpm": 20,
+     "over_2_bpm_share": 0.0001,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.104,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 138218,
+    "over_2_bpm": 17
+   },
+   "tags": {
+    "steady_provisional": 144369,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 87,
+    "withheld_insufficient_context": 13994,
+    "withheld_sparse_cadence": 0,
+    "withheld_transient_hr": 17554
+   },
+   "readings": {
+    "arrived": 35787,
+    "within_100_ms": 35782,
+    "wrong_bounds": 0,
+    "ok": 35782,
+    "epoch": 0,
+    "stepped": 5,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 166406,
+   "wrong_complete_windows": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "changing": {
+   "sessions": 200,
+   "windows": 176003,
+   "windows_with_readings_all_around": 161859,
+   "ways": {
+    "clock only": {
+     "labelled": 166913,
+     "share_of_windows": 0.9484,
+     "kept": 0.9601,
+     "over_2_bpm": 44143,
+     "over_2_bpm_share": 0.2645,
+     "over_5_bpm": 11260,
+     "worst_bpm": 22.016,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "contract": {
+     "labelled": 21030,
+     "share_of_windows": 0.1195,
+     "kept": 0.9978,
+     "over_2_bpm": 249,
+     "over_2_bpm_share": 0.0118,
+     "over_5_bpm": 1,
+     "worst_bpm": 5.149,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 41
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 21030,
+     "share_of_windows": 0.1195,
+     "kept": 0.9978,
+     "over_2_bpm": 249,
+     "over_2_bpm_share": 0.0118,
+     "over_5_bpm": 1,
+     "worst_bpm": 5.149,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 41
+    },
+    "contract, mostly steady files": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": 0.0,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "gate only": {
+     "labelled": 21055,
+     "share_of_windows": 0.1196,
+     "kept": 0.9975,
+     "over_2_bpm": 246,
+     "over_2_bpm_share": 0.0117,
+     "over_5_bpm": 1,
+     "worst_bpm": 5.131,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 41
+    },
+    "live": {
+     "labelled": 35156,
+     "share_of_windows": 0.1997,
+     "kept": 0.1998,
+     "over_2_bpm": 18179,
+     "over_2_bpm_share": 0.5171,
+     "over_5_bpm": 6388,
+     "worst_bpm": 26.862,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 21029,
+     "share_of_windows": 0.1195,
+     "kept": 0.9977,
+     "over_2_bpm": 249,
+     "over_2_bpm_share": 0.0118,
+     "over_5_bpm": 1,
+     "worst_bpm": 5.149,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 41
+    },
+    "perfect clocks": {
+     "labelled": 21055,
+     "share_of_windows": 0.1196,
+     "kept": 1.0,
+     "over_2_bpm": 250,
+     "over_2_bpm_share": 0.0119,
+     "over_5_bpm": 1,
+     "worst_bpm": 5.144,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 41
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 20193,
+    "over_2_bpm": 237
+   },
+   "tags": {
+    "steady_provisional": 21030,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 108,
+    "withheld_insufficient_context": 14049,
+    "withheld_sparse_cadence": 0,
+    "withheld_transient_hr": 140816
+   },
+   "readings": {
+    "arrived": 35771,
+    "within_100_ms": 35761,
+    "wrong_bounds": 0,
+    "ok": 35761,
+    "epoch": 0,
+    "stepped": 10,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 166915,
+   "wrong_complete_windows": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "rare changes": {
+   "sessions": 200,
+   "windows": 176006,
+   "windows_with_readings_all_around": 161685,
+   "ways": {
+    "clock only": {
+     "labelled": 125318,
+     "share_of_windows": 0.712,
+     "kept": 0.777,
+     "over_2_bpm": 17605,
+     "over_2_bpm_share": 0.1405,
+     "over_5_bpm": 2018,
+     "worst_bpm": 14.501,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "contract": {
+     "labelled": 65955,
+     "share_of_windows": 0.3747,
+     "kept": 0.9983,
+     "over_2_bpm": 84,
+     "over_2_bpm_share": 0.0013,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.115,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 16
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 65955,
+     "share_of_windows": 0.3747,
+     "kept": 0.9983,
+     "over_2_bpm": 84,
+     "over_2_bpm_share": 0.0013,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.115,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 16
+    },
+    "contract, mostly steady files": {
+     "labelled": 42343,
+     "share_of_windows": 0.2406,
+     "kept": 0.6409,
+     "over_2_bpm": 19,
+     "over_2_bpm_share": 0.0004,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.646,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 3
+    },
+    "gate only": {
+     "labelled": 66028,
+     "share_of_windows": 0.3751,
+     "kept": 0.9978,
+     "over_2_bpm": 81,
+     "over_2_bpm_share": 0.0012,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.113,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 15
+    },
+    "live": {
+     "labelled": 31727,
+     "share_of_windows": 0.1803,
+     "kept": 0.1847,
+     "over_2_bpm": 13310,
+     "over_2_bpm_share": 0.4195,
+     "over_5_bpm": 2587,
+     "worst_bpm": 22.629,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 65955,
+     "share_of_windows": 0.3747,
+     "kept": 0.9983,
+     "over_2_bpm": 84,
+     "over_2_bpm_share": 0.0013,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.115,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 16
+    },
+    "perfect clocks": {
+     "labelled": 66021,
+     "share_of_windows": 0.3751,
+     "kept": 1.0,
+     "over_2_bpm": 82,
+     "over_2_bpm_share": 0.0012,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.113,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 15
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 51232,
+    "over_2_bpm": 79
+   },
+   "tags": {
+    "steady_provisional": 65955,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 285,
+    "withheld_insufficient_context": 14159,
+    "withheld_sparse_cadence": 30836,
+    "withheld_transient_hr": 64771
+   },
+   "readings": {
+    "arrived": 32297,
+    "within_100_ms": 32288,
+    "wrong_bounds": 0,
+    "ok": 32288,
+    "epoch": 0,
+    "stepped": 9,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 125321,
+   "wrong_complete_windows": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "restarts": {
+   "sessions": 200,
+   "windows": 169188,
+   "windows_with_readings_all_around": 134679,
+   "ways": {
+    "clock only": {
+     "labelled": 116061,
+     "share_of_windows": 0.686,
+     "kept": 0.7654,
+     "over_2_bpm": 8303,
+     "over_2_bpm_share": 0.0715,
+     "over_5_bpm": 4,
+     "worst_bpm": 5.029,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "contract": {
+     "labelled": 93513,
+     "share_of_windows": 0.5527,
+     "kept": 0.9942,
+     "over_2_bpm": 44,
+     "over_2_bpm_share": 0.0005,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.253,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 7
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 93513,
+     "share_of_windows": 0.5527,
+     "kept": 0.9942,
+     "over_2_bpm": 44,
+     "over_2_bpm_share": 0.0005,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.253,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 7
+    },
+    "contract, mostly steady files": {
+     "labelled": 93095,
+     "share_of_windows": 0.5502,
+     "kept": 0.9897,
+     "over_2_bpm": 44,
+     "over_2_bpm_share": 0.0005,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.253,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 7
+    },
+    "gate only": {
+     "labelled": 94020,
+     "share_of_windows": 0.5557,
+     "kept": 0.9979,
+     "over_2_bpm": 44,
+     "over_2_bpm_share": 0.0005,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.254,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 7
+    },
+    "live": {
+     "labelled": 30384,
+     "share_of_windows": 0.1796,
+     "kept": 0.1845,
+     "over_2_bpm": 10765,
+     "over_2_bpm_share": 0.3543,
+     "over_5_bpm": 640,
+     "worst_bpm": 10.64,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 93297,
+     "share_of_windows": 0.5514,
+     "kept": 0.9919,
+     "over_2_bpm": 44,
+     "over_2_bpm_share": 0.0005,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.253,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 7
+    },
+    "perfect clocks": {
+     "labelled": 94008,
+     "share_of_windows": 0.5556,
+     "kept": 1.0,
+     "over_2_bpm": 44,
+     "over_2_bpm_share": 0.0005,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.253,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 7
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 71655,
+    "over_2_bpm": 35
+   },
+   "tags": {
+    "steady_provisional": 93513,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 3711,
+    "withheld_insufficient_context": 31607,
+    "withheld_sparse_cadence": 23988,
+    "withheld_transient_hr": 16369
+   },
+   "readings": {
+    "arrived": 31897,
+    "within_100_ms": 31770,
+    "wrong_bounds": 0,
+    "ok": 31770,
+    "epoch": 0,
+    "stepped": 127,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 116340,
+   "wrong_complete_windows": 0,
+   "files": 499,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "Mac stays up": {
+   "sessions": 200,
+   "windows": 176009,
+   "windows_with_readings_all_around": 161632,
+   "ways": {
+    "clock only": {
+     "labelled": 91653,
+     "share_of_windows": 0.5207,
+     "kept": 0.5809,
+     "over_2_bpm": 6643,
+     "over_2_bpm_share": 0.0725,
+     "over_5_bpm": 14,
+     "worst_bpm": 5.83,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 156
+    },
+    "contract": {
+     "labelled": 104817,
+     "share_of_windows": 0.5955,
+     "kept": 0.9871,
+     "over_2_bpm": 22,
+     "over_2_bpm_share": 0.0002,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.342,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 6
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 104817,
+     "share_of_windows": 0.5955,
+     "kept": 0.9871,
+     "over_2_bpm": 22,
+     "over_2_bpm_share": 0.0002,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.342,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 6
+    },
+    "contract, mostly steady files": {
+     "labelled": 104817,
+     "share_of_windows": 0.5955,
+     "kept": 0.9871,
+     "over_2_bpm": 22,
+     "over_2_bpm_share": 0.0002,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.342,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 6
+    },
+    "gate only": {
+     "labelled": 106099,
+     "share_of_windows": 0.6028,
+     "kept": 0.998,
+     "over_2_bpm": 22,
+     "over_2_bpm_share": 0.0002,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.351,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 6
+    },
+    "live": {
+     "labelled": 31534,
+     "share_of_windows": 0.1792,
+     "kept": 0.1842,
+     "over_2_bpm": 11208,
+     "over_2_bpm_share": 0.3554,
+     "over_5_bpm": 614,
+     "worst_bpm": 9.294,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 87885,
+     "share_of_windows": 0.4993,
+     "kept": 0.8277,
+     "over_2_bpm": 22,
+     "over_2_bpm_share": 0.0003,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.342,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 6
+    },
+    "perfect clocks": {
+     "labelled": 106119,
+     "share_of_windows": 0.6029,
+     "kept": 1.0,
+     "over_2_bpm": 22,
+     "over_2_bpm_share": 0.0002,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.342,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 6
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 79504,
+    "over_2_bpm": 18
+   },
+   "tags": {
+    "steady_provisional": 104817,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 7109,
+    "withheld_insufficient_context": 13303,
+    "withheld_sparse_cadence": 31844,
+    "withheld_transient_hr": 18936
+   },
+   "readings": {
+    "arrived": 32078,
+    "within_100_ms": 32038,
+    "wrong_bounds": 0,
+    "ok": 32038,
+    "epoch": 0,
+    "stepped": 40,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 119542,
+   "wrong_complete_windows": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "lossy": {
+   "sessions": 200,
+   "windows": 176001,
+   "windows_with_readings_all_around": 161483,
+   "ways": {
+    "clock only": {
+     "labelled": 80705,
+     "share_of_windows": 0.4585,
+     "kept": 0.63,
+     "over_2_bpm": 20544,
+     "over_2_bpm_share": 0.2546,
+     "over_5_bpm": 4018,
+     "worst_bpm": 22.47,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "contract": {
+     "labelled": 9468,
+     "share_of_windows": 0.0538,
+     "kept": 0.9932,
+     "over_2_bpm": 129,
+     "over_2_bpm_share": 0.0136,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.258,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 20
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 9468,
+     "share_of_windows": 0.0538,
+     "kept": 0.9932,
+     "over_2_bpm": 129,
+     "over_2_bpm_share": 0.0136,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.258,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 20
+    },
+    "contract, mostly steady files": {
+     "labelled": 201,
+     "share_of_windows": 0.0011,
+     "kept": 0.0211,
+     "over_2_bpm": 17,
+     "over_2_bpm_share": 0.0846,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.531,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 1
+    },
+    "gate only": {
+     "labelled": 9521,
+     "share_of_windows": 0.0541,
+     "kept": 0.9954,
+     "over_2_bpm": 129,
+     "over_2_bpm_share": 0.0135,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.258,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 20
+    },
+    "live": {
+     "labelled": 28386,
+     "share_of_windows": 0.1613,
+     "kept": 0.1762,
+     "over_2_bpm": 14920,
+     "over_2_bpm_share": 0.5256,
+     "over_5_bpm": 5279,
+     "worst_bpm": 29.914,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 9468,
+     "share_of_windows": 0.0538,
+     "kept": 0.9932,
+     "over_2_bpm": 129,
+     "over_2_bpm_share": 0.0136,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.258,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 20
+    },
+    "perfect clocks": {
+     "labelled": 9520,
+     "share_of_windows": 0.0541,
+     "kept": 1.0,
+     "over_2_bpm": 131,
+     "over_2_bpm_share": 0.0138,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.258,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 20
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 5985,
+    "over_2_bpm": 79
+   },
+   "tags": {
+    "steady_provisional": 9468,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 405,
+    "withheld_insufficient_context": 14358,
+    "withheld_sparse_cadence": 84949,
+    "withheld_transient_hr": 66821
+   },
+   "readings": {
+    "arrived": 28920,
+    "within_100_ms": 28911,
+    "wrong_bounds": 0,
+    "ok": 28911,
+    "epoch": 0,
+    "stepped": 9,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 80706,
+   "wrong_complete_windows": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "storm": {
+   "sessions": 200,
+   "windows": 169482,
+   "windows_with_readings_all_around": 135159,
+   "ways": {
+    "clock only": {
+     "labelled": 69862,
+     "share_of_windows": 0.4122,
+     "kept": 0.566,
+     "over_2_bpm": 18799,
+     "over_2_bpm_share": 0.2691,
+     "over_5_bpm": 4600,
+     "worst_bpm": 16.878,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "contract": {
+     "labelled": 8092,
+     "share_of_windows": 0.0477,
+     "kept": 0.9009,
+     "over_2_bpm": 103,
+     "over_2_bpm_share": 0.0127,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.662,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 17
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 1972,
+     "share_of_windows": 0.0116,
+     "kept": 0.2211,
+     "over_2_bpm": 32,
+     "over_2_bpm_share": 0.0162,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.662,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 4
+    },
+    "contract, mostly steady files": {
+     "labelled": 1290,
+     "share_of_windows": 0.0076,
+     "kept": 0.1444,
+     "over_2_bpm": 18,
+     "over_2_bpm_share": 0.014,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.075,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 2
+    },
+    "gate only": {
+     "labelled": 8019,
+     "share_of_windows": 0.0473,
+     "kept": 0.7234,
+     "over_2_bpm": 816,
+     "over_2_bpm_share": 0.1018,
+     "over_5_bpm": 635,
+     "worst_bpm": 93.374,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 49
+    },
+    "live": {
+     "labelled": 24974,
+     "share_of_windows": 0.1474,
+     "kept": 0.167,
+     "over_2_bpm": 14951,
+     "over_2_bpm_share": 0.5987,
+     "over_5_bpm": 7820,
+     "worst_bpm": 103.467,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 1911,
+     "share_of_windows": 0.0113,
+     "kept": 0.2143,
+     "over_2_bpm": 32,
+     "over_2_bpm_share": 0.0167,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.662,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 4
+    },
+    "perfect clocks": {
+     "labelled": 8838,
+     "share_of_windows": 0.0521,
+     "kept": 1.0,
+     "over_2_bpm": 103,
+     "over_2_bpm_share": 0.0117,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.662,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 16
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 4616,
+    "over_2_bpm": 55
+   },
+   "tags": {
+    "steady_provisional": 8092,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 16188,
+    "withheld_insufficient_context": 29034,
+    "withheld_sparse_cadence": 64314,
+    "withheld_transient_hr": 51854
+   },
+   "readings": {
+    "arrived": 28571,
+    "within_100_ms": 7008,
+    "wrong_bounds": 0,
+    "ok": 27941,
+    "epoch": 0,
+    "stepped": 630,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 69970,
+   "wrong_complete_windows": 0,
+   "files": 484,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "strap": {
+   "sessions": 200,
+   "windows": 176003,
+   "windows_with_readings_all_around": 163400,
+   "ways": {
+    "clock only": {
+     "labelled": 123468,
+     "share_of_windows": 0.7015,
+     "kept": 0.7636,
+     "over_2_bpm": 39618,
+     "over_2_bpm_share": 0.3209,
+     "over_5_bpm": 18018,
+     "worst_bpm": 32.339,
+     "near_another_source": 37753,
+     "sessions_with_a_wrong_label": 200
+    },
+    "contract": {
+     "labelled": 12345,
+     "share_of_windows": 0.0701,
+     "kept": 0.9969,
+     "over_2_bpm": 107,
+     "over_2_bpm_share": 0.0087,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.245,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 22
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 12345,
+     "share_of_windows": 0.0701,
+     "kept": 0.9969,
+     "over_2_bpm": 107,
+     "over_2_bpm_share": 0.0087,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.245,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 22
+    },
+    "contract, mostly steady files": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": 0.0,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "gate only": {
+     "labelled": 16769,
+     "share_of_windows": 0.0953,
+     "kept": 0.9956,
+     "over_2_bpm": 908,
+     "over_2_bpm_share": 0.0541,
+     "over_5_bpm": 744,
+     "worst_bpm": 23.577,
+     "near_another_source": 4154,
+     "sessions_with_a_wrong_label": 62
+    },
+    "live": {
+     "labelled": 31719,
+     "share_of_windows": 0.1802,
+     "kept": 0.1843,
+     "over_2_bpm": 17223,
+     "over_2_bpm_share": 0.543,
+     "over_5_bpm": 7763,
+     "worst_bpm": 34.36,
+     "near_another_source": 9638,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 16746,
+     "share_of_windows": 0.0951,
+     "kept": 0.997,
+     "over_2_bpm": 910,
+     "over_2_bpm_share": 0.0543,
+     "over_5_bpm": 744,
+     "worst_bpm": 23.581,
+     "near_another_source": 4153,
+     "sessions_with_a_wrong_label": 62
+    },
+    "perfect clocks": {
+     "labelled": 12369,
+     "share_of_windows": 0.0703,
+     "kept": 1.0,
+     "over_2_bpm": 107,
+     "over_2_bpm_share": 0.0087,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.246,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 22
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 9427,
+    "over_2_bpm": 67
+   },
+   "tags": {
+    "steady_provisional": 12345,
+    "withheld_unverified_source": 53558,
+    "withheld_stale_clock": 300,
+    "withheld_insufficient_context": 12379,
+    "withheld_sparse_cadence": 22504,
+    "withheld_transient_hr": 74917
+   },
+   "readings": {
+    "arrived": 32284,
+    "within_100_ms": 32272,
+    "wrong_bounds": 0,
+    "ok": 32272,
+    "epoch": 0,
+    "stepped": 12,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 123473,
+   "wrong_complete_windows": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "desk": {
+   "sessions": 200,
+   "windows": 176003,
+   "windows_with_readings_all_around": 173932,
+   "ways": {
+    "clock only": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "contract": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "contract, flag ignored": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "contract, mostly steady files": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "gate only": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "live": {
+     "labelled": 5382,
+     "share_of_windows": 0.0306,
+     "kept": null,
+     "over_2_bpm": 2284,
+     "over_2_bpm_share": 0.4244,
+     "over_5_bpm": 531,
+     "worst_bpm": 25.393,
+     "near_another_source": 5382,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "perfect clocks": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "perfect clocks, flag ignored": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 0,
+    "over_2_bpm": 0
+   },
+   "tags": {
+    "steady_provisional": 0,
+    "withheld_unverified_source": 175719,
+    "withheld_stale_clock": 0,
+    "withheld_insufficient_context": 284,
+    "withheld_sparse_cadence": 0,
+    "withheld_transient_hr": 0
+   },
+   "readings": {
+    "arrived": 5512,
+    "within_100_ms": 0,
+    "wrong_bounds": 0,
+    "ok": 0,
+    "epoch": 0,
+    "stepped": 0,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 5512
+   },
+   "complete_windows": 0,
+   "wrong_complete_windows": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "slow workout": {
+   "sessions": 200,
+   "windows": 176003,
+   "windows_with_readings_all_around": 155912,
+   "ways": {
+    "clock only": {
+     "labelled": 88446,
+     "share_of_windows": 0.5025,
+     "kept": null,
+     "over_2_bpm": 37746,
+     "over_2_bpm_share": 0.4268,
+     "over_5_bpm": 7194,
+     "worst_bpm": 24.178,
+     "near_another_source": 88446,
+     "sessions_with_a_wrong_label": 200
+    },
+    "contract": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "contract, flag ignored": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "contract, mostly steady files": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "gate only": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "live": {
+     "labelled": 5263,
+     "share_of_windows": 0.0299,
+     "kept": null,
+     "over_2_bpm": 2277,
+     "over_2_bpm_share": 0.4326,
+     "over_5_bpm": 481,
+     "worst_bpm": 20.182,
+     "near_another_source": 5263,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "perfect clocks": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "perfect clocks, flag ignored": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": null,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 0,
+    "over_2_bpm": 0
+   },
+   "tags": {
+    "steady_provisional": 0,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 113,
+    "withheld_insufficient_context": 20090,
+    "withheld_sparse_cadence": 155800,
+    "withheld_transient_hr": 0
+   },
+   "readings": {
+    "arrived": 5359,
+    "within_100_ms": 5358,
+    "wrong_bounds": 0,
+    "ok": 5358,
+    "epoch": 0,
+    "stepped": 1,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 144316,
+   "wrong_complete_windows": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "replays": {
+   "sessions": 200,
+   "windows": 169324,
+   "windows_with_readings_all_around": 143412,
+   "ways": {
+    "clock only": {
+     "labelled": 76850,
+     "share_of_windows": 0.4539,
+     "kept": 0.5172,
+     "over_2_bpm": 18953,
+     "over_2_bpm_share": 0.2466,
+     "over_5_bpm": 3853,
+     "worst_bpm": 17.726,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 190
+    },
+    "contract": {
+     "labelled": 14573,
+     "share_of_windows": 0.0861,
+     "kept": 0.9419,
+     "over_2_bpm": 136,
+     "over_2_bpm_share": 0.0093,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.735,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 29
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 14573,
+     "share_of_windows": 0.0861,
+     "kept": 0.9419,
+     "over_2_bpm": 136,
+     "over_2_bpm_share": 0.0093,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.735,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 29
+    },
+    "contract, mostly steady files": {
+     "labelled": 1153,
+     "share_of_windows": 0.0068,
+     "kept": 0.0746,
+     "over_2_bpm": 11,
+     "over_2_bpm_share": 0.0095,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.238,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 3
+    },
+    "gate only": {
+     "labelled": 15464,
+     "share_of_windows": 0.0913,
+     "kept": 0.9968,
+     "over_2_bpm": 152,
+     "over_2_bpm_share": 0.0098,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.735,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 33
+    },
+    "live": {
+     "labelled": 30374,
+     "share_of_windows": 0.1794,
+     "kept": 0.1828,
+     "over_2_bpm": 16072,
+     "over_2_bpm_share": 0.5291,
+     "over_5_bpm": 5731,
+     "worst_bpm": 25.872,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 10596,
+     "share_of_windows": 0.0626,
+     "kept": 0.6849,
+     "over_2_bpm": 107,
+     "over_2_bpm_share": 0.0101,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.735,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 25
+    },
+    "perfect clocks": {
+     "labelled": 15458,
+     "share_of_windows": 0.0913,
+     "kept": 1.0,
+     "over_2_bpm": 154,
+     "over_2_bpm_share": 0.01,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.735,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 33
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 11146,
+    "over_2_bpm": 89
+   },
+   "tags": {
+    "steady_provisional": 14573,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 8541,
+    "withheld_insufficient_context": 25602,
+    "withheld_sparse_cadence": 26047,
+    "withheld_transient_hr": 94561
+   },
+   "readings": {
+    "arrived": 35507,
+    "within_100_ms": 31834,
+    "wrong_bounds": 0,
+    "ok": 31836,
+    "epoch": 0,
+    "stepped": 966,
+    "unanswered": 2705,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 117082,
+   "wrong_complete_windows": 0,
+   "files": 489,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "everything": {
+   "sessions": 200,
+   "windows": 169259,
+   "windows_with_readings_all_around": 147422,
+   "ways": {
+    "clock only": {
+     "labelled": 47915,
+     "share_of_windows": 0.2831,
+     "kept": 0.428,
+     "over_2_bpm": 14825,
+     "over_2_bpm_share": 0.3094,
+     "over_5_bpm": 6471,
+     "worst_bpm": 28.666,
+     "near_another_source": 13098,
+     "sessions_with_a_wrong_label": 191
+    },
+    "contract": {
+     "labelled": 5623,
+     "share_of_windows": 0.0332,
+     "kept": 0.9305,
+     "over_2_bpm": 103,
+     "over_2_bpm_share": 0.0183,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.536,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 20
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 1656,
+     "share_of_windows": 0.0098,
+     "kept": 0.2768,
+     "over_2_bpm": 34,
+     "over_2_bpm_share": 0.0205,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.162,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 7
+    },
+    "contract, mostly steady files": {
+     "labelled": 909,
+     "share_of_windows": 0.0054,
+     "kept": 0.1506,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": 0.0,
+     "over_5_bpm": 0,
+     "worst_bpm": 1.991,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "gate only": {
+     "labelled": 7329,
+     "share_of_windows": 0.0433,
+     "kept": 0.7824,
+     "over_2_bpm": 851,
+     "over_2_bpm_share": 0.1161,
+     "over_5_bpm": 529,
+     "worst_bpm": 45.321,
+     "near_another_source": 1544,
+     "sessions_with_a_wrong_label": 66
+    },
+    "live": {
+     "labelled": 25623,
+     "share_of_windows": 0.1514,
+     "kept": 0.172,
+     "over_2_bpm": 15475,
+     "over_2_bpm_share": 0.6039,
+     "over_5_bpm": 8547,
+     "worst_bpm": 104.162,
+     "near_another_source": 7521,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 1535,
+     "share_of_windows": 0.0091,
+     "kept": 0.205,
+     "over_2_bpm": 53,
+     "over_2_bpm_share": 0.0345,
+     "over_5_bpm": 21,
+     "worst_bpm": 14.644,
+     "near_another_source": 284,
+     "sessions_with_a_wrong_label": 10
+    },
+    "perfect clocks": {
+     "labelled": 5942,
+     "share_of_windows": 0.0351,
+     "kept": 1.0,
+     "over_2_bpm": 126,
+     "over_2_bpm_share": 0.0212,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.536,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 22
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 3282,
+    "over_2_bpm": 56
+   },
+   "tags": {
+    "steady_provisional": 5623,
+    "withheld_unverified_source": 52049,
+    "withheld_stale_clock": 13089,
+    "withheld_insufficient_context": 20312,
+    "withheld_sparse_cadence": 44689,
+    "withheld_transient_hr": 33497
+   },
+   "readings": {
+    "arrived": 31083,
+    "within_100_ms": 7782,
+    "wrong_bounds": 0,
+    "ok": 27889,
+    "epoch": 0,
+    "stepped": 847,
+    "unanswered": 2347,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 68818,
+   "wrong_complete_windows": 0,
+   "files": 490,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  }
+ },
+ "broken_on_purpose": {
+  "bursts": {
+   "sessions": 100,
+   "windows": 88000,
+   "windows_with_readings_all_around": 80742,
+   "ways": {
+    "contract": {
+     "labelled": 11657,
+     "share_of_windows": 0.1325,
+     "kept": 0.9979,
+     "over_2_bpm": 744,
+     "over_2_bpm_share": 0.0638,
+     "over_5_bpm": 36,
+     "worst_bpm": 8.839,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 54
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 11657,
+     "share_of_windows": 0.1325,
+     "kept": 0.9979,
+     "over_2_bpm": 744,
+     "over_2_bpm_share": 0.0638,
+     "over_5_bpm": 36,
+     "worst_bpm": 8.839,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 54
+    },
+    "contract, mostly steady files": {
+     "labelled": 1690,
+     "share_of_windows": 0.0192,
+     "kept": 0.1448,
+     "over_2_bpm": 160,
+     "over_2_bpm_share": 0.0947,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.847,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 6
+    },
+    "gate only": {
+     "labelled": 11659,
+     "share_of_windows": 0.1325,
+     "kept": 0.996,
+     "over_2_bpm": 741,
+     "over_2_bpm_share": 0.0636,
+     "over_5_bpm": 36,
+     "worst_bpm": 8.833,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 53
+    },
+    "live": {
+     "labelled": 14209,
+     "share_of_windows": 0.1615,
+     "kept": 0.1748,
+     "over_2_bpm": 6226,
+     "over_2_bpm_share": 0.4382,
+     "over_5_bpm": 1521,
+     "worst_bpm": 23.054,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 100
+    },
+    "perfect clocks": {
+     "labelled": 11673,
+     "share_of_windows": 0.1326,
+     "kept": 1.0,
+     "over_2_bpm": 743,
+     "over_2_bpm_share": 0.0637,
+     "over_5_bpm": 36,
+     "worst_bpm": 8.837,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 53
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 7387,
+    "over_2_bpm": 504
+   },
+   "tags": {
+    "steady_provisional": 11657,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 153,
+    "withheld_insufficient_context": 7171,
+    "withheld_sparse_cadence": 40863,
+    "withheld_transient_hr": 28156
+   },
+   "readings": {
+    "arrived": 14465,
+    "within_100_ms": 14460,
+    "wrong_bounds": 0,
+    "ok": 14460,
+    "epoch": 0,
+    "stepped": 5,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 39824,
+   "wrong_complete_windows": 0,
+   "files": 100,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "run IDs kept across restarts": {
+   "sessions": 100,
+   "windows": 88003,
+   "windows_with_readings_all_around": 80823,
+   "ways": {
+    "contract": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": 0.0,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": 0.0,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "contract, mostly steady files": {
+     "labelled": 0,
+     "share_of_windows": 0.0,
+     "kept": 0.0,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": null,
+     "over_5_bpm": 0,
+     "worst_bpm": 0,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "gate only": {
+     "labelled": 51092,
+     "share_of_windows": 0.5806,
+     "kept": 0.9977,
+     "over_2_bpm": 42,
+     "over_2_bpm_share": 0.0008,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.302,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "live": {
+     "labelled": 15665,
+     "share_of_windows": 0.178,
+     "kept": 0.185,
+     "over_2_bpm": 5578,
+     "over_2_bpm_share": 0.3561,
+     "over_5_bpm": 314,
+     "worst_bpm": 8.913,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 100
+    },
+    "perfect clocks": {
+     "labelled": 51106,
+     "share_of_windows": 0.5807,
+     "kept": 1.0,
+     "over_2_bpm": 42,
+     "over_2_bpm_share": 0.0008,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.302,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 0,
+    "over_2_bpm": 0
+   },
+   "tags": {
+    "steady_provisional": 0,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 88003,
+    "withheld_insufficient_context": 0,
+    "withheld_sparse_cadence": 0,
+    "withheld_transient_hr": 0
+   },
+   "readings": {
+    "arrived": 15942,
+    "within_100_ms": 0,
+    "wrong_bounds": 0,
+    "ok": 0,
+    "epoch": 3698,
+    "stepped": 0,
+    "unanswered": 0,
+    "repeated": 12244,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 0,
+   "wrong_complete_windows": 0,
+   "files": 100,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "old readings offered as new while the Watch clock steps": {
+   "sessions": 100,
+   "windows": 84592,
+   "windows_with_readings_all_around": 68635,
+   "ways": {
+    "contract": {
+     "labelled": 8003,
+     "share_of_windows": 0.0946,
+     "kept": 0.9419,
+     "over_2_bpm": 30,
+     "over_2_bpm_share": 0.0037,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.443,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 8
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 8003,
+     "share_of_windows": 0.0946,
+     "kept": 0.9419,
+     "over_2_bpm": 30,
+     "over_2_bpm_share": 0.0037,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.443,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 8
+    },
+    "contract, mostly steady files": {
+     "labelled": 523,
+     "share_of_windows": 0.0062,
+     "kept": 0.0616,
+     "over_2_bpm": 0,
+     "over_2_bpm_share": 0.0,
+     "over_5_bpm": 0,
+     "worst_bpm": 1.592,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 0
+    },
+    "gate only": {
+     "labelled": 7883,
+     "share_of_windows": 0.0932,
+     "kept": 0.8114,
+     "over_2_bpm": 523,
+     "over_2_bpm_share": 0.0663,
+     "over_5_bpm": 405,
+     "worst_bpm": 101.759,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 22
+    },
+    "live": {
+     "labelled": 14154,
+     "share_of_windows": 0.1673,
+     "kept": 0.1793,
+     "over_2_bpm": 8278,
+     "over_2_bpm_share": 0.5849,
+     "over_5_bpm": 4057,
+     "worst_bpm": 104.766,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 100
+    },
+    "perfect clocks": {
+     "labelled": 8479,
+     "share_of_windows": 0.1002,
+     "kept": 1.0,
+     "over_2_bpm": 30,
+     "over_2_bpm_share": 0.0035,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.443,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 8
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 6230,
+    "over_2_bpm": 22
+   },
+   "tags": {
+    "steady_provisional": 8003,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 8248,
+    "withheld_insufficient_context": 12895,
+    "withheld_sparse_cadence": 12467,
+    "withheld_transient_hr": 42979
+   },
+   "readings": {
+    "arrived": 16148,
+    "within_100_ms": 15642,
+    "wrong_bounds": 0,
+    "ok": 15642,
+    "epoch": 0,
+    "stepped": 506,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 57886,
+   "wrong_complete_windows": 0,
+   "files": 250,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "every eighth reading hidden by the app": {
+   "sessions": 100,
+   "windows": 88002,
+   "windows_with_readings_all_around": 80501,
+   "ways": {
+    "contract": {
+     "labelled": 31347,
+     "share_of_windows": 0.3562,
+     "kept": 0.9984,
+     "over_2_bpm": 68,
+     "over_2_bpm_share": 0.0022,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.659,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 31347,
+     "share_of_windows": 0.3562,
+     "kept": 0.9984,
+     "over_2_bpm": 68,
+     "over_2_bpm_share": 0.0022,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.659,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "contract, mostly steady files": {
+     "labelled": 31068,
+     "share_of_windows": 0.353,
+     "kept": 0.9895,
+     "over_2_bpm": 68,
+     "over_2_bpm_share": 0.0022,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.659,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "gate only": {
+     "labelled": 31332,
+     "share_of_windows": 0.356,
+     "kept": 0.9961,
+     "over_2_bpm": 68,
+     "over_2_bpm_share": 0.0022,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.659,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    },
+    "live": {
+     "labelled": 13877,
+     "share_of_windows": 0.1577,
+     "kept": 0.1664,
+     "over_2_bpm": 4868,
+     "over_2_bpm_share": 0.3508,
+     "over_5_bpm": 284,
+     "worst_bpm": 8.349,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 100
+    },
+    "perfect clocks": {
+     "labelled": 31361,
+     "share_of_windows": 0.3564,
+     "kept": 1.0,
+     "over_2_bpm": 68,
+     "over_2_bpm_share": 0.0022,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.659,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 5
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 27104,
+    "over_2_bpm": 52
+   },
+   "tags": {
+    "steady_provisional": 31347,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 92,
+    "withheld_insufficient_context": 7500,
+    "withheld_sparse_cadence": 41804,
+    "withheld_transient_hr": 7259
+   },
+   "readings": {
+    "arrived": 14120,
+    "within_100_ms": 14119,
+    "wrong_bounds": 0,
+    "ok": 14119,
+    "epoch": 0,
+    "stepped": 1,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 62934,
+   "wrong_complete_windows": 30536,
+   "files": 100,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  }
+ },
+ "old_schedules": {
+  "before": {
+   "windows_labelled": 52400,
+   "wrong_windows": 2,
+   "wrong_times": 0
+  },
+  "schedules": 2700,
+  "after": {
+   "proper app": {
+    "all": {
+     "contract": {
+      "complete_windows": 40689,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8265,
+      "delivered": 425264,
+      "within_100_ms": 0.8199,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 40689,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8265,
+      "delivered": 425264,
+      "within_100_ms": 0.8199,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 59235,
+      "wrong_complete_windows": 15217,
+      "sessions_with_one": 2678,
+      "usable": 0.8941,
+      "delivered": 425264,
+      "within_100_ms": 0.8199,
+      "wrong_bounds": 0
+     }
+    },
+    "phone": {
+     "contract": {
+      "complete_windows": 3501,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8543,
+      "delivered": 32161,
+      "within_100_ms": 0.9997,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3501,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8543,
+      "delivered": 32161,
+      "within_100_ms": 0.9997,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 5396,
+      "wrong_complete_windows": 1463,
+      "sessions_with_one": 200,
+      "usable": 0.9597,
+      "delivered": 32161,
+      "within_100_ms": 0.9997,
+      "wrong_bounds": 0
+     }
+    },
+    "mac": {
+     "contract": {
+      "complete_windows": 3398,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8349,
+      "delivered": 32207,
+      "within_100_ms": 0.9931,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3398,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8349,
+      "delivered": 32207,
+      "within_100_ms": 0.9931,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 5044,
+      "wrong_complete_windows": 1260,
+      "sessions_with_one": 200,
+      "usable": 0.9297,
+      "delivered": 32207,
+      "within_100_ms": 0.9931,
+      "wrong_bounds": 0
+     }
+    },
+    "watch": {
+     "contract": {
+      "complete_windows": 3418,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8688,
+      "delivered": 32000,
+      "within_100_ms": 0.9994,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3418,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8688,
+      "delivered": 32000,
+      "within_100_ms": 0.9994,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 5132,
+      "wrong_complete_windows": 1348,
+      "sessions_with_one": 200,
+      "usable": 0.9619,
+      "delivered": 32000,
+      "within_100_ms": 0.9994,
+      "wrong_bounds": 0
+     }
+    },
+    "every": {
+     "contract": {
+      "complete_windows": 4492,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8399,
+      "delivered": 47314,
+      "within_100_ms": 0.99,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4492,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8399,
+      "delivered": 47314,
+      "within_100_ms": 0.99,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 6851,
+      "wrong_complete_windows": 1867,
+      "sessions_with_one": 299,
+      "usable": 0.9319,
+      "delivered": 47314,
+      "within_100_ms": 0.99,
+      "wrong_bounds": 0
+     }
+    },
+    "slow side": {
+     "contract": {
+      "complete_windows": 4146,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7617,
+      "delivered": 47409,
+      "within_100_ms": 0.2622,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4146,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7617,
+      "delivered": 47409,
+      "within_100_ms": 0.2622,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 6316,
+      "wrong_complete_windows": 1690,
+      "sessions_with_one": 300,
+      "usable": 0.8499,
+      "delivered": 47409,
+      "within_100_ms": 0.2622,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 5160,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8583,
+      "delivered": 48736,
+      "within_100_ms": 0.9816,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 5160,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8583,
+      "delivered": 48736,
+      "within_100_ms": 0.9816,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 6184,
+      "wrong_complete_windows": 1195,
+      "sessions_with_one": 293,
+      "usable": 0.8298,
+      "delivered": 48736,
+      "within_100_ms": 0.9816,
+      "wrong_bounds": 0
+     }
+    },
+    "jumps": {
+     "contract": {
+      "complete_windows": 4398,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8176,
+      "delivered": 47189,
+      "within_100_ms": 0.9769,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4398,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8176,
+      "delivered": 47189,
+      "within_100_ms": 0.9769,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 6779,
+      "wrong_complete_windows": 1843,
+      "sessions_with_one": 300,
+      "usable": 0.9176,
+      "delivered": 47189,
+      "within_100_ms": 0.9769,
+      "wrong_bounds": 0
+     }
+    },
+    "stops": {
+     "contract": {
+      "complete_windows": 3963,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8361,
+      "delivered": 45765,
+      "within_100_ms": 0.9875,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3963,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8361,
+      "delivered": 45765,
+      "within_100_ms": 0.9875,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 6118,
+      "wrong_complete_windows": 1710,
+      "sessions_with_one": 299,
+      "usable": 0.93,
+      "delivered": 45765,
+      "within_100_ms": 0.9875,
+      "wrong_bounds": 0
+     }
+    },
+    "late": {
+     "contract": {
+      "complete_windows": 4234,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.83,
+      "delivered": 46294,
+      "within_100_ms": 0.9802,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4234,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.83,
+      "delivered": 46294,
+      "within_100_ms": 0.9802,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 6612,
+      "wrong_complete_windows": 1876,
+      "sessions_with_one": 299,
+      "usable": 0.9284,
+      "delivered": 46294,
+      "within_100_ms": 0.9802,
+      "wrong_bounds": 0
+     }
+    },
+    "everything": {
+     "contract": {
+      "complete_windows": 3979,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7791,
+      "delivered": 46189,
+      "within_100_ms": 0.1898,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3979,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7791,
+      "delivered": 46189,
+      "within_100_ms": 0.1898,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 4803,
+      "wrong_complete_windows": 965,
+      "sessions_with_one": 288,
+      "usable": 0.7515,
+      "delivered": 46189,
+      "within_100_ms": 0.1898,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats number": {
+    "all": {
+     "contract": {
+      "complete_windows": 7678,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6905,
+      "delivered": 94925,
+      "within_100_ms": 0.5063,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 7747,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.6966,
+      "delivered": 94925,
+      "within_100_ms": 0.5115,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 4311,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7171,
+      "delivered": 48736,
+      "within_100_ms": 0.8318,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4334,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7209,
+      "delivered": 48736,
+      "within_100_ms": 0.8375,
+      "wrong_bounds": 0
+     }
+    },
+    "everything": {
+     "contract": {
+      "complete_windows": 3367,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6593,
+      "delivered": 46189,
+      "within_100_ms": 0.1629,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3413,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.6681,
+      "delivered": 46189,
+      "within_100_ms": 0.1675,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats ID": {
+    "all": {
+     "contract": {
+      "complete_windows": 7657,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6886,
+      "delivered": 94925,
+      "within_100_ms": 0.506,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 7753,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6973,
+      "delivered": 94925,
+      "within_100_ms": 0.5115,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 4301,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7154,
+      "delivered": 48736,
+      "within_100_ms": 0.8302,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4337,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7214,
+      "delivered": 48736,
+      "within_100_ms": 0.8375,
+      "wrong_bounds": 0
+     }
+    },
+    "everything": {
+     "contract": {
+      "complete_windows": 3356,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6571,
+      "delivered": 46189,
+      "within_100_ms": 0.164,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3416,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6689,
+      "delivered": 46189,
+      "within_100_ms": 0.1675,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats both": {
+    "all": {
+     "contract": {
+      "complete_windows": 7655,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.6884,
+      "delivered": 94925,
+      "within_100_ms": 0.5055,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 7747,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.6966,
+      "delivered": 94925,
+      "within_100_ms": 0.5115,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 4296,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7146,
+      "delivered": 48736,
+      "within_100_ms": 0.8292,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4334,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7209,
+      "delivered": 48736,
+      "within_100_ms": 0.8375,
+      "wrong_bounds": 0
+     }
+    },
+    "everything": {
+     "contract": {
+      "complete_windows": 3359,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.6575,
+      "delivered": 46189,
+      "within_100_ms": 0.164,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3413,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.6681,
+      "delivered": 46189,
+      "within_100_ms": 0.1675,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats number once per walk": {
+    "all": {
+     "contract": {
+      "complete_windows": 542,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2681,
+      "delivered": 16258,
+      "within_100_ms": 0.3217,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1592,
+      "wrong_complete_windows": 21,
+      "sessions_with_one": 20,
+      "usable": 0.7868,
+      "delivered": 16258,
+      "within_100_ms": 0.9685,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 542,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2681,
+      "delivered": 16258,
+      "within_100_ms": 0.3217,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1592,
+      "wrong_complete_windows": 21,
+      "sessions_with_one": 20,
+      "usable": 0.7868,
+      "delivered": 16258,
+      "within_100_ms": 0.9685,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats ID once per walk": {
+    "all": {
+     "contract": {
+      "complete_windows": 541,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2676,
+      "delivered": 16258,
+      "within_100_ms": 0.3202,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1569,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.776,
+      "delivered": 16258,
+      "within_100_ms": 0.9685,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 541,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2676,
+      "delivered": 16258,
+      "within_100_ms": 0.3202,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1569,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.776,
+      "delivered": 16258,
+      "within_100_ms": 0.9685,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats both once per walk": {
+    "all": {
+     "contract": {
+      "complete_windows": 605,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2992,
+      "delivered": 16258,
+      "within_100_ms": 0.3626,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1592,
+      "wrong_complete_windows": 21,
+      "sessions_with_one": 20,
+      "usable": 0.7868,
+      "delivered": 16258,
+      "within_100_ms": 0.9685,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 605,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2992,
+      "delivered": 16258,
+      "within_100_ms": 0.3626,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1592,
+      "wrong_complete_windows": 21,
+      "sessions_with_one": 20,
+      "usable": 0.7868,
+      "delivered": 16258,
+      "within_100_ms": 0.9685,
+      "wrong_bounds": 0
+     }
+    }
+   }
+  },
+  "first_sessions_with_a_wrong_window": {
+   "proper app, sample_id alone": [
+    "phone 0",
+    "phone 1",
+    "phone 2",
+    "phone 3",
+    "phone 4",
+    "phone 5",
+    "phone 6",
+    "phone 7",
+    "phone 8",
+    "phone 9",
+    "phone 10",
+    "phone 11"
+   ],
+   "app repeats number, without the link": [
+    "everything 15"
+   ],
+   "app repeats both, contract": [
+    "everything 15"
+   ],
+   "app repeats both, without the link": [
+    "everything 15"
+   ],
+   "app repeats number once per walk, without the link": [
+    "copies 2",
+    "copies 4",
+    "copies 5",
+    "copies 6",
+    "copies 11",
+    "copies 16",
+    "copies 25",
+    "copies 27",
+    "copies 31",
+    "copies 32",
+    "copies 39",
+    "copies 47"
+   ],
+   "app repeats both once per walk, without the link": [
+    "copies 2",
+    "copies 4",
+    "copies 5",
+    "copies 6",
+    "copies 11",
+    "copies 16",
+    "copies 25",
+    "copies 27",
+    "copies 31",
+    "copies 32",
+    "copies 39",
+    "copies 47"
+   ]
+  }
+ },
+ "decisive_pairs": {
+  "hidden_reading_at_s": 52,
+  "a repeated number": {
+   "same_lines_without_the_link": true,
+   "same_lines_with_it": false
+  },
+  "a stamp given twice and not counted": {
+   "same_lines_with_the_link": true
+  },
+  "window_around_it": {
+   "contract": [
+    "complete",
+    "broken",
+    "complete"
+   ],
+   "without the link": [
+    "complete",
+    "complete",
+    "complete"
+   ]
+  }
+ },
+ "gates": {
+  "1 IDs": {
+   "wrong complete windows": {
+    "proper app": 0,
+    "app repeats number": 0,
+    "app repeats ID": 0,
+    "app repeats both": 1,
+    "app repeats number once per walk": 0,
+    "app repeats ID once per walk": 0,
+    "app repeats both once per walk": 0,
+    "new sessions": 0
+   },
+   "wrong bounds": 0
+  },
+  "2 labels": {
+   "scenarios over the limit": [
+    "changing",
+    "lossy",
+    "storm",
+    "strap",
+    "replays",
+    "everything"
+   ],
+   "labelled": 479785,
+   "over 2 BPM": 996,
+   "share": 0.0021,
+   "over 5 BPM": 1
+  },
+  "2 labels, mostly steady files": {
+   "scenarios over the limit": [
+    "lossy",
+    "storm",
+    "replays"
+   ],
+   "labelled": 388177,
+   "over 2 BPM": 150,
+   "share": 0.0004,
+   "over 5 BPM": 0
+  },
+  "3 abstention": {
+   "scenarios with a label it must not have": []
+  },
+  "4 nothing dropped": true,
+  "5 yield": {
+   "calm": {
+    "contract": 0.8916,
+    "contract, mostly steady files": 0.8916
+   },
+   "restarts, kept": {
+    "contract": 0.9942,
+    "contract, mostly steady files": 0.9897,
+    "old fields": 0.9919
+   },
+   "Mac stays up, kept": {
+    "contract": 0.9871,
+    "contract, mostly steady files": 0.9871,
+    "old fields": 0.8277
+   }
+  },
+  "6 need": {
+   "live": {
+    "mislabels": [
+     "calm",
+     "changing",
+     "rare changes",
+     "restarts",
+     "Mac stays up",
+     "lossy",
+     "storm",
+     "strap",
+     "desk",
+     "slow workout",
+     "replays",
+     "everything"
+    ],
+    "labels what it must not": [
+     "strap",
+     "desk",
+     "slow workout",
+     "everything"
+    ],
+    "gives up over 10 points": [
+     "calm",
+     "changing",
+     "rare changes",
+     "restarts",
+     "Mac stays up",
+     "lossy",
+     "storm",
+     "strap",
+     "replays",
+     "everything"
+    ]
+   },
+   "clock only": {
+    "mislabels": [
+     "calm",
+     "changing",
+     "rare changes",
+     "restarts",
+     "Mac stays up",
+     "lossy",
+     "storm",
+     "strap",
+     "slow workout",
+     "replays",
+     "everything"
+    ],
+    "labels what it must not": [
+     "strap",
+     "slow workout",
+     "everything"
+    ],
+    "gives up over 10 points": [
+     "rare changes",
+     "restarts",
+     "Mac stays up",
+     "lossy",
+     "storm",
+     "strap",
+     "replays",
+     "everything"
+    ]
+   },
+   "gate only": {
+    "mislabels": [
+     "changing",
+     "lossy",
+     "storm",
+     "strap",
+     "replays",
+     "everything"
+    ],
+    "labels what it must not": [
+     "strap",
+     "everything"
+    ],
+    "gives up over 10 points": [
+     "storm",
+     "everything"
+    ]
+   },
+   "old fields": {
+    "mislabels": [
+     "changing",
+     "lossy",
+     "storm",
+     "strap",
+     "replays",
+     "everything"
+    ],
+    "labels what it must not": [
+     "strap",
+     "everything"
+    ],
+    "gives up over 10 points": [
+     "Mac stays up",
+     "storm",
+     "replays",
+     "everything"
+    ]
+   },
+   "without run IDs": {
+    "kept in restarts": 0.0
+   },
+   "without the link": {
+    "proper app": 0,
+    "app repeats number": 1,
+    "app repeats ID": 0,
+    "app repeats both": 1,
+    "app repeats number once per walk": 21,
+    "app repeats ID once per walk": 0,
+    "app repeats both once per walk": 21
+   },
+   "sample_id alone": {
+    "proper app": 15217
+   },
+   "labels gained by ignoring workout_mode": {
+    "desk": [
+     0,
+     0
+    ],
+    "slow workout": [
+     0,
+     0
+    ]
+   }
+  },
+  "decisive pairs": true
+ }
+}
