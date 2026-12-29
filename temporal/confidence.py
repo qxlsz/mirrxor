@@ -176,7 +176,9 @@ def evaluate(binary):
     pooled, noise = counts(results), controls(models)
     passed = (pooled['additions']['within5'] > 0 and not pooled['additions']['over10']
               and not any(v['failures'] for group in noise.values() for v in group.values()))
-    return dict(encodes=encodes, pooled=pooled, controls=noise, passed=passed)
+    return dict(encodes=encodes, pooled=pooled, controls=noise, passed=passed,
+                disabled_outer=sum(t == np.inf for _, _, t in models[:-1]),
+                disabled_full=models[-1][2] == np.inf)
 
 
 if __name__ == '__main__':

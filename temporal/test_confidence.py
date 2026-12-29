@@ -78,3 +78,25 @@ class ConfidenceTest(unittest.TestCase):
         self.assertEqual(stats['withheld_hits'], 1)
         self.assertEqual(stats['eligible_hits'], 0)
         self.assertEqual(stats['candidate'], dict(accepted=2, within5=1, over10=1))
+
+    def test_published_stop(self):
+        import json
+        from pathlib import Path
+
+        data = json.loads(Path(__file__).with_name('confidence-counts.json').read_text())
+        self.assertFalse(data['passed'])
+        self.assertEqual(data['disabled_outer'], 4)
+        self.assertTrue(data['disabled_full'])
+        self.assertEqual(set(data['encodes']), set(c.CODECS))
+        for group in [data['pooled'], *data['encodes'].values()]:
+            self.assertEqual(group['candidate'], group['baseline'])
+            self.assertEqual(group['additions']['accepted'], 0)
+            self.assertEqual(group['scheduled'], group['structural'] +
+                             group['usable_withheld'] + group['baseline']['accepted'])
+        self.assertEqual(set(data['controls']), set(map(str, c.KINDS)))
+        for kind in c.KINDS:
+            for name, n in [('outer', 400), ('full', 100)]:
+                hits = n if kind in (60, 90, 120) else 0
+                self.assertEqual(data['controls'][str(kind)][name],
+                                 dict(attempts=n, baseline=hits, candidate=hits,
+                                      baseline_failures=0, failures=0))

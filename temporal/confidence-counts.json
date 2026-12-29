@@ -1,0 +1,313 @@
+{
+  "encodes": {
+    "avi": {
+      "scheduled": 224,
+      "structural": 53,
+      "usable_withheld": 70,
+      "withheld_hits": 46,
+      "eligible": 26,
+      "eligible_hits": 14,
+      "baseline": {
+        "accepted": 101,
+        "within5": 95,
+        "over10": 1
+      },
+      "candidate": {
+        "accepted": 101,
+        "within5": 95,
+        "over10": 1
+      },
+      "additions": {
+        "accepted": 0,
+        "within5": 0,
+        "over10": 0
+      },
+      "lost_within5": 0
+    },
+    "28": {
+      "scheduled": 224,
+      "structural": 53,
+      "usable_withheld": 118,
+      "withheld_hits": 43,
+      "eligible": 44,
+      "eligible_hits": 11,
+      "baseline": {
+        "accepted": 53,
+        "within5": 49,
+        "over10": 3
+      },
+      "candidate": {
+        "accepted": 53,
+        "within5": 49,
+        "over10": 3
+      },
+      "additions": {
+        "accepted": 0,
+        "within5": 0,
+        "over10": 0
+      },
+      "lost_within5": 0
+    },
+    "43": {
+      "scheduled": 224,
+      "structural": 48,
+      "usable_withheld": 172,
+      "withheld_hits": 26,
+      "eligible": 30,
+      "eligible_hits": 3,
+      "baseline": {
+        "accepted": 4,
+        "within5": 1,
+        "over10": 2
+      },
+      "candidate": {
+        "accepted": 4,
+        "within5": 1,
+        "over10": 2
+      },
+      "additions": {
+        "accepted": 0,
+        "within5": 0,
+        "over10": 0
+      },
+      "lost_within5": 0
+    }
+  },
+  "pooled": {
+    "scheduled": 672,
+    "structural": 154,
+    "usable_withheld": 360,
+    "withheld_hits": 115,
+    "eligible": 100,
+    "eligible_hits": 28,
+    "baseline": {
+      "accepted": 158,
+      "within5": 145,
+      "over10": 6
+    },
+    "candidate": {
+      "accepted": 158,
+      "within5": 145,
+      "over10": 6
+    },
+    "additions": {
+      "accepted": 0,
+      "within5": 0,
+      "over10": 0
+    },
+    "lost_within5": 0
+  },
+  "controls": {
+    "flat": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "white": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "smooth": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "shared": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "mix30": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "mix50": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "mix60": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "36": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "39": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "186": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 0,
+        "candidate": 0,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "60": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 400,
+        "candidate": 400,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 100,
+        "candidate": 100,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "90": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 400,
+        "candidate": 400,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 100,
+        "candidate": 100,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    },
+    "120": {
+      "outer": {
+        "attempts": 400,
+        "baseline": 400,
+        "candidate": 400,
+        "baseline_failures": 0,
+        "failures": 0
+      },
+      "full": {
+        "attempts": 100,
+        "baseline": 100,
+        "candidate": 100,
+        "baseline_failures": 0,
+        "failures": 0
+      }
+    }
+  },
+  "passed": false,
+  "disabled_outer": 4,
+  "disabled_full": true
+}
