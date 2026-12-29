@@ -26,7 +26,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from watch_relay import Receiver  # noqa: E402
 
-PHONE = ("Reference", "HealthReader", "Relay", "WorkoutWire", "PhoneBridge")
+PHONE = ("Reference", "HealthReader", "Relay", "WorkoutWire", "PhoneBridge", "WebRelay")
 
 # Each edit breaks one rule of the gate. The stress must notice every one of them.
 BROKEN = {

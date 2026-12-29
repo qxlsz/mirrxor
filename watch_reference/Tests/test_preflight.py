@@ -25,6 +25,8 @@ PROJECT_FILES = (
     "Pairing.swift",
     "WorkoutWire.swift",
     "PhoneBridge.swift",
+    "WebRelay.swift",
+    "PhoneInfo.plist",
     "WatchReference.entitlements",
     "Watch/IndoorWalk.swift",
     "Watch/Info.plist",
@@ -178,11 +180,9 @@ class PreflightProjectMutationTests(unittest.TestCase):
             p.write_bytes(plistlib.dumps({}))
 
         def mutate_hardcoded_team(r):
-            swap_file(
-                r / "WatchReference.xcodeproj/project.pbxproj",
-                "    A00000000000000000000013 = {\n      isa = XCBuildConfiguration;\n      name = Debug;\n      buildSettings = {\n        CODE_SIGN_ENTITLEMENTS = WatchReference.entitlements;\n        CODE_SIGN_STYLE = Automatic;",
-                "    A00000000000000000000013 = {\n      isa = XCBuildConfiguration;\n      name = Debug;\n      buildSettings = {\n        CODE_SIGN_ENTITLEMENTS = WatchReference.entitlements;\n        CODE_SIGN_STYLE = Automatic;\n        DEVELOPMENT_TEAM = ABCDE12345;",
-            )
+            marker = "    A00000000000000000000013 = {\n      isa = XCBuildConfiguration;\n      name = Debug;\n      buildSettings = {"
+            swap_file(r / "WatchReference.xcodeproj/project.pbxproj", marker,
+                      marker + '\n        DEVELOPMENT_TEAM = ABCDE12345;')
 
         def mutate_watch_bundle_id_prefix(r):
             swap_file(
@@ -223,11 +223,9 @@ class PreflightProjectMutationTests(unittest.TestCase):
             )
 
         def mutate_ios_health_update_description(r):
-            swap_file(
-                r / "WatchReference.xcodeproj/project.pbxproj",
-                "    A00000000000000000000013 = {\n      isa = XCBuildConfiguration;\n      name = Debug;\n      buildSettings = {\n        CODE_SIGN_ENTITLEMENTS = WatchReference.entitlements;\n        CODE_SIGN_STYLE = Automatic;\n        CURRENT_PROJECT_VERSION = 1;\n        GENERATE_INFOPLIST_FILE = YES;\n        INFOPLIST_KEY_CFBundleDisplayName = \"Watch Reference\";\n        INFOPLIST_KEY_NSHealthShareUsageDescription = \"Read heart rate to preview Watch samples and share selected timestamps and BPM with your Mac.\";",
-                "    A00000000000000000000013 = {\n      isa = XCBuildConfiguration;\n      name = Debug;\n      buildSettings = {\n        CODE_SIGN_ENTITLEMENTS = WatchReference.entitlements;\n        CODE_SIGN_STYLE = Automatic;\n        CURRENT_PROJECT_VERSION = 1;\n        GENERATE_INFOPLIST_FILE = YES;\n        INFOPLIST_KEY_CFBundleDisplayName = \"Watch Reference\";\n        INFOPLIST_KEY_NSHealthShareUsageDescription = \"Read heart rate to preview Watch samples and share selected timestamps and BPM with your Mac.\";\n        INFOPLIST_KEY_NSHealthUpdateUsageDescription = \"Unexpected write\";",
-            )
+            marker = "    A00000000000000000000013 = {\n      isa = XCBuildConfiguration;\n      name = Debug;\n      buildSettings = {"
+            swap_file(r / "WatchReference.xcodeproj/project.pbxproj", marker,
+                      marker + '\n        INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Write";')
 
         def mutate_ios_missing_local_network_description(r):
             swap_file(

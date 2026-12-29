@@ -58,6 +58,7 @@ final class Relay: ObservableObject {
     @Published private(set) var lastFailure: LinkFailure?
     private let connectTimeout: TimeInterval
     private let makeTransport: TransportFactory
+    private var web: WebRelay?
     private var connection: RelayTransport?
     private var task: Task<Void, Never>?
     private var connectTask: Task<Void, Never>?
@@ -86,6 +87,8 @@ final class Relay: ObservableObject {
     }
 
     func stop(_ message: String = "Stopped") {
+        web?.stop()
+        web = nil
         gate = nil
         task?.cancel()
         task = nil
@@ -102,18 +105,30 @@ final class Relay: ObservableObject {
         status = message
     }
 
-    func start(_ text: String, workout: Bool) {
+    func start(_ text: String, workout: Bool, browser: Bool = false) {
         guard !active else { return }
-        guard let pairing = Pairing(text) else {
-            lastFailure = nil
-            status = "Paste a fresh pairing link from a Mac on a private IPv4 network."
-            return
-        }
-        let fingerprint = pairing.fingerprint
-        if usedLinks.contains(fingerprint) {
-            lastFailure = .reused
-            status = Self.message(for: .reused)
-            return
+        let pairing: Pairing?
+        if browser {
+            guard let link = WebPairing(text) else {
+                lastFailure = nil
+                status = "Use a fresh QR from the configured dashboard."
+                return
+            }
+            web = WebRelay(link) { [weak self] reason in self?.stop(reason) }
+            pairing = nil
+        } else {
+            guard let macPairing = Pairing(text) else {
+                lastFailure = nil
+                status = "Paste a fresh pairing link from a Mac on a private IPv4 network."
+                return
+            }
+            let fingerprint = macPairing.fingerprint
+            if usedLinks.contains(fingerprint) {
+                lastFailure = .reused
+                status = Self.message(for: .reused)
+                return
+            }
+            pairing = macPairing
         }
         active = true
         self.workout = workout
@@ -122,7 +137,7 @@ final class Relay: ObservableObject {
         exclusions = ExclusionSummary()
         latest = nil
         lastFailure = nil
-        currentFingerprint = fingerprint
+        currentFingerprint = pairing?.fingerprint
         status = "Requesting read access…"
         if workout {
             connect(pairing, store: HKHealthStore())
@@ -205,8 +220,16 @@ final class Relay: ObservableObject {
         }
     }
 
-    private func connect(_ pairing: Pairing, store: HKHealthStore) {
+    private func connect(_ pairing: Pairing?, store: HKHealthStore) {
         status = "Connecting securely…"
+        guard let pairing else {
+            let currentWeb = web
+            web?.connect { [weak self] in
+                guard let self, self.web === currentWeb else { return }
+                self.observe(store, client: nil)
+            }
+            return
+        }
         let client = makeTransport(pairing)
         connection = client
         handshakeSent = false
@@ -316,6 +339,12 @@ final class Relay: ObservableObject {
     }
 
     func tick() {
+        if let web {
+            guard connected else { return }
+            if gate?.expired(at: Date()) == true { stop("Watch disconnected.") }
+            else { web.ping() }
+            return
+        }
         guard let client = connection else { return }
         let limit = connected ? 20 : connectTimeout
         if Date().timeIntervalSince(lastResponse) >= limit {
@@ -331,20 +360,21 @@ final class Relay: ObservableObject {
         }
     }
 
-    private func observe(_ store: HKHealthStore, client: RelayTransport) {
+    private func observe(_ store: HKHealthStore, client: RelayTransport?) {
         connected = true
         status = "Connected · waiting for Watch samples"
         let start = Date()
         deadline = start.addingTimeInterval(900)
         if workout {
             gate = WorkoutGate(opened: start)
-            status = "Mac connected. Start an indoor walk on Watch."
+            status = web == nil ? "Mac connected. Start an indoor walk on Watch." : "Browser connected. Start an indoor walk on Watch."
             #if os(iOS)
             bridge.receive = { [weak self] in self?.receiveWorkout($0) ?? false }
             bridge.activate()
             #endif
             return
         }
+        let currentWeb = web
         let dates = HKQuery.predicateForSamples(withStart: start, end: deadline,
                                                options: .strictStartDate)
         let query = HKAnchoredObjectQueryDescriptor(
@@ -354,11 +384,13 @@ final class Relay: ObservableObject {
         task = Task {
             guard !Task.isCancelled, connection === client else { return }
             do {
+                guard web === currentWeb else { return }
                 for try await batch in query.results(for: store) {
                     guard !Task.isCancelled, connection === client else { return }
                     let now = Date()
+                    guard web === currentWeb else { return }
                     guard now < deadline else { stop("15-minute session ended."); return }
-                    guard now.timeIntervalSince(lastResponse) < 20 else {
+                    guard web != nil || now.timeIntervalSince(lastResponse) < 20 else {
                         stop("Connection timed out. Pair again."); return
                     }
                     for sample in batch.addedSamples {
@@ -371,21 +403,26 @@ final class Relay: ObservableObject {
                             }
                             continue
                         }
-                        send(data, to: client)
+                        if let client { send(data, to: client) }
+                        else if web?.send(data, at: reading.start) != true {
+                            skipped += 1
+                            continue
+                        }
                         latest = max(latest ?? start, reading.start)
                         sent += 1
                         status = "Connected"
                     }
                 }
-                if !Task.isCancelled, connection === client { stop("Health stream ended.") }
+                if !Task.isCancelled, connection === client, web === currentWeb { stop("Health stream ended.") }
             } catch {
+                guard web === currentWeb else { return }
                 if !Task.isCancelled, connection === client { stop("Health stream unavailable.") }
             }
         }
     }
 
     private func receiveWorkout(_ bytes: Data) -> Bool {
-        guard connected, let client = connection, let result = gate?.receive(bytes, now: Date())
+        guard connected, let result = gate?.receive(bytes, now: Date())
         else { return false }
         switch result {
         case .reject: return false
@@ -393,9 +430,13 @@ final class Relay: ObservableObject {
         case .ready: status = "Watch connected"
         case .skip: skipped += 1
         case .forward(let date, let data):
+            if let connection { send(data, to: connection) }
+            else if web?.send(data, at: date) != true {
+                skipped += 1
+                return true
+            }
             latest = date
             sent += 1
-            send(data, to: client)
         }
         return true
     }

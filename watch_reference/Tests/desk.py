@@ -27,7 +27,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from watch_relay import Receiver, _context  # noqa: E402
 
-PHONE = ("Reference", "HealthReader", "Relay", "WorkoutWire", "PhoneBridge")
+PHONE = ("Reference", "HealthReader", "Relay", "WorkoutWire", "PhoneBridge", "WebRelay")
 
 
 def swap(text, old, new):
@@ -846,7 +846,7 @@ SEEDED = {
     ),
     "forwards readings past 20 s heartbeat timeout": (
         "post-timeout batch before tick",
-        "guard now.timeIntervalSince(lastResponse) < 20 else {\n                        stop(\"Connection timed out. Pair again.\"); return\n                    }",
+        "guard web != nil || now.timeIntervalSince(lastResponse) < 20 else {\n                        stop(\"Connection timed out. Pair again.\"); return\n                    }",
         "",
     ),
     "forwards queued batch after stop": (
