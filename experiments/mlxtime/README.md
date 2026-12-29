@@ -371,3 +371,231 @@ full PDFs not downloaded).
 
 6. Wang & Farid, *Exposing Digital Forgeries in Video by Detecting Duplication*, ACM MM&Sec 2007 (spatial-temporal correlation matrices for duplicated video subsequences under lossy compression).
 7. Meta ThreatExchange, *PDQ & TMK+PDQF* ([facebook/ThreatExchange](https://github.com/facebook/ThreatExchange/blob/main/hashing/hashing.pdf)): DCT perceptual image hashing and temporal match kernels for near-duplicate video detection.
+
+---
+
+# Bounded multi-scale fingerprint detection for long loops and drop bursts
+
+Follow-up to `a0e532b` (`near.py`, `results_near.json`). Synthetic only, no
+production or app edits, no cameras, trained weights, or participant files.
+
+## Research-value-loop decision record
+
+- **Claim and gap:** `NearRepeatGuard` (`near.py`, `a0e532b`) stopped `48/48`
+  short (`11-60` frame) re-encoded loops, but failed **`0/8`** on loops beyond
+  `60` frames (`loop_long_cbr`, `75-120` frames, `8/8` failed with `8.00 s`
+  fabricated `new_s`) and slowed under lag-warping frame drops
+  (`loop_drop10_cbr`, `2/8` > `2.0 s`, max `4.73 s`). Expanding `near.py`'s
+  `9216`-D float32 ring directly to the `600`-frame (`20 s`) `PulseDecoder`
+  window would blow memory to `> 22 MB` and latency `~10x`, while its 3-frame
+  second difference `hp[t] - 2*hp[t-1] + hp[t-2]` breaks across dropped frames,
+  drop bursts, and VFR transitions. The unresolved question is whether a
+  bounded multi-scale fingerprint detector can catch re-encoded loops across the
+  full `11-600` frame (`0.37-20.0 s`) horizon and through drop bursts/VFR at
+  equal false-stop constraints (`< 1%`) with smaller memory than `near.py` and
+  sub-millisecond latency.
+- **Closest rival / alternative:**
+  - *In-repo closest comparator (read in full):* `NearRepeatGuard`
+    ([near.py](near.py), `a0e532b`) layered over `78abd65` `RepeatGuard` and
+    `77ecb4a` `PulseDecoder`. Holds `2,247 KB` init / `2,355 KB` post-run
+    buffers (`0.268 ms` p50 standalone), catches `11-60` frame re-encoded loops
+    in `0.6-0.95 s`, but has a hard `60`-frame (`2.0 s`) blind spot, breaks
+    under frame-index lag warping, and suffered `3/16` live false stops under
+    spatial+brightness jitter (`spatial_jitter_live`, `spatial_jitter_cbr`).
+  - *Published external alternatives (checked from public web summaries and
+    bibliographic metadata on 29 December 2026; full PDFs not downloaded):*
+    Esmaeili, Fatourechi & Ward (*IEEE TIFS* 2011, TIRI-DCT) average short
+    frame blocks into temporally informative representative images and apply 2D
+    DCT for compact video copy fingerprints; Huang, Shen, Shao, Cui & Zhou
+    (*IEEE TMM* 2010, *Practical Online Near-Duplicate Subsequence Detection
+    for Continuous Video Streams*) compress streams into 1D video distance
+    trajectories and linear smoothing functions for online subsequence
+    matching. Both target general broadcast/clip copy detection rather than
+    separating broadband replay residuals from smooth stationary periodic
+    cardiac pulses (`0.7-3.0 Hz`) and periodic head motion.
+  - *Remaining distinction:* [multiscale.py](multiscale.py) combines a
+    drop- and VFR-invariant background-subtracted spatial high-pass residual
+    (`hp - hp_ema`), dual static+moving edge downweighting
+    `1 / (1 + 0.25 * max(|grad(ema)|^2, |grad(small)|^2))`, and a balanced
+    orthogonal CountSketch (`9216 -> 512`) inside a single bounded `602`-slot
+    ring (`1,924 KB` init / `1,996 KB` post-run) feeding three causal
+    lag-sharpness scales (frame-index, neighbor-gated z-scaled 30 Hz time-lag,
+    and zero-bias 2-slot overlapping time-lag).
+- **Value:** A passing result closes the entire `20 s` `PulseDecoder` loop
+  horizon and drop-burst/VFR failure modes at lower RAM than `near.py` and
+  `0/136` false stops on fresh controls, establishing `MultiScaleRepeatGuard`
+  as the stronger research candidate to carry into consented real-camera
+  validation (while documenting the exact short-loop stale-time tradeoff vs
+  `near.py`).
+- **Decisive evidence:** Predeclared parameters, thresholds, scenarios, fresh
+  `61000+` seeds, and six pass rules were locked in [PLAN.md](PLAN.md) and
+  [multiscale.py](multiscale.py) at commit `5702b9f` before running any
+  `51000+` retrospective comparator or `61000+` prospective seed. **All 6/6
+  predeclared pass rules held** on the first run with no replacements.
+- **Decision and bounds:** Keep as an isolated research prototype; do not edit
+  production or app code yet. Next decision: validate false-stop rates, short-
+  vs long-loop latency, and auto-exposure/autofocus sensitivity on consented
+  real-camera recordings with the real v0.4 weights before deciding between
+  shipping `MultiScaleRepeatGuard` standalone or adding a fast short-lag band.
+
+## Method and predeclared thresholds (`5702b9f`)
+
+[multiscale.py](multiscale.py) wraps `78abd65` `RepeatGuard` (loaded unmodified
+from git in [trial_multiscale.py](trial_multiscale.py)) with
+`MultiScaleRepeatGuard`:
+
+- Downsample BGR to `64x48` (`INTER_AREA`), apply `5x5` box spatial high-pass
+  `hp = small - boxFilter(small, (5, 5))`, and subtract a time-aware causal
+  background EMA (`HP_EMA_TAU = 0.65 s`, `alpha in [0.02, 0.35]`). Because
+  `hp - hp_ema` does not depend on `t-1` or `t-2`, dropped frames, drop bursts,
+  and VFR transitions do not corrupt adjacent residuals.
+- Suppress both static and moving borders via
+  `w = 1 / (1 + 0.25 * max(|grad(ema)|^2, |grad(small)|^2))`.
+- Compress the `9216`-D residual via a fixed balanced orthogonal CountSketch
+  (`SKETCH_SEED = 20261229`, `9216 -> 512`, 18 disjoint inputs per bucket with
+  `+/-1` signs), L2-normalize (`<= 1e-6` zeroed), and store `(vec, timestamp)`
+  in one shared `602 x 512` float32 ring covering `11-600` frames
+  (`0.37-20.0 s`).
+- One `(602, 512) @ (512,)` dot product per frame (clipped to `+/-0.18`) feeds
+  three causal lag-sharpness scales:
+  - **Scale 1 (Frame-index, `11..600`):** `W_FAST = 24` (`>= 0.066`),
+    `W_SLOW = 54` (`>= 0.048`).
+  - **Scale 2 (Fine 30 Hz time-lag, `0.37..20.0 s`):** `W_FAST = 24`
+    (`min_act = 16`, `>= 0.066`), `W_SLOW = 54` (`min_act = 20`, `>= 0.048`),
+    neighbor-gated mean sharpness scaled by `sqrt(count / W)` after baseline
+    subtraction.
+  - **Scale 3 (Coarse 2-slot / `66.7 ms` overlapping time-lag mean):**
+    `W_COARSE = 75` (`min_act = 24`, `>= 0.038`), neighbor-gated at `+/-2`
+    slots with zero order-statistic bias.
+
+## Retrospective comparator cases (`51000..51007`, exposed in `a0e532b`)
+
+Kept strictly separate from prospective fresh seeds. Full structured output is
+in [results_multiscale.json](results_multiscale.json).
+
+| Scenario (`51000..51007`) | Eligible | `78abd65+near` (trig, `>2s`/`>3s`, med, max, `new_s`) | `78abd65+mscale` (trig, `>2s`/`>3s`, med, max, `new_s`) |
+|---|---:|---|---|
+| **loop_long_75_120_cbr** | 6/8 | **0/6**, 6/6 / 6/6, 13.85 s, 23.33 s, `16.10 s` new | **6/6**, **0/6 / 0/6**, **0.37 s**, **1.27 s**, **`0.00 s` new** |
+| **loop_drop10_cbr** | 7/8 | 7/7, 2/7 / 1/7, 1.33 s, 4.73 s, `0.00 s` new | **7/7**, **1/7 / 0/7**, **1.27 s**, **1.70 s**, **`0.00 s` new** |
+| loop_short_cbr | 6/8 | 6/6, 0/6 / 0/6, 0.03 s, 0.13 s, `0.00 s` new | 6/6, 1/6 / 0/6, 0.93 s, 2.33 s, `0.00 s` new |
+
+On the exact `51000..51007` long-loop seeds where `near.py` missed `0/6`
+eligible streams (`75.83 s` stale + `16.10 s` fabricated `new_s`), `mscale`
+caught **`6/6`**, eliminated all `16.10 s` of fabricated `new_s`, and cut stale
+time to `2.80 s` (`-96.3%`, `0/6` > `2.0 s`, max `1.27 s`).
+
+## Prospective fresh fault results (`61000..61007`, locked at `5702b9f`)
+
+| Scenario (`61000..61007`) | Eligible | `78abd65` (med, `new_s`) | `78abd65+near` (trig, `>2s`/`>3s`, med, max, `new_s`) | `78abd65+mscale` (trig, `>2s`/`>3s`, med, max, `new_s`) |
+|---|---:|---|---|---|
+| **loop_long_75_120_cbr** | 7/8 | 22.80 s, `15.87 s` | **0/7**, 7/7 / 7/7, 22.80 s, 23.40 s, `15.87 s` | **7/7**, 1/7 / **0/7**, **1.03 s**, 2.43 s, **`0.00 s`** |
+| **loop_long_121_300_cbr** | 7/8 | 23.17 s, `24.10 s` | **0/7**, 7/7 / 7/7, 23.17 s, 23.43 s, `24.10 s` | **7/7**, **0/7 / 0/7**, **0.90 s**, 1.33 s, **`0.00 s`** |
+| **loop_long_301_540_cbr** | 7/8 | 23.33 s, `28.10 s` | **0/7**, 7/7 / 7/7, 23.33 s, 23.40 s, `28.10 s` | **7/7**, **0/7 / 0/7**, **0.37 s**, 1.27 s, **`0.00 s`** |
+| **loop_long_combo** | 7/8 | 23.44 s, `23.65 s` | 1/7, 6/7 / 6/7, 23.44 s, 23.45 s, `21.59 s` | **7/7**, 3/7 / **0/7**, **1.33 s**, 2.40 s, **`0.00 s`** |
+| **loop_drop10_cbr** | 7/8 | 18.30 s, `18.67 s` | 7/7, 3/7 / 2/7, 0.93 s, 4.37 s, `0.00 s` | **7/7**, 3/7 / 1/7, 1.37 s, **2.70 s**, **`0.00 s`** |
+| **loop_burst_short_cbr** | 8/8 | 17.77 s, `19.33 s` | 8/8, **0/8 / 0/8**, **0.55 s**, **0.73 s**, `0.00 s` | **8/8**, 7/8 / 1/8, 2.03 s, 2.87 s, **`0.00 s`** |
+| **loop_burst_long_cbr** | 7/8 | 23.10 s, `23.40 s` | **0/7**, 7/7 / 7/7, 23.10 s, 23.37 s, `23.40 s` | **7/7**, 5/7 / **0/7**, **1.67 s**, 2.33 s, **`0.00 s`** |
+| **loop_burst_jitter_cbr** | 8/8 | 22.43 s, `24.26 s` | 3/8, 8/8 / 8/8, 19.55 s, 23.46 s, `24.26 s` | **8/8**, 7/8 / 4/8, **2.58 s**, 8.96 s, **`0.00 s`** |
+| **loop_vfr_long_cbr** | 7/8 | 23.30 s, `27.77 s` | 1/7, 7/7 / 7/7, 23.23 s, 23.40 s, `23.80 s` | **7/7**, **0/7 / 0/7**, **1.10 s**, 1.23 s, **`0.00 s`** |
+| loop_short_cbr | 8/8 | 18.90 s, `27.80 s` | 8/8, **0/8 / 0/8**, **0.10 s**, **0.20 s**, `0.00 s` | **8/8**, **0/8 / 0/8**, 1.32 s, 1.40 s, **`0.00 s`** |
+| loop_short_combo | 7/8 | 17.35 s, `21.13 s` | 7/7, **0/7 / 0/7**, **0.08 s**, **0.31 s**, `0.00 s` | **7/7**, 4/7 / **0/7**, 1.49 s, 2.35 s, **`0.00 s`** |
+| **loop_vfr_framelock_cbr** | 7/8 | 11.43 s, `2.93 s` | **0/7**, 7/7 / 7/7, 11.43 s, 22.30 s, `2.93 s` | **7/7**, 4/7 / 1/7, **1.67 s**, 4.33 s, **`0.00 s`** |
+| loop5_cbr (recovery) | 8/8 | 4.43 s, `0.00 s` | 8/8, 0/8, 0.12 s (8/8 rec @ 25.63 s) | **8/8**, 4/8 / **0/8**, 1.52 s (**7/8 rec @ 25.47 s**) |
+
+Key prospective fault takeaways (all 6 predeclared pass rules met):
+
+- Across the **9 core long-loop and drop-burst scenarios (`65` eligible
+  streams)**, `78abd65+near` triggered on only `5/50` (`10.0%`) of the 7
+  long-loop scenarios and emitted **`161.12 s`** of fabricated `new_s`
+  (`1,048.84 s` total bad display time). `78abd65+mscale` triggered on
+  **`65/65` (`100%`)**, emitted **`0.00 s` fabricated `new_s`**, and reduced
+  total bad display time to **`99.89 s`** (**`-90.5%`** vs `near`, **`-88.7%`**
+  stale-only, **`-92.4%`** vs `78abd65`'s `1,317.84 s`).
+- On `loop5_cbr`, `mscale` triggered `8/8` (`0.00 s` `new_s`), released within
+  `0.03-0.53 s` of live video returning (`5.03-5.53 s` post-onset on a read-only
+  check across all 8 seeds), and recovered `7/8` (`87.5%`, median `25.47 s`).
+- **Short-loop tradeoff:** inside `near.py`'s `11-60` frame window
+  (`loop_short_cbr`, `loop_short_combo`, `loop_burst_short_cbr`), `near.py`
+  triggers ~`1.2-1.5 s` faster (`0.08-0.55 s` median vs `1.32-2.03 s` for
+  `mscale`), because `near.py` searches 12x fewer lags (`50` vs `590`) with
+  `d2` residuals; both emit **`0.00 s`** fabricated `new_s`.
+
+## Prospective boundary probes (`61000..61007`)
+
+| Probe (`61000..61007`) | Eligible | `78abd65+near` (trig, med, `new_s`) | `78abd65+mscale` (trig, `>2s`/`>3s`, med, max, `new_s`) |
+|---|---:|---|---|
+| **loop_25fps_burst_cbr** | 7/8 | **0/7**, 23.11 s, `21.48 s` new | **7/7**, 4/7 / 1/7, **1.80 s**, 2.96 s, **`0.00 s` new** |
+| loop_lowtex_cbr | 0/8 | — (`77ecb4a` abstained pre-onset) | — (read-only check: `0/8` pre, `8/8` post in `0.93-2.73 s`) |
+| **loop_beyond20s_cbr** (`620-650f`) | 7/8 | 0/7, 23.33 s, `28.03 s` new | **0/7**, 7/7 / 7/7, 23.33 s, 23.37 s, `28.03 s` new |
+
+`loop_25fps_burst_cbr` confirms the coarse overlapping time-lag scale catches
+non-30-Hz clocks with drop bursts (`7/7`, `0.00 s` `new_s`). `loop_beyond20s_cbr`
+confirms the hard `MAX_LAG = 600` (`20.0 s`) horizon limit (`0/7`).
+
+## Prospective false stops on fresh live controls (`61000..61007`, 136 streams)
+
+| Control group | Scenarios (`8` seeds each) | `78abd65+near` false stops (changed frames) | `78abd65+mscale` false stops (changed frames) | Max `right_share` drop (`mscale`) |
+|---|---|---:|---:|---:|
+| Periodic live pulse | `periodic_exact`, `periodic_cbr`, `periodic_lownoise`, `steady_cbr` | 0/32 (0) | **0/32 (0)** | 0.0000 |
+| Motion | `slow_drift`, `slow_drift_cbr`, `fast_motion_cbr` | 0/24 (0) | **0/24 (0)** | 0.0000 |
+| Jitter (temporal + spatial/brightness) | `jitter`, `spatial_jitter_live`, `spatial_jitter_cbr` | **3/24 (1,098)** | **0/24 (0)** | 0.0000 |
+| Low texture | `quiet`, `low_texture`, `low_texture_cbr` | 0/24 (0) | **0/24 (0)** | 0.0000 |
+| VFR, drops, bursts, hiccups | `vfr_cbr`, `drop_cbr`, `burst_cbr`, `hiccup` | 0/32 (0) | **0/32 (0)** | 0.0000 |
+| **Total** | **17 scenarios (`136` streams)** | **3/136 (`2.2%`, 1,098 chg)** | **0/136 (`0.0%`, 0 chg)** | **0.0000** |
+
+At equal false-stop constraints, `78abd65+mscale` achieved **`0/136` (`0.0%`)**
+false stops and **`0`** changed displayed frames across every control category,
+outperforming `78abd65+near` on live spatial+brightness jitter (`spatial_jitter_live`
+`1/8`, `spatial_jitter_cbr` `2/8`, where `near` dropped `right_share` from
+`0.8367` to `0.6437`).
+
+## Memory and latency (`640x480`, Apple Silicon, load average 26.5)
+
+| Metric / Path | `78abd65` | `78abd65+near` (`near.py`) | `78abd65+mscale` (`multiscale.py`) |
+|---|---:|---:|---:|
+| Detector fixed buffers (init / post-run KB) | — | 2,246.6 / 2,354.6 | **1,923.8 / 1,995.8** (`-15.2%`) |
+| `tracemalloc` current / peak (KB, 650 frames) | — | 2,359.0 / 2,607.6 | **2,003.1 / 2,274.8** (`-12.8%`) |
+| Standalone detector latency (p50 / p95 / p99 / max ms) | — | 0.268 / 0.302 / 0.335 / 0.361 | **0.371 / 0.379 / 0.385 / 0.502** |
+| Full guarded push latency (p50 / p95 / p99 / max ms) | 0.198 / 6.138 / 6.571 / 7.014 | 0.623 / 6.650 / 7.072 / 7.247 | 0.786 / 6.997 / 7.594 / 26.502 |
+
+## Multi-scale limitations
+
+- **Short-loop stale-time tradeoff (`~1.0-2.0 s` vs `0.1-0.55 s` for `near.py`):**
+  Searching 590 lags (10x horizon) requires higher sharpness thresholds
+  (`0.066/0.048` vs `0.056/0.042`), so pre-existing live readings linger
+  ~`1.2 s` longer on short `11-60` frame loops before clearing (though `new_s`
+  is `0.00 s` across all scenarios).
+- **Combined heavy drop bursts + spatial/brightness/timestamp jitter:**
+  `loop_burst_jitter_cbr` still triggered `8/8` (`0.00 s` `new_s`), but `4/8`
+  exceeded `3.0 s` stale time (median `2.58 s`, max `8.96 s`).
+- **Hard 20-second (`600`-frame) horizon:** Loops longer than `600` frames
+  (`loop_beyond20s_cbr`, `620-650` frames) evade detection (`0/7`), matching
+  `RepeatGuard`'s 20-second boundary. At `> 30 fps` (e.g. `60 fps`), `600`
+  frames covers proportionally less wall-clock time (`10 s`).
+- **Still re-encoded frames and face swaps:** Neither `near.py` nor
+  `multiscale.py` detects re-encoded still frames (`still_cbr`) or same-place
+  face swaps; `77ecb4a`'s ROI freeze check remains necessary.
+- **Synthetic-only domain and stand-in ranker:** All fixtures use drawn faces,
+  synthetic noise/motion, and the amplitude-average stand-in ranker (not
+  consented live cameras, real auto-exposure/autofocus, or frozen v0.4 weights).
+  `loop_lowtex_cbr` had `0/8` pre-onset eligible streams in `77ecb4a`
+  (raw detector caught `8/8` post-onset on a read-only check).
+- **External citations:** Esmaeili et al. (2011) and Huang et al. (2010) were
+  reviewed from public web summaries and metadata rather than full-text PDFs.
+
+## Run multi-scale checks
+
+```sh
+python -m unittest experiments.mlxtime.test_multiscale
+python -m experiments.mlxtime.trial_multiscale retro
+python -m experiments.mlxtime.trial_multiscale prospective
+python -m experiments.mlxtime.trial_multiscale latency
+```
+
+## Additional multi-scale sources
+
+Checked via public web search on 29 December 2026 (summaries/metadata only;
+full PDFs not downloaded).
+
+8. Esmaeili, Fatourechi & Ward, *A Robust and Fast Video Copy Detection System Using Content-Based Fingerprinting*, IEEE Transactions on Information Forensics and Security, Vol. 6, No. 1, pp. 213-226, 2011 (TIRI-DCT temporally averaged representative images for compact video fingerprinting).
+9. Huang, Shen, Shao, Cui & Zhou, *Practical Online Near-Duplicate Subsequence Detection for Continuous Video Streams*, IEEE Transactions on Multimedia, August 2010 (online video distance trajectories and linear smoothing functions for continuous streaming subsequence matching).
