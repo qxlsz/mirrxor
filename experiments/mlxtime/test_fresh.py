@@ -2,8 +2,11 @@
 
 Synthetic only. Codec checks need ffmpeg with libx264. Decoder checks need Metal.
 """
+from pathlib import Path
 import shutil
+import subprocess
 import sys
+import threading
 from types import ModuleType
 import unittest
 
@@ -145,17 +148,21 @@ class Frozen42(unittest.TestCase):
                     self.assertIsNone(row["bpm"])
 
 
+def looped(tail):
+    """21 seconds of a drawn face at 72 BPM, then its last images in a cycle for 22 seconds."""
+    scene = Scene(7)
+    a = scene.person(72, 90)
+    live = [scene.frame(i/30, a) for i in range(630)]
+    return live + [live[-tail + i % tail] for i in range(660)]
+
+
 class Replay(unittest.TestCase):
     """One seed of the trial's central case on the real decoders."""
 
     def shown(self, commit, tail, guarded):
-        scene = Scene(7)
-        a = scene.person(72, 90)
-        live = [scene.frame(i/30, a) for i in range(630)]
-        frames = live + [live[-tail + i % tail] for i in range(660)]
         decoder = load(commit)
         guard, rows = FreshDecoder(decoder), []
-        for i, frame in enumerate(frames):
+        for i, frame in enumerate(looped(tail)):
             if guarded:
                 guard.push(frame, i/30)
             rows.append((guard.read(i/30) if guarded else decoder.push(frame, i/30))["bpm"])
@@ -166,6 +173,33 @@ class Replay(unittest.TestCase):
         for commit in (BEFORE, LANDED):
             self.assertIn(90, self.shown(commit, 20, False))
             self.assertEqual(self.shown(commit, 20, True), set())
+
+    def test_landed_app_forwards_them(self):
+        # The app's own capture loop with a synthetic source. No camera and no Qt.
+        code = subprocess.run(["git", "show", LANDED + ":mac_app/capture.py"], check=True, text=True,
+                              capture_output=True, cwd=Path(__file__).parent).stdout
+        app, sent, stop = ModuleType("landed_capture"), [], threading.Event()
+        exec(code, app.__dict__)
+        app.send = lambda meta, pixels=b"": sent.append(meta)
+        frames = iter(looped(20))
+
+        class Source:
+            code, stamp = 1, 0.
+
+            def read(self):
+                frame = next(frames, None)
+                self.stamp += 1/30
+                if frame is None:
+                    stop.set()
+                return frame is not None, frame
+
+            def release(self):
+                pass
+
+        app.run(None, stop, Source, lambda path: load(LANDED))
+        late = [m["result"] for m in sent[630+17:]]
+        self.assertIn(90, {r["bpm"] for r in late})
+        self.assertFalse({r["status"] for r in late} & {"frozen", "repeated_frame", "gap"})
 
 
 if __name__ == "__main__":
