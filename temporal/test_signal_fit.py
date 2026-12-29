@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 import unittest
 
 import numpy as np
@@ -10,6 +12,24 @@ import v04
 
 
 class Diagnostic(unittest.TestCase):
+    def test_report(self):
+        data = json.loads(Path(__file__).with_name('signal-counts.json').read_text())
+        for group, pairs in [('full', 'pairs'), ('common', 'common_pairs')]:
+            for pair, changes in data[pairs].items():
+                a, b = pair.split('_')
+                if b == 'rerank':
+                    b = pair
+                def counts(row):
+                    return np.array([row['usable'], row['hits'][0], row['hits'][2],
+                                     row['accepted'], row['within5'], row['over10']])
+                np.testing.assert_equal(counts(data[group][b])-counts(data[group][a]),
+                                        np.subtract(changes['gained'], changes['lost']))
+            for row in data[group].values():
+                assert row['people'] >= 10
+                self.assertEqual(row['hits'][0], row['within5']+row['accurate_abstentions'])
+                self.assertEqual(row['hits'][2]-row['hits'][0], row['top5_rescues'])
+        self.assertEqual(data['remedy'], 'rerank')
+
     def test_box(self):
         box = np.array([0., 0., 100., 100.])
         self.assertEqual(overlap(box, box), 1)

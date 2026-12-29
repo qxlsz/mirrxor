@@ -158,6 +158,8 @@ def evaluate():
             new = run(c, True)
             changes = paired(preds[c], new, labels)
             assert changes['gained'][3] == changes['lost'][3] == 0
+            changes['changed_readings'] = sum(new[k][2] != preds[c][k][2]
+                                              for k in labels if new[k] is not None)
             pairs[c+'_rerank'] = changes
             full[c+'_rerank'] = score(new, labels, labels)
     return result
