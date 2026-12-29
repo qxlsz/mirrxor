@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Chat · Pulse scorecard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f4;color:#162f40;font:16px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:24px}
+header,section{border-radius:20px;padding:24px 30px}
+header{background:#112e40;color:white}
+.top,.heading,.signal,.legend,.pair,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top,small{font:bold 13px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.3px}
+.top{color:#a1edde}
+b.status{background:#ffe2d4;color:#802e14;padding:6px 12px;border-radius:7px}
+h1,h2,p{margin:0}h1{font-size:38px;letter-spacing:-1.4px;margin:12px 0 2px;line-height:1.15}
+header p{color:#d4e5ee;font-size:18px}
+.signal{margin-top:20px;border-top:1px solid #385466;padding-top:18px;display:grid;grid-template-columns:138px 1fr 37%}
+.face{width:124px}
+.signal p{font-size:16px;margin-top:6px;max-width:390px}
+.signal strong{font-size:21px}
+.traces{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 16px;font-size:15px}
+.traces small{grid-column:1/-1;color:#bed2de;font-size:11px}
+.traces svg{width:100%;height:38px}
+section{background:white;margin-top:16px;border:1px solid #dae3e8}
+h2{font-size:24px;letter-spacing:-.6px}
+section p,footer{color:#486070;font-size:15px}
+.legend,.pair{font-weight:650;white-space:nowrap}
+.legend span:before{content:"";display:inline-block;border-radius:50%;background:currentColor;width:10px;height:10px;margin-right:6px}
+span:first-child{color:#4558aa}span:last-child{color:#007666}
+table{width:100%;border-collapse:collapse;margin:14px 0 10px;font-size:16px}
+th,td{padding:10px 6px;text-align:left;border-bottom:1px solid #e1e8ed}
+th:first-child{padding-left:0}
+thead th{font-size:13px;color:#486070;background:#f4f7f9}
+thead th:first-child, .dev tr:last-child th{padding-left:6px}
+.bars{width:19%}.bars div{height:7px;background:#edf1f4;border-radius:3px;margin:4px 0;overflow:hidden}
+i{display:block;height:100%;background:#566bc4}
+div+div>i{background:#009880}
+.pair{justify-content:flex-start;gap:0}
+.pair span{width:50%;padding-right:7px}
+td:last-child .pair{justify-content:space-around}
+td:last-child span{text-align:center}
+.dev tbody tr:last-child{background:#f4f7f9}
+.controls{background:#fff2ea;color:#82391d;padding:12px 14px;margin-top:14px;border-radius:10px;font-size:15px;flex-wrap:wrap}
+footer{padding:16px 8px 0;font-size:14px}footer p+p{margin-top:6px;font-size:12px}
+@media(max-width:960px){.bars{display:none}.pair{display:grid;gap:2px}.pair span{width:auto}.signal{grid-template-columns:125px 1fr}.traces{grid-column:1/-1}.traces svg{max-width:310px}}
+@media(max-width:630px){main{padding:8px}header,section{padding:16px 12px}.heading,.top{align-items:start;flex-direction:column}h1{font-size:30px}h2{font-size:21px}.signal{grid-template-columns:28% 1fr}.face{width:100%}.signal strong{font-size:17px}.signal p,section p{font-size:14px}table,thead th{font-size:clamp(10px,2.9vw,14px)}td,th{padding:8px 2px}.pair span{padding:0}.pair{white-space:normal}.controls{display:grid}.legend{font-size:14px}}
+</style>
+<main>
+<header>
+<div class="top">Home Chat &nbsp; / &nbsp; Pulse scorecard<b class="status">v0.7 failed · stop</b></div>
+<h1>Fewer accurate readings, more large errors</h1>
+<p>Across $n attempts, readings within 5 BPM fell from $good0 to $good1. Errors above 10 BPM rose from $bad0 to $bad1.</p>
+<div class="signal">
+<svg class="face" viewBox="-4 -4 108 108" role="img" aria-label="Detected face box with forehead and both cheek sampling rectangles">
+<g fill="none" stroke="#83aabb" stroke-width="1.3"><path d="M0 15V0H15M85 0H100V15M100 85V100H85M15 100H0V85"/>
+<path fill="#22485b" d="M12 40Q10 2 50 2T88 40L86 59Q83 78 68 90Q50 106 32 90Q17 78 14 59Z"/>
+<path d="M13 44Q4 39 9 57Q11 63 15 63M87 44Q96 39 91 57Q89 63 85 63M21 39Q30 34 40 39M60 39Q70 34 79 39M22 46Q31 41 39 46Q31 51 22 46M61 46Q69 41 78 46Q69 51 61 46M50 47L46 63Q50 66 54 63M39 77Q50 81 61 77"/>
+<circle cx="31" cy="46" r="1.6"/><circle cx="69" cy="46" r="1.6"/></g>
+<g stroke="#72ffdd" fill="#53dfbb" fill-opacity=".44">$boxes</g></svg>
+<div><strong>Target · Pulse rate in BPM</strong><p>Mean RGB from the forehead and both cheeks gives a camera estimate over 20 seconds. Contact PPG supplies the reference rate for scoring.</p></div>
+<div class="traces"><small>Illustrative traces · synthetic</small>
+Camera RGB
+<svg viewBox="0 0 240 40" aria-hidden="true"><defs><path id="wave" d="M0 31Q5 26 9 12T17 7Q20 19 27 21T35 19Q40 17 44 24T60 31" fill="none"/></defs>
+<g stroke="#79f1d1" stroke-width="2.6"><use href="#wave"/><use href="#wave" x="60"/><use href="#wave" x="120"/><use href="#wave" x="180"/></g></svg>
+Contact PPG
+<svg viewBox="0 0 240 40" aria-hidden="true"><defs><path id="ref" d="M0 35Q9 36 12 14T20 6Q25 20 32 23Q36 17 41 24T60 35" fill="none"/></defs>
+<g stroke="#becaff" stroke-width="2.6"><use href="#ref"/><use href="#ref" x="60"/><use href="#ref" x="120"/><use href="#ref" x="180"/></g></svg></div>
+</div></header>
+<section>
+<div class="heading"><h2>Development audit · MCD-rPPG</h2><div class="legend"><span>v0.4</span><span>v0.7</span></div></div>
+<p>$people reused participants · 8 windows each per encode · identical CPU and GPU outputs counted once</p>
+<table class="dev"><thead><tr><th>Encode</th><th class="bars">Yield · 0–100%</th><th>Within 5 BPM / all</th><th>Coverage · readings / all</th><th>Errors &gt;10 BPM</th></tr></thead>
+<tbody>$rows</tbody></table>
+<p>Abstentions count in both denominators. Each encode reuses the same windows. Higher CRF means stronger compression.</p>
+<div class="controls"><b>Synthetic controls · v0.4 → v0.7</b><div>False accepts &nbsp; <b>$neg0 → $neg1</b></div><div>Exact positives &nbsp; <b>$pos0 → $pos1</b></div></div>
+</section>
+<section>
+<div class="heading"><h2>External check · EMPD</h2><div class="legend"><span>v0.4</span><span>POS</span></div></div>
+<p>Two disjoint batches · one window per eligible person per encode · v0.7 untested here</p>
+<table><thead><tr><th>Batch · encode</th><th class="bars">Yield · 0–100%</th><th>Within 5 BPM / all</th><th>Coverage · readings / all</th><th>Errors &gt;10 BPM</th></tr></thead>
+<tbody>$external</tbody></table>
+<p>Only one person per batch had readings from both methods at CRF 28. Sparse coverage limits comparison.</p>
+</section>
+<footer><p><b>Research only.</b> Replay and holdout remain closed. Blood pressure, SpO₂, HRV, respiration and stress were unmeasured.</p>
+<p>Sources · v0.7 grouped FIT audit · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
+</main></html>
