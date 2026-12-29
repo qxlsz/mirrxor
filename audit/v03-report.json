@@ -1,0 +1,86 @@
+{
+  "verdict": "fail",
+  "checks": {
+    "over10": {
+      "status": "fail",
+      "findings": [
+        {
+          "level": "fail",
+          "where": "fresh/avi",
+          "detail": ">10 BPM errors 0 -> 1 of 64, 1 on windows the baseline abstained on"
+        },
+        {
+          "level": "fail",
+          "where": "fresh/28",
+          "detail": ">10 BPM errors 0 -> 3 of 64, 3 on windows the baseline abstained on"
+        },
+        {
+          "level": "fail",
+          "where": "fresh/43",
+          "detail": ">10 BPM errors 0 -> 1 of 64, 1 on windows the baseline abstained on"
+        },
+        {
+          "level": "warn",
+          "where": "replay/avi",
+          "detail": ">10 BPM errors 2 -> 2 of 80, 1 on windows the baseline abstained on"
+        },
+        {
+          "level": "fail",
+          "where": "replay/28",
+          "detail": ">10 BPM errors 4 -> 7 of 80, 3 on windows the baseline abstained on"
+        },
+        {
+          "level": "fail",
+          "where": "replay/43",
+          "detail": ">10 BPM errors 1 -> 2 of 80, 2 on windows the baseline abstained on"
+        }
+      ]
+    },
+    "coverage": {
+      "status": "pass",
+      "findings": []
+    },
+    "all_window_yield": {
+      "status": "warn",
+      "findings": [
+        {
+          "level": "warn",
+          "where": "fresh/43",
+          "detail": "2 more accepted windows, no more within 5 BPM"
+        },
+        {
+          "level": "info",
+          "where": "fresh/compressed",
+          "detail": "within 5 BPM 7 -> 16 of all 128 windows"
+        },
+        {
+          "level": "info",
+          "where": "replay/compressed",
+          "detail": "within 5 BPM 13 -> 23 of all 160 windows"
+        }
+      ]
+    },
+    "noise": {
+      "status": "pass",
+      "findings": []
+    },
+    "disjoint_splits": {
+      "status": "not_run",
+      "findings": []
+    },
+    "paired_encodes": {
+      "status": "not_run",
+      "findings": []
+    },
+    "aggregate_integrity": {
+      "status": "warn",
+      "findings": [
+        {
+          "level": "warn",
+          "where": "fresh/43/candidate",
+          "detail": "MAE over 2 windows describes one person"
+        }
+      ]
+    }
+  }
+}
