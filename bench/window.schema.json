@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mirrxor-bench/1",
+  "title": "MirrXor Bench window record",
+  "description": "One line of the JSON Lines input. One record per physical window and condition. See SCHEMA.md for cross-record and protocol rules that JSON Schema cannot express.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["person_id", "day", "start_s", "window_id", "role", "condition", "reference_bpm", "estimates"],
+  "$defs": {
+    "token": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"},
+    "bpm": {"type": ["number", "null"], "minimum": 20, "maximum": 300}
+  },
+  "properties": {
+    "schema": {"const": "mirrxor-bench/1"},
+    "person_id": {"$ref": "#/$defs/token", "description": "Pseudonymous study code. Never a name, email or account."},
+    "day": {"type": "integer", "minimum": 0, "description": "Recording day index for this person. Larger means later."},
+    "start_s": {"type": "number", "minimum": 0, "description": "Window start within that day, used to order calibration windows."},
+    "duration_s": {"type": "number", "exclusiveMinimum": 0, "default": 20},
+    "window_id": {"$ref": "#/$defs/token", "description": "Identifies the physical window. Shared by its records across conditions."},
+    "role": {"enum": ["fit", "calibration", "test"]},
+    "condition": {"$ref": "#/$defs/token", "description": "Encode or capture condition, for example original or crf28."},
+    "reference_bpm": {"$ref": "#/$defs/bpm", "description": "Independent contact reference. Null when the reference is unusable."},
+    "subgroups": {"type": "object", "propertyNames": {"$ref": "#/$defs/token"}, "additionalProperties": {"$ref": "#/$defs/token"}},
+    "estimates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["method", "bpm"],
+        "properties": {
+          "method": {"$ref": "#/$defs/token", "not": {"pattern": "@"}},
+          "calibration_s": {"type": "number", "minimum": 0, "default": 0},
+          "bpm": {"$ref": "#/$defs/bpm", "description": "Null means the method abstained."},
+          "reasons": {"type": "array", "items": {"$ref": "#/$defs/token"}, "default": []},
+          "latency_s": {"type": ["number", "null"], "minimum": 0},
+          "quality": {"type": ["number", "null"]}
+        }
+      }
+    }
+  }
+}
