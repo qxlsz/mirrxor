@@ -145,6 +145,7 @@ class CameraStatusControllerTransitionTests(TestCase):
 
         live = ctrl.on_first_frame()
         self.assertFalse(live.permission_pending)
+        self.assertIn("pairs stay provisional", live.note)
         self.assertEqual(live.permission_status, PermissionStatus.AUTHORIZED)
         self.assertEqual(ctrl.status_headline(live=True, result={}), "Starting")
 

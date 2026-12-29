@@ -10,6 +10,7 @@ from collections import Counter
 from contextlib import closing, contextmanager
 import csv
 import io
+from itertools import product
 import random
 import sqlite3
 from threading import RLock
@@ -334,19 +335,23 @@ class Consent(Pairing):
         shown = []
 
         def show(box):
-            shown.append((box.informativeText(), {b.text(): b.isEnabled() for b in box.buttons()}))
+            shown.append((box.informativeText(), {b.text().replace("&", "") for b in box.buttons() if b.isEnabled()}))
 
-        for mode in ("eligible", "active"):
+        paused = "Personalize is paused", "nothing is saved", "stays on this Mac until you erase it"
+        open_again = "No frames or Watch readings", "Training is paused"
+        for hold, mode in product((True, False), ("eligible", "active")):
             desk = Desk(self, Mock(spec=PersonalCalibration, **{"report.return_value": dict(report, mode=mode)}))
             desk.ui.stop()
-            with patch.object(QMessageBox, "exec", show):
+            with patch.object(QMessageBox, "exec", show), patch.object(profile_ui, "PAUSED", hold):
                 profile_ui.settings(desk.ui)
-            text, buttons = shown.pop()
-            for phrase in ("No frames or Watch readings", "Training is paused", "cannot prove which",
+            text, enabled = shown.pop()
+            for phrase in (*(paused if hold else open_again), "cannot prove which",
                            "comparison and export only", "Erase it before training resumes"):
                 self.assertIn(phrase, text)
-            self.assertFalse(buttons["Enable correction"])
-            self.assertFalse(desk.ui.active)
+            if hold:
+                self.assertEqual(enabled, {"Turn off", "Erase profile", "Cancel"})
+                self.assertFalse(desk.ui.active or desk.ui.profile)
+        self.assertTrue(profile_ui.PAUSED)
 
 
 class Provisional(Pairing):

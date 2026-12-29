@@ -6,6 +6,7 @@ from contextlib import closing
 import csv
 import json
 from pathlib import Path
+import shutil
 import signal
 import sqlite3
 import stat
@@ -19,9 +20,9 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
-from calibration.personal import PersonalCalibration
+from calibration.personal import DAY, PersonalCalibration
 from calibration.test_consent import CRASH
 from macpulse.decoder import PulseDecoder
 from macpulse.fixtures import load_synthetic_weights, write_synthetic_model_pair
@@ -31,7 +32,7 @@ from . import app as app_mod, capture, native, profile_ui
 from .app import Dashboard
 from .camera_status import CameraStatusController, make_host_environment, open_error_payload
 from .preflight import PermissionEvent, PermissionStatus
-from .session import Session, utc
+from .session import TYPED, Session, utc
 
 
 def result(end, bpm=90, index=1):
@@ -701,6 +702,21 @@ class ProfileUI(TestCase):
         self.assertEqual(clicked, list(answers), shown)
         return shown
 
+    def enroll(self):
+        """Opt in as if Personalize were not paused."""
+        with patch.object(profile_ui, "PAUSED", False):
+            self.personalize("Opt in and save")
+
+    def force(self, name):
+        """Close the dialog with this button, whether or not it is enabled."""
+        def pick(box):
+            box.picked = next(b for b in box.buttons() if b.text() == name)
+            self.enabled = {b.text() for b in box.buttons() if b.isEnabled()}
+
+        with patch.object(QMessageBox, "exec", pick), \
+             patch.object(QMessageBox, "clickedButton", lambda box: box.picked):
+            self.ui.train.click()
+
     def capture(self, *ends):
         """Accept one 20-second window for each end, given in seconds from now."""
         ui = self.ui
@@ -740,7 +756,7 @@ class ProfileUI(TestCase):
             path.write_bytes(b"not a database" * 99)
         # A lost row raises TypeError instead of a database error.
         for damage in (scramble, lambda: self.sql("DELETE FROM state")):
-            self.personalize("Opt in and save")
+            self.enroll()
             damage()
             before = self.files()
             text, = self.personalize("No")
@@ -751,7 +767,7 @@ class ProfileUI(TestCase):
             self.assertEqual(self.files(), {})
 
     def test_withdrawal_stops_capture_and_every_later_write(self):
-        self.personalize("Opt in and save")
+        self.enroll()
         ui, old = self.ui, self.ui.profile
         self.capture(-60, -30)
         self.assertEqual(self.sql("SELECT count(*) FROM observations"), [(2,)])
@@ -768,7 +784,7 @@ class ProfileUI(TestCase):
 
     @skipUnless(hasattr(os, "chflags"), "needs the macOS Locked flag")
     def test_locked_file_is_reported_and_erase_can_be_repeated(self):
-        self.personalize("Opt in and save")
+        self.enroll()
         path, = self.folder.iterdir()
         os.chflags(path, stat.UF_IMMUTABLE)
         self.addCleanup(lambda: path.exists() and os.chflags(path, 0))
@@ -782,21 +798,21 @@ class ProfileUI(TestCase):
     def test_window_from_before_consent_is_never_stored(self):
         self.capture(0)
         self.ui.stop()
-        self.personalize("Opt in and save")
+        self.enroll()
         self.capture(-600)  # The clock was set back, so the session skips this window.
         self.assertEqual(self.sql("SELECT count(*) FROM observations"), [(0,)])
         self.capture(30)
         self.assertEqual(self.sql("SELECT count(*) FROM observations"), [(1,)])
 
     def test_profile_replaced_by_another_copy_is_not_offered_for_deletion(self):
-        self.personalize("Opt in and save")
+        self.enroll()
         PersonalCalibration(self.folder, "local-owner").erase()
         PersonalCalibration(self.folder, "local-owner", opted_in=True)
-        self.personalize("Opt in and save")
+        self.enroll()
         self.assertEqual(self.ui.profile.report()["mode"], "collecting")
 
     def test_opt_in_excludes_the_folder_from_time_machine(self):
-        self.personalize("Opt in and save")
+        self.enroll()
         proc, = _SyntheticProcess.instances
         self.assertEqual(proc.started_args, ("/usr/bin/tmutil", ["addexclusion", str(self.folder)]))
         proc.finished.emit(0, None)
@@ -815,3 +831,53 @@ class ProfileUI(TestCase):
         self.assertIn("Delete the local profile files", question)
         for word in ("permanent", "secure", "wipe", "unrecoverable"):
             self.assertNotIn(word, (settings + question).lower())
+
+    def test_pause_leaves_a_saved_profile_alone(self):
+        saved = PersonalCalibration(self.folder, "local-owner", opted_in=True)
+        for i in range(30):  # Ten labels train it, then twenty over three later days let it qualify.
+            day, (raw, label) = 1 if i < 10 else 2 + (i-10)//7, [(60, 68), (100, 92)][i % 2]
+            end = day*DAY + 100 + 21*i
+            saved.observe(end-20, end, raw, True)
+            self.assertTrue(saved.pair(str(i), end-.5, label, "watch"))
+        self.assertTrue(saved.activate())
+        # The control: in use, this correction changes a reading.
+        copy = self.folder.with_name("copy")
+        shutil.copytree(self.folder, copy)
+        used = PersonalCalibration(copy, "local-owner", opted_in=True)
+        self.assertNotEqual(used.observe(9*DAY, 9*DAY+20, 90, True), 90)
+
+        def state():
+            return [(f.name, f.read_bytes(), f.stat().st_mtime_ns) for f in sorted(self.folder.iterdir())]
+
+        before, ui = state(), self.ui
+        for name in ("Opt in and save", "Enable correction", "Rollback", "Cancel"):
+            self.force(name)
+            self.assertEqual(self.enabled, {"Erase profile", "Cancel"})
+            self.assertFalse(ui.profile or ui.active)
+        self.capture(-60, -30)
+        now = time.time()
+        ui.pending += [(now-60.5, 91, "Relay"), (now-30.5, 92, TYPED)]
+        ui.tick()
+        self.assertEqual(ui.result["bpm"], 90)
+        self.assertIsNone(ui.personal)
+        ui.stop()
+        source = Path(self.folder.parent)/"watch.csv"
+        source.write_text(f"timestamp_utc,bpm\n{utc(now-30.4)},93\n")
+        with patch("mac_app.app.QFileDialog.getOpenFileName", return_value=(source, "")):
+            ui.import_csv()
+        self.assertEqual(sorted(w.watch for w in ui.session.pairs), [91, 93])  # Provisional comparisons remain.
+        ui.reset()
+        ui.close()
+        self.assertEqual(state(), before)
+        ui.show()
+        self.personalize("Erase profile", "No")
+        self.assertEqual(state(), before)
+        self.personalize("Erase profile", "Yes")
+        self.assertEqual(state(), [])
+
+    def test_pause_creates_nothing_on_a_new_mac(self):
+        self.force("Opt in and save")
+        self.capture(-30)
+        self.ui.reset()
+        self.assertFalse(self.folder.exists())
+        self.assertFalse(_SyntheticProcess.instances)  # No Time Machine request either.

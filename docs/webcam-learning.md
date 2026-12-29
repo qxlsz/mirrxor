@@ -4,8 +4,10 @@ Personal accuracy is unknown. It requires future, consented sessions with indepe
 references. Synthetic tests only check software behavior. The module uses the frozen
 v0.4 output and quality decision, with no access to frames, weights or devices.
 
-**Training is paused in the Mac app.** None of its Watch readings can be placed in one
-window with certainty. See the [matching review](#mac-matching-review).
+**Personalize is paused in the Mac app.** Nobody can opt in, nothing is stored and no saved
+correction is used, because none of its Watch readings can be placed in one window with
+certainty. Erase still works. A saved profile stays until its owner erases it. See the
+[matching review](#mac-matching-review).
 
 ## Mac integration
 
@@ -62,7 +64,8 @@ report = profile.report()
 ### In the Mac app
 
 `mac_app/profile_ui.py` and `mac_app/app.py` follow this table. Opting in is only
-possible while capture is stopped.
+possible while capture is stopped, and is off altogether while
+[Personalize is paused](#mac-matching-review). Until then only Erase can act on a saved profile.
 
 1. **Erase.** `erase_profile()` drops the enabled instance first, so nothing more is
    stored even if a deletion fails. It then stops capture, drops queued readings and
@@ -78,7 +81,8 @@ possible while capture is stopped.
    other accounts out.
 5. **Time Machine.** Each opt-in runs `tmutil addexclusion` on the folder. An excluded
    database file loses its exclusion once a reset recreates it. The command took 1 to
-   11 seconds, so it runs in the background, and a note appears if it fails. Local
+   11 seconds, so it runs in the background, and a note appears if it fails. Profiles
+   saved by earlier versions were never excluded. The README gives the command. Local
    snapshots [ignore exclusions](https://eclecticlight.co/2025/05/02/what-isnt-backed-up/)
    and [last 24 hours or longer](https://support.apple.com/en-us/102154).
 6. **Builds.** `Build.command` runs `calibration.test_consent`. Replace every older
@@ -264,6 +268,19 @@ typed readings into the sample errors in the other four. Neither happens now. Te
 with the reason. Ten labels lock a fit and none can be withdrawn, so the only remedy for
 a wrong one is to erase the profile. The profile's own rules, its database and the relay
 format are unchanged. No novelty is claimed.
+
+**The pause covers all of Personalize.** Holding back labels still let people opt in, so
+the app would have kept storing windows that no reading can label. Opting in, storing and
+saved corrections are now off too, through `PAUSED` in `mac_app/profile_ui.py`.
+
+- *Closest alternative.* Leave opting in open for anyone who wants the summaries. That
+  stores sensitive data with no use for it yet.
+- *Decisive test.* `ProfileUI.test_pause_leaves_a_saved_profile_alone` takes a profile whose
+  correction was switched on through every button, a session with relayed, typed and CSV
+  readings, reset and close. Its files must stay identical, down to their modification
+  times, until the owner confirms Erase.
+- *Limits.* Opening Personalize after a crash can still finish an interrupted write, which
+  changes the file but not what was last saved. Older copies of the app are not paused.
 
 **What would reopen training.** Both of these, for every reading.
 

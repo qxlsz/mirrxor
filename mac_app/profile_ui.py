@@ -5,9 +5,11 @@ from PySide6.QtCore import QProcess
 from PySide6.QtWidgets import QMessageBox
 from calibration.personal import PersonalCalibration
 
-# No current Watch reading can prove which window it was measured in. The dashboard passes
-# none to the profile, and this holds any saved correction. Changing it alone does not
-# resume training. See "Mac matching review" in docs/webcam-learning.md.
+# Personalize is on hold. No current Watch reading can prove which window it was measured in,
+# so windows saved now could never be labeled. While this is True nobody can opt in, nothing
+# is stored and no saved correction is used. A saved profile stays until its owner erases it.
+# Changing this alone does not resume training, since the dashboard passes no reading to the
+# profile. See "Mac matching review" in docs/webcam-learning.md.
 PAUSED = True
 
 
@@ -76,22 +78,31 @@ def settings(ui):
                     f"{r['attempts']} checks over {r['test_days']} days\n{error}")
         earlier = ("\n\nThis profile also holds Watch labels from an earlier version, with the same "
                    "doubt. Erase it before training resumes." if r["train_n"] or r["attempts"] else "")
-        box.setInformativeText(
+        box.setInformativeText((
+            "Personalize is paused. You cannot opt in, nothing is saved and no saved correction is used. "
+            "A profile from an earlier version stays on this Mac until you erase it.\n\n"
+            "Typed, CSV and relayed readings cannot prove which 20-second window they were measured in. "
+            "They stay provisional, for comparison and export only.\n\n"
+            "Erase deletes the profile files, but traces can remain on the disk and in backups."
+            if PAUSED else
             "Opt in to store future window times, accepted camera BPM and missing results "
             "locally across sessions. No frames or Watch readings. One owner per Mac account. "
             "Reset clears the dashboard. Erase deletes the profile files, but traces can remain "
             "on the disk and in backups.\n\n"
             "Training is paused. Typed, CSV and relayed readings cannot prove which 20-second window "
-            "they were measured in. They stay provisional, for comparison and export only." + earlier)
+            "they were measured in. They stay provisional, for comparison and export only.") + earlier)
         toggle = box.addButton("Turn off" if ui.profile else "Opt in and save", QMessageBox.AcceptRole)
+        toggle.setEnabled(bool(ui.profile) or not PAUSED)
         activate = box.addButton("Enable correction", QMessageBox.ActionRole)
         activate.setEnabled(not PAUSED and r["eligible"] and r["mode"] != "active")
         rollback = box.addButton("Rollback", QMessageBox.ActionRole)
-        rollback.setEnabled(r["mode"] == "active")
+        rollback.setEnabled(not PAUSED and r["mode"] == "active")
         erase = box.addButton("Erase profile", QMessageBox.DestructiveRole)
         box.setDefaultButton(box.addButton(QMessageBox.Cancel))
         box.exec()
         action = box.clickedButton()
+        if PAUSED and action != erase:
+            ui.profile = action = None  # Do not rely on every platform dialog honoring a disabled button.
         if action == toggle:
             ui.profile = None if ui.profile else PersonalCalibration(directory, "local-owner", opted_in=True)
             ui.note = "Profile enabled for future windows." if ui.profile else "Profile paused."
