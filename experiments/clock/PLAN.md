@@ -220,3 +220,18 @@ run, unedited. **By the rules above, the design frozen there is rejected.**
   restart and two-hop 79.3%. When the phone wrongly keeps an old clock ID, two-hop refuses the
   session. Held echo never reads that clock.
 - Gates 2, 4, 6 and 8 passed.
+
+## Second lock
+
+Rule 2, written before scoring seeds 200–399 and sweep seeds 1050–1099. Every scenario, rival
+and gate above is unchanged, and all ways to time a reading get the corrected check.
+
+- **Fix.** Exactly one moment of the walk may fit a reading's date, and the Watch clock must not
+  have stepped at that moment or between it and the sending. Development seeds then exposed a
+  gap in the first half of that rule alone. Two steps between checks sent 2 of 352,000 readings
+  50 s and 143 s into the past, which is why the second half exists. Both cases are tests now.
+- **Cost.** After a step back, every reading dated in the repeated stretch is refused.
+- **Gate 3 is expected to fail in restart again.** On the first seeds, held echo beat two-hop only
+  in the 29 of 200 sessions where the phone kept an old clock ID, 99.7% to 34.1%. In the 123 where
+  every restart got a new ID, both timed 99.5%. The gate stays as it was written.
+- The walk rules did not change, so their runs repeat the first scoring.

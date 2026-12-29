@@ -10,7 +10,6 @@ once, however often it was sent. `timings()` says how well its time is known.
 Every time returned here is provisional. No delay has been measured on a device, so none may
 label calibration data yet. Store its rule beside any label it leads to.
 """
-import bisect
 import collections
 import math
 
@@ -18,7 +17,7 @@ from clockmatch import DRIFT, SLEW, Run
 
 from bridge import wire
 
-RULE = "two-hop/1"
+RULE = "two-hop/2"  # rule 1 trusted a date shown twice and was rejected, see PLAN.md
 LIMIT = .100   # seconds, held_out_midpoint_max_ms_including_uncertainty in docs/experiment-sequence.json
 PAIR = .001    # two clocks read together are at most this far apart
 TICK = 2e-6    # two times cut to whole microseconds
@@ -34,7 +33,7 @@ class Bridge:
     conflicts   {(walk, id)} that arrived with two different contents. They are in neither of the others
     timings()   {(walk, id): time in seconds on the Mac clock with its largest error, or a refusal}
       epoch       times under one clock ID contradict each other, so the ID covered two clocks
-      stepped     the Watch wall clock may have jumped between measuring and sending
+      stepped     the Watch wall clock may have jumped nearby or shown the reading's date twice
       unanswered  no reply came back over one of the hops, so a clock is bounded on one side only
       delay       the delays leave room for more than LIMIT of error, in whichever direction
     """
@@ -86,7 +85,7 @@ class Bridge:
                 for key, (date, _) in sorted(self.readings.items())}
 
     def _settle(self):
-        self.ordered = {walk: sorted(pairs) for walk, pairs in self.pairs.items()}
+        self.gaps = {walk: list(_gaps(sorted(pairs))) for walk, pairs in self.pairs.items()}
         self.routes = collections.defaultdict(list)
         for (walk, phone), hop in self.radio.items():
             self.routes[walk].append((hop, self.lan[phone]))  # empty for a phone clock only the Watch heard
@@ -115,21 +114,23 @@ class Bridge:
     def _measured(self, walk, date, sent, wall):
         """Bound a reading on the Watch's elapsed clock, or return None if its date cannot be trusted.
 
-        HealthKit dates a reading by the Watch wall clock. That clock must have kept pace with the
-        elapsed clock from a pair read before the reading until the pair it was first sent with.
+        HealthKit dates a reading by the Watch wall clock. After a step back that clock shows some
+        dates twice. So exactly one moment of the walk may fit the date, and the clock must not have
+        stepped at that moment or between it and the sending.
         """
-        pairs = self.ordered[walk]
-        low = high = wall - sent
-        for elapsed, then in reversed(pairs[:bisect.bisect_left(pairs, (sent, wall))]):
-            low, high, span = min(low, then - elapsed), max(high, then - elapsed), (sent - elapsed) * 1e-6
-            if (high - low) * 1e-6 > PAIR + SLEW * span:
+        found = None
+        for start, end, low, high, slack, stepped in self.gaps[walk]:
+            if start >= sent:
+                break
+            for least, most in ((low, low), (high, high)) if stepped else ((low, high),):
+                earliest, latest = max(start, date - most - slack), min(end, date - least + slack)
+                if earliest <= latest:
+                    if stepped or (found and earliest > found[1]):
+                        return None
+                    found = found[0] if found else earliest, latest
+            if stepped and found:
                 return None
-            slack = PAIR + DRIFT * span
-            earliest = (date - high) * 1e-6 - slack
-            latest = min((date - low) * 1e-6 + slack, sent * 1e-6)
-            if elapsed * 1e-6 <= earliest:
-                return (earliest, latest) if earliest <= latest else None
-        return None
+        return found and (found[0] * 1e-6, found[1] * 1e-6)
 
     def watch_leads(self):
         """For each relayed message, bound how many seconds the Watch wall clock ran ahead of the phone's."""
@@ -157,6 +158,19 @@ class Bridge:
             matcher.reading(walk, number, date * 1e-6, mbpm / 1000, wall * 1e-6, sent * 1e-6, received * 1e-6)
         for walk, _ in self.conflicts:  # it counts readings, so one doubtful ID spoils the whole walk
             matcher.runs[walk].conflict = True
+
+
+def _gaps(pairs):
+    """Describe each stretch between neighbouring clock pairs of one walk, in microseconds.
+
+    Yield its start and end, the least and greatest wall minus elapsed time at its ends, how far
+    from those the wall clock can have been, and whether it moved too fast for a gradual correction.
+    """
+    for (start, wall), (end, later) in zip(pairs, pairs[1:]):
+        low, high = sorted((wall - start, later - end))
+        gradual = math.ceil(PAIR * 1e6 + SLEW * (end - start))
+        stepped = high - low > gradual
+        yield start, end, low, high, gradual if stepped else math.ceil(PAIR * 1e6 + DRIFT * (end - start)), stepped
 
 
 def _there(hop, sent, got):

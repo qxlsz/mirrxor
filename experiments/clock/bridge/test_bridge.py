@@ -228,7 +228,7 @@ class Bounds(unittest.TestCase):
             self.assertAlmostEqual(timing.at, 5 * n + 25, delta=.002)
             # Half of 40 + 10 ms of round trips, 3 or 4 ms for the Watch clock pairs and 1 ms for drift.
             self.assertAlmostEqual(timing.error, .030 if n == 1 else .029, delta=.0002)
-            self.assertEqual(timing.rule, "two-hop/1")
+            self.assertEqual(timing.rule, "two-hop/2")
 
     def test_a_watch_clock_that_is_simply_wrong_changes_nothing(self):
         steady = Session().filled().result()
@@ -264,6 +264,37 @@ class Bounds(unittest.TestCase):
                 session.watch(43, ahead=size)
                 session.read(4, 45, ahead=size)
                 self.assertEqual(session.why(), {1: "timed", 2: "timed", 3: "stepped", 4: "timed"})
+
+    def test_a_date_the_watch_showed_twice_is_refused(self):
+        # Session 140 of the first scoring. The clock steps back 3 s at 41. Checks at 42 and 43.5 agree,
+        # yet a reading sent at 44 and dated 40 was measured at 40, and one dated the same at 43 looks identical.
+        def scene(measured, ahead):
+            session = Session().filled([1, 2])
+            session.watch(42, ahead=-3)
+            session.watch(43.5, ahead=-3)
+            session.read(3, measured, handed=44 - measured, ahead=ahead, later=-3)
+            session.watch(47, ahead=-3)
+            session.read(4, 50, ahead=-3)
+            return session
+        before, after = scene(40, 0), scene(43, -3)
+        self.assertEqual(before.lines, after.lines)
+        self.assertEqual(before.why(), {1: "timed", 2: "timed", 3: "stepped", 4: "timed"})
+
+    def test_two_steps_between_checks_do_not_send_a_reading_into_the_past(self):
+        # Found on development seeds. The clock is 10 s back only while measuring at 42, then 3 s back.
+        # The date 32 fits just one moment the checks know of, ten seconds too early.
+        session = Session().filled([1, 2])
+        session.watch(43.5, ahead=-3)
+        session.read(3, 42, handed=2, ahead=-10, later=-3)
+        session.watch(47, ahead=-3)
+        self.assertEqual(session.why(), {1: "timed", 2: "timed", 3: "stepped"})
+
+    def test_a_step_forward_leaves_no_doubt(self):
+        session = Session().filled([1, 2])
+        session.watch(42, ahead=3)
+        session.read(3, 43, ahead=3)
+        session.watch(47, ahead=3)
+        self.assertEqual(session.why(), {1: "timed", 2: "timed", 3: "timed"})
 
     def test_gradual_correction_is_followed(self):
         session = Session().filled([1, 2])
@@ -468,10 +499,10 @@ class Walks(unittest.TestCase):
 class Loopback(unittest.TestCase):
     """Real clocks, the Swift codec and the app's own pinned TLS. Only the radio is modelled."""
 
-    def test_watch_ahead_with_a_clock_step_and_a_slow_return(self):
-        binary, jobs = swift_binary(), ((.03, .03, .1, -.7), (.005, .27, .1, 0))
-        with concurrent.futures.ThreadPoolExecutor(2) as pool:
-            ahead, slow = pool.map(lambda job: loopback.session(binary, *job), jobs)
+    def test_watch_ahead_with_clock_steps_and_a_slow_return(self):
+        binary, jobs = swift_binary(), ((.03, .03, .1, .7), (.03, .03, .1, -.5), (.005, .27, .1, 0))
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            ahead, repeated, slow = pool.map(lambda job: loopback.session(binary, *job), jobs)
         bridge, truth, lines = ahead
         timings = {key[1]: timing for key, timing in bridge.timings().items()}
         self.assertEqual((len(bridge.readings), sum(map(len, bridge.sends.values())), bridge.conflicts), (12, 16, set()))
@@ -480,8 +511,16 @@ class Loopback(unittest.TestCase):
         for n, timing in timings.items():
             self.assertLessEqual(abs(timing.at - truth[n]), timing.error)
         leads = bridge.watch_leads()
-        self.assertTrue(leads[2][0] <= .1 <= leads[2][1] and leads[-1][0] <= -.6 <= leads[-1][1], leads)
+        self.assertTrue(leads[2][0] <= .1 <= leads[2][1] and leads[-1][0] <= .8 <= leads[-1][1], leads)
         self.assertLessEqual(max(map(len, lines)), 459)
+
+        # A step back by 0.5 s makes the Watch show that half second again, so those dates are doubtful.
+        bridge, truth, _ = repeated
+        timings = {key[1]: timing for key, timing in bridge.timings().items()}
+        self.assertEqual({timings[n] for n in (7, 8, 9)}, {Refused("stepped")})
+        self.assertIsInstance(timings[12], Provisional)
+        for n, timing in timings.items():
+            self.assertTrue(isinstance(timing, Refused) or abs(timing.at - truth[n]) <= timing.error)
 
         bridge, truth, _ = slow
         self.assertEqual(set(bridge.timings().values()), {Refused("delay")})

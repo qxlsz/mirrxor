@@ -14,7 +14,7 @@ import evaluate as trial7
 
 from bridge import bounds, simulate, wire, walks
 
-SEEDS, UNGUARDED, SWEPT = 200, 50, 50
+SEEDS, GUARDED, SWEPT = range(200, 400), range(200, 250), range(1050, 1100)  # 0-199 failed, see PLAN.md
 RIVALS = ("today", "prompt echo", "held echo", "midpoint", "root distance", "two-hop")
 SWEEP = tuple(range(10, 151, 10))
 AHEAD = (-5, -1, -.1, 0, .02, .05, .1, 1, 5)
@@ -192,12 +192,12 @@ def session(job):
                 worst[name] = max(worst[name], off)
         count += windows(trace, receiver, bridge)
         count += identity(trace, receiver, bridge)
-        for name, kind in GUARDS.items() if seed < UNGUARDED and radio is None else ():
+        for name, kind in GUARDS.items() if seed in GUARDED else ():
             for _, timing, _, error in judged(collect(receiver, kind), receiver, true):
                 if error is not None:
                     guards[name]["timed"] += 1
                     guards[name]["wrong"] += not abs(error) <= min(timing.error, bounds.LIMIT)
-        if seed < UNGUARDED:
+        if seed in GUARDED:
             count["timed with every guard"] += sum(isinstance(t, bounds.Provisional) for t in bridge.timings().values())
             count["delivered to the guarded"] += len(bridge.contents)
     count["sessions with a wrong time"] = count["wrong two-hop"] > 0
@@ -244,8 +244,8 @@ def share(part, whole):
 
 
 def main():
-    jobs = [(scenario, seed, None) for scenario in simulate.SCENARIOS for seed in range(SEEDS)]
-    jobs += [("steady", 1000 + seed, delay / 1000) for delay in SWEEP for seed in range(SWEPT)]
+    jobs = [(scenario, seed, None) for scenario in simulate.SCENARIOS for seed in SEEDS]
+    jobs += [("steady", seed, delay / 1000) for delay in SWEEP for seed in SWEPT]
     counts, worst = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
     guards, times = collections.defaultdict(collections.Counter), {}
     walked = collections.defaultdict(collections.Counter)
@@ -266,7 +266,7 @@ def main():
         for arm, count in pool.map(walk_job, walk_jobs):
             walked[arm] += count
 
-    results = {"rule": bounds.RULE, "limit_s": bounds.LIMIT, "sessions_per_scenario": SEEDS, "scenarios": {}}
+    results = {"rule": bounds.RULE, "limit_s": bounds.LIMIT, "seeds": [SEEDS[0], SEEDS[-1]], "scenarios": {}}
     for scenario in simulate.SCENARIOS:
         c = counts[scenario]
         results["scenarios"][scenario] = dict(
@@ -326,7 +326,7 @@ def main():
                    and pairs["phone_clock"]["truth_differs_s"] > bounds.LIMIT),
         "3 held echo ahead by over a point": [n for n in s if s[n]["ways"]["held echo"]["share"] - ours[n]["share"] > .01],
         "4 availability": {"steady": ours["steady"]["share"] >= .9,
-                           "ahead": all(same_times(times["steady", seed], times["ahead", seed]) for seed in range(SEEDS)),
+                           "ahead": all(same_times(times["steady", seed], times["ahead", seed]) for seed in SEEDS),
                            **{n: ours[n]["share"] >= .8 for n in ("other_jump", "stall", "loss")},
                            "walks": all(row["Echo"]["finished"] >= .99 for row in w["undisturbed"].values())},
         "6 power": {guard: any(row["wrong"] for row in found.values()) or (
