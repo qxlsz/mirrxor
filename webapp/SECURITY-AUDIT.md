@@ -1,9 +1,9 @@
 # MirrXor Web Relay & Dashboard Security, Privacy & Pairing Protocol Audit
 
-- **Audit target:** `origin/qxlsz/web-dashboard` at commit `833cd33` (integrating `8476dec` and `69175ae`)
+- **Original audit target:** `origin/qxlsz/web-dashboard` at commit `833cd33` (audit-only snapshot: `origin/qxlsz/sprint-web-relay-audit` at `00cc9ba`)
+- **Hardening branch:** `qxlsz/sprint-web-relay-hardening` (implements fixes for D1, D2, D3, D4, and the JS half of D5; flips all 7 defect reproductions into strict passing security assertions + 3 edge-case regressions)
 - **Swift client cross-check (read-only):** `origin/qxlsz/web-watch` at commit `226a1b3` (`watch_reference/WebRelay.swift`, `Relay.swift`, `WatchReference.swift`, `PhoneInfo.plist`, `Tests/Web/Interop.swift`, `Tests/Web/interop.mjs`, `README.md`)
 - **Mode:** Strictly offline, local loopback (`127.0.0.1`) only; no external network traffic, no Fly deployment, no Docker, no participant data, no physical cameras.
-- **Branch discipline:** Audit-only branch (`qxlsz/sprint-web-relay-audit`). Production code under `webapp/server.mjs` and `webapp/public/` is **not modified** so every defect and reproducing test remains cleanly verifiable against `833cd33`. Hardening fixes belong in a separate follow-up PR.
 
 ---
 
@@ -149,24 +149,51 @@ Executed offline on `127.0.0.1` loopback via `cd webapp && npm test` (Node `v26.
 
 ---
 
-## 4. Audit Limits & Explicitly Documented Trust Boundaries
+## 4. Audit & Hardening Limits and Trust Boundaries
 
-1. **Offline loopback only:** No live Fly Proxy TLS termination, `fly.toml` verification, real CDN/edge HSTS config, or real network packet loss/reordering was exercised. `Fly-Client-IP` and `X-Forwarded-Proto` header behavior was probed directly against `server.mjs`.
-2. **No physical iOS/Watch runtime:** `origin/qxlsz/web-watch` (`226a1b3`) was audited read-only via `git show` plus a Node byte-level wire test; `swiftc` execution of `watch_reference/Tests/Web/interop.mjs` and real iOS HealthKit/VisionKit QR scanning were not run in this audit branch.
-3. **No real Chromium run in this suite:** Browser DOM behavior (`app.js`, `manual.js`, `pair.js`) was verified using Node `node:test` with an isolated DOM harness against the real unmodified JS sources; real Chromium CSP enforcement and `dashboard.e2e.mjs` remain separate checks.
-4. **Symmetric shared-secret trust boundary (documented in `PAIRING.md` / `README.md`):** Anyone holding the QR code or copied private link holds both `t` and `k`, can claim an unclaimed invite first, and can forge readings labeled `source: "watch"`. Clipboard managers and OS screenshot/QR history are outside browser control. The relay necessarily observes metadata (IP, timing, frame sizes, sequence numbers) and can drop/delay frames or serve modified JS if the host itself is compromised.
+1. **Offline loopback only:** No live Fly Proxy TLS termination, `fly.toml` verification, real CDN/edge HSTS config, Docker container run, or real network packet loss/reordering was exercised. `Fly-Client-IP`, `X-Forwarded-Proto`, and private-peer proxy gating were verified directly against `server.mjs` over loopback (`127.0.0.1`).
+2. **Node runtime version:** Local offline verification ran on **Node `v26.13.0`** (Node 22 was not installed on this host). `webapp/package.json` specifies `"engines": { "node": ">=22" }` and `webapp/Dockerfile` uses `node:22-alpine`; run `npm test` under Node 22 during Docker/CI build for strict runtime parity.
+3. **No physical iOS/Watch runtime & remaining Swift D5 follow-up:** `origin/qxlsz/web-watch` (`226a1b3`) was audited read-only via `git show` plus a Node byte-level wire test; `swiftc` execution of `watch_reference/Tests/Web/interop.mjs` and real iOS HealthKit/VisionKit QR scanning were not run. The 1-line Swift negative clock-skew fix (`WebRelay.swift:36`) remains pending on `qxlsz/web-watch` (exact spec in Section 5.2).
+4. **No real Chromium run in this suite:** Browser DOM behavior (`app.js`, `manual.js`, `pair.js`) was verified using Node `node:test` with an isolated DOM harness against the real unmodified served JS sources; real Chromium CSP enforcement and `dashboard.e2e.mjs` remain separate checks.
+5. **Symmetric shared-secret trust boundary (documented in `PAIRING.md` / `README.md`):** Anyone holding the QR code or copied private link holds both `t` and `k`, can claim an unclaimed invite first, and can forge readings labeled `source: "watch"`. Clipboard managers and OS screenshot/QR history are outside browser control. The relay necessarily observes metadata (IP, timing, frame sizes, sequence numbers) and can drop/delay frames or serve modified JS if the host itself is compromised.
 
 ---
 
-## 5. Deployment-Gating Verdict for `mirrxor.com`
+## 5. Post-Fix Hardening Verification (`qxlsz/sprint-web-relay-hardening`)
 
-**Verdict: CONDITIONAL HOLD — NO-GO for unattended public `mirrxor.com` deployment as-is; GO after a small, targeted hardening PR.**
+### 5.1 Pre-Registered Hardening Verification Results
 
-- **What cleared the security & privacy bar (no blockers):** Zero-plaintext / zero-token logging, AES-256-GCM E2EE + AAD authentication, 20-way single-use join atomicity, replay/transplant/oversized/compression rejection, Origin/Host/X-Forwarded-Proto/CSP/CORS/path-traversal enforcement, and disconnect/late-decrypt hygiene all **passed**.
-- **Required fixes in a separate hardening PR before public `mirrxor.com` launch:**
-  1. **Fix D1 (Required):** Close joining sender socket with `4001` at the invite-expiry boundary (`webapp/server.mjs:162-165`) so zombie sockets cannot outlive expiry and bypass `stop()`.
-  2. **Fix D2a & D2b (Required):** Tolerate small positive phone-vs-laptop clock skew (e.g., up to `+5 s`) in `webapp/public/app.js:140-144` without resurrecting stale future readings, and drop stale-timestamp readings without tearing down the session in `webapp/public/pair.js:31,77`.
-  3. **Fix D3a & D3b (Required for public internet):** Enforce a per-IP concurrent socket/session cap, normalize IPv6 `/64` prefixes in `attempts`, validate WebSocket upgrade headers before counting, replace the hard 4,096-IP global lockout with bounded eviction, and verify `fly.toml` enforces `force_https = true` with private internal port `8080`.
-  4. **Fix D4 (Recommended before launch):** Emit `Strict-Transport-Security`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, and `X-Frame-Options: DENY` in production mode; tighten HTTP timeouts; pass `ws.on("pong")` through `rate()`.
-  5. **Fix D5 (Follow-up in `web-watch` + `manual.js`):** Widen `WebRelay.swift:36` QR upper skew margin beyond `125 s` and guard `pair?.close()` in `webapp/public/manual.js:52`.
+Before flipping tests, all 7 pre-fix `[DEFECT]` reproductions were executed against the hardened code to confirm every defect stopped reproducing while all 23 baseline tests and 10 passing invariants remained green (`33 pass / 7 defect reproductions eliminated`). All 7 defect tests were then flipped into strict post-fix security assertions and supplemented with 3 edge-case regressions.
+
+Executed strictly offline on `127.0.0.1` loopback via `cd webapp && npm test` (**Node `v26.13.0`**, zero external network traffic):
+
+- **Total tests executed:** **43** (`43 pass / 0 fail / 0 skipped`, ~7.24 s)
+  - **23/23 PASS** — baseline tests (`8` in `webapp/relay.test.mjs` + `15` in `webapp/test/camera.test.mjs`)
+  - **10/10 PASS** — original security & privacy invariants (`webapp/test/security-audit.test.mjs`, Part A: V1–V5, V7, V9)
+  - **7/7 PASS** — flipped D1–D5 hardened security assertions (`webapp/test/security-audit.test.mjs`, Part B)
+  - **3/3 PASS** — additional edge-case regressions (per-IP quota reclamation on invite/active expiry; synchronous `joinManual` close suppressing late `"connected"` + `+65 s` future sample drop without session teardown; `HEAD` and `/pair.html` security headers)
+
+### 5.2 Defect Disposition Matrix (D1–D5)
+
+| ID | Severity | Status | Hardening Implementation & Verification |
+|---|---|---|---|
+| **D1** | Medium-High | **FIXED** | `webapp/server.mjs`: assigns `session.sender = ws` before the `Date.now() >= session.expiresAt` check and guarantees `stop(code)` closes any open/connecting `ws` even if `session` was already removed. Verified both viewer and sender close with `4001` at invite-expiry and active-expiry boundaries (zero zombie sockets). |
+| **D2a** | Medium | **FIXED** | `webapp/public/app.js`: tolerates up to `+5 s` positive phone-vs-laptop clock skew (`watchFutureSkewMs = 5000`) with clamped relative timing (`Math.max(0, ...)` -> `"0s ago"`), drops far-future readings (`> +5 s`) before `watchReading`/`history` so they never resurrect later or block live readings, bounds live freshness by wall-clock `receivedAt <= 10 s`, and preserves immediate disconnect clearing. |
+| **D2b** | Medium | **FIXED** | `webapp/public/pair.js`: separates timestamp-window rejection (`|now - timestampMs| > 60000`, throwing `Error("Invalid reading")` tagged with `code: "STALE_READING"` so `openReading` baseline contract is preserved) from crypto/schema failures; `createPair` drops `STALE_READING` frames without tearing down the authenticated session while keeping crypto/schema errors fatal. |
+| **D3a** | Medium | **FIXED** | `webapp/server.mjs`: enforces per-IP/per-IPv6-`/64` concurrent quotas (`maxSessionsPerIp = 4`, `maxSocketsPerIp = 12` in prod / `32` in local dev) with leak-free reclamation on close and `4001` expiry; prevents a single IP or `/64` from exhausting global `capacity`. |
+| **D3b** | Medium | **FIXED** | `webapp/server.mjs`: normalizes IPv6 addresses to `/64` prefixes and IPv4-mapped IPv6 (`::ffff:...`) to IPv4; validates RFC 6455 upgrade headers (`GET`, `Sec-WebSocket-Version: 13`, canonical 24-char `Sec-WebSocket-Key`) before counting in `attempts` (returning `400` without slot pollution); replaces the hard 4,096-IP global lockout with bounded 4,096-entry LRU eviction + per-entry 60 s expiry; gates `Fly-Client-IP` / `X-Forwarded-Proto` behind private/proxy peer checks (`isPrivatePeer`) and configurable `trustFlyProxy` (`TRUST_FLY_PROXY=0` disables header trust). |
+| **D4** | Low-Medium | **FIXED** | `webapp/server.mjs`: emits production `Strict-Transport-Security: max-age=31536000` (HTTPS `origin` only), route-scoped `Permissions-Policy` (`camera=(self), microphone=(), geolocation=()` on `/`, `camera=(), microphone=(), geolocation=()` on `/pair` and `/pair.html`), `Cross-Origin-Opener-Policy: same-origin`, and `X-Frame-Options: DENY` on `GET` and `HEAD`; tightens HTTP `headersTimeout = 10_000`, `requestTimeout = 15_000`, `keepAliveTimeout = 5_000`, `maxConnections = max(512, capacity * 4)`; passes `ws.on("pong")` through `rate()` so unsolicited pong floods close with `4003`. |
+| **D5** | Low-Medium | **JS FIXED / SWIFT FOLLOW-UP** | **JS half fixed:** `webapp/public/pair.js` defers `onState("connected")` in `joinManual` until after Promise resolution assigns `pair` (and suppresses it on immediate close) and rejects non-canonical base64url trailing bits on `k` and `t` (matching `WebRelay.swift:48`); `webapp/public/manual.js` guards `pair?.close()` and `!pair` in submit/stop handlers.<br>**Swift follow-up (1 line on `origin/qxlsz/web-watch`):** In `watch_reference/WebRelay.swift:36`, change `guard expires > now, expires.timeIntervalSince(now) <= 125 else { return nil }` to `guard expires > now, expires.timeIntervalSince(now) <= 180 else { return nil }` (widens negative iPhone-vs-server QR clock-skew tolerance from 5 s to 60 s to match the 60 s reading skew window) and add corresponding `WebPairing(link, now: ...)` boundary assertions in `watch_reference/Tests/Web/Interop.swift`. |
+
+---
+
+## 6. Updated Deployment-Gating Verdict for `mirrxor.com`
+
+**Verdict: GO FOR `mirrxor.com` WEB RELAY DEPLOYMENT** (subject to standard Fly.io edge configuration and the non-blocking 1-line Swift client follow-up).
+
+- **Prior `833cd33` verdict (`CONDITIONAL HOLD`) cleared:** All required web relay and dashboard blockers (**D1**, **D2a/D2b**, **D3a/D3b**, **D4**, and **D5-JS**) are fixed and verified offline (`43/43` tests passing; `23/23` baseline + `10/10` invariants + `7/7` flipped defect assertions + `3/3` edge-case regressions; zero stdout/stderr leakage preserved).
+- **Operational deployment preconditions (Fly.io config, outside `webapp/`):**
+  1. Keep Fly.io `fly.toml` on a single machine / single process with `force_https = true`, private internal port `8080` (never directly internet-exposed), and `PUBLIC_ORIGIN=https://mirrxor.com`.
+  2. Run `npm test` inside the `node:22-alpine` Docker build (or CI on Node 22) and `node dashboard.e2e.mjs` with Chromium before tagging the release image.
+- **Tracked follow-up on `qxlsz/web-watch` (non-blocking for web relay launch, recommended before broad iPhone Watch Companion rollout):** Apply the exact 1-line negative clock-skew tolerance fix in `watch_reference/WebRelay.swift:36` (`<= 125` -> `<= 180`).
 

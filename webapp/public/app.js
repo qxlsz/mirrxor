@@ -70,6 +70,7 @@ let cameraState = "off",
   pairState = "closed";
 let history = [];
 const retention = 30 * 60 * 1000;
+const watchFutureSkewMs = 5000;
 const states = {
   off: "Camera off",
   starting: "Awaiting access",
@@ -145,10 +146,14 @@ function render() {
   const streaming = !!camera && cameraState !== "starting";
   const active = sessionStart != null;
   const age = (r) => now - r.timestampMs;
-  const fresh = (r, limit) =>
-    r && age(r) >= 0 && age(r) <= limit && Number.isFinite(r.bpm);
+  const fresh = (r, limit, futureSkew = 0) =>
+    r &&
+    age(r) >= -futureSkew &&
+    age(r) <= limit &&
+    (r.receivedAt == null || now - r.receivedAt <= limit) &&
+    Number.isFinite(r.bpm);
   const cam = fresh(cameraReading, 3000) && cameraState === "ready";
-  const watch = fresh(watchReading, 10000);
+  const watch = fresh(watchReading, 10000, watchFutureSkewMs);
   const manual = watchReading?.source === "manual";
   const skew =
     cam && watch
@@ -186,7 +191,7 @@ function render() {
   if ($("hint").textContent !== hint) $("hint").textContent = hint;
   $("cam").textContent = cam ? Math.round(cameraReading.bpm) : "—";
   $("bpm").textContent = watch ? Math.round(watchReading.bpm) : "—";
-  const timing = (r) => Math.floor(age(r) / 1000) + "s ago";
+  const timing = (r) => Math.max(0, Math.floor(age(r) / 1000)) + "s ago";
   $("camTime").textContent = cam
     ? "20 s · " + timing(cameraReading)
     : states[cameraState] || "Signal lost";
@@ -305,9 +310,15 @@ $("pair").onclick = async () => {
       },
       onReading(r) {
         if (pairing !== current || pairState !== "connected") return;
+        const receivedAt = Date.now();
+        if (r.timestampMs - receivedAt > watchFutureSkewMs) return;
         record(r.source, r);
-        if (!watchReading || r.timestampMs >= watchReading.timestampMs)
-          watchReading = r;
+        if (
+          !watchReading ||
+          receivedAt - watchReading.receivedAt > 10000 ||
+          r.timestampMs >= watchReading.timestampMs
+        )
+          watchReading = { ...r, receivedAt };
         render();
       },
     });

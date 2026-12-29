@@ -32,10 +32,11 @@ export async function openReading(key, token, { box, seq }) {
     Object.keys(reading).length !== 3 ||
     !validBpm(bpm) ||
     !Number.isSafeInteger(timestampMs) ||
-    Math.abs(Date.now() - timestampMs) > 60000 ||
     !["watch", "manual"].includes(source)
   )
     throw Error("Invalid reading");
+  if (Math.abs(Date.now() - timestampMs) > 60000)
+    throw Object.assign(Error("Invalid reading"), { code: "STALE_READING" });
   return reading;
 }
 
@@ -118,7 +119,13 @@ export async function createPair({ onState, onReading }) {
       connected = true;
       onState("connected");
     } else if (connected && msg.type === "reading" && msg.seq === ++seq) {
-      const reading = await openReading(key, token, msg);
+      let reading;
+      try {
+        reading = await openReading(key, token, msg);
+      } catch (err) {
+        if (err?.code === "STALE_READING") return;
+        throw err;
+      }
       if (active()) onReading(reading);
     } else throw Error("Unexpected message");
   });
@@ -129,33 +136,51 @@ export async function joinManual(fragment, onState) {
   if (!match || Date.now() >= Number(match[3]))
     throw Error("Invalid or expired code");
   const [, token, raw] = match;
-  const key = await keyFor(decode(raw), "encrypt");
+  const keyBytes = decode(raw);
+  if (
+    keyBytes.length !== 32 ||
+    encode(keyBytes) !== raw ||
+    encode(decode(token)) !== token
+  )
+    throw Error("Invalid or expired code");
+  const key = await keyFor(keyBytes, "encrypt");
   let seq = 0;
-  return connect({ type: "join", token }, onState, (msg, ready, active, ws) => {
-    if (msg.type !== "connected") throw Error("Unexpected message");
-    ready({
-      async send(bpm) {
-        if (!validBpm(bpm) || !active()) throw Error("Invalid reading");
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const payload = utf8.encode(
-          JSON.stringify({ bpm, timestampMs: Date.now(), source: "manual" }),
-        );
-        const n = ++seq;
-        const encrypted = await crypto.subtle.encrypt(
-          parameters(iv, token, n),
-          key,
-          payload,
-        );
-        if (!active()) throw Error("Disconnected");
-        ws.send(
-          JSON.stringify({
-            type: "reading",
-            seq: n,
-            box: btoa(String.fromCharCode(...iv, ...new Uint8Array(encrypted))),
-          }),
-        );
-      },
-    });
-    onState("connected");
-  });
+  let notifyConnected;
+  const handle = await connect(
+    { type: "join", token },
+    onState,
+    (msg, ready, active, ws) => {
+      if (msg.type !== "connected") throw Error("Unexpected message");
+      ready({
+        async send(bpm) {
+          if (!validBpm(bpm) || !active()) throw Error("Invalid reading");
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const payload = utf8.encode(
+            JSON.stringify({ bpm, timestampMs: Date.now(), source: "manual" }),
+          );
+          const n = ++seq;
+          const encrypted = await crypto.subtle.encrypt(
+            parameters(iv, token, n),
+            key,
+            payload,
+          );
+          if (!active()) throw Error("Disconnected");
+          ws.send(
+            JSON.stringify({
+              type: "reading",
+              seq: n,
+              box: btoa(
+                String.fromCharCode(...iv, ...new Uint8Array(encrypted)),
+              ),
+            }),
+          );
+        },
+      });
+      notifyConnected = () => {
+        if (active()) onState("connected");
+      };
+    },
+  );
+  Promise.resolve().then(() => queueMicrotask(() => notifyConnected?.()));
+  return handle;
 }

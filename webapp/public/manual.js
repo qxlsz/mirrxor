@@ -35,18 +35,18 @@ join.onclick = async () => {
 };
 form.onsubmit = async (event) => {
   event.preventDefault();
-  if (send.disabled) return;
+  if (!pair || send.disabled) return;
   send.disabled = true;
   try {
     await pair.send(input.valueAsNumber);
     input.value = "";
     status.textContent = "Manual reading sent.";
   } catch {
-    pair.close();
+    pair?.close();
   } finally {
     setTimeout(() => {
       send.disabled = false;
     }, 500);
   }
 };
-document.querySelector("#stop").onclick = () => pair.close();
+document.querySelector("#stop").onclick = () => pair?.close();
