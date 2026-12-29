@@ -96,3 +96,68 @@ def aggregates(report):
             status = "valid" if d["valid"] else "not evaluated" if d["data"] is None else "not valid"
             out.append("- %s: %s. %s" % (name.replace("_", " "), status, d["note"]))
     return "\n".join(out) + "\n"
+
+
+def change_gates(report):
+    if report.get("kind") == "pulse_change_gates_study":
+        out = [
+            "# MirrXor Bench · within-person pulse-change gates study",
+            "",
+            "%d cohorts × %d people (%s). Synthetic generator results only."
+            % (report["cohorts"], report["people_per_cohort"],
+               ", ".join(report["conditions"])),
+        ]
+        for regime, models in report["regimes"].items():
+            out += ["", "## " + regime.replace("_", " ").capitalize(), ""]
+            rows = [
+                [
+                    name,
+                    "%d/%d" % (m["passed_all"], m["cohorts"]),
+                    "%d" % m["g2_passed"],
+                    "%d" % m["g3_passed"],
+                    "%d" % m["g4_passed"],
+                    num(m["mean_overall_slope"]),
+                    num(m["mean_overall_r"]),
+                    num(m["mean_change_mae"]),
+                    num(m["mean_skill_vs_rest"]),
+                    num(m["mean_skill_vs_maneuver"]),
+                ]
+                for name, m in models.items()
+            ]
+            out.append(table(
+                ["Model", "Pass all", "G2", "G3", "G4", "Slope", "r",
+                 "Δ MAE", "Skill rest", "Skill man."],
+                rows,
+            ))
+        return "\n".join(out) + "\n"
+
+    out = [
+        "# MirrXor Bench · within-person pulse-change gates",
+        "",
+        "Baseline condition `%s`, state key `%s`, subgroup key `%s`."
+        % (report["baseline_condition"], report["state_key"], report["subgroup_key"]),
+        "",
+    ]
+    rows = []
+    for arm, entry in report["arms"].items():
+        g2, g3, g4 = entry["G2"], entry["G3"], entry["G4"]
+        rows.append([
+            arm,
+            "PASS" if entry["passed"] else "FAIL",
+            "pass" if entry["evaluable"]["passed"] else "fail",
+            "pass" if g2["passed"] else "fail",
+            "pass" if g3["passed"] else "fail",
+            "pass" if g4["passed"] else "fail",
+            num(g2.get("overall_slope")),
+            num(g2.get("overall_r")),
+            num(g3.get("change_mae")),
+            num(g3.get("skill_vs_rest")),
+            num(g3.get("skill_vs_maneuver")),
+            ", ".join(entry["failed"]) if entry["failed"] else "–",
+        ])
+    out.append(table(
+        ["Arm", "Verdict", "Eval", "G2", "G3", "G4", "Slope", "r",
+         "Δ MAE", "Skill rest", "Skill man.", "Failed"],
+        rows,
+    ))
+    return "\n".join(out) + "\n"
