@@ -415,13 +415,16 @@ python3 evaluate_steady_gate.py      # writes steady_gate_results.json (~35-45 s
 
 ## Multi-source wearable cadence, deduplication, and delayed session correlation
 
-**Status: locked prospective design before implementation or benchmark runs.** This section extends
-the steady-state Watch pairing gate (`2d04dd0`) to real-world multi-source Apple Health, Google
-Health Connect, and Oura Cloud v2 exports for `mirrxor.com` delayed `[session_start, session_end]`
-correlation. Live Mac/Watch apps, `experiments/clock/`, `experiments/support/steady_gate.py`, and
-all prior results above remain untouched. All new benchmark code lives under
-`experiments/support/multisource/` using pure Python 3.9+ standard library only, single-threaded,
-with zero external network calls, no participant data, and no physical devices.
+**Decision: adopt `stratified_tiered_correlator` as the multi-source wearable correlation and
+deduplication policy for `mirrxor.com` delayed `[session_start, session_end]` correlation; keep all
+labels provisional until real simultaneous Apple Watch + Oura Ring hardware verification against an
+ECG chest strap.** Locked at `460e72f` before any code or benchmarks, then evaluated in
+`experiments/support/multisource/correlator.py` and
+`experiments/support/multisource/evaluate_multisource.py` (results in
+`experiments/support/multisource/results.json`). Live Mac/Watch apps, `experiments/clock/`,
+`experiments/support/steady_gate.py`, and all prior results above remain untouched. All new
+benchmark code uses pure Python 3.9+ standard library only, single-threaded, with zero external
+network calls, no participant data, and no physical devices.
 
 ### Decision record
 
@@ -560,4 +563,155 @@ published `SITTING` reading error (`sigma = 2.149 BPM`) unless noted:
 5. Single-sample Oura 300 s daytime under transient HR (M2) will remain an unblocked physical
    limit (`~60–85%` >2 BPM and `~40–65%` >5 BPM session-mean error), proving that `mirrxor.com`
    must never display Oura daytime readings as steady ground truth or window-level labels.
+
+### Results across the four locked policies
+
+All numbers below come from `experiments/support/multisource/results.json` (pure Python 3.9.6
+stdlib, strictly single-threaded `OMP_NUM_THREADS=1`, peak RSS `23.84 MB`, Apple's published
+`SITTING` reading error `sigma = 2.149 BPM`).
+
+#### 1. Gate scorecard and delayed-sync stability (M5, M6, M7)
+
+| Metric | `naive_mixed_merge` | `unstratified_steady_bracket` | `source_stratified_steady_bracket` | `stratified_tiered_correlator` |
+|---|---:|---:|---:|---:|
+| M5 Pre-ready `withheld_pending_sync` rate (120 checks) | 0.00% | 0.00% | **100.00%** | **100.00%** |
+| M5 Retroactive window / session flips on late Oura arrival | 159 / 120 | 306 / 152 | **0 / 0** | **0 / 0** |
+| M5 Oura-only pending-then-settled rate | 0.00% | 0.00% | **100.00%** | **100.00%** |
+| M3d Provenance-stripped mixed export -> `withheld_mixed_sources` | No | No | **Yes (100%)** | **Yes (100%)** |
+| M3d Same-tier conflict -> `withheld_mixed_sources` | No (0 win) | No (0 win) | **Yes (14 win)** | **Yes (14 win)** |
+| M3d Exact duplicate replay removed (of 20) | 20 | 20 | **20** | **20** |
+| M7 100 × 5-min mixed sessions (28,100 1 Hz windows) | 0.104 s | 0.548 s | 0.550 s | **0.578 s** (5.78 ms/sess) |
+| M7 Peak RSS (single-threaded) | 23.84 MB | 23.84 MB | 23.84 MB | **23.84 MB** |
+| **Gates M-A / M-B / M-C / M-D / M-E / M-F** | F/F/F/F/F/P | P/P/F/F/F/P | P/P/P/F/P/P | **P/P/P/P/P/P** |
+
+#### 2. Wrong-label rate (`>2 BPM` / `>5 BPM`) and coverage across all four device modes (M1 steady vs M2 changing HR)
+
+**20 s window granularity (`steady_window_provisional`):**
+
+| Device mode | Condition | `naive_mixed_merge` cov (`>2` / `>5` / worst) | `stratified_tiered_correlator` cov (`>2` / `>5` / worst) | Window status under `stratified_tiered_correlator` |
+|---|---|---:|---:|---|
+| Apple Watch 5 s workout | Steady (M1) | 100.00% (5.63% / 0.00% / 3.88) | **88.50% (0.04% / 0.00% / 2.32)** | `steady_window_provisional` / `withheld_transient_hr` |
+| Apple Watch 5 s workout | Changing (M2) | 100.00% (13.13% / 1.27% / 8.85) | **50.47% (0.00% / 0.00% / 1.70)** | Late steady windows only; early `withheld_transient_hr` |
+| Apple Watch 30 s desk | Steady (M1) | 100.00% (34.43% / 1.60% / 8.21) | **0.00% (0.00% / 0.00% / —)** | 100% `withheld_sparse_cadence` |
+| Apple Watch 30 s desk | Changing (M2) | 100.00% (43.53% / 7.47% / 19.21) | **0.00% (0.00% / 0.00% / —)** | 100% `withheld_sparse_cadence` |
+| Oura Ring 60 s workout | Steady (M1) | 100.00% (35.30% / 1.63% / 6.67) | **0.00% (0.00% / 0.00% / —)** | 100% `withheld_sparse_cadence` |
+| Oura Ring 60 s workout | Changing (M2) | 100.00% (52.63% / 17.93% / 30.05) | **0.00% (0.00% / 0.00% / —)** | 100% `withheld_sparse_cadence` |
+| Oura Ring 300 s daytime | Steady (M1) | 67.80% (35.00% / 2.36% / 7.17) | **0.00% (0.00% / 0.00% / —)** | `withheld_sparse_cadence` / `withheld_insufficient_context` |
+| Oura Ring 300 s daytime | Changing (M2) | 65.83% (65.27% / 41.22% / 41.46) | **0.00% (0.00% / 0.00% / —)** | `withheld_sparse_cadence` / `withheld_insufficient_context` |
+
+**`[session_start, session_end]` (300 s) session granularity:**
+
+| Device mode | Condition | `naive_mixed_merge` cov (`>2` / `>5` / MAE) | `source_stratified_steady_bracket` cov | `stratified_tiered_correlator` cov (`>2` / `>5` / MAE) | Session tag under `stratified_tiered_correlator` |
+|---|---|---:|---:|---:|---|
+| Apple Watch 5 s workout | Steady (M1) | 100.00% (0.00% / 0.00% / 0.209) | 69.50% | **69.50% (0.00% / 0.00% / 0.212)** | `steady_window_provisional` (30.5% `withheld_transient_hr` at strict 15% window-fraction cap; 88.5% windows still labelled) |
+| Apple Watch 5 s workout | Changing (M2) | 100.00% (0.50% / 0.00% / 0.485) | 0.00% | **0.00% (200/200 `withheld_transient_hr`)** | `withheld_transient_hr` (note: `unstratified_steady_bracket` averaged late-only windows and hit **68.34% >2 / 39.70% >5**, worst 12.12 BPM) |
+| Apple Watch 30 s desk | Steady (M1) | 100.00% (0.50% / 0.00% / 0.489) | 0.00% | **100.00% (0.50% / 0.00% / 0.489)** | `coarse_session_mean_only` (`steadiness_verified: true`) |
+| Apple Watch 30 s desk | Changing (M2) | 100.00% (11.50% / 0.00% / 0.966) | 0.00% | **1.50% (0.00% / 0.00% / 0.217)** | 98.50% (197/200) `withheld_transient_hr` |
+| Oura Ring 60 s workout | Steady (M1) | 100.00% (3.50% / 0.00% / 0.777) | 0.00% | **98.50% (3.55% / 0.00% / 0.780)** | `coarse_session_mean_only` (`steadiness_verified: true`) |
+| Oura Ring 60 s workout | Changing (M2) | 100.00% (48.50% / 10.00% / 2.294) | 0.00% | **1.50% (0.00% / 0.00% / 0.509)** | 98.50% (197/200) `withheld_transient_hr` |
+| Oura Ring 300 s daytime | Steady (M1) | 89.00% (33.15% / 2.25% / 1.714) | 0.00% | **89.00% (33.15% / 2.25% / 1.714)** | `coarse_session_mean_only` (`steadiness_verified: false`; 11% `withheld_insufficient_context`) |
+| Oura Ring 300 s daytime | Changing (M2) | 85.00% (77.06% / 48.82% / 6.961) | 0.00% | **85.00% (77.06% / 48.82% / 6.961)** | `coarse_session_mean_only` (`steadiness_verified: false`; unblocked single-sample limit, worst 37.74 BPM) |
+
+#### 3. Error inflation when Apple Watch (5 s) and Oura Ring (300 s / 60 s) are naively mixed from Apple Health (M3, offsets +1 to +4 BPM)
+
+| Mixed Apple Health scenario (20 s windows) | `naive_mixed_merge` (MAE / `>2` / `>5` / cov) | `unstratified_steady_bracket` (MAE / `>2` / cov) | `stratified_tiered_correlator` (MAE / `>2` / `>5` / cov) | Inflation vs clean Watch 5 s alone |
+|---|---:|---:|---:|---|
+| M3a Steady Watch 5 s + Oura 300 s (all windows) | 0.857 / 6.36% / 0.00% / 100% | 0.425 / 0.00% / 88.14% | **0.421 / 0.00% / 0.00% / 88.67%** | Naive: +0.0045 BPM, +0.17 pp `>2`; Unstrat bracket: +0.0036 BPM, −0.53 pp cov; **Stratified: exact 0.0000 BPM / 0.00 pp** |
+| M3a Steady Watch 5 s + Oura 300 s (**Oura-in-20s-window hits**) | 0.857 / 6.67% / 0.00% / 100% | 0.449 / 0.00% / 87.08% | **0.437 / 0.00% / 0.00% / 90.83%** | Naive: **+0.0681 BPM MAE (+0.297 BPM at +4 BPM), +2.50 pp `>2`** (`1.96×` stratified MAE); Unstrat bracket: +0.0123 BPM, −1.98 pp cov on 80 s brackets (−4.17 pp at +4 BPM); **Stratified: exact 0.0000 BPM / 0.00 pp** |
+| M3b Recovery (`tau=60 s`) Watch 5 s + Oura 300 s (all windows) | 1.199 / 16.62% / 1.25% / 100% | 0.442 / 0.11% / 39.33% | **0.441 / 0.10% / 0.00% / 39.92%** | Naive: +0.074 BPM MAE, +2.37 pp `>2`, `>5` up 50% (0.83%→1.25%); **Stratified: exact 0.0000 BPM** |
+| M3b Recovery Watch 5 s + Oura 300 s (**Oura-in-20s-window hits**) | **2.477 / 58.13% / 8.12% / 100%** (worst 7.75) | 0.000 / 0.00% / 0.00% | **0.000 / 0.00% / 0.00% / 0.00%** (withheld) | Naive Oura 60 s lag + 1–4 BPM offset drives **58.13% `>2` and 8.12% `>5`**; Stratified withholds transient cleanly |
+| M3c Watch 5 s (20 s wrist dropout) + Oura 300 s (**dropout window**) | **2.894 / 61.25% / 16.88% / 100%** (worst 7.93) | 0.000 / 0.00% / 0.00% (all-win cov falsely +2.17 pp) | **0.000 / 0.00% / 0.00% / 0.00%** (all-win cov exact 58.75%) | Naive grabs lone offset Oura sample (**61.25% `>2`, 16.88% `>5`**); Unstrat bracket falsely bridges adjacent brackets (+2.17 pp); **Stratified: exact invariance** |
+| M3c Watch 5 s + Oura 60 s workout (all windows) | 0.872 / 6.62% / 0.00% / 100% | 0.447 / 0.00% / 88.12% | **0.434 / 0.00% / 0.00% / 88.67%** | Naive `2.01×` stratified MAE; Unstrat bracket +0.013 BPM, −0.55 pp cov; **Stratified: exact 0.0000 BPM / 0.00 pp** |
+
+- **Mixed Watch 30 s desk + Oura 300 s (M4):** Under steady sitting, `stratified_tiered_correlator`
+  selects verified `apple_watch_desk` (Tier 2a) over `oura_ring_daytime` (Tier 3), recording the
+  inter-source offset in audit metadata and delivering `99.17%` `coarse_session_mean_only` session
+  coverage with `0.00%` wrong `>2 BPM` (`0.540 BPM` MAE vs `naive_mixed_merge` `0.578 BPM` session
+  MAE and `36.28%` wrong `>2 BPM` at window level). Under recovery, `stratified_tiered_correlator`
+  withholds `100.00%` as `withheld_transient_hr` while `naive_mixed_merge` emits `46.50%` wrong
+  `>2 BPM` (`9.56% >5 BPM`, worst `20.16 BPM`) at window level and `24.17%` wrong `>2 BPM` at
+  session level.
+- **Prediction scorecard.** All five locked predictions held without changing any locked gate or
+  threshold. One notable empirical nuance: for Tier 1 Watch 5 s at the *session* level, the strict
+  15% transient-window fraction cap (`>= 3` noisy windows out of 15) caused `30.5%` of steady M1
+  sessions to be tagged `withheld_transient_hr` at session level even while `88.50%` of their
+  individual 20 s windows cleanly received `steady_window_provisional` (`0.04%` wrong `>2 BPM`).
+  Conversely, `unstratified_steady_bracket` revealed a sharp pitfall: averaging only the late
+  steady windows of a post-walk recovery session as a session mean yielded `68.34%` wrong `>2 BPM`
+  (`39.70%` >5 BPM, worst `12.12 BPM`), proving session-level steadiness must gate the full
+  `[session_start, session_end]` span.
+
+### Concrete UI and labeling rules for `mirrxor.com` `[session_start, session_end]` correlation
+
+1. **Always ingest and preserve per-record `source_id` + `sample_id` + `store` provenance.**
+   - Apple Health XML / HealthKit: map `(sourceName, device)` into distinct `source_id` values and
+     preserve sample UUIDs for exact replay deduplication.
+   - Google Health Connect: map `(metadata.dataOrigin.packageName, metadata.device)` and record UID.
+   - Never collapse Apple Watch and Oura Ring records into a single generic `"apple_health"` or
+     `"health_connect"` stream; if an uploaded export lacks per-device provenance, fail closed with
+     **`withheld_mixed_sources`** and instruct the user to export with device metadata intact.
+2. **Never trust declared cadence hints over empirical measured cadence.**
+   - Compute `empirical_median_gap_s` and `empirical_max_gap_s` per stratified source stream. Only
+     a verified workout source with empirical `median_gap <= 7.5 s` and `max_gap <= 12.0 s` across
+     the conservative two-sided bracket (`[start - 25, end + 35]` s) qualifies for Tier 1
+     **`steady_window_provisional`**.
+3. **Render non-silent UI badges directly from the 9-tag contract (never drop rows or silently fall back):**
+   - `steady_window_provisional`: Show per-20 s window wearable reference AND session mean with a
+     **"Provisional (5 s Watch workout)"** badge and tooltip noting unpublished Watch look-back
+     calibration is still required.
+   - `coarse_session_mean_only` (`window_labels_eligible: false`): **Hide/lock 20 s window pairing**
+     (mark each 20 s window `withheld_sparse_cadence`) and display ONLY a session-level card labeled
+     **"Coarse session mean only"** showing device, sample count, and empirical cadence:
+     - When `steadiness_verified: true` (`n >= 3`, e.g., Watch 30 s desk or Oura 60 s workout):
+       note *"Steady multi-sample coarse average; not valid for 20 s window alignment."*
+     - When `steadiness_verified: false` (`n < 3`, e.g., Oura 300 s daytime): display an explicit
+       caution badge — *"Single-reading daytime context (~5 min cadence); HR stability during the
+       recording cannot be verified and readings can differ from true session mean by >5 BPM during
+       recovery or movement."*
+   - `withheld_pending_sync`: Display **"Waiting for wearable sync"** until `as_of_s >= sync_settlement_s`
+     (or until a verified Tier 1 5 s Watch stream has received its trailing `session_end + 35 s`
+     bracket). Never display an empty "no data" or premature coarse Oura label before settlement
+     that would silently flip once Watch HealthKit arrives.
+   - `withheld_mixed_sources`: Display **"Multiple wearable sources could not be separated /
+     disagreed (>2 BPM)"** with the detected source list and measured inter-source BPM offset.
+   - `withheld_transient_hr`: Display **"Heart rate changing during session"** (at session level,
+     while still allowing late settled 20 s Watch 5 s windows to display `steady_window_provisional`).
+   - `withheld_sparse_cadence` / `withheld_stale_clock` / `withheld_unverified_source` /
+     `withheld_insufficient_context`: Show the exact reason string from `reasons` so every withheld
+     window and session is auditable.
+4. **Disclose secondary sources in the audit drawer.** When both Apple Watch and Oura Ring exist in
+   the same Health export and stratification cleanly selects the higher-resolution tier, keep
+   `audit.mixed_sources_detected: true`, `audit.excluded_sources`, and
+   `audit.inter_source_offsets_bpm` visible in session diagnostics rather than silently discarding
+   Oura records.
+
+### Remaining limits
+
+- **Real Oura Ring and Apple Watch hardware verification is still required.** All results above use
+  synthetic pulse histories, published Apple reading-error sigmas (`SITTING` `2.149 BPM`), and
+  modeled 1–4 BPM inter-device offsets with zero physical devices or participant data. Real
+  simultaneous Apple Watch + Oura Ring + ECG chest-strap recordings are mandatory to verify true
+  Oura daytime/workout look-back support, real Apple Health / Google Health Connect timestamp
+  semantics, actual inter-device bias distributions, and cloud webhook timing before dropping
+  `provisional: true` warnings.
+- **Single-sample Oura 300 s daytime cannot verify steadiness.** With 1 reading in a 5-minute
+  recording, single-sample noise causes `33.15%` >2 BPM error even while sitting still, and
+  post-walk transients cause `77.06%` >2 BPM (`48.82%` >5 BPM, worst `37.74 BPM`) error. Only
+  external context (e.g. a verified steady camera trace or user rest protocol) can flag a transient
+  session when Oura daytime is the sole wearable.
+- **Persistent correlated reading error (`AR(1)`), 5 s breathing aliasing, short inter-sample
+  bursts, and pure publication delays `>= 40 s`** remain unblocked limits inherited from
+  `steady_gate.py`.
+
+### Reproduce the multi-source benchmark
+
+Python 3.9+, standard library only, strictly single-threaded (`< 1 s` benchmark runtime, `< 30 MB`
+peak RSS):
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+python3 experiments/support/multisource/evaluate_multisource.py   # writes experiments/support/multisource/results.json
+python3 -m unittest discover -s experiments/support -v            # 66 tests (27 Item 381 + 22 steady-gate + 17 multi-source)
+```
+
 
