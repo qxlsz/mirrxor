@@ -292,3 +292,117 @@ controls and are logged as one candidate. Counts are in
 * Error magnitudes, RMSE and bias are not published. Vendored MAE with
   single-window suppression stays in the private report.
 * Runs locally on demand. No CI is configured.
+
+## Prospective participant coverage audit (isolated)
+
+`coverage_audit.py` is a standalone, stdlib-only prospective audit for
+**future** matched baseline/candidate window rows. It imports nothing from
+`pulse/`, edits no locked judge, lock manifest or ratchet ledger, stays
+separate from stale report review and never opens replay or the holdout.
+
+```sh
+python3 temporal_audit/coverage_audit.py synthetic
+python3 -m unittest discover -s temporal_audit
+```
+
+For local private matched rows (`v07-pairs/1` windows or matched
+`baseline`/`candidate` rows), `rows` refuses reserved holdout ranks 57–64
+and requires `--out` under `.private/`:
+
+```sh
+python3 temporal_audit/coverage_audit.py rows .private/dev/pairs.json --out .private/dev/coverage
+```
+
+### Synthetic scenario and policy comparison
+
+All nine synthetic scenarios use invented rows matched to the tracked v0.4
+grouped FIT development counts (28 participants × 8 windows × 3 encodes =
+672 attempts; 158 accepted / 145 within 5 / 6 over 10; 154 structural
+failures). When every participant has the same number of scheduled windows,
+equal-window macro-averaged coverage equals pooled window coverage
+identically (`158 / 672 = 0.235119`), so both miss total participant
+dropout.
+
+| Scenario | `pooled_only` | `net_people_half` | `within5_sign_test` | `zero_total_dropout` | `effective_coverage_concentration` | `prospective_coverage_guard` |
+|---|---|---|---|---|---|---|
+| `unchanged_pooled_8_of_28_lost` (8/28 lost all; 158/145/6 unchanged) | pass | review | pass | fail | fail | **fail** |
+| `promoted_pooled_8_of_28_lost` (8/28 lost all; 160/153/0; passes locked `v07.py`) | pass | review | pass | fail | fail | **fail** |
+| `swap_churn_8_of_28` (20→20 covered; 8 lost all, 8 new) | pass | pass | pass | fail | pass | **fail** |
+| `per_encode_loss_crf28` (overall 28→28; CRF 28 loses 8/28 at 53/49/3) | pass | review | pass | fail | fail | **fail** |
+| `subgroup_collapse` (overall 24→23, 3/24 lost; `stratum_a` loses 3/6 = 50%) | pass | review | pass | fail | fail | **fail** (`subgroup_dropout_fail` only) |
+| `sparse_baseline_jitter` (4→5 covered; CRF 43 2→1) | fail | fail | pass | fail | pass | **pass** |
+| `beneficial_over10_withholding` (2 people lose sole >10 BPM error) | fail | review | pass | fail | review | **pass** |
+| `benign_gains` (0 lost; +18 accepted, +24 within 5, 0 over 10) | pass | pass | pass | pass | pass | **pass** |
+| `small_subgroup_disclosure` (sizes 4/8/8/8; 8/8 collapse + 2/8 loss) | fail | review | fail | fail | fail | **fail** |
+
+Suppression policies compared on `small_subgroup_disclosure` (`k = 5`
+disclosure audit checking small subgroups `n < 5`, small counts `0 < c < 5`,
+unanimous/near-unanimous counts `n - c < 5` for `c > 0` and complementary
+subtraction across additive subgroup partitions):
+
+| Suppression policy | Direct/unanimous leaks | Complementary-subtraction leaks | Total leaks | Public verdict preserved |
+|---|---:|---:|---:|---|
+| `none` | 59 | 0 | 59 | yes |
+| `single_person` (`c == 1` only) | 57 | 0 | 57 | yes |
+| `primary_k5` (no secondary suppression) | 0 | 7 | 7 | yes |
+| `complementary_k5` (primary + secondary) | 0 | 0 | **0** | yes (status + non-disclosing trigger codes only) |
+
+### Research-value-loop decision record
+
+* **Claim and gap:** Under the locked FIT development audit (`v07.py`) and
+  ratchet (`ratchet.py`), pooled and per-encode window counts (and even
+  equal-window macro-averaged window coverage) can stay unchanged or
+  improve while 8 of 28 participants lose every reading. In synthetic
+  cross-checks against the unmodified locked `v07.py`,
+  `promoted_pooled_8_of_28_lost` receives `verdict: "pass"` and
+  `decision: "may_propose_replay"` with `paired_regressions: "pass"` even
+  though 8 of 28 participants have zero readings.
+* **Closest alternative:**
+  * *Directly inspected repository priors:* (1) `pulse_audit.py`
+    (lines 191–192, 383–385) tracks net `people_with_output`, warning on
+    any drop and failing only when `pb * 2 <= pa` (≥50% net drop); it only
+    warns on 8/28 (28→20), passes 8-for-8 swap churn (20→20), fails sparse
+    CRF 43 jitter (2→1) and ignores subgroups. (2) `temporal_audit.py`
+    (lines 211–221, 407–416) and `pulse_audit.py` (lines 209–215) check
+    `within5` participant sign tests (`worse > better`), which only warn
+    (permitted under `ratchet.py` `SOFT` checks, line 61) and do not even
+    warn when ≥9 other participants gain ≥1 reading. (3) `pulse_audit.py`
+    (lines 56–65) suppresses only single-window MAE (`accepted == 1` or
+    `matched == 1`), leaving small/unanimous participant counts and
+    complementary subgroup differences exposed.
+  * *Public literature context (secondary search summaries only; full PDFs
+    not fetched here):* Selective classification can magnify group
+    disparities under abstention (Jones et al., ICLR 2021), and tabular
+    disclosure control requires primary plus complementary (secondary)
+    suppression to block algebraic recovery from marginal totals (FCSM
+    Statistical Policy Working Paper 22). Relative to those priors, the
+    remaining contribution here is narrow and operational: a self-contained
+    prospective matched-row check tailored to MirrXor's 28-participant
+    multi-encode schema that separates harmful total dropout from
+    over-10-only withholding, guards sparse baselines and enforces
+    complementary `k = 5` suppression on public outputs.
+* **Value:** Prevents a future candidate from passing pooled development
+  gates by concentrating readings onto easier participants or silencing a
+  subgroup, while keeping public audit outputs free of small-cell and
+  differencing leaks.
+* **Decisive test:** `test_coverage_audit.py` tests nine synthetic
+  scenarios against six review flags and four suppression policies, plus a
+  read-only cross-check against unmodified `v07.py`. What would change
+  direction: (1) any benign improvement or over-10-only withholding
+  triggering `prospective_coverage_guard` would require narrowing the flag;
+  (2) any disclosure leak (`total_leaks > 0`) under `complementary_k5`
+  would block public subgroup tables in favor of status-only output.
+* **Limits:** Tested on synthetic matched rows only; no private participant
+  files, recordings or stale historical reports were read or re-audited. At
+  `N = 28` reused FIT participants, subgroup denominators are small (4–7),
+  so `complementary_k5` hides most exact subgroup cell counts in public
+  outputs while preserving the review/fail status and trigger codes. Fold
+  or subgroup labels remain caller declarations. Thresholds (`90%` net
+  retention, `20%` gross dropout, `50%` subgroup dropout, `k = 5`) are
+  prospective proposals, not locked gates.
+* **Decision and bounds:** Keep `coverage_audit.py` isolated on synthetic
+  fixtures with zero edits to locked judges, lock manifests or the ratchet
+  ledger. Next decision: whether a future prospective audit lock commit
+  should adopt `prospective_coverage_guard` + `complementary_k5` as a
+  non-retroactive check alongside the pooled gates before any new candidate
+  is frozen.
