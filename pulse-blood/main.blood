@@ -1,0 +1,364 @@
+namespace pulse
+
+priv fn zeros(n: u64) -> Vec<f64> { Vec.filled(n, 0.0) }
+
+priv fn mean(x: [f64]) -> f64 {
+    let sum: f64 = 0.0
+    for v in x { sum += v }
+    sum / x.len().to_f64()
+}
+
+priv fn variance(x: [f64]) -> f64 {
+    let m = mean(x)
+    let sum: f64 = 0.0
+    for v in x { sum += (v-m)*(v-m) }
+    sum / x.len().to_f64()
+}
+
+priv fn percentile(mut x: Vec<f64>, fraction: f64) -> f64 {
+    x.sort_by { a, b => if a < b { .Less } else if b < a { .Greater } else { .Equal } }
+    let at = fraction * (x.len()-1).to_f64()
+    let i = at.to_u64()
+    x[i] + (x[i+1]-x[i])*(at-i.to_f64())
+}
+
+// Reflect at the endpoints, excluding the endpoint itself.
+priv fn smooth(x: [f64], left: u64, right: u64) -> Vec<f64> {
+    let out = zeros(600)
+    for i in 0..600 {
+        for j in i..=i+left+right {
+            let t = if j < left { left-j } else if j >= 600+left { 1198+left-j } else { j-left }
+            out[i] += x[t]
+        }
+        out[i] /= (left+right+1).to_f64()
+    }
+    out
+}
+
+priv fn average(x: Vec<Vec<f64>>, channel: u64) -> Vec<f64> {
+    let out = zeros(600)
+    for i in 0..600 {
+        out[i] = (x[channel][i]+x[channel+3][i]+x[channel+6][i])/3.0
+    }
+    out
+}
+
+// Sliding 48-frame plane-orthogonal-to-skin projection and overlap-add.
+priv fn pos(r: [f64], g: [f64], b: [f64]) -> Vec<f64> {
+    let out = zeros(600)
+    let s = zeros(48)
+    let d = zeros(48)
+    for i in 0..553 {
+        let mr = mean(r[i..i+48]).max(1.0)
+        let mg = mean(g[i..i+48]).max(1.0)
+        let mb = mean(b[i..i+48]).max(1.0)
+        for j in 0..48 {
+            let green = g[i+j]/mg
+            let blue = b[i+j]/mb
+            s[j] = green-blue
+            d[j] = green+blue-2.0*r[i+j]/mr
+        }
+        let scale = variance(s).sqrt()/variance(d).sqrt().max(1e-9)
+        for j in 0..48 { s[j] += scale*d[j] }
+        let center = mean(s)
+        for j in 0..48 { out[i+j] += (s[j]-center)/48.0 }
+    }
+    out
+}
+
+test "flat trace" {
+    let x = zeros(600)
+    assert variance(pos(x,x,x)) == 0.0
+    assert percentile(mut x, 0.5) == 0.0
+}
+
+priv fn pooled(x: Vec<Vec<f64>>) -> Vec<f64> {
+    pos(average(x,0), average(x,1), average(x,2))
+}
+
+priv fn common_light(x: Vec<Vec<f64>>) -> f64 {
+    let common: f64 = 0.0
+    for c in 0..3 {
+        let spatial = (variance(x[c])+variance(x[c+3])+variance(x[c+6]))/3.0
+        common = common.max(variance(average(x,c))/spatial.max(1e-12))
+    }
+    common
+}
+
+priv fn chroma_floor(x: Vec<Vec<f64>>) -> f64 {
+    let changes = zeros(599)
+    for i in 0..599 {
+        for k in 0..3 {
+            let c = k*3
+            let green = x[c+1][i+1]-x[c+1][i]
+            changes[i] += (green-(x[c][i+1]-x[c][i])).abs()/3.0
+        }
+    }
+    percentile(mut changes, 0.1)
+}
+
+priv fn color_jump(x: Vec<Vec<f64>>) -> bool {
+    let changes: Vec<f64> = []
+    for c in 0..3 {
+        let light = smooth(average(x,c),3,3)
+        for i in 0..599 { changes.push((light[i+1]-light[i]).abs()) }
+    }
+    percentile(mut changes, 0.95) > 3.0
+}
+
+// Group order is part of the 35-column ranker contract.
+priv fn waves(x: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
+    let filtered: Vec<Vec<f64>> = []
+    let norm: Vec<Vec<f64>> = []
+    for channel in x {
+        let y = smooth(channel,2,2)
+        // Reference cumsum subtracts padded indices i+44 and i.
+        let base = smooth(y,21,22)
+        for i in 0..600 { base[i] = y[i]/base[i].max(1.0)-1.0 }
+        filtered.push(move y)
+        norm.push(move base)
+    }
+    let out: Vec<Vec<f64>> = [pooled(filtered)]
+    for k in 0..3 {
+        let c = k*3
+        out.push(pos(filtered[c],filtered[c+1],filtered[c+2]))
+    }
+    for group in 0..5 {
+        for k in 0..3 {
+            let a = zeros(600)
+            let d = zeros(600)
+            for i in 0..600 {
+                let r = norm[3*k][i]
+                let g = norm[3*k+1][i]
+                let b = norm[3*k+2][i]
+                a[i] = match group {
+                    0 => 3.0*r-2.0*g
+                    1 => g
+                    2 => g-r
+                    3 => g-b
+                    _ => g-(r+b)/2.0
+                }
+                d[i] = 1.5*r+g-1.5*b
+            }
+            if group == 0 {
+                let scale = variance(a).sqrt()/variance(d).sqrt().max(1e-9)
+                for i in 0..600 { a[i] -= scale*d[i] }
+            }
+            out.push(move a)
+        }
+    }
+    out
+}
+
+priv struct Spectrum {
+    power: Vec<f64>
+    real: Vec<f64>
+    imag: Vec<f64>
+}
+
+// Direct DFT at one-BPM spacing (30 Hz, 1800-point zero padding).
+// Phase coherence uses the uncentered transforms of regional POS.
+priv fn spectrum(x: [f64], center: bool) -> Spectrum {
+    let offset = if center { mean(x) } else { 0.0 }
+    let y = zeros(x.len())
+    for i in 0..x.len() {
+        let angle = std.f64.TAU*i.to_f64()/(x.len()-1).to_f64()
+        y[i] = (x[i]-offset)*(0.5-0.5*angle.cos())
+    }
+    let re = zeros(361)
+    let im = zeros(361)
+    let p = zeros(361)
+    let total: f64 = 0.0
+    for bpm in 30..361 {
+        let angle = std.f64.TAU*bpm.to_f64()/1800.0
+        let cs = angle.cos()
+        let sn = angle.sin()
+        let u = 1.0
+        let v: f64 = 0.0
+        let a: f64 = 0.0
+        let b: f64 = 0.0
+        for sample in y {
+            a += u*sample
+            b -= v*sample
+            let next = u*cs-v*sn
+            v = u*sn+v*cs
+            u = next
+        }
+        re[bpm] = a
+        im[bpm] = b
+        p[bpm] = a*a+b*b
+        if bpm >= 42 && bpm <= 180 { total += p[bpm] }
+    }
+    for i in 30..361 { p[i] /= total.max(1e-15) }
+    Spectrum { power: move p, real: move re, imag: move im }
+}
+
+test "one BPM frequency grid" {
+    let x = zeros(600)
+    for i in 0..600 { x[i] = (std.f64.TAU*i.to_f64()/20.0).sin() }
+    let p = spectrum(x,true)
+    assert p.power[90] > p.power[91]
+    assert p.power[90] > p.power[89]
+}
+
+priv struct Band {
+    full: Vec<f64>
+    first: Vec<f64>
+    last: Vec<f64>
+}
+
+priv fn add_scores(mut scores: Vec<f64>, bands: Vec<Band>, weights: [f64]) {
+    let n = bands.len().to_f64()
+    for bpm in 42..181 {
+        let total: f64 = 0.0
+        let low = std.f64.MAX
+        let high: f64 = 0.0
+        let agreement: f64 = 0.0
+        let harmonic: f64 = 0.0
+        for band in bands {
+            let p = band.full[bpm]
+            total += p
+            low = low.min(p)
+            high = high.max(p)
+            agreement += (band.first[bpm]*band.last[bpm]).sqrt()
+            harmonic += band.full[2*bpm]
+        }
+        scores[bpm] += (total/n).sqrt()*weights[0] + low.sqrt()*weights[1]
+            + high*weights[2] + (agreement/n).sqrt()*weights[3] + harmonic/n*weights[4]
+    }
+}
+
+priv fn peak(p: [f64], start: u64, end: u64) -> u64 {
+    let best = start
+    for i in start..=end {
+        if p[i] > p[best] { best = i }
+    }
+    best
+}
+
+priv fn local_power(p: [f64], bpm: u64) -> f64 {
+    let total: f64 = 0.0
+    for i in bpm-3..=bpm+3 { total += p[i] }
+    total
+}
+
+priv fn stable(regions: Vec<Spectrum>, bands: Vec<Band>, bpm: u64) -> bool {
+    let phase: f64 = 0.0
+    let support: f64 = 0.0
+    for i in bpm-2..=bpm+2 {
+        let re: f64 = 0.0
+        let im: f64 = 0.0
+        let energy: f64 = 0.0
+        for k in 0..3 {
+            let a = regions[k].real[i]
+            let b = regions[k].imag[i]
+            re += a
+            im += b
+            energy += a*a+b*b
+            support += bands[k].first[i].min(bands[k].last[i])/3.0
+        }
+        phase = phase.max((re*re+im*im)/9.0/(energy/3.0).max(1e-15))
+    }
+    phase >= 0.60 && support >= 0.025
+}
+
+priv fn rejected(reason: str, quality: f64) -> str {
+    "{\"bpm\":null,\"pos_bpm\":null,\"quality\":$quality,\"reasons\":[\"$reason\"]}\n"
+}
+
+priv fn estimate(x: Vec<Vec<f64>>, weights: [f64]) -> str {
+    if color_jump(x) { return rejected("color_jump",0.0) }
+    let raw = spectrum(pooled(x),true)
+    let traces = waves(x)
+    let amp = variance(traces[0]).sqrt()
+    let scores = zeros(181)
+    let groups: Vec<Vec<Band>> = []
+    let regions: Vec<Spectrum> = []
+    let index: u64 = 0
+    for group in 0..7 {
+        let bands: Vec<Band> = []
+        let count: u64 = if group == 0 { 1 } else { 3 }
+        for k in 0..count {
+            let y = traces[index].clone()
+            index += 1
+            let magnitude = zeros(600)
+            for i in 0..600 { magnitude[i] = y[i].abs() }
+            let limit = 5.0*percentile(mut magnitude,0.5)+1e-8
+            for i in 0..600 { y[i] = y[i].clamp(-limit,limit) }
+            if group == 1 { regions.push(spectrum(y,false)) }
+            let full = spectrum(y,true)
+            let first = spectrum(y[0..300],true)
+            let last = spectrum(y[300..600],true)
+            bands.push(Band { full: full.power.clone(), first: first.power.clone(), last: last.power.clone() })
+        }
+        add_scores(mut scores,bands,weights[5*group..5*group+5])
+        groups.push(move bands)
+    }
+    let bpm = peak(scores,42,180)
+    let baseline = peak(raw.power,42,180)
+    let wide = peak(raw.power,30,210)
+    let local: Vec<f64> = []
+    let strongest = local_power(groups[0][0].full,bpm)
+    for group in 1..3 {
+        for band in groups[group] {
+            let p = local_power(band.full,bpm)
+            strongest = strongest.max(p)
+            local.push(p)
+        }
+    }
+    let quality = percentile(mut local,0.5)
+    let rounded = (quality*1e6).round_ties_even()/1e6
+    let common = common_light(x)
+    if amp < 0.0001 { return rejected("flat",rounded) }
+    if wide < 42 || wide > 180 { return rejected("outside_band",rounded) }
+    if chroma_floor(x) < 0.022 { return rejected("stale_chroma",rounded) }
+    if bpm < 55 || bpm > 165 { return rejected("edge",rounded) }
+    if common < 0.47 || common > 0.999999 { return rejected("uncorrelated",rounded) }
+    if !stable(regions,groups[1],bpm) { return rejected("unstable",rounded) }
+    if local_power(raw.power,bpm) < 0.16 { return rejected("pos_disagreement",rounded) }
+    if quality < 0.065 || strongest < 0.16 { return rejected("weak_consensus",rounded) }
+    "{\"bpm\":$bpm,\"pos_bpm\":$baseline,\"quality\":$rounded,\"reasons\":[]}\n"
+}
+
+// CSV over stdin keeps local samples and coefficients out of command history.
+priv fn infer(input: str) -> str fails { std.Malformed } {
+    let rows = input.lines()
+    if rows.len() != 601 { fail std.Malformed { at: 0 } }
+    let weights: Vec<f64> = []
+    for field in rows[0].split(",") {
+        let w = std.num.parse_f64(field.trim())?.to_f32()
+        if !w.is_finite() { fail std.Malformed { at: 0 } }
+        weights.push(w.to_f64())
+    }
+    if weights.len() != 35 { fail std.Malformed { at: 0 } }
+    let x: Vec<Vec<f64>> = []
+    for c in 0..9 { x.push(zeros(600)) }
+    for i in 0..600 {
+        let fields = rows[i+1].split(",")
+        if fields.len() != 9 { fail std.Malformed { at: 0 } }
+        for c in 0..9 {
+            let v = std.num.parse_f64(fields[c].trim())?
+            if !v.is_finite() || v < 0.0 || v > 255.0 { fail std.Malformed { at: 0 } }
+            x[c][i] = v
+        }
+    }
+    estimate(x,weights)
+}
+
+pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 1 || args[0] != "--consent" {
+            std.sys.Stdio.write_err_bytes("Usage: pulse --consent < window.csv\n")?
+            return 2
+        }
+        let text = std.sys.Stdio.read_all_bytes(262144)?.to_str()?
+        let result = infer(text) ?? ""
+        if result.is_empty() {
+            std.sys.Stdio.write_err_bytes("Expected 35 finite coefficients and 600 rows of nine RGB values in [0,255].\n")?
+            return 2
+        }
+        std.sys.Stdio.write_out(result)?
+        0
+    }
+}
