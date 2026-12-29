@@ -6,6 +6,7 @@ while the readings belong to different windows. A reference matcher that reads a
 line made no wrong labels in 1,800 simulated sessions, and stays silent when it cannot
 be sure. It missed one locked gate, so use it as an offline audit until the real round
 trip is measured. Everything here is synthetic. No Watch, phone or camera was involved.
+A [follow-up](#two-hops-through-the-iphone) carries the timed line through the iPhone.
 
 ## Decisive test
 
@@ -106,7 +107,8 @@ windows with none wrong. A reading line takes 147 bytes, inside the receiver's 2
 
 - **The Watch may not reach this receiver.** [Apple blocks raw TCP and TLS sockets for
   ordinary watchOS apps](https://developer.apple.com/documentation/technotes/tn3135-low-level-networking-on-watchos),
-  and the simulator hides it. A phone relay or HTTPS adds delay, which costs yield.
+  and the simulator hides it. A phone relay or HTTPS adds delay, which costs yield. The
+  follow-up below takes the phone route.
 - **HealthKit is assumed, not observed.** Readings carry only a [wall-clock
   date](https://developer.apple.com/documentation/healthkit/hksample/startdate). The
   5 s spacing is a [published nominal rate](https://pmc.ncbi.nlm.nih.gov/articles/PMC6226089/).
@@ -137,8 +139,17 @@ windows with none wrong. A reading line takes 147 bytes, inside the receiver's 2
 
 ## Two hops through the iPhone
 
-Follow-up to this trial, using the same rules and [locked plan](PLAN.md#two-hop-follow-up).
-**Status: locked, not yet run.**
+Follow-up to this trial. [Locked plan, amendments and the failed first scoring](PLAN.md#two-hop-follow-up).
+
+**The timed line survives both hops in simulation, but the design is not adopted.** Its first
+version put one reading in 263,676 at the wrong time and was rejected. The corrected rule made
+no wrong time on fresh seeds, yet a simpler rival timed more readings in one scenario. No
+delay here was measured on a device, so every time and label stays provisional.
+
+### Decision record
+
+The first five points were committed in 6973e9a before any two-hop code. Only the name "held
+echo" was added since.
 
 - **Claim and gap.** The timed line above assumed one link. [Ordinary watchOS apps cannot
   open one](https://developer.apple.com/documentation/technotes/tn3135-low-level-networking-on-watchos),
@@ -147,7 +158,7 @@ Follow-up to this trial, using the same rules and [locked plan](PLAN.md#two-hop-
   time a reading to the 100 ms [already set for calibration](../../docs/experiment-sequence.json),
   and whether a Watch clock 100 ms ahead or an overtaken start breaks it.
 - **Closest alternative.** A phone that adds no clock and answers the Watch only after the
-  Mac has answered it. For the estimate itself, NTP's [root
+  Mac has answered it, called held echo below. For the estimate itself, NTP's [root
   distance](https://www.rfc-editor.org/rfc/rfc5905.html#section-11.2.3) already adds half the
   round trip per hop as the largest error, and PTP [transparent
   clocks](https://www.rfc-editor.org/rfc/rfc9760.html#section-3) already measure time spent
@@ -158,18 +169,168 @@ Follow-up to this trial, using the same rules and [locked plan](PLAN.md#two-hop-
   simulated sessions scored for wrong times, safe refusals and lost availability.
 - **Bounds.** Synthetic inputs and public sources. Live sessions, pairing and their
   tolerances are not touched. Every label stays provisional.
+- **Outcome.** Gates 1, 2 and 4 to 8 pass on fresh seeds. Gate 3 fails in part, so by its own
+  rule held echo is preferred over the phone's clock for timing. See the next decision.
+
+### What the Mac could time
+
+Shares of the readings that reached the Mac, 200 fresh sessions of 15 minutes per row. A refusal
+is **safe** when the best guess from the same evidence was over 100 ms off. Otherwise a good
+reading was **lost**. Two-hop made no wrong time in 265,503 and no wrong window label in 41,740.
+With 1,800 independent sessions, that puts the simulated rate below about 0.2% per session.
+
+| Scenario | Two-hop timed | Safe refusal | Lost | Held echo timed | Today's line wrong |
+|---|---:|---:|---:|---:|---:|
+| Steady | 100.0% | 0 | <0.1% | 100.0% | 0 |
+| **Watch 100 ms ahead** | 100.0% | 0 | <0.1% | 100.0% | 43.4% |
+| Watch clock jumps | 95.6% | 0.4% | 3.9% | 95.6% | 34.5% |
+| Phone and Mac clocks jump | 100.0% | 0 | <0.1% | 100.0% | 31.8% |
+| Every clock restarts once | **82.5%** | 1.4% | 14.8% | **86.4%** | 0 |
+| One direction 0–0.5 s slower | 24.6% | 60.6% | 14.8% | 23.8% | 0 |
+| Phone stalls, late radio | 100.0% | 0 | <0.1% | 100.0% | 0 |
+| Lost messages, radio gaps | 99.8% | 0 | 0.2% | 99.8% | 0 |
+| All of the above | 16.7% | 63.7% | 18.1% | 15.9% | 41.4% |
+| Readings sent again, IDs reused | 99.6% | 0 | <0.1% | 99.6% | 0 |
+
+- **A wrong Watch clock cancels out.** The Mac times the same readings alike whether that clock
+  is right or 100 ms ahead, because no two wall clocks are ever compared.
+- **Slow directions are refused, not guessed.** A midpoint that never refuses was wrong for 61% of
+  readings with one slow direction. Two histories with the same bytes can differ by the sum
+  of both round trips, so no decoder could do better.
+- **Radio and LAN round trips must add up to less than about 190 ms.** Both designs held at 80 ms
+  of radio delay each way and timed nothing at 100 ms.
+- **Why held echo won a row.** Only where a phone wrongly kept an old clock ID. Two-hop refuses
+  such a session as ambiguous, and held echo never reads that clock.
+- **Why keep the phone's clock at all.** Today's phone answers the Watch at once. Without a phone
+  clock, that answer can hide 2 s, and it timed only 80% of steady readings. Held echo has to
+  wait for the Mac. The relay trial's 16 s Wi-Fi outage, which sharing survives today, would
+  then outlast the Watch's 15 s limit on replies.
+
+### Watch 100 ms ahead, and a stop that overtakes its start
+
+Timing a reading is no use if the walk has already ended. The [relay
+trial](https://github.com/qxlsz/mirrxor/blob/68f110b/watch_reference/README.md#lifecycle-stress-record)
+found that the live gate refuses a start or check dated later than the phone's own clock. A
+candidate rule lets the Watch say hello first, then repeat the last phone time it heard. The phone
+then judges age by its own clock, with the same 15 s limit.
+
+| Watch clock | Live rule, walks finished | Candidate |
+|---|---:|---:|
+| 5 s behind | 33% | 100% |
+| 1 s behind | 83% | 100% |
+| 0 to 20 ms ahead | 100% | 100% |
+| 50 ms ahead | 54% | 100% |
+| **100 ms ahead** | **21%** | 100% |
+| 1 s or more ahead | 0% | 100% |
+
+- **Every one of those refusals was lost availability.** None of the refused messages was stale,
+  foreign or from a finished walk. The modelled live rule repeats the relay trial's 100%, 54% and 21%.
+- **Disorder with the clock anywhere within 5 s, 200,000 walks.** The live rule refused 74,380 good
+  messages and 32,479 bad ones, and admitted 536 bad ones, 92 of them for finished walks. The
+  candidate refused 1,073 good and 19,649 bad ones and admitted no bad one. A start whose stop
+  overtook it outside the pairing repeats another pairing's clock, whatever the Watch clock says.
+- **The candidate is not free.** With both clocks right, its hello cut finished walks in those
+  schedules from 29% to 24%.
+- **This is no case for a wider tolerance.** The live gate keeps 0 to 15 s. A wider one would need an
+  offset nobody has measured, and would still admit the finished walks.
+
+### One measurement, one ID
+
+`walk` and `sample.id` name a measurement. The Watch app gives the ID once, and sending the
+reading again repeats it with new send stamps. In the sent-again sessions, 53,990 copies arrived for
+33,845 IDs. Each was listed once. All 136 IDs that were reused for another measurement were
+caught, and those get no content and no time. What was measured and how well its time is known are
+separate answers, so a reading whose time is refused stays listed.
+
+### Message format, version 1
+
+| Message | Carried by | Content |
+|---|---|---|
+| Watch message | `sendMessageData` | walk ID, kind, `sent_us`, `wall_unix_us`, the last phone time heard. A sample adds `id`, `at_unix_us` and thousandths of a BPM |
+| Phone reply | its reply handler | phone clock ID, `sent_us` |
+| Phone line | pinned TLS | phone clock ID, `sent_us`, `wall_unix_us`, the last Mac time heard, and a Watch message with its `got_us` |
+| Mac reply | pinned TLS | Mac clock ID, `sent_us` |
+
+`at` is the reading's own time on the Watch wall clock. `sent` is the sender's elapsed clock just
+before the call, and `got` the receiver's first thing in the callback. An elapsed clock starts with
+its walk, pairing or receiver. A decoder accepts only the exact bytes its own encoder would write.
+It refuses other versions, wall times not counted from 1970 in microseconds, and elapsed times over
+a day. The longest line is 459 bytes. Today's receiver reads 256 and ends the session on any
+timed line, so neither format can pass for the other.
+
+### Can the path carry it?
+
+Yes on paper. Apple's documentation supports each step and promises no speed.
+
+- `sendMessageData` [delivers in order and returns a reply](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata(_:replyhandler:errorhandler:)).
+  Both callbacks run [on a background thread](https://developer.apple.com/documentation/watchconnectivity/wcsessiondelegate),
+  so `got` can be read before the main thread is involved.
+- The Watch app stays [reachable in the background during a workout](https://developer.apple.com/documentation/watchconnectivity/wcsession/isreachable).
+- `ContinuousClock` [counts through sleep, and its values mean nothing outside one run of the
+  program](https://developer.apple.com/documentation/swift/continuousclock). Hence an ID per clock.
+- Time since boot [may not leave the device, but time between events inside the app
+  may](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons).
+  `SessionClock` can only produce the second kind.
+- [Workout mirroring](https://developer.apple.com/documentation/healthkit/hkworkoutsessiondelegate/workoutsession(_:didreceivedatafromremoteworkoutsession:))
+  could replace the first hop, but has no reply handler and may hold data for minutes while the
+  phone app is suspended.
+
+On this Mac's real clocks, the Swift codec sent timed lines through the app's unchanged certificate,
+pin and token code. With the Watch 100 ms ahead, 11 of 12 readings landed within 3 ms of the truth
+against a stated 28 ms, and the lead itself was measured as 73 to 130 ms. The twelfth was refused
+because its clock stepped while it waited. With a slow return all 12 were refused, where a midpoint
+would have been 131 ms off. The phone side was a real `WCSessionDelegate`. The radio was modelled.
+
+### Device assumptions still open
+
+| Assumption | Known | A bench must show |
+|---|---|---|
+| Radio round trip is short | Nothing. Neither Apple's pages nor its headers give a delay, and a search found no measurement | Shortest radio plus shortest LAN round trip under 190 ms |
+| The Watch app is running | Only in the foreground or a workout. **Desk mode runs no Watch app, so its readings cannot be timed this way** | Which mode a calibration session would use |
+| Callbacks run promptly | On a background thread, in order | Delay with the wrist down and the phone busy |
+| Watch and phone clocks agree | A Watch lead longer than the message delay ends a live walk | The lead, which `watch_leads()` bounds |
+| A heart-rate date marks the beats | It is [the sample's start](https://developer.apple.com/documentation/healthkit/hksample/startdate) | How far it trails the beats. The bounds cover the date only |
+| Clock changes are announced | [Posted when the clock is changed](https://developer.apple.com/documentation/foundation/nsnotification/name-swift.struct/nssystemclockdidchange) | Whether automatic corrections count. A step that reverses between two checks is otherwise invisible |
+| The Watch's elapsed clock keeps time in sleep | Documented | That it does on a real Watch |
+
+### Limits
+
+- **Nothing ran on a Watch or an iPhone.** The live and candidate walk rules are models written from
+  source. The candidate has no Swift version and is not wired into anything.
+- **Every delay is invented.** The shares describe these settings, not real use. Only the 190 ms
+  budget follows from the 100 ms limit itself.
+- **The simulator shares some beliefs with the rule.** Clocks drift by less than 500 ppm, and nothing
+  arrives before it was sent. A clock that breaks either is caught only if the error is large.
+- **A clock step that reverses between two checks leaves no trace** unless the Watch app sends one more
+  check when it is told of the change.
+
+### Next decision
+
+1. **Approve one signed bench session, or stop here.** Log clocks only, no heart rate, for 30 minutes
+   on one Watch, iPhone and Mac. It needs a device pair and signing, which this trial did not use.
+   Use this format for it even though gate 3 prefers held echo, because only the phone's clock shows
+   which hop is slow.
+2. **Then choose one design.** Take held echo if the phone may wait for the Mac before answering.
+   Otherwise keep the phone's clock. Drop calibration over this path if the round trips exceed 190 ms.
+3. **Leave the live gate alone until that log exists.** Merge the relay trial's fixes first. They are
+   not on this branch.
 
 ## Reproduce
 
-Python 3.9 or later on macOS, standard library only. Both result files are
+Python 3.9 or later on macOS, standard library only. All result files are
 byte-identical on 3.9 and 3.15.
 
 ```sh
 cd experiments/clock
-python3 -m unittest -v   # 32 tests, about 10 s
-python3 evaluate.py      # locked comparison, about 15 s, writes results.json
-python3 stress.py        # broken assumptions, a few seconds, writes stress.json
+python3 -m unittest -v       # 72 tests, about 15 s
+python3 evaluate.py          # locked comparison, about 15 s, writes results.json
+python3 stress.py            # broken assumptions, a few seconds, writes stress.json
+python3 -m bridge.evaluate   # two hops, about 30 s on 12 cores, writes bridge/results.json
 ```
+
+The two-hop tests build the Swift code with the command line tools. Two of the 72 also need
+`cryptography`, set up as in the [relay instructions](../../watch_reference/README.md#synthetic-checks),
+and are skipped without it.
 
 **Changes after the lock.** Before scoring, added the Mac-only baseline, the yield
 ceiling and 0.9 ms of skew between paired clock reads, and fixed two matcher flaws. After

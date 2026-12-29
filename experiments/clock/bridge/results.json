@@ -1,612 +1,615 @@
 {
- "rule": "two-hop/1",
+ "rule": "two-hop/2",
  "limit_s": 0.1,
- "sessions_per_scenario": 200,
+ "seeds": [
+  200,
+  399
+ ],
  "scenarios": {
   "steady": {
-   "measured": 33946,
-   "delivered": 33941,
+   "measured": 33942,
+   "delivered": 33940,
    "conflicting_ids": 0,
    "safe_refusals": 0,
-   "lost_availability": 2,
+   "lost_availability": 7,
    "lost_with_no_guess": 0,
    "refused": {
     "epoch": 0,
-    "stepped": 2,
+    "stepped": 7,
     "unanswered": 0,
     "delay": 0
    },
    "sessions_with_a_wrong_time": 0,
-   "windows_labelled": 5509,
+   "windows_labelled": 5554,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 33941,
+     "timed": 33940,
      "share": 1.0,
      "wrong": 0,
-     "worst_error_s": 0.0951
+     "worst_error_s": 0.0956
     },
     "prompt echo": {
-     "timed": 25699,
-     "share": 0.7572,
+     "timed": 27025,
+     "share": 0.7963,
      "wrong": 0,
-     "worst_error_s": 0.0767
+     "worst_error_s": 0.0817
     },
     "held echo": {
-     "timed": 33939,
-     "share": 0.9999,
+     "timed": 33933,
+     "share": 0.9998,
      "wrong": 0,
-     "worst_error_s": 0.0277
+     "worst_error_s": 0.0299
     },
     "midpoint": {
-     "timed": 33939,
-     "share": 0.9999,
+     "timed": 33933,
+     "share": 0.9998,
      "wrong": 0,
-     "worst_error_s": 0.0341
+     "worst_error_s": 0.0333
     },
     "root distance": {
-     "timed": 33939,
-     "share": 0.9999,
+     "timed": 33933,
+     "share": 0.9998,
      "wrong": 0,
-     "worst_error_s": 0.0341
+     "worst_error_s": 0.0333
     },
     "two-hop": {
-     "timed": 33939,
-     "share": 0.9999,
+     "timed": 33933,
+     "share": 0.9998,
      "wrong": 0,
-     "worst_error_s": 0.0272
+     "worst_error_s": 0.0283
     }
    }
   },
   "ahead": {
-   "measured": 33946,
-   "delivered": 33941,
+   "measured": 33942,
+   "delivered": 33940,
    "conflicting_ids": 0,
    "safe_refusals": 0,
-   "lost_availability": 2,
+   "lost_availability": 7,
    "lost_with_no_guess": 0,
    "refused": {
     "epoch": 0,
-    "stepped": 2,
+    "stepped": 7,
     "unanswered": 0,
     "delay": 0
    },
    "sessions_with_a_wrong_time": 0,
-   "windows_labelled": 5509,
+   "windows_labelled": 5554,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 33941,
+     "timed": 33940,
      "share": 1.0,
-     "wrong": 17642,
-     "worst_error_s": 0.1951
+     "wrong": 14720,
+     "worst_error_s": 0.1948
     },
     "prompt echo": {
-     "timed": 25698,
-     "share": 0.7571,
+     "timed": 27025,
+     "share": 0.7963,
      "wrong": 0,
-     "worst_error_s": 0.0767
+     "worst_error_s": 0.0817
     },
     "held echo": {
-     "timed": 33939,
-     "share": 0.9999,
+     "timed": 33933,
+     "share": 0.9998,
      "wrong": 0,
-     "worst_error_s": 0.0277
+     "worst_error_s": 0.0299
     },
     "midpoint": {
-     "timed": 33939,
-     "share": 0.9999,
+     "timed": 33933,
+     "share": 0.9998,
      "wrong": 0,
-     "worst_error_s": 0.0341
+     "worst_error_s": 0.0333
     },
     "root distance": {
-     "timed": 33939,
-     "share": 0.9999,
+     "timed": 33933,
+     "share": 0.9998,
      "wrong": 0,
-     "worst_error_s": 0.0341
+     "worst_error_s": 0.0333
     },
     "two-hop": {
-     "timed": 33939,
-     "share": 0.9999,
+     "timed": 33933,
+     "share": 0.9998,
      "wrong": 0,
-     "worst_error_s": 0.0272
+     "worst_error_s": 0.0283
     }
    }
   },
   "watch_jump": {
-   "measured": 33913,
-   "delivered": 33909,
+   "measured": 34089,
+   "delivered": 34084,
    "conflicting_ids": 0,
-   "safe_refusals": 160,
-   "lost_availability": 138,
+   "safe_refusals": 139,
+   "lost_availability": 1345,
    "lost_with_no_guess": 0,
    "refused": {
     "epoch": 0,
-    "stepped": 298,
+    "stepped": 1484,
     "unanswered": 0,
     "delay": 0
    },
-   "sessions_with_a_wrong_time": 1,
-   "windows_labelled": 5490,
+   "sessions_with_a_wrong_time": 0,
+   "windows_labelled": 5518,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 25091,
-     "share": 0.74,
-     "wrong": 11327,
-     "worst_error_s": 58.3413
+     "timed": 25844,
+     "share": 0.7582,
+     "wrong": 11749,
+     "worst_error_s": 58.3864
     },
     "prompt echo": {
-     "timed": 25860,
-     "share": 0.7626,
-     "wrong": 1,
-     "worst_error_s": 3.3603
+     "timed": 24708,
+     "share": 0.7249,
+     "wrong": 0,
+     "worst_error_s": 0.0796
     },
     "held echo": {
-     "timed": 33611,
-     "share": 0.9912,
-     "wrong": 1,
-     "worst_error_s": 3.3867
+     "timed": 32600,
+     "share": 0.9565,
+     "wrong": 0,
+     "worst_error_s": 0.0306
     },
     "midpoint": {
-     "timed": 33611,
-     "share": 0.9912,
-     "wrong": 1,
-     "worst_error_s": 3.3864
+     "timed": 32600,
+     "share": 0.9565,
+     "wrong": 0,
+     "worst_error_s": 0.0429
     },
     "root distance": {
-     "timed": 33611,
-     "share": 0.9912,
-     "wrong": 1,
-     "worst_error_s": 3.3864
+     "timed": 32600,
+     "share": 0.9565,
+     "wrong": 0,
+     "worst_error_s": 0.0429
     },
     "two-hop": {
-     "timed": 33611,
-     "share": 0.9912,
-     "wrong": 1,
-     "worst_error_s": 3.3864
+     "timed": 32600,
+     "share": 0.9565,
+     "wrong": 0,
+     "worst_error_s": 0.0283
     }
    }
   },
   "other_jump": {
-   "measured": 34001,
-   "delivered": 33999,
+   "measured": 34017,
+   "delivered": 34017,
    "conflicting_ids": 0,
    "safe_refusals": 0,
-   "lost_availability": 3,
+   "lost_availability": 9,
    "lost_with_no_guess": 0,
    "refused": {
     "epoch": 0,
-    "stepped": 3,
+    "stepped": 9,
     "unanswered": 0,
     "delay": 0
    },
    "sessions_with_a_wrong_time": 0,
-   "windows_labelled": 5505,
+   "windows_labelled": 5499,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 24142,
-     "share": 0.7101,
-     "wrong": 11030,
-     "worst_error_s": 57.7984
+     "timed": 24217,
+     "share": 0.7119,
+     "wrong": 10802,
+     "worst_error_s": 58.034
     },
     "prompt echo": {
-     "timed": 25977,
-     "share": 0.7641,
+     "timed": 25376,
+     "share": 0.746,
      "wrong": 0,
-     "worst_error_s": 0.0814
+     "worst_error_s": 0.0804
     },
     "held echo": {
-     "timed": 33996,
-     "share": 0.9999,
+     "timed": 34008,
+     "share": 0.9997,
      "wrong": 0,
-     "worst_error_s": 0.0295
+     "worst_error_s": 0.0267
     },
     "midpoint": {
-     "timed": 33996,
-     "share": 0.9999,
+     "timed": 34008,
+     "share": 0.9997,
      "wrong": 0,
-     "worst_error_s": 0.0323
+     "worst_error_s": 0.032
     },
     "root distance": {
-     "timed": 33996,
-     "share": 0.9999,
+     "timed": 34008,
+     "share": 0.9997,
      "wrong": 0,
-     "worst_error_s": 0.0323
+     "worst_error_s": 0.032
     },
     "two-hop": {
-     "timed": 33996,
-     "share": 0.9999,
+     "timed": 34008,
+     "share": 0.9997,
      "wrong": 0,
-     "worst_error_s": 0.029
+     "worst_error_s": 0.0279
     }
    }
   },
   "restart": {
-   "measured": 33815,
-   "delivered": 32986,
-   "conflicting_ids": 547,
-   "safe_refusals": 759,
-   "lost_availability": 5528,
+   "measured": 33759,
+   "delivered": 33058,
+   "conflicting_ids": 434,
+   "safe_refusals": 468,
+   "lost_availability": 4899,
    "lost_with_no_guess": 0,
    "refused": {
-    "epoch": 6106,
-    "stepped": 181,
+    "epoch": 5193,
+    "stepped": 174,
     "unanswered": 0,
     "delay": 0
    },
    "sessions_with_a_wrong_time": 0,
-   "windows_labelled": 3870,
+   "windows_labelled": 4027,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 32439,
-     "share": 0.9834,
+     "timed": 32624,
+     "share": 0.9869,
      "wrong": 0,
-     "worst_error_s": 0.0951
+     "worst_error_s": 0.0932
     },
     "prompt echo": {
-     "timed": 20711,
-     "share": 0.6279,
+     "timed": 20599,
+     "share": 0.6231,
      "wrong": 0,
-     "worst_error_s": 0.0793
+     "worst_error_s": 0.0785
     },
     "held echo": {
-     "timed": 28336,
-     "share": 0.859,
+     "timed": 28574,
+     "share": 0.8644,
      "wrong": 0,
-     "worst_error_s": 0.0293
+     "worst_error_s": 0.0294
     },
     "midpoint": {
-     "timed": 32258,
-     "share": 0.9779,
-     "wrong": 822,
-     "worst_error_s": 679.8736
+     "timed": 32450,
+     "share": 0.9816,
+     "wrong": 533,
+     "worst_error_s": 752.7447
     },
     "root distance": {
-     "timed": 32116,
-     "share": 0.9736,
-     "wrong": 709,
-     "worst_error_s": 611.2734
+     "timed": 32314,
+     "share": 0.9775,
+     "wrong": 418,
+     "worst_error_s": 584.9517
     },
     "two-hop": {
-     "timed": 26152,
-     "share": 0.7928,
+     "timed": 27257,
+     "share": 0.8245,
      "wrong": 0,
-     "worst_error_s": 0.0286
+     "worst_error_s": 0.0271
     }
    }
   },
   "one_sided": {
-   "measured": 33979,
-   "delivered": 33973,
+   "measured": 33973,
+   "delivered": 33970,
    "conflicting_ids": 0,
-   "safe_refusals": 21961,
-   "lost_availability": 5313,
+   "safe_refusals": 20598,
+   "lost_availability": 5023,
    "lost_with_no_guess": 0,
    "refused": {
     "epoch": 0,
-    "stepped": 3,
+    "stepped": 8,
     "unanswered": 0,
-    "delay": 27271
+    "delay": 25613
    },
    "sessions_with_a_wrong_time": 0,
-   "windows_labelled": 5013,
+   "windows_labelled": 5018,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 33973,
+     "timed": 33970,
      "share": 1.0,
      "wrong": 0,
-     "worst_error_s": 0.0923
+     "worst_error_s": 0.0935
     },
     "prompt echo": {
-     "timed": 2093,
-     "share": 0.0616,
+     "timed": 3008,
+     "share": 0.0885,
      "wrong": 0,
-     "worst_error_s": 0.0745
+     "worst_error_s": 0.0757
     },
     "held echo": {
-     "timed": 6415,
-     "share": 0.1888,
+     "timed": 8084,
+     "share": 0.238,
      "wrong": 0,
-     "worst_error_s": 0.0787
+     "worst_error_s": 0.0668
     },
     "midpoint": {
-     "timed": 33970,
-     "share": 0.9999,
-     "wrong": 21960,
-     "worst_error_s": 0.2585
+     "timed": 33962,
+     "share": 0.9998,
+     "wrong": 20593,
+     "worst_error_s": 0.2644
     },
     "root distance": {
-     "timed": 6316,
-     "share": 0.1859,
+     "timed": 7984,
+     "share": 0.235,
      "wrong": 0,
-     "worst_error_s": 0.0785
+     "worst_error_s": 0.0761
     },
     "two-hop": {
-     "timed": 6699,
-     "share": 0.1972,
+     "timed": 8349,
+     "share": 0.2458,
      "wrong": 0,
-     "worst_error_s": 0.0797
+     "worst_error_s": 0.0696
     }
    }
   },
   "stall": {
-   "measured": 33917,
-   "delivered": 33898,
+   "measured": 33919,
+   "delivered": 33904,
    "conflicting_ids": 0,
    "safe_refusals": 0,
-   "lost_availability": 3,
+   "lost_availability": 5,
    "lost_with_no_guess": 0,
    "refused": {
     "epoch": 0,
-    "stepped": 3,
+    "stepped": 5,
     "unanswered": 0,
     "delay": 0
    },
    "sessions_with_a_wrong_time": 0,
-   "windows_labelled": 5490,
+   "windows_labelled": 5568,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 33898,
+     "timed": 33904,
      "share": 1.0,
      "wrong": 0,
-     "worst_error_s": 0.09
+     "worst_error_s": 0.0951
     },
     "prompt echo": {
-     "timed": 18854,
-     "share": 0.5562,
+     "timed": 19352,
+     "share": 0.5708,
      "wrong": 0,
-     "worst_error_s": 0.0789
+     "worst_error_s": 0.0787
     },
     "held echo": {
-     "timed": 33895,
+     "timed": 33899,
      "share": 0.9999,
      "wrong": 0,
-     "worst_error_s": 0.0284
+     "worst_error_s": 0.0315
     },
     "midpoint": {
-     "timed": 33895,
+     "timed": 33899,
      "share": 0.9999,
      "wrong": 0,
-     "worst_error_s": 0.0327
+     "worst_error_s": 0.0351
     },
     "root distance": {
-     "timed": 33895,
+     "timed": 33899,
      "share": 0.9999,
      "wrong": 0,
-     "worst_error_s": 0.0327
+     "worst_error_s": 0.0351
     },
     "two-hop": {
-     "timed": 33895,
+     "timed": 33899,
      "share": 0.9999,
      "wrong": 0,
-     "worst_error_s": 0.0293
+     "worst_error_s": 0.0287
     }
    }
   },
   "loss": {
-   "measured": 33983,
-   "delivered": 23940,
+   "measured": 33960,
+   "delivered": 23980,
    "conflicting_ids": 0,
    "safe_refusals": 0,
    "lost_availability": 42,
    "lost_with_no_guess": 0,
    "refused": {
     "epoch": 0,
-    "stepped": 16,
+    "stepped": 21,
     "unanswered": 0,
-    "delay": 26
+    "delay": 21
    },
    "sessions_with_a_wrong_time": 0,
-   "windows_labelled": 782,
+   "windows_labelled": 786,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 23940,
+     "timed": 23980,
      "share": 1.0,
      "wrong": 0,
-     "worst_error_s": 0.0956
+     "worst_error_s": 0.0921
     },
     "prompt echo": {
-     "timed": 13088,
-     "share": 0.5467,
+     "timed": 12954,
+     "share": 0.5402,
      "wrong": 0,
-     "worst_error_s": 0.0772
+     "worst_error_s": 0.079
     },
     "held echo": {
-     "timed": 23896,
-     "share": 0.9982,
+     "timed": 23933,
+     "share": 0.998,
      "wrong": 0,
-     "worst_error_s": 0.0284
+     "worst_error_s": 0.0304
     },
     "midpoint": {
-     "timed": 23924,
-     "share": 0.9993,
+     "timed": 23959,
+     "share": 0.9991,
      "wrong": 0,
-     "worst_error_s": 0.0333
+     "worst_error_s": 0.0356
     },
     "root distance": {
-     "timed": 23887,
+     "timed": 23928,
      "share": 0.9978,
      "wrong": 0,
-     "worst_error_s": 0.0333
+     "worst_error_s": 0.0356
     },
     "two-hop": {
-     "timed": 23898,
+     "timed": 23938,
      "share": 0.9982,
      "wrong": 0,
-     "worst_error_s": 0.0276
+     "worst_error_s": 0.0305
     }
    }
   },
   "combined": {
-   "measured": 33769,
-   "delivered": 23325,
-   "conflicting_ids": 181,
-   "safe_refusals": 13984,
-   "lost_availability": 5253,
+   "measured": 33811,
+   "delivered": 23308,
+   "conflicting_ids": 354,
+   "safe_refusals": 14840,
+   "lost_availability": 4230,
    "lost_with_no_guess": 0,
    "refused": {
-    "epoch": 3906,
-    "stepped": 552,
+    "epoch": 3800,
+    "stepped": 1094,
     "unanswered": 0,
-    "delay": 14779
+    "delay": 14176
    },
    "sessions_with_a_wrong_time": 0,
-   "windows_labelled": 516,
+   "windows_labelled": 535,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 13155,
-     "share": 0.564,
-     "wrong": 10375,
-     "worst_error_s": 58.8494
+     "timed": 13315,
+     "share": 0.5713,
+     "wrong": 9661,
+     "worst_error_s": 57.0785
     },
     "prompt echo": {
-     "timed": 675,
-     "share": 0.0289,
+     "timed": 451,
+     "share": 0.0193,
      "wrong": 0,
-     "worst_error_s": 0.0657
+     "worst_error_s": 0.0711
     },
     "held echo": {
-     "timed": 4002,
-     "share": 0.1716,
+     "timed": 3699,
+     "share": 0.1587,
      "wrong": 0,
-     "worst_error_s": 0.0739
+     "worst_error_s": 0.0722
     },
     "midpoint": {
-     "timed": 22592,
-     "share": 0.9686,
-     "wrong": 13626,
-     "worst_error_s": 717.8401
+     "timed": 21860,
+     "share": 0.9379,
+     "wrong": 14086,
+     "worst_error_s": 715.8085
     },
     "root distance": {
-     "timed": 4262,
-     "share": 0.1827,
-     "wrong": 128,
-     "worst_error_s": 555.9822
+     "timed": 4114,
+     "share": 0.1765,
+     "wrong": 35,
+     "worst_error_s": 468.0449
     },
     "two-hop": {
-     "timed": 3907,
-     "share": 0.1675,
+     "timed": 3884,
+     "share": 0.1666,
      "wrong": 0,
-     "worst_error_s": 0.0764
+     "worst_error_s": 0.073
     }
    }
   },
   "resend": {
-   "measured": 33931,
-   "delivered": 33786,
-   "conflicting_ids": 143,
+   "measured": 33985,
+   "delivered": 33845,
+   "conflicting_ids": 136,
    "safe_refusals": 0,
-   "lost_availability": 3,
+   "lost_availability": 7,
    "lost_with_no_guess": 0,
    "refused": {
     "epoch": 0,
-    "stepped": 3,
+    "stepped": 7,
     "unanswered": 0,
     "delay": 0
    },
    "sessions_with_a_wrong_time": 0,
-   "windows_labelled": 3481,
+   "windows_labelled": 3681,
    "windows_wrong": 0,
    "ways": {
     "today": {
-     "timed": 33643,
-     "share": 0.9958,
+     "timed": 33709,
+     "share": 0.996,
      "wrong": 0,
-     "worst_error_s": 0.0938
+     "worst_error_s": 0.0905
     },
     "prompt echo": {
-     "timed": 32968,
-     "share": 0.9758,
+     "timed": 33092,
+     "share": 0.9778,
      "wrong": 0,
-     "worst_error_s": 0.0795
+     "worst_error_s": 0.0723
     },
     "held echo": {
-     "timed": 33640,
-     "share": 0.9957,
+     "timed": 33702,
+     "share": 0.9958,
      "wrong": 0,
-     "worst_error_s": 0.0291
+     "worst_error_s": 0.0292
     },
     "midpoint": {
-     "timed": 33640,
-     "share": 0.9957,
+     "timed": 33702,
+     "share": 0.9958,
      "wrong": 0,
-     "worst_error_s": 0.0322
+     "worst_error_s": 0.0341
     },
     "root distance": {
-     "timed": 33640,
-     "share": 0.9957,
+     "timed": 33702,
+     "share": 0.9958,
      "wrong": 0,
-     "worst_error_s": 0.0322
+     "worst_error_s": 0.0341
     },
     "two-hop": {
-     "timed": 33640,
-     "share": 0.9957,
+     "timed": 33702,
+     "share": 0.9958,
      "wrong": 0,
-     "worst_error_s": 0.0275
+     "worst_error_s": 0.0281
     }
    }
   }
  },
  "radio_delay_each_way_ms": {
   "10": {
-   "two-hop": 1.0,
-   "root distance": 1.0,
-   "held echo": 1.0,
-   "prompt echo": 0.9649
+   "two-hop": 0.9999,
+   "root distance": 0.9999,
+   "held echo": 0.9999,
+   "prompt echo": 0.971
   },
   "20": {
-   "two-hop": 1.0,
-   "root distance": 1.0,
-   "held echo": 1.0,
-   "prompt echo": 0.917
+   "two-hop": 0.9999,
+   "root distance": 0.9999,
+   "held echo": 0.9999,
+   "prompt echo": 0.9347
   },
   "30": {
-   "two-hop": 1.0,
-   "root distance": 1.0,
-   "held echo": 1.0,
-   "prompt echo": 0.8473
+   "two-hop": 0.9999,
+   "root distance": 0.9999,
+   "held echo": 0.9999,
+   "prompt echo": 0.8636
   },
   "40": {
-   "two-hop": 1.0,
-   "root distance": 1.0,
-   "held echo": 1.0,
-   "prompt echo": 0.7277
+   "two-hop": 0.9999,
+   "root distance": 0.9999,
+   "held echo": 0.9999,
+   "prompt echo": 0.7125
   },
   "50": {
-   "two-hop": 1.0,
-   "root distance": 1.0,
-   "held echo": 1.0,
-   "prompt echo": 0.493
+   "two-hop": 0.9999,
+   "root distance": 0.9999,
+   "held echo": 0.9999,
+   "prompt echo": 0.5006
   },
   "60": {
-   "two-hop": 1.0,
-   "root distance": 1.0,
-   "held echo": 1.0,
-   "prompt echo": 0.2911
+   "two-hop": 0.9999,
+   "root distance": 0.9999,
+   "held echo": 0.9999,
+   "prompt echo": 0.2866
   },
   "70": {
-   "two-hop": 1.0,
-   "root distance": 1.0,
-   "held echo": 1.0,
-   "prompt echo": 0.0856
+   "two-hop": 0.9999,
+   "root distance": 0.9999,
+   "held echo": 0.9999,
+   "prompt echo": 0.1077
   },
   "80": {
    "two-hop": 0.9999,
-   "root distance": 0.9765,
-   "held echo": 0.998,
-   "prompt echo": 0.0066
+   "root distance": 0.982,
+   "held echo": 0.9994,
+   "prompt echo": 0.0115
   },
   "90": {
-   "two-hop": 0.212,
-   "root distance": 0.0611,
-   "held echo": 0.0469,
+   "two-hop": 0.2594,
+   "root distance": 0.0758,
+   "held echo": 0.0547,
    "prompt echo": 0.0
   },
   "100": {
@@ -650,33 +653,33 @@
   "delay limit": {
    "steady": {
     "wrong": 0,
-    "timed": 1.0,
-    "timed_with_it": 1.0
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "ahead": {
     "wrong": 0,
-    "timed": 1.0,
-    "timed_with_it": 1.0
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "watch_jump": {
     "wrong": 0,
-    "timed": 0.9904,
-    "timed_with_it": 0.9904
+    "timed": 0.9609,
+    "timed_with_it": 0.9609
    },
    "other_jump": {
     "wrong": 0,
-    "timed": 0.9998,
-    "timed_with_it": 0.9998
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "restart": {
     "wrong": 0,
-    "timed": 0.7772,
-    "timed_with_it": 0.7772
+    "timed": 0.8094,
+    "timed_with_it": 0.8094
    },
    "one_sided": {
-    "wrong": 6054,
-    "timed": 1.0,
-    "timed_with_it": 0.2183
+    "wrong": 5273,
+    "timed": 0.9998,
+    "timed_with_it": 0.2753
    },
    "stall": {
     "wrong": 0,
@@ -685,102 +688,102 @@
    },
    "loss": {
     "wrong": 0,
-    "timed": 0.9993,
-    "timed_with_it": 0.9983
+    "timed": 0.999,
+    "timed_with_it": 0.998
    },
    "combined": {
-    "wrong": 3520,
-    "timed": 0.873,
-    "timed_with_it": 0.1389
+    "wrong": 3312,
+    "timed": 0.7851,
+    "timed_with_it": 0.1262
    },
    "resend": {
     "wrong": 0,
-    "timed": 0.9968,
-    "timed_with_it": 0.9968
+    "timed": 0.9959,
+    "timed_with_it": 0.9959
    }
   },
   "replies": {
    "steady": {
-    "wrong": 8501,
-    "timed": 1.0,
-    "timed_with_it": 1.0
+    "wrong": 8455,
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "ahead": {
-    "wrong": 8501,
-    "timed": 1.0,
-    "timed_with_it": 1.0
+    "wrong": 8455,
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "watch_jump": {
-    "wrong": 8398,
-    "timed": 0.9904,
-    "timed_with_it": 0.9904
+    "wrong": 8164,
+    "timed": 0.9609,
+    "timed_with_it": 0.9609
    },
    "other_jump": {
-    "wrong": 8491,
-    "timed": 0.9998,
-    "timed_with_it": 0.9998
+    "wrong": 8504,
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "restart": {
-    "wrong": 4916,
-    "timed": 0.6009,
-    "timed_with_it": 0.7772
+    "wrong": 4306,
+    "timed": 0.5285,
+    "timed_with_it": 0.8094
    },
    "one_sided": {
-    "wrong": 8470,
-    "timed": 1.0,
-    "timed_with_it": 0.2183
+    "wrong": 8479,
+    "timed": 0.9998,
+    "timed_with_it": 0.2753
    },
    "stall": {
-    "wrong": 8509,
+    "wrong": 8463,
     "timed": 1.0,
     "timed_with_it": 1.0
    },
    "loss": {
-    "wrong": 5978,
-    "timed": 0.9993,
-    "timed_with_it": 0.9983
+    "wrong": 5928,
+    "timed": 0.999,
+    "timed_with_it": 0.998
    },
    "combined": {
-    "wrong": 3221,
-    "timed": 0.5506,
-    "timed_with_it": 0.1389
+    "wrong": 3658,
+    "timed": 0.6187,
+    "timed_with_it": 0.1262
    },
    "resend": {
-    "wrong": 8415,
-    "timed": 0.9968,
-    "timed_with_it": 0.9968
+    "wrong": 8399,
+    "timed": 0.9959,
+    "timed_with_it": 0.9959
    }
   },
   "clock-step check": {
    "steady": {
     "wrong": 0,
     "timed": 1.0,
-    "timed_with_it": 1.0
+    "timed_with_it": 0.9996
    },
    "ahead": {
     "wrong": 0,
     "timed": 1.0,
-    "timed_with_it": 1.0
+    "timed_with_it": 0.9996
    },
    "watch_jump": {
-    "wrong": 44,
+    "wrong": 37,
     "timed": 1.0,
-    "timed_with_it": 0.9904
+    "timed_with_it": 0.9609
    },
    "other_jump": {
     "wrong": 0,
     "timed": 1.0,
-    "timed_with_it": 0.9998
+    "timed_with_it": 0.9996
    },
    "restart": {
     "wrong": 0,
-    "timed": 0.7808,
-    "timed_with_it": 0.7772
+    "timed": 0.8133,
+    "timed_with_it": 0.8094
    },
    "one_sided": {
     "wrong": 0,
-    "timed": 0.2194,
-    "timed_with_it": 0.2183
+    "timed": 0.2787,
+    "timed_with_it": 0.2753
    },
    "stall": {
     "wrong": 0,
@@ -790,101 +793,101 @@
    "loss": {
     "wrong": 0,
     "timed": 1.0,
-    "timed_with_it": 0.9983
+    "timed_with_it": 0.998
    },
    "combined": {
-    "wrong": 1,
-    "timed": 0.1466,
-    "timed_with_it": 0.1389
+    "wrong": 3,
+    "timed": 0.1382,
+    "timed_with_it": 0.1262
    },
    "resend": {
     "wrong": 0,
-    "timed": 0.9968,
-    "timed_with_it": 0.9968
+    "timed": 0.996,
+    "timed_with_it": 0.9959
    }
   },
   "drift allowance": {
    "steady": {
-    "wrong": 2484,
-    "timed": 0.7798,
-    "timed_with_it": 1.0
+    "wrong": 1920,
+    "timed": 0.71,
+    "timed_with_it": 0.9996
    },
    "ahead": {
-    "wrong": 2484,
-    "timed": 0.7798,
-    "timed_with_it": 1.0
+    "wrong": 1920,
+    "timed": 0.71,
+    "timed_with_it": 0.9996
    },
    "watch_jump": {
-    "wrong": 2411,
-    "timed": 0.8112,
-    "timed_with_it": 0.9904
+    "wrong": 2203,
+    "timed": 0.7365,
+    "timed_with_it": 0.9609
    },
    "other_jump": {
-    "wrong": 1458,
-    "timed": 0.6993,
-    "timed_with_it": 0.9998
+    "wrong": 2048,
+    "timed": 0.7132,
+    "timed_with_it": 0.9996
    },
    "restart": {
-    "wrong": 613,
-    "timed": 0.7772,
-    "timed_with_it": 0.7772
+    "wrong": 512,
+    "timed": 0.8094,
+    "timed_with_it": 0.8094
    },
    "one_sided": {
-    "wrong": 430,
-    "timed": 0.2396,
-    "timed_with_it": 0.2183
+    "wrong": 1140,
+    "timed": 0.3187,
+    "timed_with_it": 0.2753
    },
    "stall": {
-    "wrong": 1594,
-    "timed": 0.7559,
+    "wrong": 2401,
+    "timed": 0.8537,
     "timed_with_it": 1.0
    },
    "loss": {
-    "wrong": 1318,
-    "timed": 0.8206,
-    "timed_with_it": 0.9983
+    "wrong": 771,
+    "timed": 0.5916,
+    "timed_with_it": 0.998
    },
    "combined": {
-    "wrong": 111,
-    "timed": 0.2208,
-    "timed_with_it": 0.1389
+    "wrong": 15,
+    "timed": 0.162,
+    "timed_with_it": 0.1262
    },
    "resend": {
-    "wrong": 1321,
-    "timed": 0.7587,
-    "timed_with_it": 0.9968
+    "wrong": 1852,
+    "timed": 0.7041,
+    "timed_with_it": 0.9959
    }
   },
   "contradiction check": {
    "steady": {
     "wrong": 0,
-    "timed": 1.0,
-    "timed_with_it": 1.0
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "ahead": {
     "wrong": 0,
-    "timed": 1.0,
-    "timed_with_it": 1.0
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "watch_jump": {
     "wrong": 0,
-    "timed": 0.9904,
-    "timed_with_it": 0.9904
+    "timed": 0.9609,
+    "timed_with_it": 0.9609
    },
    "other_jump": {
     "wrong": 0,
-    "timed": 0.9998,
-    "timed_with_it": 0.9998
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "restart": {
-    "wrong": 1587,
-    "timed": 0.9712,
-    "timed_with_it": 0.7772
+    "wrong": 1287,
+    "timed": 0.9674,
+    "timed_with_it": 0.8094
    },
    "one_sided": {
     "wrong": 0,
-    "timed": 0.2183,
-    "timed_with_it": 0.2183
+    "timed": 0.2753,
+    "timed_with_it": 0.2753
    },
    "stall": {
     "wrong": 0,
@@ -893,50 +896,50 @@
    },
    "loss": {
     "wrong": 0,
-    "timed": 0.9983,
-    "timed_with_it": 0.9983
+    "timed": 0.998,
+    "timed_with_it": 0.998
    },
    "combined": {
-    "wrong": 516,
-    "timed": 0.2271,
-    "timed_with_it": 0.1389
+    "wrong": 1004,
+    "timed": 0.2958,
+    "timed_with_it": 0.1262
    },
    "resend": {
     "wrong": 0,
-    "timed": 0.9968,
-    "timed_with_it": 0.9968
+    "timed": 0.9959,
+    "timed_with_it": 0.9959
    }
   },
   "clock IDs": {
    "steady": {
     "wrong": 0,
-    "timed": 1.0,
-    "timed_with_it": 1.0
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "ahead": {
     "wrong": 0,
-    "timed": 1.0,
-    "timed_with_it": 1.0
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "watch_jump": {
     "wrong": 0,
-    "timed": 0.9904,
-    "timed_with_it": 0.9904
+    "timed": 0.9609,
+    "timed_with_it": 0.9609
    },
    "other_jump": {
     "wrong": 0,
-    "timed": 0.9998,
-    "timed_with_it": 0.9998
+    "timed": 0.9996,
+    "timed_with_it": 0.9996
    },
    "restart": {
     "wrong": 0,
-    "timed": 0.1298,
-    "timed_with_it": 0.7772
+    "timed": 0.0909,
+    "timed_with_it": 0.8094
    },
    "one_sided": {
     "wrong": 0,
-    "timed": 0.2183,
-    "timed_with_it": 0.2183
+    "timed": 0.2753,
+    "timed_with_it": 0.2753
    },
    "stall": {
     "wrong": 0,
@@ -945,26 +948,26 @@
    },
    "loss": {
     "wrong": 0,
-    "timed": 0.9983,
-    "timed_with_it": 0.9983
+    "timed": 0.998,
+    "timed_with_it": 0.998
    },
    "combined": {
     "wrong": 0,
-    "timed": 0.0149,
-    "timed_with_it": 0.1389
+    "timed": 0.0128,
+    "timed_with_it": 0.1262
    },
    "resend": {
     "wrong": 0,
-    "timed": 0.9968,
-    "timed_with_it": 0.9968
+    "timed": 0.9959,
+    "timed_with_it": 0.9959
    }
   }
  },
  "identity": {
-  "copies": 53675,
-  "copies_with_new_stamps": 15112,
-  "delivered": 33786,
-  "conflicts": 143,
+  "copies": 53990,
+  "copies_with_new_stamps": 15242,
+  "delivered": 33845,
+  "conflicts": 136,
   "identity_errors": 0,
   "errors_in_other_scenarios": 0
  },
@@ -1284,7 +1287,7 @@
   }
  },
  "gates": {
-  "1 safety": false,
+  "1 safety": true,
   "2 never looser": true,
   "3 need": true,
   "3 held echo ahead by over a point": [

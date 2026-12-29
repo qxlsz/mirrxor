@@ -1,4 +1,4 @@
-"""Run the locked two-hop comparison in PLAN.md and write results.json. Takes about a minute.
+"""Run the locked two-hop comparison in PLAN.md and write results.json. Takes about 30 s on 12 cores.
 
 Run from experiments/clock with: python3 -m bridge.evaluate
 """
