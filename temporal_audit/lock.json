@@ -1,0 +1,37 @@
+{
+  "schema": "temporal-audit-lock/1",
+  "candidate": "temporal network",
+  "windows": 8,
+  "codecs": ["avi", "28", "43"],
+  "groups": {"replay23": [23, 32], "replay41": [41, 48], "replay49": [49, 56]},
+  "aliases": {"independent": "replay49"},
+  "fit": [1, 2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+          33, 34, 35, 36, 37, 38, 39, 40],
+  "pilot": [3, 5],
+  "reserved": {"participants": [57, 64], "seeds": [12000, 12099]},
+  "control_seeds": {"replay23": [9000, 9099], "replay41": [10000, 10099], "replay49": [11000, 11099]},
+  "negatives": ["flat", "white", "smooth", "shared", "mix30", "mix50", "mix60", "36", "39", "186"],
+  "positives": ["60", "90", "120"],
+  "baselines": {
+    "single": {"required": true, "published": ["first", "candidate"],
+               "freeze": "db17e90db6819ec5d260274a3fddce498acbf3ac"},
+    "offline": {"required": true, "published": ["offline", "candidate"],
+                "freeze": "01f5f0c4718ad5efe9d7b78ba74e3da6014e4c4a"},
+    "expanded": {"required": false, "published": ["first", "prior"],
+                 "freeze": "4b1502320c52a010da512e871faa747020bd3cec"}
+  },
+  "gates": {
+    "gated_codecs": ["avi", "28"],
+    "retention": [9, 10],
+    "over10_increase": 0,
+    "original_over10_increase": 0,
+    "accurate_to_over10": 0,
+    "negative_accepts": 0,
+    "positive_failures": 0
+  },
+  "pins": {
+    "audit_commit": "1a8a18fd3cedeba9740893dbdb8553581414f6af",
+    "pulse/v04-results.json": "0dc429ed2bac24540af6e09838bf7426f27c560e18079d0deedecbde99aaa6d0",
+    "pulse/pair-replay.json": "e2de7ae1cfe937d5c4b61245f5fc9d1448733c01e7040e8785fd104f5c3bb336"
+  }
+}
