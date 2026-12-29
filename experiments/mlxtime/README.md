@@ -135,8 +135,12 @@ drops [1]. Its authors avoided occlusion during measurement.
 ## Recommendation
 
 1. **Add the repeat check to the landed Mac decoder.** Keep its region check.
-2. **Do not ship the single-miss reset unmeasured.** Restore the 0.55-second
-   tolerance, or first measure detector misses on consented recordings.
+   (Implemented in `qxlsz/sprint-mac-loop` `78abd65` as `RepeatGuard`.)
+2. **Keep the single-miss hard reset for now; do not ship bounded miss recovery
+   under the zero-stale-switch gate.** See the tracking-gap follow-up below:
+   bounded continuity lifts 2% miss availability from 22.1% to 90.7%, but
+   reintroduces stale switch readings where hard reset achieves 0 failures.
+   Measure real detector miss rates and causes on consented recordings first.
 3. Leave `stale_chroma` as it is.
 4. Do not tune a threshold for same-place switches on synthetic faces.
 
@@ -151,6 +155,125 @@ guard.push(frame_bgr, captured_at)
 state = guard.read(time.monotonic())  # Same clock as captured_at.
 ```
 
+## Follow-up: bounded recovery from missed detections
+
+Synthetic only. Isolated prototype in [recovery.py](recovery.py); locked plan
+in [GAPS-PLAN.md](GAPS-PLAN.md) (`6acfc47`); fresh-seed output in
+[gaps-results.json](gaps-results.json). No cameras, no participant files, no
+identity recognition, no retained imagery (only the pre-miss 4-float face box,
+3x3 scalar ROI RGB means and timestamps).
+
+### Decision record (`research-value-loop`)
+
+- **Claim and gap:** `77ecb4a` and `78abd65` (`qxlsz/sprint-mac-loop`,
+  `mac_app/LOOP.md`) hard-reset the 20-second window on any single missed Haar
+  detection, cutting 2% miss display time to 22.1% while still failing 8/8
+  0-gap same-position switches (`swap`). We tested whether fail-closed bounded
+  recovery (bridging <= 0.55 s misses with geometric and scalar ROI-color
+  continuity) recovers 2% miss availability without stale pulse after face loss
+  or same-location person switches.
+- **Closest alternatives:**
+  1. `77ecb4a` + `FreshDecoder` / `78abd65` `RepeatGuard` (hard reset on every
+     miss; current baseline in `mac_app/LOOP.md`).
+  2. `39e2d83` + `FreshDecoder` (unguarded 0.55 s missing-sample interpolation
+     with coarse 0.35-width box jump check and no ROI presence check).
+  3. Published rPPG tracking-loss methods: compressive tracking with confidence
+     restart [1], and KLT/Kalman tracker-detector cascades (identified via
+     public literature search only; primary KLT/Kalman papers beyond [1] were
+     not read in full here).
+- **Decisive test (locked in `6acfc47`):** Recommend bounded recovery only if
+  all five hold on fresh seeds (`52000+`): (1) `missed` reaches >= 0.80 right
+  share and beats `77ecb4a+guard` by >= +0.40 with 0.0 s wrong; (2) 0 failed
+  streams on `loss`, `loss_long`, `miss_then_still`, `loop`, and `partial`;
+  (3) 0 failed streams on every switch scenario (`handoff`, `same_place_gap`,
+  `same_place_diff_miss`, `same_place_twin_miss`, `same_place_occluded`,
+  `swap`); (4) 0 new switch failures where hard reset achieves 0; (5) no
+  control regressions on `steady`, `hiccup`, `quiet`, `drop`.
+- **Outcome:** **Do not recommend bounded recovery.** Rules 1, 2 and 5 passed,
+  but Rules 3 and 4 failed decisively.
+
+### Fresh-seed results (`52000+`) vs `78abd65` (`mac_app/LOOP.md`)
+
+All arms share one OpenCV Haar cascade per stream on identical synthetic frames
+and the stand-in mean amplitude ranker.
+
+| Control (share of time within 5 BPM, 0.0 s wrong in all arms) | `78abd65` `LOOP.md` (`41000+`) | `77ecb4a+guard` | `39e2d83+guard` | `77ecb4a+recovery+guard` |
+|---|---:|---:|---:|---:|
+| `missed` (2% slots, 24 fresh streams) | 22.1% | **22.1%** | 88.0% | **90.7%** |
+| `missed_5pct` (5% slots, 16 streams) | — | 0.0% | 52.7% | 56.3% |
+| `steady` (8 streams) | 100% | 100.0% | 100.0% | 100.0% |
+| `hiccup` (8 streams) | — | 89.2% | 96.5% | 89.2% |
+| `quiet` (8 streams) | 78% | 82.2% | 86.6% | 82.2% |
+| `drop` (8 streams) | — | 99.9% | 100.0% | 99.9% |
+
+| Fault (failed streams > 0.55 s past onset, median stale s) | `78abd65` `LOOP.md` (`41000+`) | `77ecb4a+guard` | `39e2d83+guard` | `77ecb4a+recovery+guard` |
+|---|---:|---:|---:|---:|
+| `loss` (permanent loss, 12 streams) | — | 0/12 | 0/12 | 0/12 |
+| `loss_long` (0.8–2.0 s loss, 12 streams) | — | 0/12 | 0/12 | 0/12 |
+| `loss_short_return` (0.1–0.5 s wall, 12 streams; premature) | — | 0/12 (1 prem.) | 0/12 (1 prem.) | 0/12 (0 prem.) |
+| `miss_then_still` (0.24 s miss then freeze, 8 streams) | — | 0/8 | 0/8 | 0/8 |
+| `loop` (exact 11–60 frame loop, 12 streams) | 0/20 | 0/12 | 0/12 | 0/12 |
+| `partial` (face frozen, background live, 8 streams) | — | 0/8 | 8/8, 2.4 s | 0/8 |
+| `handoff` (different location, 0.1–0.5 s gap, 20 streams) | 0/30 | 0/20 | 0/20 | 0/20 |
+| `same_place_gap` (same place, 0.1–0.5 s empty wall, 20 streams) | — | 2/20, max 0.4 s | 2/20, max 0.4 s | **0/20** |
+| `same_place_diff_miss` (different person during 0.24 s miss, 20 streams) | — | **0/20** | 5/20, max 7.0 s | **2/20**, max 7.0 s |
+| `same_place_occluded` (skin-toned occluder 0.28–0.48 s, 12 streams) | — | **0/12** | 7/12, 6.0 s | **7/12**, 6.0 s |
+| `same_place_twin_miss` (same appearance during 0.24 s miss, 16 streams) | — | **0/16** | 16/16, 6.5 s | **16/16**, 7.0 s |
+| `swap` (0-gap identical face, 16 streams) | 8/8, 6.9 s | **16/16**, 7.4 s | 16/16, 7.4 s | **16/16**, 7.4 s |
+
+Plain `77ecb4a` and `77ecb4a+recovery` (without `FreshDecoder`) matched their
+guarded counterparts on every scenario except `loop`, where both unguarded arms
+failed 12/12 (median 17.93 s). Median push time at 640x480 was 0.216 ms for
+`77ecb4a+recovery+guard` vs 0.204 ms for `77ecb4a+guard` (p95 6.337 vs 6.153 ms
+at load average 63.8).
+
+### What the evidence separates
+
+1. **Fail-closed continuity beats naive gap tolerance and closes a sub-0.24 s
+   empty-gap leak in `77ecb4a`.** Checking per-frame scalar ROI shifts
+   (`|colors - saved_colors| <= 6.0`) immediately invalidated empty gaps shorter
+   than Haar's 0.24 s check cadence (`same_place_gap`: 0/20 vs 2/20 in
+   `77ecb4a+guard`; `loss_short_return` premature windows: 0/12 vs 1/12) and
+   cut `same_place_diff_miss` from 5/20 (`39e2d83+guard`) to 2/20 while
+   lifting `missed` to 90.7%.
+2. **Hard reset strictly dominates non-identity continuity on gapped same-place
+   switches.** Any rule without identity recognition or retained imagery that
+   bridges a missed detection must pass a replacement subject whose box and
+   scalar ROI luminance fall within stationary drift tolerance
+   (`same_place_diff_miss` 2/20, `same_place_occluded` 7/12,
+   `same_place_twin_miss` 16/16; all 0 failures under hard reset).
+3. **No tested arm solves 0-gap `swap` (16/16 failed, median 7.4 s).** Without
+   a detection gap, identity signal, or several cardiac cycles (~7 s) for the
+   half-window gate to trip, a 0-gap same-place rate jump is indistinguishable
+   from one person's heart rate changing.
+
+### Additional limits of the tracking-gap study
+
+- Synthetic faces are stationary; real head motion, lighting drift, or
+  auto-exposure could trigger false resets from the `ROI_DELTA = 6.0` check or
+  change the miss-recovery trade-off.
+- The stand-in mean amplitude ranker replaced the frozen v0.4 weights, so exact
+  durations (e.g., 7.0–7.4 s on `swap`) may shift with real weights.
+- Synthetic 2% and 5% Haar miss rates are assumptions; real stationary miss
+  rates and the share of misses caused by head turns/occlusions vs detector
+  flicker remain unmeasured without consented recordings.
+
+### Next decision
+
+Keep `77ecb4a` hard reset + `78abd65` `RepeatGuard` as the default. Do not
+merge `BoundedRecovery` into `macpulse/` or `mac_app/`. Before revisiting miss
+recovery:
+
+1. Measure real Haar miss rates and causes (stationary flicker vs head
+   turn/occlusion) on consented recordings.
+2. If stationary detector flicker is the real bottleneck, prefer reducing
+   flicker at the detector itself (e.g., evaluating a steadier non-identity
+   face detector rather than bridging missed detections) so hard reset on true
+   loss stays intact.
+3. Optionally evaluate the per-frame scalar ROI-jump check *without* miss
+   bridging on consented lighting-drift recordings if closing sub-0.24 s empty
+   gaps is needed.
+
 ## Run it
 
 Use the versions in [DECODER.md](../../macpulse/DECODER.md) plus ffmpeg with
@@ -158,9 +281,10 @@ libx264. No weights are needed. The landed decoder is read from git, so fetch
 `qxlsz/pulse-mac` first.
 
 ```sh
-python -m unittest experiments.mlxtime.test_fresh
+python -m unittest experiments.mlxtime.test_fresh experiments.mlxtime.test_recovery
 python -m experiments.mlxtime.trial 41000 20 loop
-python -m experiments.mlxtime.trial latency
+python -m experiments.mlxtime.gaps_trial fresh
+python -m experiments.mlxtime.gaps_trial latency
 ```
 
 ## Sources
