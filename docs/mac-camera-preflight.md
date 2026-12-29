@@ -430,3 +430,118 @@ mocked camera/permissions before `Dashboard()` init, and explicit single-process
   in `Build.command` before the owner-local private rebuild with real weights, and
   whether dense multi-hour Watch pairing (>10k pairs) warrants incremental `Session`
   statistics caching in a future UI-performance pass.
+
+## Incremental provisional comparison statistics prototype
+
+29 December 2026, `qxlsz/sprint-stats-latency` (based on `f402f62`). Isolated
+pure-stdlib prototype and synthetic benchmark
+([`experiments/stats_latency/incremental.py`](../experiments/stats_latency/incremental.py),
+[`experiments/stats_latency/benchmark.py`](../experiments/stats_latency/benchmark.py),
+[`experiments/stats_latency/test_incremental_stats.py`](../experiments/stats_latency/test_incremental_stats.py),
+[`experiments/stats_latency/results.json`](../experiments/stats_latency/results.json))
+evaluating incremental provisional comparison statistics against the unmodified
+production baseline (`mac_app/session.py` + `charts.draw()` pair scans) at dense
+12-hour synthetic load. **No changes to calibration semantics or production
+integration.**
+
+- **Claim and gap.** In `f402f62`, 12-hour dense 1 Hz Watch pairing (~34k pairs) pushed
+  linear `Session.stats()` to `8.38 ms` p50 and full offscreen paint to `25.23 ms` p50
+  (`28.8 ms` max), because every paint runs three O(N) passes over `Session.pairs`:
+  `Session.stats()`, `max(s.pairs, key=lambda w: w.end)`, and `sum(w.typed for w in s.pairs)`.
+  Maintaining incremental statistics looks simple, but provisional Watch pairing has
+  non-monotone mutations (delayed out-of-order arrivals, cross-source whole-second
+  duplicate cancellation, typed→Watch overwrites on the same window, typed-stamp and
+  Watch-stamp conflicts, Watch conflicts falling back to typed pairs, conflicts cancelling
+  the highest-`end` pair, and resets/session boundaries) that can silently corrupt counts
+  or introduce IEEE-754 floating-point drift on subtraction.
+- **Closest alternatives (rivals benchmarked head-to-head):**
+  1. **Unmodified baseline (`BaselineFullSession`)**: exact existing `mac_app.session.Session`
+     + `charts.draw()` pair scans. Zero code risk, but burns `9.86 ms` p50 / `10.66 ms` p99
+     (`11.15 ms` max; `5,961 ms` total CPU over 20 s at 30 Hz paint) at 12-hour depth.
+  2. **Lazy dirty-flag cache over full recomputation (`DirtyCacheSession`)**: wraps
+     unmodified `Session.pair()`/`stats()` with a boolean dirty flag. Preserves 100%
+     baseline arithmetic with ~0 KiB overhead and drops clean-frame p50 to `0.00025 ms`,
+     **but fails the tail-latency gate**: under 30 Hz paint + 1 Hz dense Watch arrivals,
+     every arrival invalidates the cache so **p99 stays `10.50 ms` (`1.0×` speedup)** and
+     post-CSV first read stays `10.57 ms`. **Discarded.**
+  3. **Naive float64 incremental sums (`NaiveFloatIncrementalSession`)**: O(1) read/write
+     and `+0.12 KiB` memory, **but fails exact equality**: drifts by `2.31e-14` on 12-hour
+     dense load MAE, fails post-CSV equality, and drifts by `2.52e-10` under adversarial
+     2,000-pair conflict cancellation. **Discarded.**
+  4. **Indexed exact incremental (`IndexedExactIncrementalSession`)**: adds an O(N)
+     `_pair_index` dict (swap-pop O(1) conflict removal) and a lazy max-heap (amortized
+     O(log N) cancel-of-latest recovery) on top of Shewchuk exact sums. Drops mid-session
+     conflict latency from `395 µs` → `6.75 µs` and cancel-of-latest + summary from
+     `2,128 µs` → `8.0 µs`, **but fails the 5% memory-overhead gate** by adding
+     `+6,309 KiB` (`+6.16 MiB`, `+50.65%` of the 12-hour `Session` heap). **Discarded.**
+- **Selected prototype (`ExactIncrementalSession`).** Maintains separate Watch and typed
+  buckets with Shewchuk adaptive exact floating-point expansion (`ExactSum`, typically
+  1–3 non-overlapping float64 partials summed via `math.fsum`, zero rounding loss on add
+  or subtract), O(1) `typed_count()`, and a single cached `_latest_pair` pointer that
+  recomputes `max(self.pairs)` lazily only when a conflict cancels the single highest-`end`
+  pair. Keeps `self.pairs` ordering and `Session` semantics unchanged with O(1) memory.
+- **Decisive tests (`experiments/stats_latency/test_incremental_stats.py` & `benchmark.py`):**
+  1. *Edge-case & adversarial equality*: delayed out-of-order arrivals and reverse-order
+     CSV batches; exact duplicate and whole-second cross-source cancellation; typed→Watch
+     overwrites on the same window; typed-stamp conflicts; Watch conflict cancelling the
+     last Watch pair and falling back cleanly to typed-only stats; conflict-cancel then
+     re-pair of the same window with a new timestamp; cascading cancel-of-latest down to
+     empty and insert-while-dirty; stop → post-stop CSV → resume → export byte-for-byte
+     parity → `reset()` and fresh-instance session boundaries; and adversarial 2,000-pair
+     catastrophic cancellation (where `ExactIncrementalSession` has `0.0` error while
+     `NaiveFloatIncrementalSession` drifts by `2.52e-10`).
+  2. *50-seed randomized differential fuzzing* (`>50,000` operations across appends,
+     abstentions, fresh/delayed Watch, typed, duplicates, whole-second truncations,
+     conflicts, CSV `load()`, and mid-stream `reset()`): asserts exact `==` equality of
+     return status, `stats()`, `math.fsum` reference, `latest_pair()`, `typed_count()`,
+     `len(pairs)`, `disputed`, `overlap`, and `usable` after every step.
+  3. *Dense 12-hour latency & memory gate* (`43,200` 1-second windows, `34,560` usable,
+     `32,854` pairs, `36` typed, `205` disputed; Python 3.13.18 on `arm64` macOS, peak
+     process RSS `78.34 MiB`, pre-declared thresholds: `0` equality errors across all
+     scenarios, `≥10×` speedup on both p50 and p99 under 30 Hz paint + 1 Hz arrivals,
+     `≤5%` heap overhead, `<20 µs` normal `pair()` p50):
+
+  | Candidate | 30 Hz + 1 Hz p50 | 30 Hz + 1 Hz p99 | 30 Hz + 1 Hz max | 20 s CPU total | 12 h heap Δ | Watch insert p50 | Cancel-latest + read p50 | 12 h / Cancel err | Gate verdict |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+  | `baseline_full` | 9.863 ms | 10.655 ms | 11.151 ms | 5,961.3 ms | 0.00 KiB (`12.165 MiB`) | 6.33 µs | 11,258 µs | 0 / 0 | Baseline |
+  | `dirty_cache` | 0.00025 ms | 10.497 ms | 10.614 ms | 209.3 ms | -0.06 KiB (-0.00%) | 5.88 µs | 11,948 µs | 0 / 0 | **Discard** (p99 `1.0×`) |
+  | `naive_float_inc` | 0.00054 ms | 0.00067 ms | 0.00083 ms | 0.32 ms | +0.12 KiB (+0.001%) | 6.83 µs | 2,053 µs | `2.3e-14` / `2.5e-10` | **Discard** (drift) |
+  | `exact_inc` | **0.00063 ms** | **0.00108 ms** | **0.00175 ms** | **0.38 ms** | **+0.80 KiB (+0.006%)** | **9.88 µs** | **2,128 µs** | **0 / 0** | **Keep prototype** |
+  | `indexed_exact_inc` | 0.00063 ms | 0.00129 ms | 0.00367 ms | 0.39 ms | +6,309 KiB (+50.65%) | 10.50 µs | 8.0 µs | 0 / 0 | **Discard** (+50.6% mem) |
+
+  At 12 hours, `ExactIncrementalSession` delivers a **`15,781×` p50** and **`9,829×` p99**
+  speedup on the per-paint comparison summary (cutting 20 s of 30 Hz paint-summary CPU
+  from `5,961.3 ms` to `0.38 ms`, and post-5,000-row CSV first read from `10.23 ms` to
+  `0.0070 ms`) for **`+820 bytes` (`+0.0064%`)** extra heap (`99.91%` reclaimed on
+  `reset()`) and `+3.54 µs` on normal Watch inserts (`9.88 µs` vs `6.33 µs`).
+- **Reproduce (pure Python 3.13 stdlib, offline, no camera or Qt required):**
+
+  ```sh
+  python3.13 -m unittest -v experiments.stats_latency.test_incremental_stats
+  python3.13 -m experiments.stats_latency.benchmark --output experiments/stats_latency/results.json
+  ```
+
+- **Limits.**
+  - Pure-Python synthetic benchmark only; `mac_app/session.py`, `mac_app/charts.py`,
+    `mac_app/app.py`, and `calibration/` were intentionally not modified. Projected
+    offscreen paint reduction removes only the linear `~10 ms` `Session.pairs` scans
+    (leaving the fixed `~14.9 ms` 900-point Qt timeline drawing floor from `f402f62`
+    unchanged); live macOS WindowServer/CoreAnimation paint latency was not re-measured.
+  - Incremental invariants assume all pair mutations pass through `Session.pair()`,
+    `Session.load()`, and `reset()`; external direct mutation of `Session.pairs` or
+    `Window.watch` would desynchronize the accumulators (not used by production code,
+    but any future integration should document or guard this invariant).
+  - On Python 3.13, built-in `sum()` uses compensated summation and matched `ExactSum`
+    (`math.fsum`) with `0.0` error across all 50 fuzz seeds and 12-hour runs; on older
+    Python `<3.12` (uncompensated `sum()`) or extreme ill-conditioned floats outside
+    BPM ranges, `sum()` can differ from exact `math.fsum()` by 1 ULP, where `ExactSum`
+    gives the exact IEEE-754 rounded result.
+  - Keeping O(1) memory retains O(N) `list.remove(w)` (`~395 µs` mid-session) and a
+    one-time lazy `max(self.pairs)` (`~2.1 ms` at 12 h) only when a conflict cancels the
+    single highest-`end` pair; adversarial high-frequency conflict storms would require
+    the indexed variant at a `+50%` memory cost.
+- **Next decision.** Whether to integrate `ExactIncrementalSession` (exposing `stats()`,
+  `latest_pair()`, and `typed_count()` on `mac_app/session.py` and consuming them in
+  `mac_app/charts.py`) in a dedicated future UI-performance PR alongside `mac_app.test_soak`,
+  or defer integration until real multi-hour desk sessions (>10k pairs) are observed in
+  practice.
