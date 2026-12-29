@@ -1,0 +1,321 @@
+{
+  "participants": 4,
+  "windows_per_participant": 1,
+  "conditions": {
+    "original": {
+      "max_drift_ms": 6.65777,
+      "max_gap_ms": 33.34445,
+      "max_encode_ms": 0.0,
+      "mean_inference_seconds": 28.234,
+      "pos": {
+        "n": 3,
+        "mae": 0.3333333333333333,
+        "bias": -0.3333333333333333,
+        "over_10": 0,
+        "coverage": 0.75,
+        "abstentions": 1,
+        "reasons": {
+          "insufficient_face": 1
+        }
+      },
+      "rhythmformer": {
+        "n": 3,
+        "mae": 0.0,
+        "bias": 0.0,
+        "over_10": 0,
+        "coverage": 0.75,
+        "abstentions": 1,
+        "reasons": {
+          "insufficient_face": 1
+        }
+      },
+      "pos_to_rhythmformer": {
+        "first": {
+          "n": 3,
+          "mae": 0.3333333333333333,
+          "bias": -0.3333333333333333,
+          "over_10": 0
+        },
+        "second": {
+          "n": 3,
+          "mae": 0.0,
+          "bias": 0.0,
+          "over_10": 0
+        },
+        "delta_mae": -0.3333333333333333,
+        "delta_bias": 0.3333333333333333
+      }
+    },
+    "crf28": {
+      "max_drift_ms": 6.65777,
+      "max_gap_ms": 33.34445,
+      "max_encode_ms": 0.0,
+      "mean_inference_seconds": 5.975,
+      "pos": {
+        "n": 3,
+        "mae": 22.666666666666668,
+        "bias": -22.666666666666668,
+        "over_10": 2,
+        "coverage": 0.75,
+        "abstentions": 1,
+        "reasons": {
+          "insufficient_face": 1
+        }
+      },
+      "rhythmformer": {
+        "n": 2,
+        "mae": 28.0,
+        "bias": 28.0,
+        "over_10": 2,
+        "coverage": 0.5,
+        "abstentions": 2,
+        "reasons": {
+          "insufficient_signal": 1,
+          "insufficient_face": 1
+        }
+      },
+      "pos_to_rhythmformer": {
+        "first": {
+          "n": 2,
+          "mae": 34.0,
+          "bias": -34.0,
+          "over_10": 2
+        },
+        "second": {
+          "n": 2,
+          "mae": 28.0,
+          "bias": 28.0,
+          "over_10": 2
+        },
+        "delta_mae": -6.0,
+        "delta_bias": 62.0
+      }
+    },
+    "crf43": {
+      "max_drift_ms": 6.65777,
+      "max_gap_ms": 33.34445,
+      "max_encode_ms": 0.0,
+      "mean_inference_seconds": 4.165,
+      "pos": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0,
+        "coverage": 0.0,
+        "abstentions": 4,
+        "reasons": {
+          "compression": 4,
+          "insufficient_face": 1
+        }
+      },
+      "rhythmformer": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0,
+        "coverage": 0.0,
+        "abstentions": 4,
+        "reasons": {
+          "compression": 4,
+          "insufficient_face": 1
+        }
+      },
+      "pos_to_rhythmformer": {
+        "first": {
+          "n": 0,
+          "mae": null,
+          "bias": null,
+          "over_10": 0
+        },
+        "second": {
+          "n": 0,
+          "mae": null,
+          "bias": null,
+          "over_10": 0
+        },
+        "delta_mae": null,
+        "delta_bias": null
+      }
+    }
+  },
+  "changes": {
+    "pos_original_to_crf28": {
+      "first": {
+        "n": 3,
+        "mae": 0.3333333333333333,
+        "bias": -0.3333333333333333,
+        "over_10": 0
+      },
+      "second": {
+        "n": 3,
+        "mae": 22.666666666666668,
+        "bias": -22.666666666666668,
+        "over_10": 2
+      },
+      "delta_mae": 22.333333333333336,
+      "delta_bias": -22.333333333333336
+    },
+    "rhythmformer_original_to_crf28": {
+      "first": {
+        "n": 2,
+        "mae": 0.0,
+        "bias": 0.0,
+        "over_10": 0
+      },
+      "second": {
+        "n": 2,
+        "mae": 28.0,
+        "bias": 28.0,
+        "over_10": 2
+      },
+      "delta_mae": 28.0,
+      "delta_bias": 28.0
+    },
+    "pos_original_to_crf43": {
+      "first": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      },
+      "second": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      },
+      "delta_mae": null,
+      "delta_bias": null
+    },
+    "rhythmformer_original_to_crf43": {
+      "first": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      },
+      "second": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      },
+      "delta_mae": null,
+      "delta_bias": null
+    }
+  },
+  "both_methods_matched_changes": {
+    "crf28": {
+      "pos": {
+        "first": {
+          "n": 2,
+          "mae": 0.5,
+          "bias": -0.5,
+          "over_10": 0
+        },
+        "second": {
+          "n": 2,
+          "mae": 34.0,
+          "bias": -34.0,
+          "over_10": 2
+        },
+        "delta_mae": 33.5,
+        "delta_bias": -33.5
+      },
+      "rhythmformer": {
+        "first": {
+          "n": 2,
+          "mae": 0.0,
+          "bias": 0.0,
+          "over_10": 0
+        },
+        "second": {
+          "n": 2,
+          "mae": 28.0,
+          "bias": 28.0,
+          "over_10": 2
+        },
+        "delta_mae": 28.0,
+        "delta_bias": 28.0
+      }
+    },
+    "crf43": {
+      "pos": {
+        "first": {
+          "n": 0,
+          "mae": null,
+          "bias": null,
+          "over_10": 0
+        },
+        "second": {
+          "n": 0,
+          "mae": null,
+          "bias": null,
+          "over_10": 0
+        },
+        "delta_mae": null,
+        "delta_bias": null
+      },
+      "rhythmformer": {
+        "first": {
+          "n": 0,
+          "mae": null,
+          "bias": null,
+          "over_10": 0
+        },
+        "second": {
+          "n": 0,
+          "mae": null,
+          "bias": null,
+          "over_10": 0
+        },
+        "delta_mae": null,
+        "delta_bias": null
+      }
+    }
+  },
+  "all_conditions_matched": {
+    "original": {
+      "pos": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      },
+      "rhythmformer": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      }
+    },
+    "crf28": {
+      "pos": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      },
+      "rhythmformer": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      }
+    },
+    "crf43": {
+      "pos": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      },
+      "rhythmformer": {
+        "n": 0,
+        "mae": null,
+        "bias": null,
+        "over_10": 0
+      }
+    }
+  }
+}

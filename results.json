@@ -1,0 +1,48 @@
+{
+  "held_out": {
+    "total": 16,
+    "accepted": 10,
+    "coverage": 0.625,
+    "flags": {
+      "insufficient_signal": 4,
+      "cut": 2
+    },
+    "pos": {
+      "mae": 10.3,
+      "rmse": 19.269146322554096
+    },
+    "fitted": {
+      "mae": 13.9,
+      "rmse": 25.236877778362363
+    }
+  },
+  "crf28": {
+    "total": 16,
+    "accepted": 10,
+    "coverage": 0.625,
+    "flags": {
+      "insufficient_signal": 3,
+      "cut": 2,
+      "multiple_faces": 1
+    },
+    "pos": {
+      "mae": 26.0,
+      "rmse": 29.782545223670862
+    },
+    "fitted": {
+      "mae": 26.1,
+      "rmse": 29.888124732073774
+    }
+  },
+  "crf43": {
+    "total": 16,
+    "accepted": 0,
+    "coverage": 0.0,
+    "flags": {
+      "compression": 16,
+      "cut": 2
+    },
+    "pos": null,
+    "fitted": null
+  }
+}
