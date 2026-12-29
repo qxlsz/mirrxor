@@ -152,6 +152,26 @@ For isolation, extract the audit at its commit and run it from there, as
 for v0.4: `git archive <commit> temporal_audit pulse/v04-results.json
 pulse/pair-replay.json | tar -x -C <dir>`.
 
+## Grouped development
+
+`development.py` applies the same locked gates to grouped FIT development,
+before any replay. It takes the 28 FIT ranks in four rank-modulo folds,
+224 attempts per encode, and one block of controls on seeds 0–99. Rows use
+the format above with `group` set to `fold0`–`fold3` by rank modulo four,
+and `development` for controls. No freeze record is needed. The baseline
+is v0.4 with frozen settings and fold-specific refits. It must reproduce
+the single-window counts in [pair-development.json](../pulse/pair-development.json),
+which also supplies the baseline control counts. Any rank outside FIT is
+refused. `--reported` compares a score log in the temporal branch's
+schema with the recomputed counts and flags control kinds it left out.
+
+```sh
+python3 temporal_audit/development.py --baseline .private/dev/v04.json \
+  --candidate .private/dev/temporal.json --reported .private/dev/score.log --out .private/dev/audit
+```
+
+A development result is a diagnostic. It opens neither replay nor holdout.
+
 ## Gaps
 
 * No candidate exporter exists. The temporal branch must write its rows in

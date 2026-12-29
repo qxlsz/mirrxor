@@ -174,7 +174,7 @@ class Hygiene(unittest.TestCase):
             self.assertIsNotNone(git('check-ignore', name), name)
 
     def test_no_model_or_network_imports(self):
-        for name in ('temporal_audit.py', 'pulse_audit.py', 'fixtures.py'):
+        for name in ('temporal_audit.py', 'pulse_audit.py', 'fixtures.py', 'development.py'):
             text = (HERE/name).read_text()
             for word in ('import numpy', 'import torch', 'urllib', 'requests', 'socket', 'huggingface'):
                 self.assertNotIn(word, text, name)
