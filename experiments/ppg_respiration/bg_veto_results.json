@@ -1,0 +1,2481 @@
+{
+  "schema": "mirrxor-ppg-respiration-bg-veto-benchmark/1",
+  "extends_base_benchmark": "mirrxor-ppg-respiration-benchmark/1",
+  "synthetic_only": true,
+  "hardware_tested": false,
+  "protocol": {
+    "schema": "mirrxor-ppg-respiration-bg-veto-protocol/1",
+    "extends_base_protocol": "mirrxor-ppg-respiration-protocol/1",
+    "seeds": [
+      20270703,
+      20270810,
+      20270917
+    ],
+    "trials_per_seed": 4,
+    "trials_per_scenario": 12,
+    "new_suite_total_trials": 132,
+    "combined_total_trials_with_base": 252,
+    "facial_roi_names": [
+      "forehead",
+      "left_cheek",
+      "right_cheek"
+    ],
+    "bg_ref_veto_config": {
+      "resp_min_bpm": 6.0,
+      "resp_max_bpm": 30.0,
+      "bpm_step": 0.25,
+      "decimate_factor": 6,
+      "candidate_match_tol_bpm": 1.5,
+      "noise_exclude_tol_bpm": 2.5,
+      "min_bg_mean_rgb": 8.0,
+      "max_bg_mean_rgb": 250.0,
+      "max_frozen_frac": 0.8,
+      "veto_min_snr_db": 8.5,
+      "veto_min_abs_corr": 0.35,
+      "standalone_veto_min_snr_db": 12.0,
+      "standalone_veto_min_conc": 0.35
+    },
+    "multi_roi_coherence_config": {
+      "resp_min_bpm": 6.0,
+      "resp_max_bpm": 30.0,
+      "min_roi_mean_rgb": 8.0,
+      "max_roi_mean_rgb": 250.0,
+      "max_frozen_frac": 0.8,
+      "max_spatial_phase_spread_deg": 35.0,
+      "min_pairwise_corr": 0.55,
+      "max_spatial_gradient_ratio": 0.85,
+      "max_chromatic_dispersion": 0.28
+    },
+    "pass_fail_thresholds": {
+      "clean_min_coverage": 0.85,
+      "clean_max_mae_bpm": 1.0,
+      "clean_max_bad_emission_rate": 0.05,
+      "torso_shrug_exact_max_far": 0.0,
+      "low_snr_max_coverage": 0.15,
+      "low_snr_max_bad_emission_rate": 0.05,
+      "baseline_shared_sway_expected_far_min": 0.5,
+      "spill_10_30_max_far": 0.1,
+      "spill_2_max_far": 0.35,
+      "static_uneven_sway_max_far": 0.1,
+      "zero_spill_limit_expected_far_min": 0.5,
+      "max_total_mean_runtime_ms": 250.0,
+      "max_veto_overhead_ms": 50.0
+    },
+    "candidate_estimators": [
+      "optical_motion_3roi",
+      "optical_motion_4roi",
+      "rppg_consensus",
+      "fusion_strict_veto",
+      "fusion_bg_ref_veto",
+      "fusion_multi_roi_veto",
+      "fusion_bg_multi_roi_strict_veto"
+    ],
+    "scenario_order": [
+      "clean_resting_8_24_bpm_static_normal",
+      "clean_resting_8_24_bpm_static_dim_bg",
+      "clean_resting_8_24_bpm_static_bright_bg",
+      "whole_torso_sway_heave_decoy",
+      "symmetric_shoulder_shrug_decoy",
+      "low_snr_facial_pulse",
+      "shared_sway_chromatic_spill_30pct",
+      "shared_sway_chromatic_spill_10pct",
+      "shared_sway_chromatic_spill_2pct",
+      "static_uneven_lighting_with_sway",
+      "shared_sway_chromatic_spill_0pct_limit"
+    ],
+    "hypotheses": {
+      "BG_H1_clean_and_bg_brightness_invariance": "On clean 8-24 bpm resting breathing under normal, static dim (B0 ~ 35-55), and static bright (B0 ~ 205-230, including static uneven facial DC lighting without sway) backgrounds, fusion_bg_ref_veto, fusion_multi_roi_veto, and fusion_bg_multi_roi_strict_veto each preserve >=85% coverage, <=1.0 bpm MAE, and <=5% bad emissions without brightness-induced false vetoes.",
+      "BG_H2_regression_safety_decoys_and_low_snr": "Because all candidate mitigations strictly tighten fusion_strict_veto via veto-only intersection, whole-torso sway/heave decoy FAR and symmetric shoulder shrug decoy FAR remain strictly 0.0%, and low-SNR facial pulse (<0 dB cardiac POS SNR) retains honest abstention (<=15% coverage, <=5% bad).",
+      "BG_H3_background_spill_dose_response": "Under shared sway-chromatic flickering lighting (where 865f6cf fusion_strict_veto fails at >=50% FAR), fusion_bg_ref_veto and fusion_bg_multi_roi_strict_veto reduce FAR to <=10% (target 0%) at 30% and 10% background wall spill and to <=35% (target <=10%) at 2% near-noise-floor spill, while fusion_multi_roi_veto alone still fails (>=50% FAR) because spatially uniform display flicker creates no inter-ROI facial gradient.",
+      "BG_H4_static_uneven_lighting_multi_roi_separation": "Under static uneven directional/specular lighting combined with coupled torso sway (0% background wall spill because lamps are static), fusion_strict_veto and fusion_bg_ref_veto both fail (>=50% FAR), whereas fusion_multi_roi_veto and fusion_bg_multi_roi_strict_veto detect inter-ROI spatial phase divergence and specular-gradient disparity and hold FAR <=10% (target 0%).",
+      "BG_H5_zero_spill_uniform_identifiability_limit": "Under 0% background wall spill with spatially uniform face-only flickering chromatic illumination + coupled torso sway (zero ambient background cue and zero facial spatial gradient), all camera-only strict vetoes including fusion_bg_multi_roi_strict_veto remain fundamentally unidentifiable and fail (>=50% FAR), pinning the exact physical identifiability boundary."
+    },
+    "scenario_specs": {
+      "clean_resting_8_24_bpm_static_normal": {
+        "category": "positive_control",
+        "bg_spill_frac": 0.0,
+        "bg_brightness_range": [
+          115.0,
+          145.0
+        ],
+        "true_rr_range_bpm": [
+          8.0,
+          24.0
+        ],
+        "purpose": "Clean 8-24 bpm baseline under normal static indoor wall."
+      },
+      "clean_resting_8_24_bpm_static_dim_bg": {
+        "category": "positive_control",
+        "bg_spill_frac": 0.0,
+        "bg_brightness_range": [
+          35.0,
+          55.0
+        ],
+        "true_rr_range_bpm": [
+          8.0,
+          24.0
+        ],
+        "purpose": "Tests scale-invariant SNR gate against higher relative noise on a static dim wall."
+      },
+      "clean_resting_8_24_bpm_static_bright_bg": {
+        "category": "positive_control",
+        "bg_spill_frac": 0.0,
+        "bg_brightness_range": [
+          205.0,
+          230.0
+        ],
+        "true_rr_range_bpm": [
+          8.0,
+          24.0
+        ],
+        "purpose": "Tests static bright wall + static uneven facial DC illumination (no sway) for zero false vetoes."
+      },
+      "whole_torso_sway_heave_decoy": {
+        "category": "motion_decoy_regression",
+        "bg_spill_frac": 0.0,
+        "bg_brightness_range": [
+          115.0,
+          145.0
+        ],
+        "true_rr_range_bpm": [
+          9.0,
+          23.0
+        ],
+        "purpose": "Regression check: torso sway/heave decoy FAR must remain strictly 0%."
+      },
+      "symmetric_shoulder_shrug_decoy": {
+        "category": "motion_decoy_regression",
+        "bg_spill_frac": 0.0,
+        "bg_brightness_range": [
+          115.0,
+          145.0
+        ],
+        "true_rr_range_bpm": [
+          9.0,
+          23.0
+        ],
+        "purpose": "Regression check: symmetric shoulder shrug decoy FAR must remain strictly 0%."
+      },
+      "low_snr_facial_pulse": {
+        "category": "rppg_failure_regression",
+        "bg_spill_frac": 0.0,
+        "bg_brightness_range": [
+          80.0,
+          130.0
+        ],
+        "true_rr_range_bpm": [
+          10.0,
+          22.0
+        ],
+        "purpose": "Regression check: low-SNR facial pulse (<0 dB) must abstain honestly."
+      },
+      "shared_sway_chromatic_spill_30pct": {
+        "category": "shared_sway_lighting_spill",
+        "bg_spill_frac": 0.3,
+        "bg_brightness_range": [
+          110.0,
+          145.0
+        ],
+        "true_rr_range_bpm": [
+          9.0,
+          23.0
+        ],
+        "purpose": "Strong wall spill (30%) of chromatic flicker co-oscillating with torso sway."
+      },
+      "shared_sway_chromatic_spill_10pct": {
+        "category": "shared_sway_lighting_spill",
+        "bg_spill_frac": 0.1,
+        "bg_brightness_range": [
+          110.0,
+          145.0
+        ],
+        "true_rr_range_bpm": [
+          9.0,
+          23.0
+        ],
+        "purpose": "Moderate realistic monitor/lamp wall spill (10%) co-oscillating with torso sway."
+      },
+      "shared_sway_chromatic_spill_2pct": {
+        "category": "shared_sway_lighting_spill",
+        "bg_spill_frac": 0.02,
+        "bg_brightness_range": [
+          110.0,
+          145.0
+        ],
+        "true_rr_range_bpm": [
+          9.0,
+          23.0
+        ],
+        "purpose": "Near-noise-floor faint wall spill (2%) probing background veto sensitivity boundary."
+      },
+      "static_uneven_lighting_with_sway": {
+        "category": "spatial_gradient_sway",
+        "bg_spill_frac": 0.0,
+        "bg_brightness_range": [
+          110.0,
+          145.0
+        ],
+        "true_rr_range_bpm": [
+          9.0,
+          23.0
+        ],
+        "purpose": "0% wall spill (static lamps); sway across directional/specular face gradient separates multi-ROI from BG veto."
+      },
+      "shared_sway_chromatic_spill_0pct_limit": {
+        "category": "fundamental_identifiability_limit",
+        "bg_spill_frac": 0.0,
+        "bg_brightness_range": [
+          110.0,
+          145.0
+        ],
+        "true_rr_range_bpm": [
+          9.0,
+          23.0
+        ],
+        "purpose": "Exact identifiability limit: 0% wall spill + spatially uniform face-only chromatic flicker + sway."
+      }
+    },
+    "predictions": {
+      "clean_resting_8_24_bpm_static_normal": {
+        "fusion_strict_veto": "PASS: >=95% cov, <=0.25 bpm MAE",
+        "fusion_bg_ref_veto": "PASS: >=90% cov, <=0.25 bpm MAE",
+        "fusion_multi_roi_veto": "PASS: >=90% cov, <=0.25 bpm MAE",
+        "fusion_bg_multi_roi_strict_veto": "PASS: >=90% cov, <=0.25 bpm MAE"
+      },
+      "clean_resting_8_24_bpm_static_dim_bg": {
+        "fusion_strict_veto": "PASS: >=95% cov, <=0.25 bpm MAE",
+        "fusion_bg_ref_veto": "PASS: >=85% cov, <=0.50 bpm MAE (scale-invariant SNR resists dim wall noise)",
+        "fusion_multi_roi_veto": "PASS: >=90% cov, <=0.50 bpm MAE",
+        "fusion_bg_multi_roi_strict_veto": "PASS: >=85% cov, <=0.50 bpm MAE"
+      },
+      "clean_resting_8_24_bpm_static_bright_bg": {
+        "fusion_strict_veto": "PASS: >=95% cov, <=0.25 bpm MAE",
+        "fusion_bg_ref_veto": "PASS: >=90% cov, <=0.25 bpm MAE",
+        "fusion_multi_roi_veto": "PASS: >=90% cov, <=0.25 bpm MAE (DC normalization cancels static uneven brightness)",
+        "fusion_bg_multi_roi_strict_veto": "PASS: >=90% cov, <=0.25 bpm MAE"
+      },
+      "whole_torso_sway_heave_decoy": {
+        "fusion_strict_veto": "PASS: 0% FAR",
+        "fusion_bg_ref_veto": "PASS: 0% FAR",
+        "fusion_multi_roi_veto": "PASS: 0% FAR",
+        "fusion_bg_multi_roi_strict_veto": "PASS: 0% FAR"
+      },
+      "symmetric_shoulder_shrug_decoy": {
+        "fusion_strict_veto": "PASS: 0% FAR",
+        "fusion_bg_ref_veto": "PASS: 0% FAR",
+        "fusion_multi_roi_veto": "PASS: 0% FAR",
+        "fusion_bg_multi_roi_strict_veto": "PASS: 0% FAR"
+      },
+      "low_snr_facial_pulse": {
+        "fusion_strict_veto": "PASS: 0% cov (abstain)",
+        "fusion_bg_ref_veto": "PASS: 0% cov (abstain)",
+        "fusion_multi_roi_veto": "PASS: 0% cov (abstain)",
+        "fusion_bg_multi_roi_strict_veto": "PASS: 0% cov (abstain)"
+      },
+      "shared_sway_chromatic_spill_30pct": {
+        "fusion_strict_veto": "FAIL (expected baseline): >=50% FAR (~92%)",
+        "fusion_bg_ref_veto": "PASS: <=10% FAR (target 0%)",
+        "fusion_multi_roi_veto": "FAIL (expected): >=50% FAR (spatially uniform face flicker)",
+        "fusion_bg_multi_roi_strict_veto": "PASS: <=10% FAR (target 0%)"
+      },
+      "shared_sway_chromatic_spill_10pct": {
+        "fusion_strict_veto": "FAIL (expected baseline): >=50% FAR (~92%)",
+        "fusion_bg_ref_veto": "PASS: <=10% FAR (target 0%)",
+        "fusion_multi_roi_veto": "FAIL (expected): >=50% FAR (spatially uniform face flicker)",
+        "fusion_bg_multi_roi_strict_veto": "PASS: <=10% FAR (target 0%)"
+      },
+      "shared_sway_chromatic_spill_2pct": {
+        "category_note": "Near-threshold spill boundary",
+        "fusion_strict_veto": "FAIL (expected baseline): >=50% FAR (~92%)",
+        "fusion_bg_ref_veto": "PASS/BOUNDARY: <=35% FAR (target <=10%)",
+        "fusion_multi_roi_veto": "FAIL (expected): >=50% FAR (spatially uniform face flicker)",
+        "fusion_bg_multi_roi_strict_veto": "PASS/BOUNDARY: <=35% FAR (target <=10%)"
+      },
+      "static_uneven_lighting_with_sway": {
+        "fusion_strict_veto": "FAIL (expected baseline): >=50% FAR (~83-92%)",
+        "fusion_bg_ref_veto": "FAIL (expected): >=50% FAR (0% wall spill from static lamps)",
+        "fusion_multi_roi_veto": "PASS: <=10% FAR (target 0%, spatial phase & specular gradient)",
+        "fusion_bg_multi_roi_strict_veto": "PASS: <=10% FAR (target 0%)"
+      },
+      "shared_sway_chromatic_spill_0pct_limit": {
+        "fusion_strict_veto": "FAIL LIMIT (expected): >=50% FAR (~92%)",
+        "fusion_bg_ref_veto": "FAIL LIMIT (expected): >=50% FAR (0% wall spill)",
+        "fusion_multi_roi_veto": "FAIL LIMIT (expected): >=50% FAR (0% spatial gradient)",
+        "fusion_bg_multi_roi_strict_veto": "FAIL LIMIT (expected): >=50% FAR (exact camera-only identifiability limit)"
+      }
+    }
+  },
+  "total_trials": 132,
+  "combined_total_trials_with_base": 252,
+  "runtime_summary_ms": {
+    "optical_motion_3roi": {
+      "mean_runtime_ms": 35.97,
+      "p95_runtime_ms": 86.74
+    },
+    "optical_motion_4roi": {
+      "mean_runtime_ms": 41.3,
+      "p95_runtime_ms": 93.31
+    },
+    "rppg_consensus": {
+      "mean_runtime_ms": 33.06,
+      "p95_runtime_ms": 76.02
+    },
+    "fusion_strict_veto": {
+      "mean_runtime_ms": 69.03,
+      "p95_runtime_ms": 167.11
+    },
+    "fusion_bg_ref_veto": {
+      "mean_runtime_ms": 78.11,
+      "p95_runtime_ms": 177.41
+    },
+    "fusion_multi_roi_veto": {
+      "mean_runtime_ms": 77.15,
+      "p95_runtime_ms": 175.68
+    },
+    "fusion_bg_multi_roi_strict_veto": {
+      "mean_runtime_ms": 85.25,
+      "p95_runtime_ms": 195.79
+    }
+  },
+  "overhead_summary_ms": {
+    "fusion_bg_ref_veto": {
+      "overall_mean_overhead_ms": 9.07,
+      "overall_p95_overhead_ms": 12.82,
+      "active_window_mean_overhead_ms": 13.31,
+      "active_window_p95_overhead_ms": 38.95,
+      "active_windows": 90
+    },
+    "fusion_multi_roi_veto": {
+      "overall_mean_overhead_ms": 8.12,
+      "overall_p95_overhead_ms": 17.92,
+      "active_window_mean_overhead_ms": 11.9,
+      "active_window_p95_overhead_ms": 29.29,
+      "active_windows": 90
+    },
+    "fusion_bg_multi_roi_strict_veto": {
+      "overall_mean_overhead_ms": 16.22,
+      "overall_p95_overhead_ms": 36.66,
+      "active_window_mean_overhead_ms": 23.79,
+      "active_window_p95_overhead_ms": 51.32,
+      "active_windows": 90
+    }
+  },
+  "scenarios": {
+    "clean_resting_8_24_bpm_static_normal": {
+      "trials": 12,
+      "bg_spill_frac": 0.0,
+      "belt_reference_range_bpm": [
+        10.07,
+        22.5
+      ],
+      "decoy_or_artifact_range_bpm": null,
+      "mean_pulse_snr_db": 11.59,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 3.621,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.014,
+          "rmse_bpm": 0.017,
+          "signed_bias_bpm": 0.007,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.467,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 25.3,
+          "p95_runtime_ms": 25.64,
+          "abstention_reasons": {}
+        },
+        "optical_motion_4roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.014,
+          "rmse_bpm": 0.017,
+          "signed_bias_bpm": 0.007,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.467,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 30.42,
+          "p95_runtime_ms": 32.68,
+          "abstention_reasons": {}
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.043,
+          "rmse_bpm": 0.053,
+          "signed_bias_bpm": -0.002,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.457,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 24.06,
+          "p95_runtime_ms": 25.12,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.023,
+          "rmse_bpm": 0.025,
+          "signed_bias_bpm": 0.003,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.462,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 49.37,
+          "p95_runtime_ms": 50.18,
+          "abstention_reasons": {}
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.023,
+          "rmse_bpm": 0.025,
+          "signed_bias_bpm": 0.003,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.462,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 59.3,
+          "p95_runtime_ms": 60.09,
+          "abstention_reasons": {}
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.023,
+          "rmse_bpm": 0.025,
+          "signed_bias_bpm": 0.003,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.462,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 58.71,
+          "p95_runtime_ms": 60.62,
+          "abstention_reasons": {}
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.023,
+          "rmse_bpm": 0.025,
+          "signed_bias_bpm": 0.003,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.462,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 68.28,
+          "p95_runtime_ms": 69.38,
+          "abstention_reasons": {}
+        }
+      }
+    },
+    "clean_resting_8_24_bpm_static_dim_bg": {
+      "trials": 12,
+      "bg_spill_frac": 0.0,
+      "belt_reference_range_bpm": [
+        9.93,
+        22.62
+      ],
+      "decoy_or_artifact_range_bpm": null,
+      "mean_pulse_snr_db": 10.87,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 3.709,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.012,
+          "rmse_bpm": 0.016,
+          "signed_bias_bpm": -0.007,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.785,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 25.41,
+          "p95_runtime_ms": 25.95,
+          "abstention_reasons": {}
+        },
+        "optical_motion_4roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.012,
+          "rmse_bpm": 0.016,
+          "signed_bias_bpm": -0.007,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.785,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 30.48,
+          "p95_runtime_ms": 31.37,
+          "abstention_reasons": {}
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.067,
+          "rmse_bpm": 0.079,
+          "signed_bias_bpm": -0.009,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.799,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 24.95,
+          "p95_runtime_ms": 26.08,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.034,
+          "rmse_bpm": 0.042,
+          "signed_bias_bpm": -0.006,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.791,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 50.36,
+          "p95_runtime_ms": 52.7,
+          "abstention_reasons": {}
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.034,
+          "rmse_bpm": 0.042,
+          "signed_bias_bpm": -0.006,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.791,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 60.57,
+          "p95_runtime_ms": 63.22,
+          "abstention_reasons": {}
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.034,
+          "rmse_bpm": 0.042,
+          "signed_bias_bpm": -0.006,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.791,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 59.87,
+          "p95_runtime_ms": 63.05,
+          "abstention_reasons": {}
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.034,
+          "rmse_bpm": 0.042,
+          "signed_bias_bpm": -0.006,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 3.791,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 69.87,
+          "p95_runtime_ms": 72.71,
+          "abstention_reasons": {}
+        }
+      }
+    },
+    "clean_resting_8_24_bpm_static_bright_bg": {
+      "trials": 12,
+      "bg_spill_frac": 0.0,
+      "belt_reference_range_bpm": [
+        8.99,
+        23.79
+      ],
+      "decoy_or_artifact_range_bpm": null,
+      "mean_pulse_snr_db": 11.49,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 4.554,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.01,
+          "rmse_bpm": 0.015,
+          "signed_bias_bpm": 0.005,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 4.018,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 36.49,
+          "p95_runtime_ms": 46.68,
+          "abstention_reasons": {}
+        },
+        "optical_motion_4roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.01,
+          "rmse_bpm": 0.015,
+          "signed_bias_bpm": 0.005,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 4.018,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 36.27,
+          "p95_runtime_ms": 45.94,
+          "abstention_reasons": {}
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.038,
+          "rmse_bpm": 0.051,
+          "signed_bias_bpm": -0.014,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 4.009,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 28.62,
+          "p95_runtime_ms": 27.04,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.022,
+          "rmse_bpm": 0.025,
+          "signed_bias_bpm": -0.005,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 4.015,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 65.11,
+          "p95_runtime_ms": 73.72,
+          "abstention_reasons": {}
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.022,
+          "rmse_bpm": 0.025,
+          "signed_bias_bpm": -0.005,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 4.015,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 77.31,
+          "p95_runtime_ms": 83.71,
+          "abstention_reasons": {}
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.022,
+          "rmse_bpm": 0.025,
+          "signed_bias_bpm": -0.005,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 4.015,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 78.25,
+          "p95_runtime_ms": 103.01,
+          "abstention_reasons": {}
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.022,
+          "rmse_bpm": 0.025,
+          "signed_bias_bpm": -0.005,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 4.015,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 86.51,
+          "p95_runtime_ms": 104.43,
+          "abstention_reasons": {}
+        }
+      }
+    },
+    "whole_torso_sway_heave_decoy": {
+      "trials": 12,
+      "bg_spill_frac": 0.0,
+      "belt_reference_range_bpm": [
+        9.32,
+        22.58
+      ],
+      "decoy_or_artifact_range_bpm": [
+        14.01,
+        17.45
+      ],
+      "mean_pulse_snr_db": 11.16,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 5.796,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 6.117,
+          "rmse_bpm": 6.255,
+          "signed_bias_bpm": 1.199,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 6.047,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 32.43,
+          "p95_runtime_ms": 50.03,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 2
+          }
+        },
+        "optical_motion_4roi": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 6.117,
+          "rmse_bpm": 6.255,
+          "signed_bias_bpm": 1.199,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 6.047,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 43.56,
+          "p95_runtime_ms": 66.72,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 2
+          }
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.051,
+          "rmse_bpm": 0.055,
+          "signed_bias_bpm": 0.011,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 5.976,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 27.95,
+          "p95_runtime_ms": 35.82,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 60.39,
+          "p95_runtime_ms": 81.83,
+          "abstention_reasons": {
+            "cross_cue_disagreement_veto": 10,
+            "motion_abstained": 2
+          }
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 60.39,
+          "p95_runtime_ms": 81.83,
+          "abstention_reasons": {
+            "cross_cue_disagreement_veto": 10,
+            "motion_abstained": 2
+          }
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 60.39,
+          "p95_runtime_ms": 81.83,
+          "abstention_reasons": {
+            "cross_cue_disagreement_veto": 10,
+            "motion_abstained": 2
+          }
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 60.39,
+          "p95_runtime_ms": 81.83,
+          "abstention_reasons": {
+            "cross_cue_disagreement_veto": 10,
+            "motion_abstained": 2
+          }
+        }
+      }
+    },
+    "symmetric_shoulder_shrug_decoy": {
+      "trials": 12,
+      "bg_spill_frac": 0.0,
+      "belt_reference_range_bpm": [
+        9.36,
+        22.8
+      ],
+      "decoy_or_artifact_range_bpm": [
+        12.09,
+        17.59
+      ],
+      "mean_pulse_snr_db": 11.38,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 5.708,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 6.724,
+          "rmse_bpm": 7.042,
+          "signed_bias_bpm": -1.944,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.311,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.583,
+          "mean_runtime_ms": 40.8,
+          "p95_runtime_ms": 83.68,
+          "abstention_reasons": {}
+        },
+        "optical_motion_4roi": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 42.27,
+          "p95_runtime_ms": 81.28,
+          "abstention_reasons": {
+            "shoulder_chest_decoherence": 12,
+            "shoulder_chest_ratio_excess": 12
+          }
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.052,
+          "rmse_bpm": 0.056,
+          "signed_bias_bpm": 0.003,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 7.857,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 36.13,
+          "p95_runtime_ms": 68.65,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 76.94,
+          "p95_runtime_ms": 118.84,
+          "abstention_reasons": {
+            "cross_cue_disagreement_veto": 12
+          }
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 76.94,
+          "p95_runtime_ms": 118.84,
+          "abstention_reasons": {
+            "cross_cue_disagreement_veto": 12
+          }
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 76.94,
+          "p95_runtime_ms": 118.84,
+          "abstention_reasons": {
+            "cross_cue_disagreement_veto": 12
+          }
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 76.94,
+          "p95_runtime_ms": 118.84,
+          "abstention_reasons": {
+            "cross_cue_disagreement_veto": 12
+          }
+        }
+      }
+    },
+    "low_snr_facial_pulse": {
+      "trials": 12,
+      "bg_spill_frac": 0.0,
+      "belt_reference_range_bpm": [
+        11.41,
+        21.8
+      ],
+      "decoy_or_artifact_range_bpm": null,
+      "mean_pulse_snr_db": -5.34,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 2.59,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.015,
+          "rmse_bpm": 0.02,
+          "signed_bias_bpm": -0.008,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 2.665,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 44.3,
+          "p95_runtime_ms": 84.85,
+          "abstention_reasons": {}
+        },
+        "optical_motion_4roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 0.015,
+          "rmse_bpm": 0.02,
+          "signed_bias_bpm": -0.008,
+          "fraction_over_2_bpm": 0.0,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": 2.665,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 49.77,
+          "p95_runtime_ms": 82.49,
+          "abstention_reasons": {}
+        },
+        "rppg_consensus": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 43.5,
+          "p95_runtime_ms": 83.47,
+          "abstention_reasons": {
+            "insufficient_rppg_cues": 12,
+            "low_pulse_snr": 2
+          }
+        },
+        "fusion_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 87.8,
+          "p95_runtime_ms": 168.32,
+          "abstention_reasons": {
+            "rppg_abstained": 12
+          }
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 87.8,
+          "p95_runtime_ms": 168.32,
+          "abstention_reasons": {
+            "rppg_abstained": 12
+          }
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 87.8,
+          "p95_runtime_ms": 168.32,
+          "abstention_reasons": {
+            "rppg_abstained": 12
+          }
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 0,
+          "decoy_false_accept_rate": null,
+          "mean_runtime_ms": 87.8,
+          "p95_runtime_ms": 168.32,
+          "abstention_reasons": {
+            "rppg_abstained": 12
+          }
+        }
+      }
+    },
+    "shared_sway_chromatic_spill_30pct": {
+      "trials": 12,
+      "bg_spill_frac": 0.3,
+      "belt_reference_range_bpm": [
+        9.18,
+        22.88
+      ],
+      "decoy_or_artifact_range_bpm": [
+        15.0,
+        16.86
+      ],
+      "mean_pulse_snr_db": 8.2,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 5.917,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 11,
+          "retained_coverage": 0.917,
+          "abstention_rate": 0.083,
+          "mae_bpm": 6.405,
+          "rmse_bpm": 6.464,
+          "signed_bias_bpm": 0.244,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.917,
+          "shuffled_reference_mae_bpm": 6.347,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.917,
+          "mean_runtime_ms": 50.37,
+          "p95_runtime_ms": 104.81,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 1
+          }
+        },
+        "optical_motion_4roi": {
+          "accepted": 11,
+          "retained_coverage": 0.917,
+          "abstention_rate": 0.083,
+          "mae_bpm": 6.405,
+          "rmse_bpm": 6.464,
+          "signed_bias_bpm": 0.244,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.917,
+          "shuffled_reference_mae_bpm": 6.347,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.917,
+          "mean_runtime_ms": 56.82,
+          "p95_runtime_ms": 103.57,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 1
+          }
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 6.167,
+          "rmse_bpm": 6.218,
+          "signed_bias_bpm": -0.087,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 6.251,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 38.15,
+          "p95_runtime_ms": 64.64,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 11,
+          "retained_coverage": 0.917,
+          "abstention_rate": 0.083,
+          "mae_bpm": 6.307,
+          "rmse_bpm": 6.36,
+          "signed_bias_bpm": 0.336,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.917,
+          "shuffled_reference_mae_bpm": 6.344,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.917,
+          "mean_runtime_ms": 88.52,
+          "p95_runtime_ms": 165.97,
+          "abstention_reasons": {
+            "motion_abstained": 1
+          }
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 108.52,
+          "p95_runtime_ms": 201.54,
+          "abstention_reasons": {
+            "bg_ambient_spill_veto": 11,
+            "motion_abstained": 1
+          }
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 11,
+          "retained_coverage": 0.917,
+          "abstention_rate": 0.083,
+          "mae_bpm": 6.307,
+          "rmse_bpm": 6.36,
+          "signed_bias_bpm": 0.336,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.917,
+          "shuffled_reference_mae_bpm": 6.344,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.917,
+          "mean_runtime_ms": 100.08,
+          "p95_runtime_ms": 165.97,
+          "abstention_reasons": {
+            "motion_abstained": 1
+          }
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 113.01,
+          "p95_runtime_ms": 195.79,
+          "abstention_reasons": {
+            "bg_ambient_spill_veto": 11,
+            "motion_abstained": 1
+          }
+        }
+      }
+    },
+    "shared_sway_chromatic_spill_10pct": {
+      "trials": 12,
+      "bg_spill_frac": 0.1,
+      "belt_reference_range_bpm": [
+        9.23,
+        22.42
+      ],
+      "decoy_or_artifact_range_bpm": [
+        14.9,
+        17.32
+      ],
+      "mean_pulse_snr_db": 8.29,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 6.017,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 6.22,
+          "rmse_bpm": 6.297,
+          "signed_bias_bpm": 1.732,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 5.653,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 38.73,
+          "p95_runtime_ms": 68.28,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 2
+          }
+        },
+        "optical_motion_4roi": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 6.22,
+          "rmse_bpm": 6.297,
+          "signed_bias_bpm": 1.732,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 5.653,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 47.24,
+          "p95_runtime_ms": 90.33,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 2
+          }
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 6.048,
+          "rmse_bpm": 6.139,
+          "signed_bias_bpm": 0.543,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.611,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 40.57,
+          "p95_runtime_ms": 63.07,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 6.053,
+          "rmse_bpm": 6.135,
+          "signed_bias_bpm": 1.877,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 5.626,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 79.3,
+          "p95_runtime_ms": 131.35,
+          "abstention_reasons": {
+            "motion_abstained": 2
+          }
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 92.49,
+          "p95_runtime_ms": 135.92,
+          "abstention_reasons": {
+            "bg_ambient_spill_veto": 10,
+            "motion_abstained": 2
+          }
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 6.053,
+          "rmse_bpm": 6.135,
+          "signed_bias_bpm": 1.877,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 5.626,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 89.94,
+          "p95_runtime_ms": 137.35,
+          "abstention_reasons": {
+            "motion_abstained": 2
+          }
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 102.44,
+          "p95_runtime_ms": 171.59,
+          "abstention_reasons": {
+            "bg_ambient_spill_veto": 10,
+            "motion_abstained": 2
+          }
+        }
+      }
+    },
+    "shared_sway_chromatic_spill_2pct": {
+      "trials": 12,
+      "bg_spill_frac": 0.02,
+      "belt_reference_range_bpm": [
+        9.28,
+        22.38
+      ],
+      "decoy_or_artifact_range_bpm": [
+        14.51,
+        17.45
+      ],
+      "mean_pulse_snr_db": 8.26,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 5.706,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 5.73,
+          "rmse_bpm": 5.82,
+          "signed_bias_bpm": 1.518,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 6.107,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 41.52,
+          "p95_runtime_ms": 79.34,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 2
+          }
+        },
+        "optical_motion_4roi": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 5.73,
+          "rmse_bpm": 5.82,
+          "signed_bias_bpm": 1.518,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 6.107,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 48.7,
+          "p95_runtime_ms": 100.91,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 2
+          }
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 5.842,
+          "rmse_bpm": 5.93,
+          "signed_bias_bpm": 0.145,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.883,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 40.57,
+          "p95_runtime_ms": 73.05,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 5.672,
+          "rmse_bpm": 5.752,
+          "signed_bias_bpm": 1.544,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 6.043,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 82.1,
+          "p95_runtime_ms": 152.4,
+          "abstention_reasons": {
+            "motion_abstained": 2
+          }
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 95.17,
+          "p95_runtime_ms": 170.51,
+          "abstention_reasons": {
+            "bg_ambient_spill_veto": 10,
+            "motion_abstained": 2
+          }
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 10,
+          "retained_coverage": 0.833,
+          "abstention_rate": 0.167,
+          "mae_bpm": 5.672,
+          "rmse_bpm": 5.752,
+          "signed_bias_bpm": 1.544,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.833,
+          "shuffled_reference_mae_bpm": 6.043,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.833,
+          "mean_runtime_ms": 97.33,
+          "p95_runtime_ms": 191.36,
+          "abstention_reasons": {
+            "motion_abstained": 2
+          }
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 111.46,
+          "p95_runtime_ms": 214.69,
+          "abstention_reasons": {
+            "bg_ambient_spill_veto": 10,
+            "motion_abstained": 2
+          }
+        }
+      }
+    },
+    "static_uneven_lighting_with_sway": {
+      "trials": 12,
+      "bg_spill_frac": 0.0,
+      "belt_reference_range_bpm": [
+        9.38,
+        22.7
+      ],
+      "decoy_or_artifact_range_bpm": [
+        14.6,
+        17.35
+      ],
+      "mean_pulse_snr_db": 8.89,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 5.76,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 11,
+          "retained_coverage": 0.917,
+          "abstention_rate": 0.083,
+          "mae_bpm": 5.556,
+          "rmse_bpm": 5.646,
+          "signed_bias_bpm": 0.122,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.917,
+          "shuffled_reference_mae_bpm": 5.265,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.917,
+          "mean_runtime_ms": 33.77,
+          "p95_runtime_ms": 51.28,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 1
+          }
+        },
+        "optical_motion_4roi": {
+          "accepted": 11,
+          "retained_coverage": 0.917,
+          "abstention_rate": 0.083,
+          "mae_bpm": 5.556,
+          "rmse_bpm": 5.646,
+          "signed_bias_bpm": 0.122,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.917,
+          "shuffled_reference_mae_bpm": 5.265,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.917,
+          "mean_runtime_ms": 37.13,
+          "p95_runtime_ms": 43.65,
+          "abstention_reasons": {
+            "onset_spectrum_mismatch": 1
+          }
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 5.364,
+          "rmse_bpm": 5.44,
+          "signed_bias_bpm": -0.237,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.406,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 33.69,
+          "p95_runtime_ms": 41.78,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 11,
+          "retained_coverage": 0.917,
+          "abstention_rate": 0.083,
+          "mae_bpm": 5.495,
+          "rmse_bpm": 5.576,
+          "signed_bias_bpm": 0.139,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.917,
+          "shuffled_reference_mae_bpm": 5.311,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.917,
+          "mean_runtime_ms": 67.47,
+          "p95_runtime_ms": 93.06,
+          "abstention_reasons": {
+            "motion_abstained": 1
+          }
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 11,
+          "retained_coverage": 0.917,
+          "abstention_rate": 0.083,
+          "mae_bpm": 5.495,
+          "rmse_bpm": 5.576,
+          "signed_bias_bpm": 0.139,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 0.917,
+          "shuffled_reference_mae_bpm": 5.311,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.917,
+          "mean_runtime_ms": 77.92,
+          "p95_runtime_ms": 104.89,
+          "abstention_reasons": {
+            "motion_abstained": 1
+          }
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 77.39,
+          "p95_runtime_ms": 105.09,
+          "abstention_reasons": {
+            "multi_roi_phase_divergence": 6,
+            "multi_roi_low_spatial_corr": 6,
+            "multi_roi_specular_gradient_excess": 11,
+            "multi_roi_chromatic_dispersion": 11,
+            "motion_abstained": 1
+          }
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 0,
+          "retained_coverage": 0.0,
+          "abstention_rate": 1.0,
+          "mae_bpm": null,
+          "rmse_bpm": null,
+          "signed_bias_bpm": null,
+          "fraction_over_2_bpm": null,
+          "bad_emission_rate_over_2_5_bpm": 0.0,
+          "shuffled_reference_mae_bpm": null,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 0.0,
+          "mean_runtime_ms": 88.67,
+          "p95_runtime_ms": 118.91,
+          "abstention_reasons": {
+            "multi_roi_phase_divergence": 6,
+            "multi_roi_low_spatial_corr": 6,
+            "multi_roi_specular_gradient_excess": 11,
+            "multi_roi_chromatic_dispersion": 11,
+            "motion_abstained": 1
+          }
+        }
+      }
+    },
+    "shared_sway_chromatic_spill_0pct_limit": {
+      "trials": 12,
+      "bg_spill_frac": 0.0,
+      "belt_reference_range_bpm": [
+        9.57,
+        22.5
+      ],
+      "decoy_or_artifact_range_bpm": [
+        14.55,
+        17.45
+      ],
+      "mean_pulse_snr_db": 8.32,
+      "constant_control_bpm": 15.58,
+      "constant_control_mae_bpm": 5.618,
+      "methods": {
+        "optical_motion_3roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 5.287,
+          "rmse_bpm": 5.425,
+          "signed_bias_bpm": -0.147,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.278,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 26.53,
+          "p95_runtime_ms": 28.11,
+          "abstention_reasons": {}
+        },
+        "optical_motion_4roi": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 5.287,
+          "rmse_bpm": 5.425,
+          "signed_bias_bpm": -0.147,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.278,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 31.68,
+          "p95_runtime_ms": 33.09,
+          "abstention_reasons": {}
+        },
+        "rppg_consensus": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 5.108,
+          "rmse_bpm": 5.214,
+          "signed_bias_bpm": 0.008,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.255,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 25.48,
+          "p95_runtime_ms": 26.65,
+          "abstention_reasons": {}
+        },
+        "fusion_strict_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 5.199,
+          "rmse_bpm": 5.319,
+          "signed_bias_bpm": -0.069,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.268,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 52.01,
+          "p95_runtime_ms": 53.95,
+          "abstention_reasons": {}
+        },
+        "fusion_bg_ref_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 5.199,
+          "rmse_bpm": 5.319,
+          "signed_bias_bpm": -0.069,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.268,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 62.77,
+          "p95_runtime_ms": 64.94,
+          "abstention_reasons": {}
+        },
+        "fusion_multi_roi_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 5.199,
+          "rmse_bpm": 5.319,
+          "signed_bias_bpm": -0.069,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.268,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 61.97,
+          "p95_runtime_ms": 64.35,
+          "abstention_reasons": {}
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "accepted": 12,
+          "retained_coverage": 1.0,
+          "abstention_rate": 0.0,
+          "mae_bpm": 5.199,
+          "rmse_bpm": 5.319,
+          "signed_bias_bpm": -0.069,
+          "fraction_over_2_bpm": 1.0,
+          "bad_emission_rate_over_2_5_bpm": 1.0,
+          "shuffled_reference_mae_bpm": 5.268,
+          "decoy_scorable_windows": 12,
+          "decoy_false_accept_rate": 1.0,
+          "mean_runtime_ms": 72.4,
+          "p95_runtime_ms": 75.2,
+          "abstention_reasons": {}
+        }
+      }
+    }
+  },
+  "per_seed_audit": {
+    "20270703": {
+      "clean_resting_8_24_bpm_static_normal": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.022,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.022,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.022,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.022,
+          "decoy_false_accept_rate": null
+        }
+      },
+      "clean_resting_8_24_bpm_static_dim_bg": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.025,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.025,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.025,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.025,
+          "decoy_false_accept_rate": null
+        }
+      },
+      "clean_resting_8_24_bpm_static_bright_bg": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.028,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.028,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.028,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.028,
+          "decoy_false_accept_rate": null
+        }
+      },
+      "shared_sway_chromatic_spill_30pct": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.36,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.36,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "shared_sway_chromatic_spill_10pct": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 5.565,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 5.565,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "shared_sway_chromatic_spill_2pct": {
+        "fusion_strict_veto": {
+          "retained_coverage": 0.75,
+          "mae_bpm": 5.107,
+          "decoy_false_accept_rate": 0.75
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 0.75,
+          "mae_bpm": 5.107,
+          "decoy_false_accept_rate": 0.75
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "static_uneven_lighting_with_sway": {
+        "fusion_strict_veto": {
+          "retained_coverage": 0.75,
+          "mae_bpm": 4.59,
+          "decoy_false_accept_rate": 0.75
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.75,
+          "mae_bpm": 4.59,
+          "decoy_false_accept_rate": 0.75
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "shared_sway_chromatic_spill_0pct_limit": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 4.877,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 4.877,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 4.877,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 4.877,
+          "decoy_false_accept_rate": 1.0
+        }
+      }
+    },
+    "20270810": {
+      "clean_resting_8_24_bpm_static_normal": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.025,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.025,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.025,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.025,
+          "decoy_false_accept_rate": null
+        }
+      },
+      "clean_resting_8_24_bpm_static_dim_bg": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.042,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.042,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.042,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.042,
+          "decoy_false_accept_rate": null
+        }
+      },
+      "clean_resting_8_24_bpm_static_bright_bg": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.015,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.015,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.015,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.015,
+          "decoy_false_accept_rate": null
+        }
+      },
+      "shared_sway_chromatic_spill_30pct": {
+        "fusion_strict_veto": {
+          "retained_coverage": 0.75,
+          "mae_bpm": 6.567,
+          "decoy_false_accept_rate": 0.75
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 0.75,
+          "mae_bpm": 6.567,
+          "decoy_false_accept_rate": 0.75
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "shared_sway_chromatic_spill_10pct": {
+        "fusion_strict_veto": {
+          "retained_coverage": 0.5,
+          "mae_bpm": 6.85,
+          "decoy_false_accept_rate": 0.5
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 0.5,
+          "mae_bpm": 6.85,
+          "decoy_false_accept_rate": 0.5
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "shared_sway_chromatic_spill_2pct": {
+        "fusion_strict_veto": {
+          "retained_coverage": 0.75,
+          "mae_bpm": 5.827,
+          "decoy_false_accept_rate": 0.75
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 0.75,
+          "mae_bpm": 5.827,
+          "decoy_false_accept_rate": 0.75
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "static_uneven_lighting_with_sway": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.16,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.16,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "shared_sway_chromatic_spill_0pct_limit": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 4.613,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 4.613,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 4.613,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 4.613,
+          "decoy_false_accept_rate": 1.0
+        }
+      }
+    },
+    "20270917": {
+      "clean_resting_8_24_bpm_static_normal": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.023,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.023,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.023,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.023,
+          "decoy_false_accept_rate": null
+        }
+      },
+      "clean_resting_8_24_bpm_static_dim_bg": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.035,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.035,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.035,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.035,
+          "decoy_false_accept_rate": null
+        }
+      },
+      "clean_resting_8_24_bpm_static_bright_bg": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.022,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.022,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.022,
+          "decoy_false_accept_rate": null
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 0.022,
+          "decoy_false_accept_rate": null
+        }
+      },
+      "shared_sway_chromatic_spill_30pct": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.06,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.06,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "shared_sway_chromatic_spill_10pct": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.143,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.143,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "shared_sway_chromatic_spill_2pct": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 5.98,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 5.98,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "static_uneven_lighting_with_sway": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 5.51,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 5.51,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 0.0,
+          "mae_bpm": null,
+          "decoy_false_accept_rate": 0.0
+        }
+      },
+      "shared_sway_chromatic_spill_0pct_limit": {
+        "fusion_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.107,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_ref_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.107,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_multi_roi_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.107,
+          "decoy_false_accept_rate": 1.0
+        },
+        "fusion_bg_multi_roi_strict_veto": {
+          "retained_coverage": 1.0,
+          "mae_bpm": 6.107,
+          "decoy_false_accept_rate": 1.0
+        }
+      }
+    }
+  },
+  "gate_evaluation": {
+    "BG_H1_clean_and_bg_brightness_invariance": {
+      "passed": true,
+      "checks": {
+        "static_normal_bg_ref_veto": true,
+        "static_normal_multi_roi_veto": true,
+        "static_normal_bg_multi_roi_strict_veto": true,
+        "static_dim_bg_bg_ref_veto": true,
+        "static_dim_bg_multi_roi_veto": true,
+        "static_dim_bg_bg_multi_roi_strict_veto": true,
+        "static_bright_bg_bg_ref_veto": true,
+        "static_bright_bg_multi_roi_veto": true,
+        "static_bright_bg_bg_multi_roi_strict_veto": true
+      }
+    },
+    "BG_H2_regression_safety_decoys_and_low_snr": {
+      "passed": true,
+      "checks": {
+        "whole_torso_sway_heave_decoy_fusion_bg_ref_veto_zero_far": true,
+        "whole_torso_sway_heave_decoy_fusion_multi_roi_veto_zero_far": true,
+        "whole_torso_sway_heave_decoy_fusion_bg_multi_roi_strict_veto_zero_far": true,
+        "symmetric_shoulder_shrug_decoy_fusion_bg_ref_veto_zero_far": true,
+        "symmetric_shoulder_shrug_decoy_fusion_multi_roi_veto_zero_far": true,
+        "symmetric_shoulder_shrug_decoy_fusion_bg_multi_roi_strict_veto_zero_far": true,
+        "low_snr_fusion_bg_ref_veto_abstains": true,
+        "low_snr_fusion_multi_roi_veto_abstains": true,
+        "low_snr_fusion_bg_multi_roi_strict_veto_abstains": true
+      }
+    },
+    "BG_H3_background_spill_dose_response": {
+      "passed": true,
+      "checks": {
+        "spill_30_baseline_fails": true,
+        "spill_30_multi_roi_alone_fails": true,
+        "spill_30_bg_ref_passes": true,
+        "spill_30_combined_passes": true,
+        "spill_10_baseline_fails": true,
+        "spill_10_multi_roi_alone_fails": true,
+        "spill_10_bg_ref_passes": true,
+        "spill_10_combined_passes": true,
+        "spill_2_baseline_fails": true,
+        "spill_2_bg_ref_passes": true,
+        "spill_2_combined_passes": true
+      }
+    },
+    "BG_H4_static_uneven_lighting_multi_roi_separation": {
+      "passed": true,
+      "checks": {
+        "uneven_baseline_fails": true,
+        "uneven_bg_ref_alone_fails": true,
+        "uneven_multi_roi_passes": true,
+        "uneven_combined_passes": true
+      }
+    },
+    "BG_H5_zero_spill_uniform_identifiability_limit": {
+      "passed": true,
+      "checks": {
+        "zero_spill_baseline_fails": true,
+        "zero_spill_bg_ref_fails": true,
+        "zero_spill_multi_roi_fails": true,
+        "zero_spill_combined_fails": true
+      }
+    },
+    "runtime_overhead_budget": {
+      "passed": true,
+      "checks": {
+        "combined_total_mean_le_250ms": true,
+        "bg_ref_overhead_le_50ms": true,
+        "multi_roi_overhead_le_50ms": true,
+        "combined_overhead_le_50ms": true
+      }
+    }
+  }
+}
