@@ -714,12 +714,243 @@ class MacV4InteractionTests(unittest.TestCase):
         self.assertFalse(ui.session.include_signal)
         self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())
 
+    def test_nan_inf_fail_closed_frames_count_in_coverage_export_withheld_and_preserve_incremental_stats(
+        self,
+    ) -> None:
+        """U1: Real PulseDecoder NaN/Inf fail-closed frames count in Coverage, export withheld in Trace, and never corrupt ExactIncrementalSession."""
+        import numpy as np
+        from macpulse import features as pulse_signal
+        from macpulse.decoder import PulseDecoder
+        from macpulse.fixtures import load_synthetic_weights, write_synthetic_model_pair
+
+        def synth_rgb(bpm_hz: int, seed: int) -> np.ndarray:
+            rng = np.random.default_rng(seed)
+            rgb = np.zeros((600, 3, 3), dtype=np.float64) + [165.0, 122.0, 95.0]
+            wave = np.sin(2 * np.pi * bpm_hz / 60.0 * np.arange(600) / 30.0 + rng.uniform(0, 2 * np.pi))
+            rgb += wave[:, None, None] * [0.12, 0.55, 0.08]
+            rgb += rng.normal(0.0, 0.25, (600, 3, 3))
+            return rgb
+
+        def decoder_packet(t: float, reading: dict) -> bytes:
+            result = dict(
+                reading,
+                progress=1.0,
+                trace=[0.2, 0.4, 0.6] if reading["status"] == "accepted" else [],
+                rois=[[0, 0, 1, 1]],
+            )
+            payload = json.dumps({"time": t, "w": 2, "h": 2, "result": result}, allow_nan=False).encode()
+            return payload + b"\n" + bytes(2 * 2 * 3)
+
+        rgb_90 = synth_rgb(90, seed=17)
+        rgb_72 = synth_rgb(72, seed=29)
+        clean_data_90 = pulse_signal.transform(pulse_signal.features(rgb_90))
+        inf_peak_mat = clean_data_90[0].copy()
+        inf_peak_mat[48, 0] = np.float32(np.inf)  # Previously false-accepted at 90 BPM before 5c975dc.
+        overflow_mat = np.full((len(pulse_signal.BPM), 35), np.float32(3e38), dtype=np.float32)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            st_path, _ = write_synthetic_model_pair(tmp)
+            decoder = PulseDecoder(st_path, weight_loader=load_synthetic_weights, include_signal=True)
+            self.addCleanup(decoder.close)
+
+            def eval_reading(start_s: float, rgb_arr: np.ndarray, *, transform_override=None) -> dict:
+                decoder.batch.clear()
+                decoder.batch.extend((start_s + i / 30.0, rgb_arr[i], set()) for i in range(600))
+                with patch.object(pulse_signal, "resample", return_value=rgb_arr):
+                    if transform_override is not None:
+                        with patch.object(pulse_signal, "transform", return_value=transform_override):
+                            decoder._evaluate(start_s)
+                    else:
+                        decoder._evaluate(start_s)
+                return dict(decoder.reading)
+
+            bad_rgb_nan = rgb_90.copy()
+            bad_rgb_nan[300, 1, 1] = np.nan
+
+            # Window 1: accepted (90 BPM on Metal f32)
+            r1 = eval_reading(980.0, rgb_90)
+            # Window 2: NaN RGB input -> non_finite_input on Metal f32 (green_ac omitted)
+            r2 = eval_reading(980.4, bad_rgb_nan)
+            # Window 3: float32 score overflow -> non_finite_score (triggers cpu_float32 fallback and still fails closed)
+            r3 = eval_reading(980.8, rgb_90, transform_override=(overflow_mat, *clean_data_90[1:]))
+            # Window 4: +Inf at BPM-90 peak -> non_finite_input on cpu_float32 (0 false accept; finite RGB -> finite green_ac)
+            r4 = eval_reading(981.2, rgb_90, transform_override=(inf_peak_mat, *clean_data_90[1:]))
+            # Window 5: accepted (72 BPM on cpu_float32 after fallback)
+            r5 = eval_reading(981.6, rgb_72)
+
+            self.assertEqual(r1["status"], "accepted")
+            self.assertEqual(r1["bpm"], 90.0)
+            self.assertEqual(r2["status"], "non_finite_input")
+            self.assertIsNone(r2["bpm"])
+            self.assertNotIn("green_ac", r2)
+            self.assertEqual(r3["status"], "non_finite_score")
+            self.assertIsNone(r3["bpm"])
+            self.assertTrue(decoder.fallback_used)
+            self.assertEqual(r4["status"], "non_finite_input")
+            self.assertIsNone(r4["bpm"])
+            self.assertEqual(r5["status"], "accepted")
+            self.assertEqual(r5["bpm"], 72.0)
+
+            ui = self._new_dashboard()
+            self.addCleanup(ui.close)
+            ui.find()
+            self._arm_trace(ui, category_index=0, include_signal=True)
+            ui.toggle()
+            worker = ui.proc
+
+            timeline = [
+                (1000.0, r1),
+                (1000.4, r2),
+                (1000.8, r3),
+                (1001.2, r4),
+                (1001.6, r5),
+            ]
+            with warnings.catch_warnings(record=True) as warned:
+                warnings.simplefilter("always")
+                for t, reading in timeline:
+                    self.clock[0] = t
+                    worker.feed(decoder_packet(t, reading))
+
+                sess = ui.session
+                base_wall = self.wall_offset[0]
+
+                # Pair accepted window 1, attempt to pair Watch samples on all 3 fail-closed windows, pair window 5.
+                self.assertEqual(
+                    sess.pair(base_wall + 999.8, 88.0, "Relay", received=base_wall + 1000.1),
+                    "Paired",
+                )
+                self.assertEqual(
+                    sess.pair(base_wall + 1000.2, 89.0, "Relay", received=base_wall + 1000.5),
+                    "Camera abstained",
+                )
+                self.assertEqual(
+                    sess.pair(base_wall + 1000.6, 89.5, "Relay", received=base_wall + 1000.9),
+                    "Camera abstained",
+                )
+                self.assertEqual(
+                    sess.pair(base_wall + 1001.0, 90.0, "Relay", received=base_wall + 1001.3),
+                    "Camera abstained",
+                )
+                self.assertEqual(
+                    sess.pair(base_wall + 1001.4, 75.0, "Relay", received=base_wall + 1001.7),
+                    "Paired",
+                )
+
+                # Defensive guard: even if an external caller passed status="accepted" with NaN/Inf BPM,
+                # Session.append() fails closed and never poisons ExactSum.
+                for idx, bad_bpm in enumerate((float("nan"), float("inf"), float("-inf")), start=1):
+                    end_s = 1002.0 + 0.4 * idx
+                    row = sess.append(
+                        {
+                            "window_start": end_s - 20.0,
+                            "window_end": end_s,
+                            "bpm": bad_bpm,
+                            "status": "accepted",
+                            "quality": 0.0,
+                        },
+                        base_wall,
+                    )
+                    self.assertIsNotNone(row)
+                    self.assertIsNone(row.camera)
+                    self.assertEqual(
+                        sess.pair(base_wall + end_s - 0.1, 70.0, "Relay", received=base_wall + end_s + 0.1),
+                        "Camera abstained",
+                    )
+
+                with patch.object(charts, "label", wraps=charts.label) as label_spy:
+                    pix = ui.grab()
+                    self.assertFalse(pix.isNull())
+                drawn = " | ".join(str(call.args[3]) for call in label_spy.call_args_list)
+                self.assertIn("Capture coverage (not accuracy)", drawn)
+                self.assertIn("Trace in memory · Reset clears", drawn)
+
+                self.clock[0] = 1002.0
+                ui.stop()
+
+            self.assertEqual([w for w in warned if issubclass(w.category, RuntimeWarning)], [])
+
+            # 1. SessionQualityTracker: exact accounting with zero unknown abstentions.
+            q = ui.quality_summary()
+            self.assertAlmostEqual(q.active_seconds, 2.0, places=6)
+            self.assertAlmostEqual(q.fresh_reading_seconds, 0.8, places=6)
+            self.assertAlmostEqual(q.quality_abstention_seconds, 1.2, places=6)
+            self.assertEqual(q.quality_abstention_cause_counts.get("non_finite_input"), 2)
+            self.assertEqual(q.quality_abstention_cause_counts.get("non_finite_score"), 1)
+            self.assertAlmostEqual(q.quality_abstention_cause_seconds.get("non_finite_input", 0.0), 0.8, places=6)
+            self.assertAlmostEqual(q.quality_abstention_cause_seconds.get("non_finite_score", 0.0), 0.4, places=6)
+            self.assertEqual(q.quality_abstention_cause_counts.get("unknown_abstention", 0), 0)
+            self.assertEqual(q.unavailable_cause_counts.get("unknown_unavailable", 0), 0)
+
+            # 2. ExactIncrementalSession: bit-exact stats over the 2 accepted pairs, zero NaN/Inf contamination.
+            deltas = [p.delta for p in sess.pairs if not p.typed]
+            self.assertEqual(deltas, [2.0, -3.0])
+            expected_stats = (2, math.fsum(map(abs, deltas)) / 2, math.fsum(deltas) / 2)
+            self.assertEqual(sess.usable, 2)
+            self.assertEqual(sess.stats(), expected_stats)
+            self.assertEqual(sess.typed_count(), 0)
+            self.assertIs(sess.latest_pair(), sess.windows[4])
+            for bucket in (sess._watch, sess._typed):
+                self.assertTrue(all(math.isfinite(x) for x in bucket.sum_delta._partials))
+                self.assertTrue(all(math.isfinite(x) for x in bucket.sum_abs_delta._partials))
+
+            # 3. Trace export: strictly valid allow_nan=False JSON with withheld fail-closed reasons preserved.
+            for research in (False, True):
+                raw_trace = snapshot(sess, research=research)
+                self.assertNotIn("NaN", raw_trace)
+                self.assertNotIn("Infinity", raw_trace)
+                parsed = json.loads(raw_trace)
+                rows = parsed["windows"]
+                self.assertEqual(len(rows), 8)
+                self.assertEqual(rows[0]["status"], "accepted")
+                self.assertEqual(rows[0]["camera_bpm"], 90.0)
+                self.assertEqual(len(rows[0]["green_ac_10hz"]), 200)
+                self.assertEqual(rows[1]["status"], "withheld")
+                self.assertIsNone(rows[1]["camera_bpm"])
+                self.assertEqual(rows[1]["reasons"], ["non_finite_input"])
+                self.assertEqual(rows[1]["quality"], 0.0)
+                self.assertIsNone(rows[1]["green_ac_10hz"])
+                self.assertIsNone(rows[1]["watch"])
+                self.assertEqual(rows[2]["status"], "withheld")
+                self.assertIsNone(rows[2]["camera_bpm"])
+                self.assertEqual(rows[2]["reasons"], ["non_finite_score"])
+                self.assertEqual(rows[2]["quality"], 0.0)
+                self.assertEqual(len(rows[2]["green_ac_10hz"]), 200)
+                self.assertIsNone(rows[2]["watch"])
+                self.assertEqual(rows[3]["status"], "withheld")
+                self.assertIsNone(rows[3]["camera_bpm"])
+                self.assertEqual(rows[3]["reasons"], ["non_finite_input"])
+                self.assertEqual(rows[3]["quality"], 0.0)
+                self.assertEqual(len(rows[3]["green_ac_10hz"]), 200)
+                self.assertIsNone(rows[3]["watch"])
+                self.assertEqual(rows[4]["status"], "accepted")
+                self.assertEqual(rows[4]["camera_bpm"], 72.0)
+                self.assertEqual(len(rows[4]["green_ac_10hz"]), 200)
+
+                trace_deltas = [
+                    w["camera_bpm"] - w["watch"]["bpm"]
+                    for w in rows
+                    if w["watch"] is not None
+                ]
+                self.assertEqual(trace_deltas, [2.0, -3.0])
+
+            # 4. Reset clears incremental accumulators, Trace opt-in, and Coverage atomically.
+            ui.reset()
+            self.assertEqual(ui.session.stats(), (0, None, None))
+            self.assertIsNone(ui.session.latest_pair())
+            self.assertEqual(ui.session.typed_count(), 0)
+            self.assertEqual(ui.session._watch.sum_delta._partials, [])
+            self.assertEqual(ui.session._typed.sum_delta._partials, [])
+            self.assertIsNone(ui.session.camera_category)
+            self.assertFalse(ui.session.include_signal)
+            self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())
+
     def test_build_command_and_spec_preserve_v3_and_v4_gates(self) -> None:
-        """H6/H4: Build.command gates all v4 suites, sandboxed soak gate, and real-weight parity; Pulse.spec omits CI inventory."""
+        """H6/H4/U3: Build.command gates MLX guardrails, all v4 suites, sandboxed soak gate, and real-weight parity; Pulse.spec omits CI inventory."""
         build_lines = (REPO_ROOT / "mac_app" / "Build.command").read_text(encoding="utf-8").splitlines()
         build_text = "\n".join(build_lines)
         for mod in (
             "macpulse.test_fixtures",
+            "mac_app.test_mlx_guardrails",
             "mac_app.test_app",
             "mac_app.test_pairing",
             "mac_app.test_comparison",
@@ -735,9 +966,11 @@ class MacV4InteractionTests(unittest.TestCase):
             "mac_app.test_close",
         ):
             self.assertIn(mod, build_text)
+        mlx_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_mlx_guardrails" in l)
         unit_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_v4_interactions" in l)
         soak_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_soak" in l)
         parity_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_real_model_parity" in l)
+        self.assertEqual(mlx_idx, unit_idx)
         self.assertLess(unit_idx, soak_idx)
         self.assertLess(soak_idx, parity_idx)
         soak_line = build_lines[soak_idx]

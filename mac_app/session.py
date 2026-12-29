@@ -168,6 +168,8 @@ class Session:
         if self.windows and end <= self.windows[-1].end:
             return None
         bpm = result["bpm"] if result["status"] == "accepted" else None
+        if bpm is not None and (isinstance(bpm, bool) or not math.isfinite(bpm)):
+            bpm = None
         self.usable += int(bpm is not None)
         row = Window(start, end, bpm)
         if self.camera_category:

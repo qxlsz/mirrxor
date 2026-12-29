@@ -519,12 +519,23 @@ class MlxGuardrailsTests(unittest.TestCase):
             self.assertNotIn("Infinity", serialized)
 
     def test_build_command_wires_mlx_guardrails_and_preserves_v4_gates(self) -> None:
-        build_text = (REPO_ROOT / "mac_app" / "Build.command").read_text(encoding="utf-8")
+        build_lines = (REPO_ROOT / "mac_app" / "Build.command").read_text(encoding="utf-8").splitlines()
+        build_text = "\n".join(build_lines)
         self.assertIn("mac_app.test_mlx_guardrails", build_text)
         self.assertIn("mac_app.test_v4_interactions", build_text)
         self.assertIn("MIRRXOR_REQUIRE_REAL_MODELS=1 MIRRXOR_REAL_MODEL_DIR=.private/macpulse", build_text)
         self.assertIn("mac_app.test_real_model_parity", build_text)
-        self.assertNotIn("mac_app.test_soak", build_text)
+        unit_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_mlx_guardrails" in l)
+        v4_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_v4_interactions" in l)
+        soak_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_soak" in l)
+        parity_idx = next(i for i, l in enumerate(build_lines) if "mac_app.test_real_model_parity" in l)
+        self.assertEqual(unit_idx, v4_idx)
+        self.assertLess(unit_idx, soak_idx)
+        self.assertLess(soak_idx, parity_idx)
+        soak_line = build_lines[soak_idx]
+        self.assertIn("sandbox-exec", soak_line)
+        self.assertIn('-D PRIVATE="$(pwd -P)/.private/macpulse"', soak_line)
+        self.assertIn("-f mac_app/offline.sb", soak_line)
 
         # Production loader still rejects dense-signed fixtures.
         with tempfile.TemporaryDirectory() as tmp:

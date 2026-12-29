@@ -1578,6 +1578,139 @@ eliminating `12/24` NaN/Inf false accepts).
     corruption, any `test_soak` timing/memory/parity regression, any `Build.command`
     gate omission or cutoff failure, any safety/privacy invariant regression, or any
     portability/compile/Swift/attribution failure.
-- **Status:** Pre-merge risks, rivals, hypotheses, and pass/fail criteria locked on
-  `qxlsz/sprint-mac-v4-unified` before merging `origin/qxlsz/sprint-mlx-failclosed`
-  (`5c975dc`) or running any verification suite.
+- **Status:** Pre-merge risks, rivals, hypotheses, and pass/fail criteria were locked at
+  `5c9b41c` before merging `origin/qxlsz/sprint-mlx-failclosed` (`5c975dc`) in `c0c6eaf`
+  or running any verification suite.
+
+### Conflicts resolved and cross-feature unification adjustments
+
+1. **`mac_app/Build.command` (text conflict + unified gate contract):**
+   - Merged both required gates in strict fail-closed order: kept `mac_app.test_mlx_guardrails`
+     on the main unit suite line alongside all Mac v4 and v3 suites (`test_comparison`,
+     `test_lan`, `test_session_quality`, `test_v4_interactions`, `test_loop`, `test_close`,
+     `calibration.test_*`), followed immediately by
+     `sandbox-exec -D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb "$py" -m unittest mac_app.test_soak`,
+     followed immediately by the mandatory
+     `MIRRXOR_REQUIRE_REAL_MODELS=1 MIRRXOR_REAL_MODEL_DIR=.private/macpulse "$py" -m unittest mac_app.test_real_model_parity`,
+     `swiftc`, `icon.py`, `iconutil`, `PyInstaller`, `mac_app.portability --relocate`,
+     `codesign --verify --deep --strict`, `Pulse --check`, and `ditto`.
+2. **`mac_app/test_mlx_guardrails.py`, `mac_app/test_v4_interactions.py`, and
+   `mac_app/test_portability.py` (semantic conflict on `test_soak` wiring):**
+   - `5c975dc`'s `test_build_command_wires_mlx_guardrails_and_preserves_v4_gates` asserted
+     `mac_app.test_soak` absent (`assertNotIn`). Replaced that branch-local assertion with
+     unified ordering assertions verifying `mac_app.test_mlx_guardrails` +
+     `mac_app.test_v4_interactions` on the unit line `<` sandboxed `mac_app.test_soak`
+     (`-D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb`) `<`
+     `MIRRXOR_REQUIRE_REAL_MODELS=1 ... mac_app.test_real_model_parity`.
+   - Extended `BuildCommandWiringTests.test_build_command_stops_on_first_failure` in
+     `mac_app/test_portability.py` and `test_build_command_and_spec_preserve_v3_and_v4_gates`
+     in `mac_app/test_v4_interactions.py` to require `mac_app.test_mlx_guardrails` on step 2
+     alongside all v4 suites and step 3 sandboxed `mac_app.test_soak`.
+3. **`mac_app/comparison.py` & `mac_app/session.py` (cross-feature Trace + `ExactSum` alignment):**
+   - Added `"non_finite_input"` and `"non_finite_score"` to `comparison.REASONS` so Trace
+     exports record exact allowlisted fail-closed decoder reasons (`status="withheld"`,
+     `reasons=["non_finite_input"]` / `["non_finite_score"]`) matching
+     `mac_app/session_quality.py` instead of collapsing them to `"other"`, while continuing
+     to redact arbitrary/unrecognized strings to `"other"`.
+   - Added a defensive non-finite `bpm` guard (`isinstance(bpm, bool) or not math.isfinite(bpm)`)
+     in `Session.append()` so `ExactSum` accumulators can never be poisoned even if a
+     synthetic or external caller bypasses `PulseDecoder`.
+4. **`mac_app/test_v4_interactions.py` (new focused cross-feature interaction test `U1`):**
+   - Added `test_nan_inf_fail_closed_frames_count_in_coverage_export_withheld_and_preserve_incremental_stats`,
+     exercising a real `PulseDecoder` (`include_signal=True`, synthetic weights) end-to-end
+     through `Dashboard.accept()`, `SessionQualityTracker`, `Session` (`ExactSum`),
+     `comparison.snapshot()`, and offscreen `ui.grab()` across clean Metal `float32`
+     acceptance (90 BPM), NaN RGB input (`non_finite_input`, `green_ac` omitted), `3e38`
+     score overflow (`non_finite_score`, triggering deterministic `cpu_float32` fallback),
+     `+Inf` BPM-90 peak feature injection on `cpu_float32` (`non_finite_input`, `0` false
+     accept), clean `cpu_float32` acceptance (72 BPM), Watch pairing attempts on all
+     withheld windows (`"Camera abstained"`), defensive NaN/±Inf `Session.append()` inputs,
+     and atomic `ui.reset()`.
+5. **`docs/mac-camera-preflight.md` & `mac_app/README.md` (text conflicts):**
+   - Preserved all v3, v4, perf-gate, and MLX fail-closed decision records in chronological
+     order and unified the build/test documentation and next-decision summary.
+
+### Verification results
+
+Executed offline in an isolated temporary Python 3.13.18 venv populated strictly from local
+cached pip wheels (`--no-index`, pinned `mac_app/requirements.txt`: `mlx==0.29.3`,
+`numpy==2.6.0`, `opencv-python-headless==4.14.0.94`, `safetensors==0.8.0`,
+`PySide6-Essentials==6.8.3`, `cryptography==51.0.1`, removed after testing), with
+`QT_QPA_PLATFORM=offscreen`, zero private weights, zero cameras, no app rebuild/signing,
+and zero external network access:
+
+- **Complete combined sandboxed synthetic suite (`mac_app/offline.sb`, all 20 modules):**
+  - **Forward order:** **230 run** (**228 passed**, **2 skipped** — optional `gguf`
+    package not in `mac_app/requirements.txt` and nested-`sandbox-exec` test, `0`
+    failures, `0` errors) in 63.1 s.
+  - **Reverse order:** **230 run** (**228 passed**, **2 skipped**, `0` failures, `0`
+    errors) in 57.3 s. *(An initial back-to-back reverse run under transient host CPU
+    contention hit `82.1 ms` vs. the `80.0 ms` single-shot `ui.grab()` cap while
+    `tracemalloc` was active in `test_8h_session_accounting_stop_retention_and_reset_cleanup`,
+    confirming the existing host-load sensitivity note for `test_soak`; standalone soak
+    and the idle reverse re-run both passed 100%.)*
+  - Per-module counts (`230` total): `macpulse.test_fixtures` (10),
+    `mac_app.test_mlx_guardrails` (8), `mac_app.test_lan` (10), `mac_app.test_app` (37),
+    `mac_app.test_pairing` (17), `mac_app.test_comparison` (6),
+    `mac_app.test_camera_resume` (10), `mac_app.test_camera_bridge` (6),
+    `mac_app.test_receiver` (7), `mac_app.test_preflight` (18),
+    `mac_app.test_camera_status` (13), `mac_app.test_session_quality` (19),
+    `mac_app.test_v4_interactions` (8), `mac_app.test_loop` (6), `mac_app.test_close` (2),
+    `mac_app.test_soak` (6), `mac_app.test_portability` (17),
+    `calibration.test_baseline` (6), `calibration.test_personal` (10),
+    `calibration.test_consent` (14).
+- **Focused MLX guardrail suite (`mac_app.test_mlx_guardrails`, under `mac_app/offline.sb`):**
+  **8/8 passed** in forward method order (1.16 s) and **8/8 passed** in reverse method
+  order (1.12 s), re-confirming `0/24` NaN/Inf false accepts (vs. `12/24` raw) on both
+  `metal_float32` and `cpu_float32`, `float32`-only lock, deterministic `cpu_float32`
+  fallback, `0` streaming Metal cache clears, C-contiguous normalization, and unified
+  `Build.command` ordering.
+- **Standalone sandboxed soak & MLX timing gate (`mac_app.test_soak`, under
+  `sandbox-exec -D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb`):**
+  **6/6 passed** (20.4 s, `0` skipped, `0` failures, `0` errors), confirming flat MLX
+  Metal memory and timing across 41 real Metal evaluations in both formats alongside
+  12-hour dense v4+perf parity, latency, heap, and `QProcess` stall recovery.
+- **Unsandboxed sandbox & `Build.command` step-failure dry checks (`mac_app.test_offline` +
+  `mac_app.test_portability`):** **19/19 passed** (12.2 s, `0` skipped — `2/2`
+  `offline.sb` loopback-only/denial rules + `17/17` portability and `Build.command`
+  12-step cutoff checks including `mac_app.test_mlx_guardrails` on step 2 and real
+  `sandbox-exec` simulated soak-failure halt with `.private/macpulse` denied on step 3).
+- **Real-weight parity gate (`mac_app.test_real_model_parity`, under `mac_app/offline.sb`):**
+  **3/3 skipped** cleanly by default when `.private/macpulse` is absent (exit `0`) and
+  **3/3 errors** (`FileNotFoundError`, exit `1`) when
+  `MIRRXOR_REQUIRE_REAL_MODELS=1 MIRRXOR_REAL_MODEL_DIR=.private/macpulse`.
+- **Pure-stdlib Qt-free suite (`python3.13`, 8 modules):** **107/107 passed** (12.3 s,
+  `0` skipped).
+- **Portability, compilation, and Swift checks:**
+  - `python3.13 -m mac_app.portability --source .`:
+    **`[PASS] source: . (0 errors, 0 warnings)`** (exit `0`).
+  - `python3.13 -m compileall -q macpulse mac_app calibration`: exit `0`.
+  - `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`: exit `0`.
+  - `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`: exit `0`.
+
+### Remaining limits and rebuild-readiness verdict
+
+- **Remaining limits:**
+  - All checks ran strictly offline on synthetic windows, synthetic 35-float MLX fixtures
+    (`canonical_fixture` and isolated `dense_signed`), injected clocks/inventories, mocked
+    RFC1918 sockets (real TLS only on `127.0.0.1` loopback), and offscreen Qt
+    (`QT_QPA_PLATFORM=offscreen`) with pinned `mlx==0.29.3` on a single Apple Silicon host.
+  - No owner-local frozen Pulse v0.4 weights (`.private/macpulse/model.{safetensors,gguf}`),
+    live real-weight parity (`MIRRXOR_REQUIRE_REAL_MODELS=1` with real weights or
+    `macpulse/verify.py`), physical USB/Continuity camera capture, live WindowServer
+    compositing, macOS sleep/wake transitions, physical USB-C Ethernet multi-LAN pairing
+    with iPhone WatchReference, PyInstaller `.app` rebuild, code signing, or second-Mac
+    Gatekeeper verification were executed here.
+  - Incremental `Session` invariants require pair mutations to pass through `pair()`,
+    `load()`, or `reset()`; mid-session conflicts retain O(N) `list.remove(w)` and
+    cancel-of-latest triggers one lazy `max(self.pairs)` scan to keep memory overhead O(1).
+  - `mac_app.test_soak` retains wall-clock checks (`sub_250` real-`QProcess` stall test
+    and `80.0 ms` single-shot 8-hour offscreen paint under `tracemalloc`), so heavy host
+    CPU load during an owner-local `Build.command` run can trigger a fail-closed soak stop
+    (rerun `Build.command` on an idle Mac if triggered by host load).
+- **Verdict (rebuild readiness):** **Go — ready for one owner-local Pulse v4 rebuild**
+  from `qxlsz/sprint-mac-v4-unified` via `mac_app/Build.command` with authorized
+  `.private/macpulse/model.{safetensors,gguf}`. Every pre-locked `U1`–`U6` pass criterion
+  and every Mac v3/v4 safety invariant passed with zero failures and zero errors; only
+  owner-local real weights, app bundling/signing, and physical Apple Silicon / iPhone
+  hardware verification remain.
