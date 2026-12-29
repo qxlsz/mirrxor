@@ -3,8 +3,6 @@
 This document describes the pure preflight module
 [`mac_app/preflight.py`](../mac_app/preflight.py), its v2 camera UX state
 controller [`mac_app/camera_status.py`](../mac_app/camera_status.py), the
-standalone in-memory session quality summary
-[`mac_app/session_quality.py`](../mac_app/session_quality.py), the
 updated Swift bridge contract in [`mac_app/Camera.swift`](../mac_app/Camera.swift)
 and [`mac_app/native.py`](../mac_app/native.py), deterministic synthetic decoder
 test fixtures ([`macpulse/fixtures.py`](../macpulse/fixtures.py),
@@ -13,18 +11,16 @@ owner-local real-model parity tests
 ([`mac_app/test_real_model_parity.py`](../mac_app/test_real_model_parity.py)),
 and the offline synthetic test suites
 ([`mac_app/test_preflight.py`](../mac_app/test_preflight.py),
-[`mac_app/test_camera_status.py`](../mac_app/test_camera_status.py),
-[`mac_app/test_session_quality.py`](../mac_app/test_session_quality.py), and
+[`mac_app/test_camera_status.py`](../mac_app/test_camera_status.py), and
 [`mac_app/test_app.py`](../mac_app/test_app.py)).
 
 ## Design boundary
 
-`mac_app/preflight.py`, `mac_app/camera_status.py`, and
-`mac_app/session_quality.py` accept **pure injected states/events only** and
-import only Python standard-library modules (`dataclasses`, `enum`, `math`,
-`typing`). They never call `AVFoundation`, `ctypes`, `subprocess`, `platform`,
-`os`, `pathlib`, `sqlite3`, `time`, `datetime`, `sys`, `PySide6`, or any
-hardware/camera, persistence, or permission-request API.
+`mac_app/preflight.py` and `mac_app/camera_status.py` accept **pure injected
+states only** and import only Python standard-library modules (`dataclasses`,
+`enum`, `typing`). They never call `AVFoundation`, `ctypes`, `subprocess`,
+`platform`, `os`, `sys`, `PySide6`, or any hardware/camera enumeration or
+permission-request API.
 
 In the v2 desktop app (`mac_app/app.py`, `mac_app/capture.py`,
 `mac_app/charts.py`), launch performs zero camera discovery and zero permission
@@ -165,92 +161,84 @@ one of these primary Apple documents:
 | `support_allow_accessories` | [Allow accessories to connect to your Mac](https://support.apple.com/en-us/102282) | Apple silicon Mac laptop USB/Thunderbolt accessory approval settings (**Privacy & Security → Security → Allow accessories to connect**). |
 | `support_legacy_camera` | [If you can't use your camera or video output device after updating to macOS Sonoma 14.1](https://support.apple.com/en-us/108387) | Removal of legacy DAL camera plugins in macOS 14.1+ in favor of CoreMediaIO Camera Extensions that preserve the green camera indicator. |
 
-## Standalone in-memory session quality summary & read-only UI wiring
+## Session coverage
 
-[`mac_app/session_quality.py`](../mac_app/session_quality.py) provides an
-ephemeral, pure-stdlib `SessionQualityTracker` and immutable
-`SessionQualitySummary` built strictly from **existing Mac capture events**
-(`PulseDecoder.push` result dicts, `capture.py` IPC JSON headers, `app.py`
-lifecycle/stop reasons, and `CameraUxSnapshot` / `PreflightReport` states),
-wired **read-only** into [`mac_app/app.py`](../mac_app/app.py) (`Dashboard`)
-and rendered in [`mac_app/charts.py`](../mac_app/charts.py) (`coverage_view`
-and `draw`) with zero changes to capture, inference, Watch pairing, or personal
-calibration behavior.
+The Session card shows where capture time went.
+[`session_quality.py`](../mac_app/session_quality.py) works it out from existing capture
+events. It is read-only, so nothing it counts reaches capture, readings, Watch pairs or
+the profile. It is kept in memory and cleared by Reset, hide, minimize, close and Erase.
 
-- **Distinct accuracy vs. coverage display**: `mac_app/charts.py` separates the
-  `Watch accuracy` row (`pairs`, `MAE`, `Bias`) from the `Capture coverage (not
-  accuracy)` section, showing duration with a fresh reading (`Fresh`), `Warmup`,
-  `Capture loss` / `Loss` (camera loss + lost frames), `Withheld` (known missed
-  detections + quality abstentions), `Unavail` when pre-capture blockers occur,
-  and explicit `Unknown` / `Unknown cause` callouts whenever `unknown_abstention`,
-  `unknown_unavailable`, or `permission_unknown` occurs.
-- **Privacy & lifecycle semantics**: `Pause / Stop` preserves the in-memory
-  coverage summary alongside `Session` (and stops advancing its clock), while
-  `Reset`, `hide()`, minimize, `ApplicationHidden`, `ApplicationSuspended`, and
-  `close()` wipe `SessionQualityTracker` completely in memory with zero disk
-  persistence.
+| Part | Time spent |
+| --- | --- |
+| Fresh | With a reading on screen |
+| Warm-up | Starting, or collecting a 20-second window |
+| Withheld | With frames but no reading: no face, motion, a weak signal or another failed check |
+| Lost | With looped, frozen, repeated or missing frames, or until a failure was noticed |
+| Not ready | Waiting for permission, the camera or the model |
+| Unknown | In a state the app cannot name |
 
-- **Zero persistence / privacy boundary**: Never writes to disk and never
-  stores or exposes frames, pixel buffers, ROIs, optical traces, model scores,
-  device UIDs, device names, host names, user IDs, BPM values, reading IDs, or
-  timestamps in `SessionQualitySummary` or `to_dict()`. Unknown status or error
-  strings fail closed into fixed canonical codes (`unknown_abstention`,
-  `unknown_unavailable`) so raw text cannot leak.
-- **Exact seven-category active-time partition**: Active capture time
-  (`active_seconds`) is integrated over actual monotonic inter-event intervals
-  (never approximated by frame count × `1/30` or 1 Hz window count) and sums
-  exactly across seven mutually exclusive buckets:
-  1. `fresh_reading`: `status == "accepted"` (with non-null BPM when present)
-     within `MAX_FRAME_GAP_SECONDS = 0.55` s and `MAX_FRESH_AGE_SECONDS = 1.6` s
-     (`session.MAX_LAG`) of the latest fresh `reading_id` update.
-  2. `warmup`: `status == "collecting"` (initial 20 s window and post-invalidation
-     recovery warmups) plus successful pre-first-frame startup wait.
-  3. `camera_loss`: mid-stream feed failures (`frozen`, `camera_disconnected`,
-     `camera_stalled`, `camera_time_jumped`, `clock_changed`, mid-stream
-     `capture_failed`, `camera_permission_revoked`).
-  4. `missed_detection`: `face` (missing face / `< 85%` valid ROIs) and
-     `multiple_faces` (bystander privacy pause).
-  5. `lost_frames`: `gap` (explicit or implicit `dt > 0.55` s),
-     `repeated_frame`, `low_fps`, `short`, and `non_monotonic_timestamp`, plus a
-     separate `estimated_dropped_frames` diagnostic counter for irregular live
-     intervals (`dt > 1.5 / nominal_fps`).
-  6. `quality_abstention`: signal/quality-gate abstentions (`cut`, `motion`,
-     `compression_or_low_resolution`, `color_jump`, `flat`, `outside_band`,
-     `stale_chroma`, `edge`, `temporal_noise`, `spatial_correlation`,
-     `unstable`, `pos_disagreement`, `weak_consensus`, `weak_peak`,
-     `competing_peak`), plus `stale_reading` when the same `reading_id` is held
-     past `1.6` s without refreshing.
-  7. `unavailable`: pre-capture / blocking causes (`permission_pending`,
-     `permission_denied`, `permission_restricted`, `permission_unknown`,
-     `permission_timeout`, `relaunch_required`, `camera_bridge_missing`,
-     preflight compatibility blockers such as `rosetta_translation` /
-     `metal_unavailable`, `no_camera`, `camera_unavailable`,
-     `model_unavailable`, `startup_timeout`, pre-frame `capture_failed`).
-- **Multi-run & reset semantics**: Voluntary pauses
-  (`paused_between_runs_seconds`) and involuntary reconnect outages
-  (`outage_between_runs_seconds`) between runs are tracked separately from
-  `active_seconds`; per-run `reading_id` tracking resets cleanly on `start()` /
-  `stop()` so a resumed run starting at `reading_id = 1` is credited as fresh;
-  `reset()` zeroes every cumulative metric, cause tally, and transient cursor.
+29 December 2026, `qxlsz/sprint-quality-integration`. Adds 12e5ad1 and abc0f53 to 84c4340.
+
+- **Claim and gap.** The parts add up to the session timer, and Fresh matches the screen.
+  The two commits were written without the replay guard and provisional pairs. Ported as
+  they were, all 152 tests passed, yet two things were wrong and one label had to change.
+  - A looped camera counted as Unknown, because the guard's `stale` status was new.
+  - If a busy window handled the permission message late, up to 0.55 seconds counted twice.
+  - "Watch accuracy" headed the error figures. Every pair here is provisional.
+- **Closest alternative.** The card's count of usable windows, or
+  [freeze time in WebRTC](https://www.w3.org/TR/webrtc-stats/#dom-rtcinboundrtpstreamstats-freezecount),
+  which looks only at the time between frames. Each row is 56 synthetic seconds through
+  the real capture loop, six of them with the fault.
+
+  | Fault | Usable windows | WebRTC freeze time | Reading on screen | Coverage |
+  | --- | --- | --- | --- | --- |
+  | None | 37 of 37 | 0 s | 36.0 s | Fresh 36.0 s |
+  | Loop of 20 frames | 11 of 11 | 0 s | 10.5 s | Fresh 10.5 s, Lost 5.5 s |
+  | Still picture | 11 of 11 | 0 s | 10.0 s | Fresh 10.0 s, Lost 6.0 s |
+  | No face | 12 of 12 | 0 s | 10.2 s | Fresh 10.2 s, Withheld 5.9 s |
+  | Two frames a second | 33 of 37 | 4.5 s | 32.0 s | Fresh 32.0 s, Withheld 4.0 s |
+
+  Neither alternative notices the loop, the still picture or the missing face.
+- **Decisive test.** Compare coverage with two things it does not use: the dashboard's own
+  timer and the reading on screen. If they disagreed, coverage would have to be measured
+  from the display instead. `SessionQualityUI.test_random_sessions_match_the_timer_and_the_screen`
+  covers 160 random runs with late messages, stalls, crashes, hides and clock jumps of an
+  hour. `WorkerToDashboard` covers every message of a replay in both synthetic model formats,
+  and of a still picture, a missing face and half-second gaps, through the real decoder.
+- **Result.** They agree. All 159 synthetic tests pass, forwards and backwards. Sixteen
+  faults added on purpose, one at a time, each fail a test. Switching the tracker off
+  changes nothing else on the dashboard. Personalize stays paused, and Erase clears
+  coverage too.
+- **Coverage is not accuracy.**
+  [El-Yaniv and Wiener](https://www.jmlr.org/papers/volume11/el-yaniv10a/el-yaniv10a.pdf)
+  (2010, definitions 1 and 2) define coverage as how often a classifier answers, and risk
+  as its average loss on those answers. This measures only the first. The pair row and the
+  coverage row both say "(not accuracy)".
+- **Limits.**
+  - Synthetic input only. No camera, person or real weights, and the app was not rebuilt.
+  - Fresh does not mean live or correct. Loops of 20 seconds or more, and re-encoded ones,
+    can pass the [replay check](../mac_app/LOOP.md) and count as Fresh. So do the first
+    0.55 seconds of any loop, while the old reading is still on screen.
+  - Gaps of up to 0.55 seconds do not show. The bridge does not use Apple's
+    [dropped-frame callback](https://developer.apple.com/documentation/avfoundation/avcapturevideodataoutputsamplebufferdelegate/captureoutput(_:diddrop:from:)),
+    so the app sees only the time between frames.
+  - When capture fails, the time since the last frame counts as Lost, although the old
+    reading was still on screen.
+  - Time before Start is not counted. abc0f53 also counted blocked attempts. That measured
+    clicks, not time, so it is gone.
+- **Merging camera-resume (65101e6).** The telemetry only adds lines to `app.py`, so that
+  merge has the same seven conflicts there as before. In a trial merge the telemetry tests
+  failed until two things were added, then all passed.
+  1. Where it starts a new session after a clock change, also call `self.quality.reset()`.
+  2. Name its two new stop reasons, an interrupted camera and an interrupted stream, in
+     `classify_capture_error`.
+- **Next decision.** Whether to merge camera-resume before the one rebuild proposed
+  [below](#integration-record). Merging first is better. It changes `Camera.swift`, so a
+  build made now would need checking on the Mac twice.
 
 ## Research-value-loop record
 
 - **Closest alternative**:
-  - *Standalone session quality summary*: (a) Deriving session quality from
-    `mac_app/session.py` window counts (`s.usable / len(s.windows)`) and
-    `Dashboard.elapsed` (lumps warmup, camera loss, missed detections, lost
-    frames, quality abstentions, and unavailable waits together, mismeasures
-    irregular cadences, and misses pre-window/invalidation events); (b)
-    approximating category durations by multiplying frame counts by `1/30` s
-    (breaks on irregular USB/Continuity frame spacing and stalls); or (c)
-    wiring new custom telemetry fields directly into `app.py` / `capture.py` /
-    `decoder.py` or persisting per-frame event logs to SQLite (violates the
-    non-persistence privacy boundary and expands app-code surface before the
-    accounting rules are proven). Instead, `mac_app/session_quality.py` is a
-    pure-stdlib, strictly in-memory integrator over existing Mac capture events
-    that enforces the exact seven-category duration partition, freshness/gap
-    boundaries (`1.6` s / `0.55` s), multi-run `reading_id` resets, and zero
-    retention of frames, IDs, BPM, or timestamps—without modifying app code.
   - *Camera preflight & v2 UX*: Keeping `preflight.py` standalone with ad hoc
     post-failure strings in `capture.py` / `app.py` (which collapse `.denied`
     and `.restricted` into `-2`, show generic `"Starting"` / `"Hold still"`
@@ -278,35 +266,9 @@ calibration behavior.
     real-model parity separate in `mac_app/test_real_model_parity.py` and
     `macpulse/verify.py`.
 - **Decisive test**:
-  1. *Read-only UI wiring & session quality summary (completed offline using an
-     isolated temporary Python 3.13 venv built strictly from local cached pip
-     wheels with `--no-index`, mocked camera/bridge/permissions before
-     `Dashboard()` init, `QT_QPA_PLATFORM=offscreen`, MLX Metal `Device(gpu, 0)`,
-     no private inputs, no disk writes)*:
-     - Full offline public CI + offscreen Qt suite passes **96/96** (`0`
-       failures, `0` errors, `0` skips) across `macpulse.test_fixtures` (10/10),
-       `mac_app.test_app` (**19/19**, including `SessionQualityUI` 3/3 verifying
-       exact monotonic-clock bucket timing across all 7 categories, explicit
-       `Unknown cause` rendering without echoing raw unknown strings, Watch
-       accuracy vs. capture coverage label separation, `Pause / Stop` retention
-       vs. `reset`/`hide`/minimize/`ApplicationHidden`/`ApplicationSuspended`/`close`
-       wiping, zero widget/card overlap at `1080×724` and `960×644`, worst-case
-       `QFontMetrics` width fit within `508` px, plus `CameraStatusUI` 4/4, `UI`
-       6/6, and `Pairing` 6/6), `mac_app.test_receiver` (3/3),
-       `mac_app.test_preflight` (18/18), `mac_app.test_camera_status` (13/13),
-       `mac_app.test_session_quality` (17/17, also passing on Python 3.9.6), and
-       `calibration` (16/16).
-     - Offscreen Qt synthetic preview rendered at `1080×724` and inspected
-       visually: confirms `Watch accuracy` vs. `Capture coverage (not accuracy)`
-       separation, 6-segment stacked bar, explicit `Unknown cause` detail line,
-       and zero clipping or widget overlap.
-     - Pure-stdlib run (`python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality calibration.test_baseline calibration.test_personal`)
-       passes **64/64** (reverse order **48/48**); `compileall -q mac_app macpulse calibration`
-       and `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`
-       succeed cleanly.
-  2. *Prior sprint offline verification (isolated temporary Python 3.13 venv
-     built strictly from local cached pip wheels with `--no-index`, no private
-     model files, mocked camera/permissions before `Dashboard()` init,
+  1. *Completed offline (isolated temporary Python 3.13 venv built strictly
+     from local cached pip wheels with `--no-index`, no private model files,
+     mocked camera/permissions before `Dashboard()` init,
      `QT_QPA_PLATFORM=offscreen`, MLX Metal `Device(gpu, 0)`)*:
      - Full public CI suite passes **76/76** (`0` failures, `0` errors, `0`
        skips) across `macpulse.test_fixtures` (**10/10**: byte-for-byte
@@ -338,24 +300,17 @@ calibration behavior.
        and `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`
        typecheck and compile `Camera.swift` for arm64 macOS 15+ without
        executing or accessing any camera.
-  3. *Next on-device gate (not run here)*: On an Apple Silicon Mac (macOS 15+)
+  2. *Next on-device gate (not run here)*: On an Apple Silicon Mac (macOS 15+)
      with owner-local frozen `.private/macpulse/model.{safetensors,gguf}`, run
      explicit real-model parity (`python -m macpulse.verify .private/macpulse`
      and `MIRRXOR_REQUIRE_REAL_MODELS=1 python -m unittest mac_app.test_real_model_parity`),
      rebuild `Camera.dylib` and the private `Pulse.app` bundle locally via
      `mac_app/Build.command`, run the packaged Qt suite and `Pulse --check`,
-     and verify live macOS TCC behavior plus live coverage display across
+     then verify live macOS TCC behavior: first-run `Permission pending` prompt,
+     Deny → System Settings toggle → `Refresh` showing `Restart required` →
+     quit & reopen, and Screen Time / MDM `.restricted` (`-3`) handling across
      built-in, USB, and Continuity cameras.
 - **Limits**:
-  - Session quality UI verification uses injected synthetic events, mocked
-    cameras/permissions, and offscreen Qt only—it does not run live camera
-    hardware or verify real USB/Continuity frame-rate stability or pulse
-    accuracy on people.
-  - `estimated_dropped_frames` assumes `nominal_fps = 30.0` (matching
-    `macpulse/features.py` and `decoder.py`) and is a diagnostic count only;
-    cameras natively delivering lower FPS (e.g., 15–24 fps in low light) will
-    increment `estimated_dropped_frames` even when `fresh_reading_seconds`
-    remains unaffected and exact.
   - Synthetic fixture weights (`w[0]=0.5, w[4]=0.5` analytic spectral selector)
     validate container parsing, MLX Metal execution, ROI resampling, and
     decoder invalidation/freeze/recovery mechanics only—they carry **no**

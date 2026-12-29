@@ -14,6 +14,19 @@ Quit and delete every older copy first, since old builds do not notice that a pr
 
 The private ZIP at `.private/v2/Pulse-v2-Mac-arm64.zip` is for transfer to another Mac of the same authorized owner only. AirDrop privately, extract with Archive Utility and open Pulse.app. The build is ad hoc signed and has no notarization. If macOS blocks a transferred app, verify the archive against the originating Mac and follow [Apple’s guidance for trusted apps](https://support.apple.com/guide/mac-help/mh40616/mac). Never publish or commit the archive or model files.
 
+## Where the time went
+
+The **Session** card splits capture time into parts that add up to the session timer. It is kept in memory. Reset, hide, minimize, close and **Erase profile** clear it.
+
+- **Fresh** – A reading was on screen.
+- **Warm-up** – The app was starting, or collecting a full 20-second window again.
+- **Withheld** – Frames arrived but gave no reading, for example with no face, motion or a weak signal.
+- **Lost** – Frames were looped, frozen, repeated or missing, or capture stopped by itself.
+- **Not ready** – The app was waiting for camera permission, the camera or the model.
+- **Unknown** – The app was in a state it could not name.
+
+**This is coverage, not accuracy.** Fresh does not mean live or correct. Loops of 20 seconds or more, and re-encoded ones, can pass the replay check and count as Fresh.
+
 ## Compare with Apple Watch
 
 Synchronize clocks. Only enter independent readings from the same person. **Every pair is provisional.** It is for comparison and export, and never trains the personal profile, because the app cannot yet prove which window a reading was measured in.
@@ -38,7 +51,7 @@ Once readings can be bounded to one window, the [evaluation protocol](../docs/we
 
 From the repository root, provide the authorized files `.private/macpulse/model.safetensors` and `.private/macpulse/model.gguf` per the [decoder instructions](../macpulse/DECODER.md). Use Xcode command line tools and native Python 3.13. Double-click **Build.command** once, or run `PYTHON=/path/to/python3.13 mac_app/Build.command`. Setup installs pinned dependencies in `.private/package` and rebuilds the local app and ZIP. Runtime performs no installation. A newer host Python can raise the bundle’s deployment requirement.
 
-Run `.private/package/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability calibration.test_personal calibration.test_baseline calibration.test_consent` for public-CI synthetic and loopback tests (decoder invalidation and freeze recovery tests generate deterministic runtime-only synthetic GGUF and safetensors fixtures that production loaders reject by default). Run `MIRRXOR_REQUIRE_REAL_MODELS=1 .private/package/bin/python -m unittest mac_app.test_real_model_parity` and `python -m macpulse.verify .private/macpulse` separately to verify owner-local frozen model parity. Pure offline camera-status and preflight tests also run without Qt or hardware via `python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status` (see [mac-camera-preflight.md](../docs/mac-camera-preflight.md) for the Swift bridge status codes, Apple primary sources, and research-value-loop record). From `.private/v2`, run `dist/Pulse.app/Contents/MacOS/Pulse --check` to generate `pulse-synthetic.png`. It uses generated color patches with a fixed detector, exercises both real model loaders and the display, and never enumerates cameras. Neither permission prompts, physical camera behavior, device-to-device pairing nor accuracy on people are verified by these tests.
+Run `.private/package/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality mac_app.test_loop mac_app.test_portability calibration.test_personal calibration.test_baseline calibration.test_consent` for public-CI synthetic and loopback tests (decoder invalidation and freeze recovery tests generate deterministic runtime-only synthetic GGUF and safetensors fixtures that production loaders reject by default). Run `MIRRXOR_REQUIRE_REAL_MODELS=1 .private/package/bin/python -m unittest mac_app.test_real_model_parity` and `python -m macpulse.verify .private/macpulse` separately to verify owner-local frozen model parity. Pure offline camera-status and preflight tests also run without Qt or hardware via `python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status` (see [mac-camera-preflight.md](../docs/mac-camera-preflight.md) for the Swift bridge status codes, Apple primary sources, and research-value-loop record). From `.private/v2`, run `dist/Pulse.app/Contents/MacOS/Pulse --check` to generate `pulse-synthetic.png`. It uses generated color patches with a fixed detector, exercises both real model loaders and the display, and never enumerates cameras. Neither permission prompts, physical camera behavior, device-to-device pairing nor accuracy on people are verified by these tests.
 
 ## Offline portability check (`research-value-loop`)
 
