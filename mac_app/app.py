@@ -136,6 +136,9 @@ class Dashboard(QWidget):
         for uid, name in found:
             self.devices.addItem(name, uid)
         snap = self.camera_status.apply_refresh(found, auth_code=auth_code)
+        if not snap.can_start:
+            self.result = {}
+            self.image = self.personal = None
         self.note = snap.note
         self.controls()
 
@@ -166,6 +169,8 @@ class Dashboard(QWidget):
         self.started = time.monotonic()
         self.last_frame = None
         self.reading_id = 0
+        self.result = {}
+        self.image = self.header = self.personal = None
         self.note = start_note
         proc = self.proc = QProcess(self)
         proc.readyReadStandardOutput.connect(lambda: self.receive(proc))
@@ -224,6 +229,8 @@ class Dashboard(QWidget):
                 self.header = None
                 if meta["permission"] == "pending":
                     snap = self.camera_status.on_permission_pending()
+                    self.result = {}
+                    self.image = self.personal = None
                     self.note = snap.note
                     self.update()
                 continue
@@ -299,6 +306,9 @@ class Dashboard(QWidget):
         ):
             self.stop(snap.note)
         else:
+            if not snap.can_start:
+                self.result = {}
+                self.image = self.personal = None
             self.note = snap.note
             self.controls()
         return res, snap

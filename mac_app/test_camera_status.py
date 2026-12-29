@@ -13,6 +13,7 @@ from collections import deque
 from contextlib import contextmanager
 import importlib
 import json
+import os
 from pathlib import Path
 import sys
 import threading
@@ -562,7 +563,11 @@ def _dashboard_module():
     _FakeProcess.instances.clear()
     injected: list[str] = []
     fake_app = types.SimpleNamespace(applicationStateChanged=_FakeSignal())
-    if "PySide6" not in sys.modules:
+    if "PySide6" in sys.modules:
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        QApplication.instance() or QApplication([])
+    else:
         pyside = types.ModuleType("PySide6")
         qtcore = types.ModuleType("PySide6.QtCore")
         qtcore.QEvent = types.SimpleNamespace(WindowStateChange=1)
@@ -622,145 +627,152 @@ def _dashboard_module():
 class DashboardSyntheticUxTests(TestCase):
     def test_dashboard_pending_denied_restart_restricted_and_freeze(self) -> None:
         with _dashboard_module() as app_mod:
-            # Force bundled host env for deterministic Pulse naming.
-            win = app_mod.Dashboard()
-            win.camera_status = CameraStatusController(env=make_host_environment(frozen=True))
+            with patch.object(app_mod.native, "bridge", side_effect=AssertionError("bridge called during init")), \
+                 patch.object(app_mod.native, "discover", side_effect=AssertionError("discover called during init")), \
+                 patch.object(app_mod.native, "auth_status", side_effect=AssertionError("auth_status called during init")):
+                win = app_mod.Dashboard()
+            try:
+                # Force bundled host env for deterministic Pulse naming.
+                win.camera_status = CameraStatusController(env=make_host_environment(frozen=True))
 
-            # 1. Refresh discovers a camera with not_determined auth status (no prompt).
-            with patch.object(app_mod.native, "discover", return_value=[("cam-1", "USB Cam")]), \
-                 patch.object(app_mod.native, "auth_status", return_value=BRIDGE_AUTH_NOT_DETERMINED):
-                win.find()
-            self.assertEqual(win.status_headline(), "Camera off")
-            self.assertTrue(win.action.isEnabled())
+                # 1. Refresh discovers a camera with not_determined auth status (no prompt).
+                with patch.object(app_mod.native, "discover", return_value=[("cam-1", "USB Cam")]), \
+                     patch.object(app_mod.native, "auth_status", return_value=BRIDGE_AUTH_NOT_DETERMINED):
+                    win.find()
+                self.assertEqual(win.status_headline(), "Camera off")
+                self.assertTrue(win.action.isEnabled())
 
-            # 2. Start enters permission_pending and launches --capture.
-            with patch.object(app_mod, "QProcess", _FakeProcess):
-                _FakeProcess.instances.clear()
-                win.toggle()
-            self.assertIsNotNone(win.proc)
-            self.assertTrue(win.camera_status.permission_pending)
-            self.assertEqual(win.status_headline(), "Permission pending")
-            self.assertIn("macOS prompt", win.guidance())
+                # 2. Start enters permission_pending and launches --capture.
+                with patch.object(app_mod, "QProcess", _FakeProcess):
+                    _FakeProcess.instances.clear()
+                    win.toggle()
+                self.assertIsNotNone(win.proc)
+                self.assertTrue(win.camera_status.permission_pending)
+                self.assertEqual(win.status_headline(), "Permission pending")
+                self.assertIn("macOS prompt", win.guidance())
 
-            # 3. Worker sends denied (-2) open error -> stops capture, shows Settings + restart copy.
-            payload = open_error_payload(BRIDGE_AUTH_DENIED, env=make_host_environment(frozen=True))
-            win.proc.feed(json.dumps(payload).encode() + b"\n")
-            self.assertIsNone(win.proc)
-            self.assertEqual(win.status_headline(), "Permission denied")
-            self.assertFalse(win.action.isEnabled())
-            self.assertIn("System Settings", win.note)
-            self.assertIn("quit & reopen", win.note)
-
-            # 4. Toggle while denied does NOT launch a capture process.
-            with patch.object(app_mod, "QProcess", _FakeProcess):
-                count_before = len(_FakeProcess.instances)
-                win.toggle()
+                # 3. Worker sends denied (-2) open error -> stops capture, shows Settings + restart copy.
+                payload = open_error_payload(BRIDGE_AUTH_DENIED, env=make_host_environment(frozen=True))
+                win.proc.feed(json.dumps(payload).encode() + b"\n")
                 self.assertIsNone(win.proc)
-                self.assertEqual(len(_FakeProcess.instances), count_before)
+                self.assertEqual(win.status_headline(), "Permission denied")
+                self.assertFalse(win.action.isEnabled())
+                self.assertIn("System Settings", win.note)
+                self.assertIn("quit & reopen", win.note)
 
-            # 5. Refresh after Settings toggle syncs authorized -> Restart required!
-            with patch.object(app_mod.native, "discover", return_value=[("cam-1", "USB Cam")]), \
-                 patch.object(app_mod.native, "auth_status", return_value=BRIDGE_AUTH_AUTHORIZED):
-                win.find()
-            self.assertEqual(win.status_headline(), "Restart required")
-            self.assertIn("Quit and reopen Pulse", win.guidance())
-            self.assertFalse(win.action.isEnabled())
+                # 4. Toggle while denied does NOT launch a capture process.
+                with patch.object(app_mod, "QProcess", _FakeProcess):
+                    count_before = len(_FakeProcess.instances)
+                    win.toggle()
+                    self.assertIsNone(win.proc)
+                    self.assertEqual(len(_FakeProcess.instances), count_before)
 
-            # 6. Injected APP_RELAUNCHED clears relaunch_required -> Start succeeds.
-            win.apply_camera_event(PermissionEvent.APP_RELAUNCHED)
-            self.assertTrue(win.action.isEnabled())
-            with patch.object(app_mod, "QProcess", _FakeProcess):
-                win.toggle()
-            self.assertIsNotNone(win.proc)
-            self.assertFalse(win.camera_status.permission_pending)
+                # 5. Refresh after Settings toggle syncs authorized -> Restart required!
+                with patch.object(app_mod.native, "discover", return_value=[("cam-1", "USB Cam")]), \
+                     patch.object(app_mod.native, "auth_status", return_value=BRIDGE_AUTH_AUTHORIZED):
+                    win.find()
+                self.assertEqual(win.status_headline(), "Restart required")
+                self.assertIn("Quit and reopen Pulse", win.guidance())
+                self.assertFalse(win.action.isEnabled())
 
-            # 7. Freeze frame invalidation still drops image/personal and preserves frozen guidance.
-            now = time.monotonic()
-            win.offset = time.time() - now
-            win.last_frame = now
-            frozen_meta = {
-                "time": now,
-                "w": 1,
-                "h": 1,
-                "result": {
-                    "window_start": now - 20,
-                    "window_end": now,
-                    "bpm": None,
-                    "reading_id": 1,
-                    "status": "frozen",
-                    "rois": [],
-                },
-            }
-            win.accept(frozen_meta, bytes(3))
-            self.assertIsNone(win.image)
-            self.assertEqual(win.status_headline(), "frozen")
-            self.assertEqual(win.guidance(), "Waiting for fresh frames. Check the camera.")
-            self.assertEqual(len(win.session.windows), 0)
+                # 6. Injected APP_RELAUNCHED clears relaunch_required -> Start succeeds.
+                win.apply_camera_event(PermissionEvent.APP_RELAUNCHED)
+                self.assertTrue(win.action.isEnabled())
+                with patch.object(app_mod, "QProcess", _FakeProcess):
+                    win.toggle()
+                self.assertIsNotNone(win.proc)
+                self.assertFalse(win.camera_status.permission_pending)
 
-            # 8. Read-loop discontinuity error stops capture without falsely marking denied.
-            win.proc.feed(json.dumps({"error": "Camera time jumped. Restart for a fresh window."}).encode() + b"\n")
-            self.assertIsNone(win.proc)
-            self.assertIn("Camera time jumped", win.note)
-            self.assertEqual(win.camera_status.permission.status, PermissionStatus.AUTHORIZED)
-            self.assertTrue(win.action.isEnabled())
+                # 7. Freeze frame invalidation still drops image/personal and preserves frozen guidance.
+                now = time.monotonic()
+                win.offset = time.time() - now
+                win.last_frame = now
+                frozen_meta = {
+                    "time": now,
+                    "w": 1,
+                    "h": 1,
+                    "result": {
+                        "window_start": now - 20,
+                        "window_end": now,
+                        "bpm": None,
+                        "reading_id": 1,
+                        "status": "frozen",
+                        "rois": [],
+                    },
+                }
+                win.accept(frozen_meta, bytes(3))
+                self.assertIsNone(win.image)
+                self.assertEqual(win.status_headline(), "frozen")
+                self.assertEqual(win.guidance(), "Waiting for fresh frames. Check the camera.")
+                self.assertEqual(len(win.session.windows), 0)
 
-            # 9. Restricted (-3) blocks start with distinct policy guidance.
-            with patch.object(app_mod.native, "discover", return_value=[("cam-1", "USB Cam")]), \
-                 patch.object(app_mod.native, "auth_status", return_value=BRIDGE_AUTH_RESTRICTED):
-                win.find()
-            self.assertEqual(win.status_headline(), "Camera restricted")
-            self.assertIn("Screen Time", win.guidance())
-            self.assertFalse(win.action.isEnabled())
+                # 8. Read-loop discontinuity error stops capture without falsely marking denied.
+                win.proc.feed(json.dumps({"error": "Camera time jumped. Restart for a fresh window."}).encode() + b"\n")
+                self.assertIsNone(win.proc)
+                self.assertIn("Camera time jumped", win.note)
+                self.assertEqual(win.camera_status.permission.status, PermissionStatus.AUTHORIZED)
+                self.assertTrue(win.action.isEnabled())
 
-            # 10. Permission-pending timeout produces distinct prompt-timeout note.
-            win.apply_camera_event(
-                PermissionEvent.RESTRICTION_REMOVED,
-                synced_status=PermissionStatus.NOT_DETERMINED,
-            )
-            with patch.object(app_mod, "QProcess", _FakeProcess):
-                win.toggle()
-            self.assertTrue(win.camera_status.permission_pending)
-            win.started = time.monotonic() - 46
-            win.last_frame = None
-            win.tick()
-            self.assertIsNone(win.proc)
-            self.assertIn("Permission still pending", win.note)
+                # 9. Restricted (-3) blocks start with distinct policy guidance.
+                with patch.object(app_mod.native, "discover", return_value=[("cam-1", "USB Cam")]), \
+                     patch.object(app_mod.native, "auth_status", return_value=BRIDGE_AUTH_RESTRICTED):
+                    win.find()
+                self.assertEqual(win.status_headline(), "Camera restricted")
+                self.assertIn("Screen Time", win.guidance())
+                self.assertFalse(win.action.isEnabled())
 
-            # 11. Worker {"permission": "pending"} signal updates live UX, and first frame grants.
-            with patch.object(app_mod, "QProcess", _FakeProcess):
-                win.toggle()
-            win.camera_status.permission_pending = False
-            win.proc.feed(json.dumps({"permission": "pending"}).encode() + b"\n")
-            self.assertTrue(win.camera_status.permission_pending)
-            self.assertEqual(win.status_headline(), "Permission pending")
-            now = time.monotonic()
-            win.offset = time.time() - now
-            ok_meta = {
-                "time": now,
-                "w": 1,
-                "h": 1,
-                "result": {
-                    "window_start": now - 20,
-                    "window_end": now,
-                    "bpm": 72,
-                    "reading_id": 1,
-                    "status": "accepted",
-                    "rois": [],
-                },
-            }
-            win.accept(ok_meta, bytes(3))
-            self.assertFalse(win.camera_status.permission_pending)
-            self.assertEqual(win.camera_status.permission.status, PermissionStatus.AUTHORIZED)
-            self.assertEqual(len(win.session.windows), 1)
-            win.stop()
+                # 10. Permission-pending timeout produces distinct prompt-timeout note.
+                win.apply_camera_event(
+                    PermissionEvent.RESTRICTION_REMOVED,
+                    synced_status=PermissionStatus.NOT_DETERMINED,
+                )
+                with patch.object(app_mod, "QProcess", _FakeProcess):
+                    win.toggle()
+                self.assertTrue(win.camera_status.permission_pending)
+                win.started = time.monotonic() - 46
+                win.last_frame = None
+                win.tick()
+                self.assertIsNone(win.proc)
+                self.assertIn("Permission still pending", win.note)
 
-            # 12. Reset preserves denied/restart OS status while clearing session consent.
-            win.apply_camera_event(PermissionEvent.SYSTEM_SETTINGS_REVOKED)
-            self.assertEqual(win.status_headline(), "Permission denied")
-            win.reset()
-            self.assertEqual(win.status_headline(), "Permission denied")
-            self.assertFalse(win.action.isEnabled())
-            self.assertIn("System Settings", win.note)
+                # 11. Worker {"permission": "pending"} signal updates live UX, and first frame grants.
+                with patch.object(app_mod, "QProcess", _FakeProcess):
+                    win.toggle()
+                win.camera_status.permission_pending = False
+                win.proc.feed(json.dumps({"permission": "pending"}).encode() + b"\n")
+                self.assertTrue(win.camera_status.permission_pending)
+                self.assertEqual(win.status_headline(), "Permission pending")
+                now = time.monotonic()
+                win.offset = time.time() - now
+                ok_meta = {
+                    "time": now,
+                    "w": 1,
+                    "h": 1,
+                    "result": {
+                        "window_start": now - 20,
+                        "window_end": now,
+                        "bpm": 72,
+                        "reading_id": 1,
+                        "status": "accepted",
+                        "rois": [],
+                    },
+                }
+                win.accept(ok_meta, bytes(3))
+                self.assertFalse(win.camera_status.permission_pending)
+                self.assertEqual(win.camera_status.permission.status, PermissionStatus.AUTHORIZED)
+                self.assertEqual(len(win.session.windows), 1)
+                win.stop()
+
+                # 12. Reset preserves denied/restart OS status while clearing session consent.
+                win.apply_camera_event(PermissionEvent.SYSTEM_SETTINGS_REVOKED)
+                self.assertEqual(win.status_headline(), "Permission denied")
+                win.reset()
+                self.assertEqual(win.status_headline(), "Permission denied")
+                self.assertFalse(win.action.isEnabled())
+                self.assertIn("System Settings", win.note)
+            finally:
+                if hasattr(win, "close"):
+                    win.close()
 
 
 if __name__ == "__main__":

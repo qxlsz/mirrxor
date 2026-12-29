@@ -174,6 +174,21 @@ one of these primary Apple documents:
        (permission pending, denied, Settings-to-relaunch restart gate,
        restricted refusal, compatibility blockers, timeout differentiation,
        and preserved `frozen` / `repeated_frame` / discontinuity invalidation).
+     - Offscreen real-dependency run (isolated temporary venv built strictly
+       from local cached pip wheels with `--no-index`, no package rebuild, no
+       private model files, camera/permissions mocked before `Dashboard()`
+       init): `QT_QPA_PLATFORM=offscreen` passes **63/63** across
+       `mac_app.test_receiver` (3/3 real `cryptography` TLS loopback),
+       `mac_app.test_app.CameraStatusUI` (4/4 real `PySide6` offscreen paint
+       for denial, restrictions, pending-to-ready, restart, and stale-output
+       clearing), `mac_app.test_app.UI` (6/6), non-private
+       `mac_app.test_app.Pairing` (3/3), `mac_app.test_camera_status` (13/13,
+       tested in both forward and reverse order with `test_app`),
+       `mac_app.test_preflight` (18/18), and `calibration` (16/16). Full
+       `mac_app.test_app` passes **13/15**; the remaining 2 tests
+       (`Pairing.test_decoder_invalidations`,
+       `Pairing.test_freeze_noise_recovery_and_clock`) error solely with
+       `FileNotFoundError` for `.private/macpulse/model.{gguf,safetensors}`.
      - `python3.13 -m compileall -q mac_app` compiles all Mac app Python
        modules cleanly.
      - `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`
@@ -190,14 +205,12 @@ one of these primary Apple documents:
      built-in, USB, and Continuity cameras.
 - **Limits**:
   - Offline verification uses pure injected synthetic states and mocks only; it
-    never opens a camera, enumerates hardware, triggers `requestAccess`, or
-    rebuilds `.private/Camera.dylib` or `Pulse.app`.
-  - In this standard-library worktree environment (no `.private/package`
-    rebuild), `mac_app/test_app.py` (which requires real `PySide6`, `numpy`,
-    `cv2`, `mlx`) and `mac_app/test_receiver.py` (`cryptography`) were not
-    executed against real Qt/MLX binaries; `Dashboard` integration was verified
-    via injected synthetic transitions and a minimal Qt stub in
-    `mac_app/test_camera_status.py`.
+    never opens a camera, enumerates hardware, triggers `requestAccess`, reads
+    private model weights, or rebuilds `.private/Camera.dylib` or `Pulse.app`.
+  - Without owner-local private model files (`.private/macpulse/model.gguf` and
+    `.private/macpulse/model.safetensors`), the two decoder weight-loading tests
+    in `mac_app/test_app.py` (`test_decoder_invalidations` and
+    `test_freeze_noise_recovery_and_clock`) cannot execute in this worktree.
   - Cannot verify live macOS TCC prompt timing, ad hoc code-signing TCC
     identity persistence across rebuilds, physical USB/Continuity frame
     stability, or rPPG accuracy on people.

@@ -3,6 +3,7 @@ import os
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 import csv
+import json
 from pathlib import Path
 import tempfile
 import threading
@@ -16,9 +17,9 @@ from PySide6.QtWidgets import QApplication
 from calibration.personal import PersonalCalibration
 from macpulse.decoder import PulseDecoder
 from macpulse.verify import FixedFace, synthetic_frames
-from . import capture, native
+from . import app as app_mod, capture, native
 from .app import Dashboard
-from .camera_status import CameraStatusController, make_host_environment
+from .camera_status import CameraStatusController, make_host_environment, open_error_payload
 from .preflight import PermissionEvent, PermissionStatus
 from .session import Session, utc
 
@@ -258,3 +259,376 @@ class UI(TestCase):
         ui.apply_camera_event(PermissionEvent.RESTRICTION_REMOVED,
                               synced_status=PermissionStatus.NOT_DETERMINED)
         self.assertTrue(ui.action.isEnabled())
+
+
+class _SyntheticSignal:
+    def __init__(self):
+        self._callbacks = []
+
+    def connect(self, fn):
+        self._callbacks.append(fn)
+
+    def emit(self, *args):
+        for fn in list(self._callbacks):
+            fn(*args)
+
+
+class _SyntheticProcess:
+    instances = []
+
+    def __init__(self, *_a):
+        self.readyReadStandardOutput = _SyntheticSignal()
+        self.finished = _SyntheticSignal()
+        self.errorOccurred = _SyntheticSignal()
+        self.started_args = None
+        self.written = []
+        self._buf = bytearray()
+        self.closed = False
+        _SyntheticProcess.instances.append(self)
+
+    def start(self, exe, args):
+        self.started_args = (exe, list(args))
+
+    def write(self, data):
+        self.written.append(data)
+
+    def feed(self, data):
+        self._buf.extend(data)
+        self.readyReadStandardOutput.emit()
+
+    def canReadLine(self):
+        return b"\n" in self._buf
+
+    def readLine(self):
+        idx = self._buf.index(b"\n") + 1
+        line = bytes(self._buf[:idx])
+        del self._buf[:idx]
+        return line
+
+    def bytesAvailable(self):
+        return len(self._buf)
+
+    def read(self, n):
+        chunk = bytes(self._buf[:n])
+        del self._buf[:n]
+        return chunk
+
+    def closeWriteChannel(self):
+        self.closed = True
+
+    def waitForFinished(self, _ms):
+        return True
+
+    def kill(self):
+        pass
+
+    def deleteLater(self):
+        pass
+
+
+class CameraStatusUI(TestCase):
+    """Real-Qt offscreen regression tests mocking camera and permissions before init."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        _SyntheticProcess.instances.clear()
+        self.bridge_mock = Mock(side_effect=AssertionError("native.bridge must not run"))
+        self.discover_mock = Mock(return_value=[("cam-1", "Synthetic USB Cam")])
+        self.auth_mock = Mock(return_value=native.AUTH_NOT_DETERMINED)
+        self.camera_mock = Mock(side_effect=AssertionError("native.Camera must not run"))
+        self._patches = [
+            patch.object(native, "bridge", self.bridge_mock),
+            patch.object(native, "discover", self.discover_mock),
+            patch.object(native, "auth_status", self.auth_mock),
+            patch.object(native, "Camera", self.camera_mock),
+            patch.object(app_mod, "QProcess", _SyntheticProcess),
+        ]
+        for p in self._patches:
+            p.start()
+        self.win = Dashboard()
+        self.win.camera_status = CameraStatusController(
+            env=make_host_environment(frozen=True)
+        )
+        self.win.show()
+        self.app.processEvents()
+        # Initialization must never enumerate cameras or probe/prompt permissions.
+        self.discover_mock.assert_not_called()
+        self.auth_mock.assert_not_called()
+        self.bridge_mock.assert_not_called()
+        self.assertEqual(len(_SyntheticProcess.instances), 0)
+
+    def tearDown(self):
+        self.win.close()
+        self.app.processEvents()
+        for p in reversed(self._patches):
+            p.stop()
+
+    def _render(self):
+        self.app.processEvents()
+        pixmap = self.win.grab()
+        self.assertFalse(pixmap.isNull())
+
+    def test_denial_and_restart_guidance_blocks_until_relaunch(self):
+        ui = self.win
+        self.auth_mock.return_value = native.AUTH_NOT_DETERMINED
+        ui.find()
+        self.discover_mock.assert_called_once()
+        self.auth_mock.assert_called_once()
+        self.assertTrue(ui.action.isEnabled())
+
+        ui.toggle()
+        self.assertEqual(len(_SyntheticProcess.instances), 1)
+        self.assertTrue(ui.camera_status.permission_pending)
+        self.assertEqual(ui.status_headline(), "Permission pending")
+        self._render()
+
+        denied_payload = open_error_payload(
+            native.AUTH_DENIED, env=make_host_environment(frozen=True)
+        )
+        ui.proc.feed(json.dumps(denied_payload).encode() + b"\n")
+        self.assertIsNone(ui.proc)
+        self.assertEqual(ui.status_headline(), "Permission denied")
+        self.assertFalse(ui.action.isEnabled())
+        self.assertIn("System Settings", ui.note)
+        self.assertIn("quit & reopen", ui.note)
+        self._render()
+
+        # Starting while denied refuses to spawn a worker.
+        ui.toggle()
+        self.assertIsNone(ui.proc)
+        self.assertEqual(len(_SyntheticProcess.instances), 1)
+
+        # Reset preserves denied state while clearing session.
+        ui.reset()
+        self.assertEqual(ui.status_headline(), "Permission denied")
+        self.assertFalse(ui.action.isEnabled())
+
+        # Refresh after enabling in System Settings triggers restart guidance.
+        self.auth_mock.return_value = native.AUTH_AUTHORIZED
+        ui.find()
+        self.assertEqual(ui.status_headline(), "Restart required")
+        self.assertIn("Quit and reopen Pulse", ui.guidance())
+        self.assertIn("Quit and reopen Pulse", ui.note)
+        self.assertFalse(ui.action.isEnabled())
+        self._render()
+
+        # Starting before relaunch refuses to spawn a worker.
+        ui.toggle()
+        self.assertIsNone(ui.proc)
+        self.assertEqual(len(_SyntheticProcess.instances), 1)
+
+        # Relaunch clears relaunch_required, requires fresh consent, then starts cleanly.
+        res, _ = ui.apply_camera_event(PermissionEvent.APP_RELAUNCHED)
+        self.assertTrue(res.accepted)
+        self.assertFalse(ui.camera_status.permission.user_consented)
+        self.assertTrue(ui.action.isEnabled())
+        ui.toggle()
+        self.assertIsNotNone(ui.proc)
+        self.assertFalse(ui.camera_status.permission_pending)
+        self.assertEqual(len(_SyntheticProcess.instances), 2)
+        self._render()
+
+    def test_restricted_policy_is_distinct_from_denial_and_rejects_toggle(self):
+        ui = self.win
+        self.auth_mock.return_value = native.AUTH_NOT_DETERMINED
+        ui.find()
+        ui.toggle()
+        self.assertEqual(len(_SyntheticProcess.instances), 1)
+
+        restricted_payload = open_error_payload(
+            native.AUTH_RESTRICTED, env=make_host_environment(frozen=True)
+        )
+        ui.proc.feed(json.dumps(restricted_payload).encode() + b"\n")
+        self.assertIsNone(ui.proc)
+        self.assertEqual(ui.status_headline(), "Camera restricted")
+        self.assertFalse(ui.action.isEnabled())
+        self.assertIn("Screen Time", ui.guidance())
+        self.assertIn("MDM", ui.note)
+        self.assertNotIn("System Settings → Camera", ui.note)
+        self._render()
+
+        # System Settings toggle is rejected while policy-restricted.
+        res, snap = ui.apply_camera_event(PermissionEvent.SYSTEM_SETTINGS_ALLOWED)
+        self.assertFalse(res.accepted)
+        self.assertEqual(snap.permission_status, PermissionStatus.RESTRICTED)
+        ui.toggle()
+        self.assertIsNone(ui.proc)
+        self.assertEqual(len(_SyntheticProcess.instances), 1)
+
+        # Lifting restriction via Refresh restores Start availability.
+        self.auth_mock.return_value = native.AUTH_NOT_DETERMINED
+        ui.find()
+        self.assertEqual(ui.camera_status.permission.status, PermissionStatus.NOT_DETERMINED)
+        self.assertTrue(ui.action.isEnabled())
+
+    def test_pending_to_ready_and_pending_timeout(self):
+        ui = self.win
+        self.auth_mock.return_value = native.AUTH_NOT_DETERMINED
+        ui.find()
+
+        # Worker timeout while prompt is pending reports distinct pending-timeout guidance.
+        ui.toggle()
+        self.assertTrue(ui.camera_status.permission_pending)
+        self.assertEqual(ui.status_headline(), "Permission pending")
+        self.assertIn("macOS prompt", ui.guidance())
+        self._render()
+        ui.started = time.monotonic() - 46
+        ui.last_frame = None
+        ui.tick()
+        self.assertIsNone(ui.proc)
+        self.assertFalse(ui.camera_status.permission_pending)
+        self.assertIn("Permission still pending", ui.note)
+
+        # Restart and transition pending -> ready via worker signal and first valid frame.
+        ui.toggle()
+        ui.camera_status.permission_pending = False
+        ui.proc.feed(json.dumps({"permission": "pending"}).encode() + b"\n")
+        self.assertTrue(ui.camera_status.permission_pending)
+        self.assertEqual(ui.status_headline(), "Permission pending")
+        self.assertEqual(ui.result, {})
+        self.assertIsNone(ui.image)
+
+        now = time.monotonic()
+        ui.offset = time.time() - now
+        frame_meta = {
+            "time": now,
+            "w": 2,
+            "h": 2,
+            "result": {
+                "window_start": now - 20,
+                "window_end": now,
+                "bpm": 74,
+                "reading_id": 1,
+                "status": "accepted",
+                "progress": 1.0,
+                "trace": [0.1, 0.2, 0.3],
+                "bpm_axis": [60, 74, 90],
+                "scores": [0.1, 0.9, 0.2],
+                "rois": [[0, 0, 1, 1]],
+            },
+        }
+        ui.proc.feed(json.dumps(frame_meta).encode() + b"\n" + bytes(2 * 2 * 3))
+        self.assertFalse(ui.camera_status.permission_pending)
+        self.assertEqual(ui.camera_status.permission.status, PermissionStatus.AUTHORIZED)
+        self.assertEqual(ui.status_headline(), "accepted")
+        self.assertEqual(ui.result.get("bpm"), 74)
+        self.assertIsNotNone(ui.image)
+        self.assertEqual(len(ui.session.windows), 1)
+        self._render()
+
+    def test_stale_output_cleared_on_freeze_revocation_discontinuity_and_stall(self):
+        ui = self.win
+        self.auth_mock.return_value = native.AUTH_AUTHORIZED
+        ui.find()
+        ui.profile = Mock()
+        ui.profile.observe.return_value = 73.5
+
+        def feed_accepted(reading_id):
+            now = time.monotonic()
+            ui.offset = time.time() - now
+            meta = {
+                "time": now,
+                "w": 2,
+                "h": 2,
+                "result": {
+                    "window_start": now - 20,
+                    "window_end": now,
+                    "bpm": 74,
+                    "reading_id": reading_id,
+                    "status": "accepted",
+                    "progress": 1.0,
+                    "trace": [0.2, 0.4, 0.6],
+                    "bpm_axis": [60, 74, 90],
+                    "scores": [0.1, 0.9, 0.2],
+                    "rois": [[0, 0, 1, 1]],
+                },
+            }
+            ui.proc.feed(json.dumps(meta).encode() + b"\n" + bytes(2 * 2 * 3))
+            self.assertEqual(ui.result.get("bpm"), 74)
+            self.assertIsNotNone(ui.image)
+            self.assertEqual(ui.personal, 73.5)
+
+        # 1. Freeze and repeated_frame clear stale preview, BPM, trace, scores, and personal output.
+        ui.toggle()
+        feed_accepted(1)
+        for bad_status in ("frozen", "repeated_frame"):
+            now = time.monotonic()
+            ui.offset = time.time() - now
+            bad_meta = {
+                "time": now,
+                "w": 2,
+                "h": 2,
+                "result": {
+                    "window_start": now - 20,
+                    "window_end": now,
+                    "bpm": 74,
+                    "reading_id": 2,
+                    "status": bad_status,
+                    "trace": [0.2, 0.4],
+                    "scores": [0.1, 0.9],
+                    "rois": [[0, 0, 1, 1]],
+                },
+            }
+            ui.proc.feed(json.dumps(bad_meta).encode() + b"\n" + bytes(2 * 2 * 3))
+            self.assertIsNone(ui.image)
+            self.assertIsNone(ui.personal)
+            self.assertIsNone(ui.result.get("bpm"))
+            self.assertFalse(ui.result.get("trace"))
+            self.assertFalse(ui.result.get("scores"))
+            self.assertEqual(ui.status_headline(), bad_status)
+            self.assertEqual(ui.guidance(), "Waiting for fresh frames. Check the camera.")
+            self._render()
+        self.assertEqual(len(ui.session.windows), 1)
+        self.assertEqual(ui.profile.observe.call_count, 1)
+
+        # 2. Discontinuity read error clears stale live outputs while keeping AUTHORIZED.
+        feed_accepted(2)
+        ui.watch_stamp = time.time()
+        ui.proc.feed(json.dumps({"error": "Camera time jumped. Restart for a fresh window."}).encode() + b"\n")
+        self.assertIsNone(ui.proc)
+        self.assertIsNone(ui.image)
+        self.assertIsNone(ui.personal)
+        self.assertEqual(ui.result, {})
+        self.assertIsNone(ui.watch_stamp)
+        self.assertIn("Camera time jumped", ui.note)
+        self.assertTrue(ui.action.isEnabled())
+
+        # 3. Stall watchdog (>0.55 s) clears stale live outputs.
+        ui.toggle()
+        feed_accepted(3)
+        ui.last_frame = time.monotonic() - 0.7
+        ui.tick()
+        self.assertIsNone(ui.proc)
+        self.assertIsNone(ui.image)
+        self.assertIsNone(ui.personal)
+        self.assertEqual(ui.result, {})
+        self.assertIn("stalled", ui.note)
+
+        # 4. Live permission revocation stops capture, clears stale outputs, and disables Start.
+        ui.toggle()
+        feed_accepted(4)
+        ui.apply_camera_event(PermissionEvent.SYSTEM_SETTINGS_REVOKED)
+        self.assertIsNone(ui.proc)
+        self.assertIsNone(ui.image)
+        self.assertIsNone(ui.personal)
+        self.assertEqual(ui.result, {})
+        self.assertEqual(ui.status_headline(), "Permission denied")
+        self.assertFalse(ui.action.isEnabled())
+        self._render()
+
+        # 5. Live policy restriction stops capture, clears stale outputs, and blocks Start.
+        ui.apply_camera_event(PermissionEvent.SYSTEM_SETTINGS_ALLOWED)
+        ui.apply_camera_event(PermissionEvent.APP_RELAUNCHED)
+        ui.toggle()
+        feed_accepted(5)
+        ui.apply_camera_event(PermissionEvent.RESTRICTION_APPLIED)
+        self.assertIsNone(ui.proc)
+        self.assertIsNone(ui.image)
+        self.assertIsNone(ui.personal)
+        self.assertEqual(ui.result, {})
+        self.assertEqual(ui.status_headline(), "Camera restricted")
+        self.assertFalse(ui.action.isEnabled())
+        self._render()
