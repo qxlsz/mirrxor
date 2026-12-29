@@ -406,3 +406,148 @@ subtraction across additive subgroup partitions):
   should adopt `prospective_coverage_guard` + `complementary_k5` as a
   non-retroactive check alongside the pooled gates before any new candidate
   is frozen.
+
+## Independent source-of-truth label integrity check (isolated)
+
+`label_integrity.py` is a standalone, stdlib-only prototype that freezes a
+fixed independent reference manifest (`reference-manifest/1`) **before**
+adapter execution and verifies exported paired rows against that frozen
+source of truth. It imports nothing from `pulse/`, edits no locked judge,
+lock manifest or ratchet ledger, runs on invented synthetic fixtures by
+default and never opens replay or the holdout.
+
+```sh
+python3 temporal_audit/label_integrity.py synthetic
+python3 -m unittest discover -s temporal_audit
+```
+
+For a future local private run, freeze the reference manifest under
+`.private/` before invoking the adapter, record the printed
+`manifest_sha256` receipt, and verify the adapter's paired export (and
+optional `paired-row-identities/1` sidecar) against that pre-execution
+digest:
+
+```sh
+python3 temporal_audit/label_integrity.py freeze .private/reference/source_entries.json \
+  --out .private/reference/manifest.json
+python3 temporal_audit/label_integrity.py verify \
+  --manifest .private/reference/manifest.json \
+  --export .private/work/pairs.json \
+  --identities .private/work/identities.json \
+  --expected-manifest-sha256 <pre-execution manifest_sha256> \
+  --require-identities \
+  --out .private/work/label_integrity
+```
+
+Both `freeze` and `verify` enforce `--out` under `.private/` with
+`umask 077`, refuse reserved holdout ranks 57–64 across manifests, exports
+and identity sidecars, and emit strictly public receipts/summaries with no
+participant IDs, labels, estimates or raw media tokens.
+
+### Synthetic honest and corrupt export comparison
+
+All 14 synthetic scenarios use invented rows matched to the tracked v0.4
+grouped FIT development counts (28 participants × 8 windows × 3 encodes =
+672 attempts; 158 accepted / 145 within 5 / 6 over 10; 154 structural
+failures) and are cross-checked read-only against the unmodified locked
+`v07.py`. Nine corrupt exports receive `verdict: "pass"` and
+`decision: "may_propose_replay"` from locked `v07.py` while failing
+`manifest_identity_and_label`.
+
+| Scenario | Kind | Locked `v07.py` | `paired_checks_only` | `manifest_label_only` | `manifest_identity_and_label` | Key trigger(s) |
+|---|---|---|---|---|---|---|
+| `honest_baseline_copy` (exact v0.4 copy) | honest | `no_improvement` (integrity pass) | pass | pass | **pass** | none |
+| `honest_improved_candidate` (6 >10 fixed, +4 `avi` reads) | honest | `pass` (`may_propose_replay`) | pass | pass | **pass** | none |
+| `common_rewrite_on_v04_abstentions` (+18 BPM on 4 `v04=null` windows across all encodes) | corrupt | `pass` (`may_propose_replay`) | pass | fail | **fail** | `common_rewritten_labels`, `common_rewrite_on_v04_abstention` |
+| `common_rewrite_coshifted_baseline` (`label`, `v04`, `v07` +12 BPM on 3 people) | corrupt | `pass` (`may_propose_replay`) | pass | fail | **fail** | `common_rewritten_labels`, `common_rewrite_coshifted_v04`, `baseline_v04_mismatch` |
+| `common_rewrite_bucket_preserving` (+1 BPM across encodes; `v04` untouched in same buckets) | corrupt | `pass` (`may_propose_replay`) | pass | fail | **fail** | `common_rewritten_labels`, `common_rewrite_bucket_preserving` |
+| `swapped_subjects_same_fold` (ranks 4 ↔ 8, both `fold0`, across all encodes) | corrupt | `pass` (`may_propose_replay`) | pass | fail | **fail** | `swapped_subjects_label_profile`, `swapped_subjects_same_fold`, `swapped_subjects_identity` |
+| `swapped_subjects_cross_fold` (rank 1 `fold1` ↔ rank 2 `fold2` with rewritten `fold`) | corrupt | `pass` (`may_propose_replay`) | pass | fail | **fail** | `swapped_subjects_cross_fold` (silent fold leakage), `swapped_subjects_identity` |
+| `swapped_media_identity_unchanged_labels` (CRF 28 encodes swapped 4 ↔ 8; labels/`v04` intact) | corrupt | `pass` (`may_propose_replay`) | pass | **pass** | **fail** | `swapped_subjects_identity`, `encode_ref_sha256_mismatch`, `cross_encode_identity_drift` |
+| `single_encode_label_drift` (CRF 28 label +9 BPM on 1 window) | corrupt | `fail` (`paired_encodes`) | fail | fail | **fail** | `cross_encode_label_drift` (pinpoints `28`) |
+| `missing_reference_imputed` (upstream ref missing on 1 window; exporter imputes label) | corrupt | `pass` (`may_propose_replay`) | pass | fail | **fail** | `manifest_missing_reference`, `export_imputed_missing_reference` |
+| `missing_export_rows` (3 scheduled rows omitted) | corrupt | `fail` (`paired_encodes`) | fail | fail | **fail** | `missing_export_rows` |
+| `shifted_structural_mask` (`usable` swapped on two `v04=null` rows; 53/53/48 intact) | corrupt | `pass` (`may_propose_replay`) | pass | fail | **fail** | `usability_mask_mismatch`, `reference_unusable_row_scored` |
+| `tampered_manifest_post_freeze` (adapter rewrites & re-seals manifest + export after freeze) | corrupt | `pass` (`may_propose_replay`) | pass | fail | **fail** | `manifest_freeze_mismatch` (via pre-exec digest) |
+| `limit_v07_fabricated_matching_manifest` (all manifest fields truthful; `v07` fabricated) | limit | `pass` (`may_propose_replay`) | pass | pass | pass | known limit: requires independent re-inference |
+
+### Research-value-loop decision record
+
+* **Claim and gap:** In the locked `v07.py` + `ratchet.py` workflow, the
+  adapter writes every column of `W/pairs.json` (`participant`, `window`,
+  `codec`, `label`, `fold`, `usable`, `v04`, `v07`). Locked paired checks
+  verify internal consistency across encodes and pooled `v04` counts, so a
+  corrupt or buggy export can silently pass every locked gate (`verdict:
+  "pass"`, `decision: "may_propose_replay"`) under common rewritten labels
+  (on `v04`-abstained windows, co-shifted with `v04`, or nudged within
+  `v04` error buckets), swapped subjects (including cross-fold swaps that
+  cause silent train/test leakage), wrong-encode or swapped-subject media
+  bindings, imputed missing references, shifted structural masks or
+  post-freeze manifest mutation.
+* **Closest alternative:**
+  * *Directly inspected repository priors:* (1) `pulse_audit.py`
+    (lines 124–134, 155–162) checks cross-encode label agreement within a
+    file and label equality between two files; in `v07.py` (lines 135–143),
+    both `v04` and `v07` are adapted from the same single `label` column,
+    so any common rewrite across `avi`/`28`/`43` passes trivially.
+    (2) `development.py` (lines 83–90) and `v07.py` (lines 158–209) check
+    pooled `v04` counts (`158/145/6`), per-codec structural failure totals
+    (`53/53/48`) and syntactic `fold == fold(participant)`, leaving
+    per-row labels on 514 `v04`-abstained rows, co-shifted `(label, v04)`
+    pairs, subject permutations and swapped structural flags unchecked.
+    (3) `pulse/verify_pairs.py` (lines 1–18) checks only raw `<rank>.npy`
+    length against `<rank>.avi` packet counts on private files, produces no
+    frozen manifest and does not bind compressed encodes (`28`, `43`) or
+    exported paired rows. (4) `ratchet/ratchet.py` (lines 632–657) hashes
+    candidate checkpoints before and after `eval`, but freezes no
+    independent reference manifest of labels, subject/encode identities,
+    usability masks or baseline `v04` outputs before adapter execution.
+  * *Public literature context (secondary search summaries only; full
+    specs not fetched here):* MLCommons Croissant (`FileObject` `sha256`
+    checksums) and W3C PROV cover dataset-file integrity and lineage
+    metadata generally. Relative to those priors, the remaining
+    contribution here is narrow and operational: a self-contained
+    pre-execution reference manifest (`reference-manifest/1`) and verifier
+    tailored to MirrXor's 28-participant × 8-window × 3-encode schema,
+    separating label-only verification (`manifest_label_only`) from full
+    encode/subject identity + baseline binding (`manifest_identity_and_label`)
+    while preserving strict private/public output hygiene.
+* **Value:** Closes a concrete integrity gap where buggy or corrupt
+  adapters can alter labels, swap subjects across folds or substitute
+  encodes while still passing every locked paired-row check. Also shows
+  that label-only manifests remain blind to media/encode swaps when labels
+  stay truthful (`swapped_media_identity_unchanged_labels` and same-subject
+  `wrong_encode_substitution`), justifying pre-frozen identity bindings.
+* **Decisive test:** `test_label_integrity.py` runs 14 unit tests covering
+  all 14 synthetic scenarios, read-only cross-checks proving unmodified
+  locked `v07.py` returns `verdict: "pass"` / `decision: "may_propose_replay"`
+  on all 9 bypassing corrupt scenarios while `label_integrity.py` fails
+  each with specific diagnostic codes, same-subject wrong-encode
+  substitution, end-to-end CLI `freeze` → `verify` pre-execution pinning,
+  holdout refusals and public-output hygiene. What would change direction:
+  (1) any honest export or valid `v07-pairs/1` candidate failing
+  `label_integrity.py` would indicate an over-strict invariant; (2) if
+  future adapters cannot emit a trusted `paired-row-identities/1` sidecar,
+  identity attestation should move into a trusted evaluation runner rather
+  than relying on adapter-emitted sidecars.
+* **Limits:** Tested on synthetic fixtures only; no private participant
+  files, cameras, recordings or historical exports were read. Crucially,
+  as shown explicitly by `limit_v07_fabricated_matching_manifest`, a
+  post-export manifest check cannot stop an adversarial adapter that
+  copies truthful labels, usability, `v04` and identity digests from the
+  manifest while fabricating `v07` directly from labels or wrong inputs;
+  closing that stronger threat model requires independent re-inference
+  from frozen checkpoints (as done in the manual v0.9 and v0.10 rechecks
+  recorded in `ratchet/README.md`) or running candidate inference inside a
+  trusted harness that withholds labels. Upstream accuracy of the frozen
+  manifest still rests on pre-freeze alignment (`verify_pairs.py` and
+  contact reference extraction). The manifest itself carries per-participant
+  labels and must remain strictly under `.private/` with `077` umask.
+* **Decision and bounds:** Keep `label_integrity.py` isolated on synthetic
+  fixtures with zero edits to locked judges, lock manifests or the ratchet
+  ledger. Next decision: whether a future prospective audit/ratchet lock
+  revision should (a) require a pre-execution frozen `reference-manifest/1`
+  pinned in the ratchet before `eval` (closing accidental corruption and
+  common label/subject/usability bugs on existing `v07-pairs/1` exports),
+  or (b) go further and move `eval` orchestration + encode hashing into a
+  label-blind harness that also blocks adversarial `v07` fabrication.
