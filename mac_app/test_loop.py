@@ -120,6 +120,25 @@ class Loop(unittest.TestCase):
         app.processEvents()
 
 
+class Pipe:
+    """The worker's stdout. Each flush reaches the dashboard's process at once."""
+
+    def __init__(self, proc, after):
+        self.proc, self.after, self.data = proc, after, b""
+
+    @property
+    def buffer(self):
+        return self
+
+    def write(self, data):
+        self.data += data
+
+    def flush(self):
+        data, self.data = self.data, b""
+        self.proc.feed(data)
+        self.after()
+
+
 class WorkerToDashboard(unittest.TestCase):
     """The real capture loop drives the real dashboard over its own wire format."""
 
@@ -145,26 +164,13 @@ class WorkerToDashboard(unittest.TestCase):
             def release(self):
                 pass
 
-        class Pipe:
-            """The worker's stdout. Each flush reaches the dashboard at once."""
-            data = b""
-
-            @property
-            def buffer(self):
-                return self
-
-            def write(self, data):
-                self.data += data
-
-            def flush(self):
-                data, self.data = self.data, b""
-                ui.proc.feed(data)
-                row = (ui.status_headline(), ui.result.get("bpm"), ui.image is not None, len(ui.session.windows))
-                if not shown or row[0] != shown[-1][0]:
-                    ui.grab()  # Paint every state once.
-                shown.append(row)
-                if row[0] == "stale":
-                    hints.add(ui.guidance())
+        def look():
+            row = (ui.status_headline(), ui.result.get("bpm"), ui.image is not None, len(ui.session.windows))
+            if not shown or row[0] != shown[-1][0]:
+                ui.grab()  # Paint every state once.
+            shown.append(row)
+            if row[0] == "stale":
+                hints.add(ui.guidance())
 
         def factory(path):
             decoder = PulseDecoder(path, weight_loader=load_synthetic_weights)
@@ -181,7 +187,7 @@ class WorkerToDashboard(unittest.TestCase):
             ui.profile = PersonalCalibration(folder, "synthetic", opted_in=True)
             ui.find()
             ui.toggle()
-            with patch.object(sys, "stdout", Pipe()):
+            with patch.object(sys, "stdout", Pipe(ui.proc, look)):
                 capture.run(model, stop, Source, factory)
             self.assertEqual(ui.camera_status.permission.status, PermissionStatus.AUTHORIZED)
             self.assertEqual(hints, {"Waiting for fresh frames. Check the camera."})

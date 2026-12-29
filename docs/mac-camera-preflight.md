@@ -12,7 +12,8 @@ owner-local real-model parity tests
 and the offline synthetic test suites
 ([`mac_app/test_preflight.py`](../mac_app/test_preflight.py),
 [`mac_app/test_camera_status.py`](../mac_app/test_camera_status.py),
-[`mac_app/test_camera_resume.py`](../mac_app/test_camera_resume.py), and
+[`mac_app/test_camera_resume.py`](../mac_app/test_camera_resume.py),
+[`mac_app/test_camera_bridge.py`](../mac_app/test_camera_bridge.py), and
 [`mac_app/test_app.py`](../mac_app/test_app.py)).
 
 ## Design boundary
@@ -34,7 +35,7 @@ repository root (no camera access, no prompting, no package rebuild):
 
 ```sh
 python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status
-QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_camera_resume mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_camera_resume mac_app.test_camera_bridge mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
 python3.13 -m mac_app.portability --source .
 python3.13 -m compileall -q macpulse mac_app calibration
 swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift
@@ -370,6 +371,38 @@ from before this work.
 - **Next decision.** Whether to rebuild once on the owner's Mac with the real weights.
   That runs the real-model parity tests, then the relocated gate and `Pulse --check` on
   the real bundle.
+
+## Camera interruption review
+
+65101e6 stops the camera after sleep, a clock change, a gap in the frames, or an unplugged
+or interrupted camera. It is ported here with the replay guard, build checks, consent and
+provisional pairing kept. Its label queue code is left out, because that queue is gone.
+The review changed three things.
+
+- **False stops.** The Swift reader read the clock and then waited for the lock. A frame
+  that arrived in between seemed to come from the future. That counted as a time jump and
+  stopped the camera. With synthetic frames it happened 88 times in about 375,000. At 30
+  frames a second that is about once every two and a half minutes. The clock is now read
+  after taking the lock. Under the same load, 185,000 frames gave no false stop.
+- **Sleep.** After sleep, the app told people to check time synchronization. It did not
+  say that the next Start clears the session, along with any pairs not yet exported. One
+  message now covers sleep and clock changes and says to export first.
+- **Another camera.** The note offered "Export pairs or Reset", but only Reset lets a
+  different camera start. The note now says so.
+
+- **Closest alternative.** Keep the original Swift checks, which look for certain lines in
+  the source. They passed with the false stops in place, and that commit's tests missed
+  five of the seven Swift mistakes we tried.
+- **Decisive test.** `mac_app/test_camera_bridge.py` compiles `Camera.swift` unchanged,
+  next to stand-ins for the camera classes and the clock. It then runs it with the real
+  worker and dashboard. Nine kinds of interruption have to give the same reason in Swift
+  and in Python, and the worker may not read again after any of them. The camera may start
+  again only when Start is pressed, and the next reading may use only new frames. That was
+  checked with both model formats. It caught all 13 mistakes we tried in the Swift, worker
+  and dashboard code.
+- **Limits.** The stand-ins do what we expect of the camera classes, which real hardware
+  might not. Sleep, a closed lid, Continuity Camera and unplugging still need a person with
+  a camera. So does stopping the session from inside one of Apple's own notifications.
 
 ## Required build checks
 

@@ -253,9 +253,14 @@ public func start(_ id: UnsafePointer<CChar>) -> Int32 {
 public func readFrame(_ dst: UnsafeMutableRawPointer, _ capacity: Int,
                       _ info: UnsafeMutablePointer<Double>) -> Int32 {
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.002))
+    // Ask AVFoundation before taking the lock. Its notifications need the lock as well.
+    let suspended = camera.device?.isSuspended == true
+    let available = camera.device?.isConnected == true && camera.session.isRunning
+    camera.lock.lock()
+    // Read the clock after taking the lock. A frame can arrive while this waits, and next to an
+    // earlier reading it would seem to come from the future, which counts as a time jump.
     let uptime = ProcessInfo.processInfo.systemUptime
     let currentWallOffset = Date().timeIntervalSince1970 - uptime
-    camera.lock.lock()
     if camera.disconnected {
         camera.lock.unlock()
         return -1
@@ -276,7 +281,7 @@ public func readFrame(_ dst: UnsafeMutableRawPointer, _ capacity: Int,
         camera.session.stopRunning()
         return -2
     }
-    if camera.device?.isSuspended == true {
+    if suspended {
         camera.interrupted = true
         camera.active = false
         camera.frame = nil
@@ -284,7 +289,7 @@ public func readFrame(_ dst: UnsafeMutableRawPointer, _ capacity: Int,
         camera.session.stopRunning()
         return -3
     }
-    guard camera.active, camera.device?.isConnected == true, camera.session.isRunning else {
+    guard camera.active, available else {
         camera.lock.unlock()
         return -1
     }
