@@ -2,14 +2,15 @@
 
 Uses only deterministic synthetic fixtures from 84c4340, mocks camera and
 permission bridges before Dashboard initialization, uses zero live network,
-and enforces hard single-process RSS and wall-clock runtime caps. Results depend on the
-machine, so run this module by itself. The build runs test_close.py instead.
+and enforces hard single-process RSS and wall-clock runtime caps. Build.command
+runs this module in its own process under mac_app/offline.sb.
 """
 from __future__ import annotations
 
 import ctypes
 import gc
 import json
+import math
 import os
 import resource
 import sys
@@ -34,7 +35,7 @@ from macpulse.fixtures import load_synthetic_weights, write_synthetic_model_pair
 from macpulse.verify import FixedFace, synthetic_frames
 from . import app as app_mod, capture, charts, native
 from .app import Dashboard
-from .session import Window
+from .session import TYPED, Window
 from .watch_relay import Receiver
 
 RSS_CAP_MB = 768.0
@@ -405,6 +406,140 @@ class AcceleratedMultiHourSessionSoakTests(_CameraMockedTestCase):
         recv.close()
         self.assertEqual(len(recv._queue), 0)
         self.assertEqual(recv.status, "closed")
+
+    def test_12h_dense_watch_pairing_30hz_paint_parity_and_latency(self):
+        """Dense 12-hour 1 Hz Watch pairing + 30 Hz UI paint load: exact parity, O(1) summary, bounded paint/heap."""
+        start = 1_800_000_000.0
+        clock_now = [start + 43_220.0]
+        clock = SimpleNamespace(
+            time=lambda: clock_now[0],
+            monotonic=lambda: clock_now[0] - start,
+        )
+
+        def linear_reference(sess):
+            deltas = [p.delta for p in sess.pairs if not p.typed] or [p.delta for p in sess.pairs]
+            stats = (len(deltas), math.fsum(map(abs, deltas)) / len(deltas), math.fsum(deltas) / len(deltas)) if deltas else (0, None, None)
+            latest = max(sess.pairs, key=lambda w: w.end, default=None)
+            typed = sum(w.typed for w in sess.pairs)
+            return stats, latest, typed
+
+        with (
+            patch.object(app_mod, "time", clock),
+            patch.object(charts, "time", clock),
+        ):
+            ui = self._make_dashboard()
+            ui.timer.stop()
+            ui.show()
+            self.app.processEvents()
+            sess = ui.session
+
+            gc.collect()
+            tracemalloc.start()
+            try:
+                base_tm, _ = tracemalloc.get_traced_memory()
+                for sec in range(1, 43_201):
+                    accepted = sec % 5 != 0
+                    bpm = round(68.0 + ((sec * 17) % 41) * 0.35, 3) if accepted else None
+                    sess.append(
+                        {
+                            "window_start": sec,
+                            "window_end": 20.0 + sec,
+                            "bpm": bpm,
+                            "status": "accepted" if accepted else "motion",
+                        },
+                        start,
+                    )
+                    stamp = start + 20.0 + sec - 0.4
+                    watch_bpm = round(69.2 + ((sec * 13) % 37) * 0.35, 3)
+                    if sec % 600 == 1:
+                        sess.pair(start + 20.0 + sec - 0.5, round(watch_bpm + 1.5, 3), TYPED)
+                        if sec % 1200 == 1:
+                            sess.pair(stamp, watch_bpm, "Relay")
+                    else:
+                        sess.pair(stamp, watch_bpm, "Relay")
+                        if sec % 151 == 0 and accepted:
+                            sess.pair(stamp, round(watch_bpm + 22.0, 3), "Relay")
+                        elif sec % 109 == 0 and accepted:
+                            sess.pair(float(int(stamp)), watch_bpm, "CSV", "CSV trunc")
+                gc.collect()
+                tm_12h, _ = tracemalloc.get_traced_memory()
+                heap_12h_mb = (tm_12h - base_tm) / (1024 * 1024)
+            finally:
+                tracemalloc.stop()
+
+            self.assertEqual(len(sess.windows), 43_200)
+            self.assertGreater(len(sess.pairs), 34_000)
+            self.assertLess(heap_12h_mb, 16.0, f"12h dense session heap too large: {heap_12h_mb:.2f} MiB")
+
+            # Exact parity at 12-hour depth.
+            ref_stats, ref_latest, ref_typed = linear_reference(sess)
+            self.assertEqual(sess.stats(), ref_stats)
+            self.assertIs(sess.latest_pair(), ref_latest)
+            self.assertEqual(sess.typed_count(), ref_typed)
+
+            # 30 Hz summary + 1 Hz dense Watch arrivals (10 simulated s = 300 frames): O(1) vs linear scan.
+            inc_ms = []
+            for frame in range(300):
+                if frame % 30 == 0:
+                    sec = 43_201 + (frame // 30)
+                    sess.append(
+                        {"window_start": sec, "window_end": 20.0 + sec, "bpm": 73.25, "status": "accepted"},
+                        start,
+                    )
+                    sess.pair(start + 20.0 + sec - 0.4, 72.15, "Relay")
+                t0 = time.perf_counter()
+                _ = (sess.stats(), sess.latest_pair(), sess.typed_count())
+                inc_ms.append((time.perf_counter() - t0) * 1000.0)
+            inc_ms.sort()
+            inc_p50, inc_p99 = inc_ms[150], inc_ms[297]
+
+            lin_ms = []
+            for _ in range(15):
+                t0 = time.perf_counter()
+                _ = linear_reference(sess)
+                lin_ms.append((time.perf_counter() - t0) * 1000.0)
+            lin_ms.sort()
+            lin_p50 = lin_ms[7]
+
+            self.assertLess(inc_p99, 1.0, f"Incremental 12h summary p99 too high: {inc_p99:.4f} ms")
+            self.assertGreater(lin_p50 / max(inc_p50, 1e-6), 50.0)
+            self.assertGreater(lin_p50 / max(inc_p99, 1e-6), 20.0)
+
+            # Post-cadence exact parity + bounded offscreen Dashboard.grab() paint at 12-hour depth.
+            ref_stats, ref_latest, ref_typed = linear_reference(sess)
+            self.assertEqual(sess.stats(), ref_stats)
+            self.assertIs(sess.latest_pair(), ref_latest)
+            self.assertEqual(sess.typed_count(), ref_typed)
+
+            ui.result = {
+                "window_start": 43_210.0,
+                "window_end": 43_230.0,
+                "bpm": 73.25,
+                "reading_id": 43_210,
+                "status": "accepted",
+                "progress": 1.0,
+                "rois": [[10, 10, 20, 20]],
+                "trace": [120.0] * 10,
+                "scores": [0.1] * 10,
+                "bpm_axis": [60, 73, 90],
+            }
+            for _ in range(3):
+                self.assertFalse(ui.grab().isNull())
+            paint_ms = []
+            for frame in range(30):
+                t0 = time.perf_counter()
+                pix = ui.grab()
+                paint_ms.append((time.perf_counter() - t0) * 1000.0)
+                self.assertFalse(pix.isNull())
+            paint_ms.sort()
+            self.assertLess(paint_ms[15], 33.3, f"12h offscreen paint p50 exceeded 30 fps budget: {paint_ms[15]:.1f} ms")
+
+            ui.reset()
+            self.assertEqual(ui.session.stats(), (0, None, None))
+            self.assertIsNone(ui.session.latest_pair())
+            self.assertEqual(ui.session.typed_count(), 0)
+            ui.close()
+            self.app.processEvents()
 
 
 class GuiStallVsStableDeliveryTests(_CameraMockedTestCase):

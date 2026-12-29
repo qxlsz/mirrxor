@@ -11,8 +11,11 @@ from contextlib import closing, contextmanager
 import csv
 import io
 from itertools import product
+import math
+from pathlib import Path
 import random
 import sqlite3
+import tempfile
 from threading import RLock
 from unittest import TestCase
 from unittest.mock import Mock, mock_open, patch
@@ -21,7 +24,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from calibration.personal import SCHEMA, PersonalCalibration
 from . import app as dashboard, charts, profile_ui
-from .session import MAX_LAG, TYPED, utc
+from .session import ExactSum, MAX_LAG, Session, TYPED, utc
 
 START = 1_800_000_000.0  # 2027-01-15 08:00 UTC, far from midnight
 
@@ -380,3 +383,216 @@ class Provisional(Pairing):
             "CSV": "Watch clock not checked against this Mac",
             "Relay": "Watch clock not checked against this Mac",
             TYPED: "typing time, may repeat a Watch sample"})
+
+
+def _reference_linear_summary(session):
+    """Reference linear-scan statistics using math.fsum() for bit-exact parity checks."""
+    deltas = [p.delta for p in session.pairs if not p.typed] or [p.delta for p in session.pairs]
+    if deltas:
+        n = len(deltas)
+        stats = (n, math.fsum(map(abs, deltas)) / n, math.fsum(deltas) / n)
+    else:
+        stats = (0, None, None)
+    latest = max(session.pairs, key=lambda w: w.end, default=None)
+    typed = sum(w.typed for w in session.pairs)
+    return stats, latest, typed
+
+
+def _win_res(end_rel, bpm):
+    return {
+        "window_start": end_rel - 20.0,
+        "window_end": end_rel,
+        "bpm": bpm,
+        "status": "accepted" if bpm is not None else "motion",
+    }
+
+
+def _write_watch_csv(directory, name, rows):
+    path = Path(directory) / name
+    lines = ["timestamp_utc,bpm\n"]
+    for stamp, bpm in rows:
+        lines.append(f"{utc(stamp)},{bpm}\n")
+    path.write_text("".join(lines), encoding="utf-8")
+    return path
+
+
+class IncrementalStatsParity(Pairing):
+    """Prove exact Shewchuk-expansion parity between Session and a reference linear scan."""
+
+    def _assert_parity(self, session, label=""):
+        ref_stats, ref_latest, ref_typed = _reference_linear_summary(session)
+        self.assertEqual(session.stats(), ref_stats, f"{label}: stats() mismatch")
+        self.assertEqual(session.typed_count(), ref_typed, f"{label}: typed_count() mismatch")
+        self.assertIs(session.latest_pair(), ref_latest, f"{label}: latest_pair() mismatch")
+
+    def test_exact_sum_extreme_scale_cancellation(self):
+        acc = ExactSum()
+        tiny = 1e-9
+        acc.add(tiny)
+        rng = random.Random(123)
+        big = [250.0 + rng.random() * 0.1 for _ in range(5_000)]
+        for x in big:
+            acc.add(x)
+        for x in big:
+            acc.sub(x)
+        self.assertEqual(acc.value(), tiny)
+        self.assertLessEqual(len(acc._partials), 4)
+
+    def test_adversarial_catastrophic_cancellation_matches_linear_scan(self):
+        # Window 0 has delta = 1e-6; 2,000 large-delta pairs (~175 BPM) are added then cancelled.
+        s = Session()
+        naive_sum = 0.0
+        s.append(_win_res(20.0, 72.000001), START)
+        self.assertEqual(s.pair(START + 19.5, 72.0, "Relay"), "Paired")
+        naive_sum += 72.000001 - 72.0
+
+        rng = random.Random(2026)
+        large = []
+        for idx in range(1, 2_001):
+            end_rel = 20.0 + idx
+            cam = 180.0 - rng.random() * 0.01
+            wat = 5.0 + rng.random() * 0.01
+            s.append(_win_res(end_rel, cam), START)
+            stamp = START + end_rel - 0.5
+            self.assertEqual(s.pair(stamp, wat, "Relay"), "Paired")
+            naive_sum += cam - wat
+            large.append((stamp, wat, cam - wat))
+
+        for stamp, wat, delta in large:
+            self.assertEqual(s.pair(stamp, wat + 10.0, "Relay"), "Conflicting Watch BPM")
+            naive_sum -= delta
+
+        self._assert_parity(s, "catastrophic-cancel")
+        self.assertEqual(s.stats()[0], 1)
+        # Confirm this stream genuinely causes naive float64 accumulation to drift (>1e-12).
+        self.assertGreater(abs(naive_sum - s.stats()[2]), 1e-12)
+
+    def test_delayed_overwrites_conflicts_fallback_and_dirty_latest_insert(self):
+        s = Session()
+        for sec in range(20, 60):
+            bpm = None if sec % 11 == 0 else 75.0 + (sec - 20) * 0.25
+            s.append(_win_res(float(sec), bpm), START)
+
+        # Typed-only baseline
+        self.assertEqual(s.pair(START + 24.5, 70.0, TYPED), "Paired")
+        self.assertEqual(s.pair(START + 29.5, 80.0, TYPED), "Paired")
+        self._assert_parity(s, "typed-only")
+
+        # Watch sample overrides stats bucket; cancelling it must fall back cleanly to typed.
+        self.assertEqual(s.pair(START + 34.5, 73.0, "Relay"), "Paired")
+        self._assert_parity(s, "watch-added")
+        self.assertEqual(s.pair(START + 34.5, 95.0, "CSV", "CSV 1"), "Conflicting Watch BPM")
+        self._assert_parity(s, "fallback-to-typed")
+        self.assertEqual(s.pair(START + 34.5, 73.0, "Relay"), "Conflicting Watch BPM")
+        self._assert_parity(s, "disputed-retry")
+
+        # Re-pair the conflict-cleared window with a new timestamp; Watch overwrites typed window.
+        self.assertEqual(s.pair(START + 34.8, 74.0, "Relay"), "Paired")
+        self._assert_parity(s, "repaired-window")
+        self.assertEqual(s.pair(START + 29.6, 76.5, "Relay"), "Paired")
+        self._assert_parity(s, "watch-overwrites-typed")
+
+        # Typed-stamp conflict removes typed bucket entry.
+        self.assertEqual(s.pair(START + 24.5, 88.0, "Relay"), "Conflicting Watch BPM")
+        self._assert_parity(s, "typed-stamp-conflict")
+
+        # Cancel highest-end pair (35.0), then insert a lower-end pair (26.0) BEFORE calling latest_pair().
+        self.assertEqual(s.pair(START + 34.8, 99.0, "Relay"), "Conflicting Watch BPM")
+        self.assertEqual(s.pair(START + 25.5, 71.0, "Relay"), "Paired")
+        self._assert_parity(s, "dirty-latest-then-insert")
+
+        # Cancel remaining pairs down to empty.
+        self.assertEqual(s.pair(START + 29.6, 99.0, "Relay"), "Conflicting Watch BPM")
+        self.assertEqual(s.pair(START + 25.5, 99.0, "Relay"), "Conflicting Watch BPM")
+        self._assert_parity(s, "empty-after-cancels")
+        self.assertEqual(s.stats(), (0, None, None))
+
+    def test_resets_csv_resume_and_charts_label_parity(self):
+        with tempfile.TemporaryDirectory(prefix="pulse_stats_parity_") as tmp:
+            desk = Desk(self)
+            desk.run(20, 45, bpm=75.25)
+            desk.typed(24.5, 71.0)
+            desk.relay(30.6, (30.5, 72.5))
+            desk.relay(35.6, (35.5, 74.0))
+            desk.ui.stop()
+            csv_path = _write_watch_csv(tmp, "delayed.csv", [
+                (START + 29.5, 73.25),
+                (START + 35.5, 99.0),  # Conflict cancels highest-end pair!
+                (START + 25.5, 76.0),
+            ])
+            desk.session.load(csv_path)
+            self._assert_parity(desk.session, "post-csv-cancel-latest")
+
+            # Verify charts.draw() renders exact latest_pair, stats, and typed_count.
+            with patch.object(charts, "label") as label:
+                desk.ui.grab()
+            drawn = " | ".join(str(call.args[3]) for call in label.call_args_list)
+            ref_stats, ref_latest, ref_typed = _reference_linear_summary(desk.session)
+            self.assertIn(f"{ref_stats[0]} provisional pairs", drawn)
+            self.assertIn(f"MAE   {ref_stats[1]:.1f} BPM", drawn)
+            self.assertIn(f"Bias   {ref_stats[2]:+.1f} BPM", drawn)
+            self.assertIn(f"{ref_typed} typed left out", drawn)
+            self.assertIn(charts.local(ref_latest.observed), drawn)
+
+            # In-place reset() and Dashboard.reset() both clear cleanly and stay in parity.
+            desk.session.reset()
+            self._assert_parity(desk.session, "after-session-reset")
+            self.assertEqual(desk.session.stats(), (0, None, None))
+            desk.ui.reset()
+            self._assert_parity(desk.ui.session, "after-ui-reset")
+
+    def test_50_seed_randomized_differential_fuzz(self):
+        """50 seeds x >1,000 ops asserting exact step-by-step parity against linear scan."""
+        with tempfile.TemporaryDirectory(prefix="pulse_stats_fuzz_") as tmp:
+            total_ops = 0
+            for seed in range(50):
+                rng = random.Random(10_000 + seed)
+                s = Session()
+                end_cursor = 20.0
+                seen = []
+                for step in range(400):
+                    for _ in range(rng.randint(1, 3)):
+                        end_cursor += rng.choice([1.0, 1.0, 1.0, 1.2, 2.5])
+                        bpm = None if rng.random() < 0.18 else round(rng.uniform(48.0, 155.0), 3)
+                        s.append(_win_res(end_cursor, bpm), START)
+                        total_ops += 1
+                    for _ in range(rng.randint(1, 3)):
+                        roll = rng.random()
+                        if seen and roll < 0.18:
+                            stamp, prev_bpm = rng.choice(seen)
+                            bpm = prev_bpm if rng.random() < 0.5 else max(
+                                30.0, min(240.0, round(prev_bpm + rng.choice([-12.3, 15.7]), 3))
+                            )
+                            source = rng.choice(["Relay", "CSV", TYPED])
+                            delivery = "CSV 99" if source == "CSV" else ""
+                        elif seen and roll < 0.30:
+                            stamp, prev_bpm = rng.choice(seen)
+                            stamp = float(int(stamp))
+                            bpm = prev_bpm
+                            source, delivery = "CSV", "CSV trunc"
+                        elif roll < 0.45:
+                            target_end = rng.choice(s.windows).end
+                            stamp = target_end - rng.uniform(0.05, 1.55)
+                            bpm = round(rng.uniform(45.0, 160.0), 3)
+                            source, delivery = TYPED, ""
+                        else:
+                            target_end = s.windows[-1].end if rng.random() < 0.6 else rng.choice(s.windows).end
+                            stamp = target_end - rng.uniform(-0.2, 2.0)
+                            bpm = round(rng.uniform(45.0, 160.0), 3)
+                            source = rng.choice(["Relay", "CSV"])
+                            delivery = f"CSV {rng.randint(1, 3)}" if source == "CSV" else ""
+                        seen.append((stamp, bpm))
+                        s.pair(stamp, bpm, source, delivery)
+                        total_ops += 1
+                    self._assert_parity(s, f"seed={seed} step={step}")
+
+                    if step == 200 and seen:
+                        rows = rng.sample(seen, min(25, len(seen)))
+                        s.load(_write_watch_csv(tmp, f"fuzz_{seed}.csv", rows))
+                        self._assert_parity(s, f"seed={seed} csv")
+                    elif step == 280 and seed % 5 == 0:
+                        s.reset()
+                        seen.clear()
+                        end_cursor = 20.0
+                        self._assert_parity(s, f"seed={seed} reset")
+            self.assertGreater(total_ops, 50_000)
