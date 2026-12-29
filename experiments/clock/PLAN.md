@@ -488,3 +488,26 @@ one direction is slow. A burst hidden by one lost reading is over 5 BPM off.
 use. Fail 5, propose it for auditing logs and not for labels. A field that fails 6 is dropped, unless the assignment
 fixed it, and then it is called idle. All pass, propose this format for one signed device bench. Whatever the
 result, every label stays provisional and nothing live changes.
+
+## Contract amendments before scoring
+
+Written after the code existed and had run on development seeds only (10000 and up). None of the locked
+seeds had been run.
+
+- **Restarting everything at once hides the old fault.** When the Mac starts again too, each file holds one run
+  of every clock, and a kept ID has nothing to be confused with. On 44 development sessions of `restarts` the old
+  fields kept as many labels as the contract. New scenario `Mac stays up`: once or twice the Watch, the phone or
+  both start again within 3 s, and the Mac goes on. The last clause of gate 5 and the run with kept run IDs move there.
+- **The gate lets more through than its own trial showed.** With exact times and nothing missing, 0.7–1.2% of its
+  labels were over 2 BPM off when something new begins every 60–150 s, and 0.1–0.2% when it does every 200–400 s.
+  Its own trial had one change per run. So gate 2 will probably fail, and it stays as it was written. Two additions:
+  - New scenario `rare changes`, every 200–400 s with the usual losses.
+  - **A rule for using a file,** scored beside the contract. Use the labels only if the gate found most of the
+    windows it could judge steady, so `steady_provisional` outnumbers `withheld_transient_hr`. The tags already
+    say so and no field is added. In development at least 76% were steady in every steady session, and at most
+    37% in any that kept changing.
+- **Decision, if only the use rule passes gate 2.** The contract is proposed together with that rule, not without it.
+- **One repeat per walk.** Repeating every eighth reading gives the app away as soon as both of some pair arrive. So
+  each walk of those 100 schedules now repeats one stamp, and the first of the two readings is lost.
+- **Hidden readings** are neither numbered nor sent. Those are the lines of the second decisive pair.
+- **No new check for a reused clock.** Rule 2 refuses times that contradict each other, as it did before.
