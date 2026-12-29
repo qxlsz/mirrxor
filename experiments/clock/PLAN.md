@@ -339,3 +339,18 @@ because its reading numbers start again too.
 preferred. All pass, gate 3 no longer speaks against the phone's clock, and the choice goes back to
 whether the phone may wait for the Mac. Whatever the result, every label stays provisional and
 nothing live changes.
+
+## Restart amendments before scoring
+
+Written after the code existed and had run on development seeds only (10000 and up). None of the
+locked seeds had been run.
+
+- **One fault is beyond every rule here.** In 11,600 development sessions rule 3 gave no wrong time and
+  three wrong windows, all from one cause. The app had given one ID to two readings and the first was
+  lost, so no line showed that it ever existed. Such windows still count as wrong and are reported.
+  Gate 1 looks at the others. A hand-written case shows rule 2 making the same mistake.
+- **What an app hands over.** An early simulator gave a new walk readings from before it began. The live
+  app means to drop those, but it compares wall-clock dates, so a step back lets them through. Every
+  rule then timed a few of them seconds late, and where the Mac had seen nothing from before the
+  step no rule could do better. The locked runs hand over none, as the assumptions above say.
+- **Extra runs, reported but not gated.** 100 sessions each with one assumption broken on purpose.
