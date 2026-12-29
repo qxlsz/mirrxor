@@ -1,10 +1,14 @@
 """Short-lived camera owner. Only the UI launches this after consent."""
+from collections import OrderedDict
 import json
+import math
 import os
 import sys
 import threading
+import zlib
 
 import cv2
+import numpy as np
 
 from macpulse.decoder import PulseDecoder
 from .camera_status import (
@@ -12,6 +16,61 @@ from .camera_status import (
     open_error_payload,
     read_error_message,
 )
+
+
+class RepeatGuard:
+    """Exact-image replay check adapted from experiments/mlxtime at 41641f7."""
+
+    LIMIT = 2400  # One 20-second window up to 120 distinct images/s.
+
+    def __init__(self, decoder):
+        self.decoder = decoder
+        self.seen = OrderedDict()
+        self.last = self.previous = self.fresh = None
+        self.offset = self.sequence = 0
+        self.blocked = False
+
+    def _blank(self, status):
+        return dict(reading_id=self.sequence, window_start=None, window_end=None,
+                    status=status, progress=0., bpm=None, rois=[], trace=[], scores=[], bpm_axis=[])
+
+    def _block(self, status):
+        if not self.blocked:
+            self.decoder.reset()
+            self.offset = self.sequence
+            self.blocked = True
+        return self._blank(status)
+
+    def push(self, frame, t):
+        if not math.isfinite(t) or (self.last is not None and not 0 < t-self.last <= .55):
+            self.seen.clear()
+            self.last = self.previous = self.fresh = None
+            return self._block("gap")
+        self.last = t
+        while self.seen and t - next(iter(self.seen.values())) >= 20 - 1e-6:
+            self.seen.popitem(last=False)
+        key = (frame.shape, zlib.crc32(np.ascontiguousarray(frame)))
+        known = self.seen.pop(key, None) is not None
+        self.seen[key] = t  # Refresh on every replay, including while blocked.
+        if len(self.seen) > self.LIMIT:
+            self.seen.popitem(last=False)
+        adjacent = key == self.previous
+        self.previous = key
+        if not known:
+            if self.fresh is not None and t-self.fresh > .55:
+                self._block("stale")
+            self.fresh = t
+            self.blocked = False
+        elif self.blocked or t-self.fresh > .55:
+            # Keep recognizing the loop until an unseen image starts recovery.
+            return self._block("frozen" if adjacent else "stale")
+        result = self.decoder.push(frame, t)
+        # A single repeat can be valid. Preserve the decoder's cadence, but
+        # never forward a new evaluation until the next fresh image.
+        if known and self.offset + result["reading_id"] > self.sequence:
+            return self._blank("stale")
+        self.sequence = self.offset + result["reading_id"]
+        return dict(result, reading_id=self.sequence)
 
 
 def send(meta, pixels=b""):
@@ -25,6 +84,7 @@ def send(meta, pixels=b""):
 def run(path, stop, source, factory=PulseDecoder, env=None):
     try:
         decoder = factory(path)
+        guard = RepeatGuard(decoder)
     except Exception:
         send(dict(error="Model unavailable. Check the local weights and config."))
         return
@@ -50,7 +110,7 @@ def run(path, stop, source, factory=PulseDecoder, env=None):
                 scale = 800 / max(h, w)
                 frame = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
                 h, w = frame.shape[:2]
-            result = decoder.push(frame, now)
+            result = guard.push(frame, now)
             send(dict(time=now, w=w, h=h, result=result), frame.tobytes())
     finally:
         if cap is not None:

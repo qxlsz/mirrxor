@@ -271,7 +271,7 @@ class Dashboard(QWidget):
         self.last_frame = t
         self.image = QImage(pixels, w, h, 3*w, QImage.Format_BGR888).copy()
         r = self.result = meta["result"]
-        if r["status"] in ("frozen", "repeated_frame", "gap"):
+        if r["status"] in ("stale", "frozen", "repeated_frame", "gap"):
             self.result = dict(status=r["status"])
             self.image = self.personal = None
             self.update()

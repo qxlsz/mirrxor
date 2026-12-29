@@ -635,7 +635,7 @@ class CameraStatusController:
         status = result.get("status", "")
         if not status and self.permission_pending:
             return self.snapshot().guidance
-        if status in ("frozen", "repeated_frame"):
+        if status in ("stale", "frozen", "repeated_frame"):
             return "Waiting for fresh frames. Check the camera."
         if status == "accepted" and window_text is not None:
             return window_text
