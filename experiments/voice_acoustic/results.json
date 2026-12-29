@@ -1,0 +1,179 @@
+{
+  "schema": "mirrxor-voice-acoustic/1",
+  "accuracy": {
+    "pitch_median_hz": {
+      "cases": 18,
+      "tolerance": "1 %",
+      "worst_error": -0.338,
+      "failed": []
+    },
+    "pitch_spread_st": {
+      "cases": 4,
+      "tolerance": "0.5",
+      "worst_error": -0.183,
+      "failed": []
+    },
+    "jitter_pct": {
+      "cases": 8,
+      "tolerance": "0.3",
+      "worst_error": -0.225,
+      "failed": []
+    },
+    "shimmer_pct": {
+      "cases": 12,
+      "tolerance": "1",
+      "worst_error": 2.282,
+      "failed": [
+        {
+          "case": "shimmer 165.0 0.2",
+          "truth": 14.08,
+          "measured": 13.011
+        },
+        {
+          "case": "shimmer 205.0 0.12",
+          "truth": 8.308,
+          "measured": 9.717
+        },
+        {
+          "case": "shimmer 205.0 0.2",
+          "truth": 13.874,
+          "measured": 16.156
+        }
+      ]
+    },
+    "hnr_db": {
+      "cases": 8,
+      "tolerance": "2",
+      "worst_error": -0.322,
+      "failed": []
+    },
+    "tilt_db_per_octave": {
+      "cases": 6,
+      "tolerance": "1",
+      "worst_error": 0.016,
+      "failed": []
+    },
+    "f1_hz": {
+      "cases": 18,
+      "tolerance": "10 %",
+      "worst_error": 36.52,
+      "failed": [
+        {
+          "case": "vowel 110.0 i",
+          "truth": 300,
+          "measured": 330.979
+        },
+        {
+          "case": "vowel 165.0 i",
+          "truth": 300,
+          "measured": 336.586
+        },
+        {
+          "case": "vowel 297.0 a",
+          "truth": 700,
+          "measured": 599.235
+        },
+        {
+          "case": "vowel 400.0 i",
+          "truth": 300,
+          "measured": 409.56
+        }
+      ]
+    },
+    "f2_hz": {
+      "cases": 18,
+      "tolerance": "10 %",
+      "worst_error": -16.682,
+      "failed": [
+        {
+          "case": "vowel 220.0 a",
+          "truth": 1200,
+          "measured": 1329.413
+        },
+        {
+          "case": "vowel 400.0 i",
+          "truth": 2300,
+          "measured": 1916.325
+        }
+      ]
+    },
+    "fast_cycles_hz": {
+      "cases": 9,
+      "tolerance": "0.25",
+      "worst_error": 0,
+      "failed": []
+    },
+    "fast_depth": {
+      "cases": 9,
+      "tolerance": "0.1",
+      "worst_error": -0.01,
+      "failed": []
+    },
+    "pause_count": {
+      "cases": 3,
+      "tolerance": "0",
+      "worst_error": 0,
+      "failed": []
+    },
+    "pause_median_s": {
+      "cases": 2,
+      "tolerance": "0.05",
+      "worst_error": 0,
+      "failed": []
+    },
+    "slow_cycles_per_min": {
+      "cases": 4,
+      "tolerance": "0.5",
+      "worst_error": -0.003,
+      "failed": []
+    }
+  },
+  "order": {
+    "shuffles": 5,
+    "shuffles_identical": 5,
+    "glide_pairs": 12,
+    "glide_pairs_identical": 9,
+    "fields_that_differed": [
+      "pitch_median_hz",
+      "pitch_spread_st"
+    ]
+  },
+  "attacks": {
+    "total": 128,
+    "accepted_by_contract": 0,
+    "accepted_by_parsed_allowlist": 10,
+    "accepted_by_denylist": 96
+  },
+  "fuzz": {
+    "total": 20000,
+    "accepted": 0
+  },
+  "capacity_bits_per_minute": {
+    "quiet_breathing": 33.5,
+    "sustained_vowel": 52.7,
+    "speech": 52.7
+  },
+  "known_limits": [
+    {
+      "case": "inhale and exhale equally loud",
+      "true_breaths": 12,
+      "slow_cycles_per_min": 24.0,
+      "slow_regularity": 1.0,
+      "pause_count": 23
+    },
+    {
+      "case": "rate changes from 10 to 20 per minute",
+      "true_breaths": 15,
+      "slow_cycles_per_min": 10.0,
+      "slow_regularity": 0.91,
+      "pause_count": 29
+    },
+    {
+      "case": "half of the pauses hold no breath",
+      "true_breaths": 10,
+      "slow_cycles_per_min": 23.1,
+      "slow_regularity": 0.86,
+      "pause_count": 19
+    }
+  ]
+}
