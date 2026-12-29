@@ -1,0 +1,825 @@
+{
+ "sessions": 1800,
+ "seeds": 200,
+ "scenarios": {
+  "steady": {
+   "windows": 7800,
+   "eligible": 7721,
+   "best_yield_without_guessing": 0.9829,
+   "arrival": {
+    "labelled": 7800,
+    "labelled_eligible": 7721,
+    "wrong": 4817,
+    "misplaced": 3342,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 18,
+    "worst_bpm_error": 7.2
+   },
+   "anchor": {
+    "labelled": 7800,
+    "labelled_eligible": 7721,
+    "wrong": 110,
+    "misplaced": 45,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.2
+   },
+   "wall": {
+    "labelled": 7800,
+    "labelled_eligible": 7721,
+    "wrong": 120,
+    "misplaced": 50,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 2.8
+   },
+   "mac_only": {
+    "labelled": 7800,
+    "labelled_eligible": 7721,
+    "wrong": 110,
+    "misplaced": 45,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.2
+   },
+   "midpoint": {
+    "labelled": 7800,
+    "labelled_eligible": 7721,
+    "wrong": 46,
+    "misplaced": 13,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.9
+   },
+   "interval": {
+    "labelled": 7472,
+    "labelled_eligible": 7472,
+    "wrong": 0,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9678,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.0
+   }
+  },
+  "mac_jump": {
+   "windows": 7800,
+   "eligible": 7721,
+   "best_yield_without_guessing": 0.982,
+   "arrival": {
+    "labelled": 7800,
+    "labelled_eligible": 7721,
+    "wrong": 4847,
+    "misplaced": 3409,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 20,
+    "worst_bpm_error": 12.0
+   },
+   "anchor": {
+    "labelled": 7800,
+    "labelled_eligible": 7721,
+    "wrong": 128,
+    "misplaced": 58,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.3
+   },
+   "wall": {
+    "labelled": 4703,
+    "labelled_eligible": 4655,
+    "wrong": 1545,
+    "misplaced": 3558,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.6029,
+    "over_5_bpm": 197,
+    "worst_bpm_error": 43.0
+   },
+   "mac_only": {
+    "labelled": 7800,
+    "labelled_eligible": 7721,
+    "wrong": 128,
+    "misplaced": 58,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.3
+   },
+   "midpoint": {
+    "labelled": 7800,
+    "labelled_eligible": 7721,
+    "wrong": 38,
+    "misplaced": 12,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 2.2
+   },
+   "interval": {
+    "labelled": 7474,
+    "labelled_eligible": 7474,
+    "wrong": 0,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.968,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.0
+   }
+  },
+  "watch_jump": {
+   "windows": 7800,
+   "eligible": 7713,
+   "best_yield_without_guessing": 0.9831,
+   "arrival": {
+    "labelled": 7800,
+    "labelled_eligible": 7713,
+    "wrong": 4879,
+    "misplaced": 3401,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 19,
+    "worst_bpm_error": 7.7
+   },
+   "anchor": {
+    "labelled": 7405,
+    "labelled_eligible": 7332,
+    "wrong": 4257,
+    "misplaced": 16508,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9506,
+    "over_5_bpm": 1358,
+    "worst_bpm_error": 61.0
+   },
+   "wall": {
+    "labelled": 5129,
+    "labelled_eligible": 5068,
+    "wrong": 1868,
+    "misplaced": 4293,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.6571,
+    "over_5_bpm": 187,
+    "worst_bpm_error": 38.3
+   },
+   "mac_only": {
+    "labelled": 5128,
+    "labelled_eligible": 5067,
+    "wrong": 1870,
+    "misplaced": 4297,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.6569,
+    "over_5_bpm": 187,
+    "worst_bpm_error": 38.3
+   },
+   "midpoint": {
+    "labelled": 7800,
+    "labelled_eligible": 7713,
+    "wrong": 213,
+    "misplaced": 95,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 3,
+    "worst_bpm_error": 6.2
+   },
+   "interval": {
+    "labelled": 7479,
+    "labelled_eligible": 7479,
+    "wrong": 0,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9697,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.0
+   }
+  },
+  "repeats": {
+   "windows": 7801,
+   "eligible": 7723,
+   "best_yield_without_guessing": 0.9846,
+   "arrival": {
+    "labelled": 7801,
+    "labelled_eligible": 7723,
+    "wrong": 7686,
+    "misplaced": 5890,
+    "repeated": 24449,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 44,
+    "worst_bpm_error": 9.4
+   },
+   "anchor": {
+    "labelled": 7801,
+    "labelled_eligible": 7723,
+    "wrong": 7528,
+    "misplaced": 83,
+    "repeated": 24996,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 1,
+    "worst_bpm_error": 5.5
+   },
+   "wall": {
+    "labelled": 7801,
+    "labelled_eligible": 7723,
+    "wrong": 120,
+    "misplaced": 48,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 2.0
+   },
+   "mac_only": {
+    "labelled": 7801,
+    "labelled_eligible": 7723,
+    "wrong": 132,
+    "misplaced": 54,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 2.0
+   },
+   "midpoint": {
+    "labelled": 7801,
+    "labelled_eligible": 7723,
+    "wrong": 44,
+    "misplaced": 8,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 2.2
+   },
+   "interval": {
+    "labelled": 7517,
+    "labelled_eligible": 7517,
+    "wrong": 0,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9733,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.0
+   }
+  },
+  "lag": {
+   "windows": 7800,
+   "eligible": 7707,
+   "best_yield_without_guessing": 0.9824,
+   "arrival": {
+    "labelled": 7232,
+    "labelled_eligible": 7139,
+    "wrong": 5074,
+    "misplaced": 8056,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9263,
+    "over_5_bpm": 209,
+    "worst_bpm_error": 39.5
+   },
+   "anchor": {
+    "labelled": 7800,
+    "labelled_eligible": 7707,
+    "wrong": 145,
+    "misplaced": 59,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.3
+   },
+   "wall": {
+    "labelled": 7687,
+    "labelled_eligible": 7594,
+    "wrong": 480,
+    "misplaced": 50,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9853,
+    "over_5_bpm": 14,
+    "worst_bpm_error": 13.6
+   },
+   "mac_only": {
+    "labelled": 7687,
+    "labelled_eligible": 7594,
+    "wrong": 489,
+    "misplaced": 56,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9853,
+    "over_5_bpm": 15,
+    "worst_bpm_error": 13.6
+   },
+   "midpoint": {
+    "labelled": 7782,
+    "labelled_eligible": 7689,
+    "wrong": 235,
+    "misplaced": 507,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9977,
+    "over_5_bpm": 25,
+    "worst_bpm_error": 16.5
+   },
+   "interval": {
+    "labelled": 7415,
+    "labelled_eligible": 7415,
+    "wrong": 0,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9621,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.0
+   }
+  },
+  "sleep": {
+   "windows": 5806,
+   "eligible": 5337,
+   "best_yield_without_guessing": 0.9837,
+   "arrival": {
+    "labelled": 5806,
+    "labelled_eligible": 5337,
+    "wrong": 3774,
+    "misplaced": 6092,
+    "repeated": 727,
+    "slept": 386,
+    "yield": 1.0,
+    "over_5_bpm": 65,
+    "worst_bpm_error": 34.3
+   },
+   "anchor": {
+    "labelled": 5806,
+    "labelled_eligible": 5337,
+    "wrong": 4304,
+    "misplaced": 23012,
+    "repeated": 1775,
+    "slept": 386,
+    "yield": 1.0,
+    "over_5_bpm": 2722,
+    "worst_bpm_error": 63.3
+   },
+   "wall": {
+    "labelled": 5420,
+    "labelled_eligible": 5337,
+    "wrong": 102,
+    "misplaced": 39,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.2
+   },
+   "mac_only": {
+    "labelled": 5408,
+    "labelled_eligible": 5325,
+    "wrong": 108,
+    "misplaced": 41,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9978,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.2
+   },
+   "midpoint": {
+    "labelled": 5408,
+    "labelled_eligible": 5325,
+    "wrong": 30,
+    "misplaced": 7,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9978,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 2.6
+   },
+   "interval": {
+    "labelled": 5168,
+    "labelled_eligible": 5168,
+    "wrong": 0,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9683,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.0
+   }
+  },
+  "reconnect": {
+   "windows": 7800,
+   "eligible": 7426,
+   "best_yield_without_guessing": 0.9816,
+   "arrival": {
+    "labelled": 7043,
+    "labelled_eligible": 6702,
+    "wrong": 4766,
+    "misplaced": 11650,
+    "repeated": 235,
+    "slept": 0,
+    "yield": 0.9025,
+    "over_5_bpm": 230,
+    "worst_bpm_error": 32.6
+   },
+   "anchor": {
+    "labelled": 7790,
+    "labelled_eligible": 7426,
+    "wrong": 1375,
+    "misplaced": 62,
+    "repeated": 3318,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 1,
+    "worst_bpm_error": 10.7
+   },
+   "wall": {
+    "labelled": 7684,
+    "labelled_eligible": 7325,
+    "wrong": 766,
+    "misplaced": 55,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9864,
+    "over_5_bpm": 16,
+    "worst_bpm_error": 15.5
+   },
+   "mac_only": {
+    "labelled": 7683,
+    "labelled_eligible": 7324,
+    "wrong": 766,
+    "misplaced": 55,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9863,
+    "over_5_bpm": 16,
+    "worst_bpm_error": 15.5
+   },
+   "midpoint": {
+    "labelled": 7790,
+    "labelled_eligible": 7426,
+    "wrong": 234,
+    "misplaced": 12,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 1,
+    "worst_bpm_error": 10.7
+   },
+   "interval": {
+    "labelled": 7187,
+    "labelled_eligible": 7187,
+    "wrong": 0,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9678,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.0
+   }
+  },
+  "one_sided": {
+   "windows": 7800,
+   "eligible": 7708,
+   "best_yield_without_guessing": 0.7206,
+   "arrival": {
+    "labelled": 7800,
+    "labelled_eligible": 7708,
+    "wrong": 5499,
+    "misplaced": 4038,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 21,
+    "worst_bpm_error": 9.9
+   },
+   "anchor": {
+    "labelled": 7800,
+    "labelled_eligible": 7708,
+    "wrong": 138,
+    "misplaced": 63,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.1
+   },
+   "wall": {
+    "labelled": 7800,
+    "labelled_eligible": 7708,
+    "wrong": 124,
+    "misplaced": 56,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.1
+   },
+   "mac_only": {
+    "labelled": 7800,
+    "labelled_eligible": 7708,
+    "wrong": 136,
+    "misplaced": 62,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 3.1
+   },
+   "midpoint": {
+    "labelled": 7800,
+    "labelled_eligible": 7708,
+    "wrong": 1170,
+    "misplaced": 650,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 1.0,
+    "over_5_bpm": 4,
+    "worst_bpm_error": 6.3
+   },
+   "interval": {
+    "labelled": 5477,
+    "labelled_eligible": 5477,
+    "wrong": 0,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.7106,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.0
+   }
+  },
+  "combined": {
+   "windows": 5834,
+   "eligible": 5093,
+   "best_yield_without_guessing": 0.7334,
+   "arrival": {
+    "labelled": 4987,
+    "labelled_eligible": 4370,
+    "wrong": 4957,
+    "misplaced": 25463,
+    "repeated": 23878,
+    "slept": 356,
+    "yield": 0.858,
+    "over_5_bpm": 349,
+    "worst_bpm_error": 45.1
+   },
+   "anchor": {
+    "labelled": 5416,
+    "labelled_eligible": 4755,
+    "wrong": 5378,
+    "misplaced": 35110,
+    "repeated": 20529,
+    "slept": 359,
+    "yield": 0.9336,
+    "over_5_bpm": 2499,
+    "worst_bpm_error": 62.6
+   },
+   "wall": {
+    "labelled": 2643,
+    "labelled_eligible": 2485,
+    "wrong": 1491,
+    "misplaced": 3165,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.4879,
+    "over_5_bpm": 216,
+    "worst_bpm_error": 50.0
+   },
+   "mac_only": {
+    "labelled": 3433,
+    "labelled_eligible": 3250,
+    "wrong": 1520,
+    "misplaced": 2633,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.6381,
+    "over_5_bpm": 143,
+    "worst_bpm_error": 50.0
+   },
+   "midpoint": {
+    "labelled": 5364,
+    "labelled_eligible": 5067,
+    "wrong": 1148,
+    "misplaced": 976,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.9949,
+    "over_5_bpm": 23,
+    "worst_bpm_error": 16.7
+   },
+   "interval": {
+    "labelled": 3611,
+    "labelled_eligible": 3611,
+    "wrong": 0,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0,
+    "yield": 0.709,
+    "over_5_bpm": 0,
+    "worst_bpm_error": 0.0
+   }
+  }
+ },
+ "decisive_pair": {
+  "current_line_identical": true,
+  "truth_differs": true,
+  "misplaced": {
+   "arrival": [
+    0,
+    6
+   ],
+   "anchor": [
+    12,
+    0
+   ],
+   "wall": [
+    12,
+    0
+   ],
+   "mac_only": [
+    12,
+    0
+   ],
+   "midpoint": [
+    0,
+    0
+   ],
+   "interval": [
+    0,
+    0
+   ]
+  }
+ },
+ "finality": {
+  "checked": 64959,
+  "changed": 0
+ },
+ "guards_removed": {
+  "lower time bound": {
+   "self_check_on": {
+    "labelled": 15878,
+    "wrong": 475,
+    "misplaced": 272,
+    "repeated": 0,
+    "slept": 0
+   },
+   "self_check_off": {
+    "labelled": 15878,
+    "wrong": 475,
+    "misplaced": 272,
+    "repeated": 0,
+    "slept": 0
+   },
+   "labels_changed_later": 0
+  },
+  "drift allowance": {
+   "self_check_on": {
+    "labelled": 11579,
+    "wrong": 1,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0
+   },
+   "self_check_off": {
+    "labelled": 14943,
+    "wrong": 25,
+    "misplaced": 10,
+    "repeated": 0,
+    "slept": 0
+   },
+   "labels_changed_later": 820
+  },
+  "clock-step search": {
+   "self_check_on": {
+    "labelled": 14771,
+    "wrong": 81,
+    "misplaced": 14,
+    "repeated": 0,
+    "slept": 0
+   },
+   "self_check_off": {
+    "labelled": 14771,
+    "wrong": 81,
+    "misplaced": 14,
+    "repeated": 0,
+    "slept": 0
+   },
+   "labels_changed_later": 0
+  },
+  "repeat handling": {
+   "self_check_on": {
+    "labelled": 14686,
+    "wrong": 1952,
+    "misplaced": 0,
+    "repeated": 3131,
+    "slept": 0
+   },
+   "self_check_off": {
+    "labelled": 14686,
+    "wrong": 1952,
+    "misplaced": 0,
+    "repeated": 3131,
+    "slept": 0
+   },
+   "labels_changed_later": 0
+  },
+  "sleep-counting Mac time": {
+   "self_check_on": {
+    "labelled": 12920,
+    "wrong": 28,
+    "misplaced": 109,
+    "repeated": 0,
+    "slept": 9
+   },
+   "self_check_off": {
+    "labelled": 15258,
+    "wrong": 2366,
+    "misplaced": 28,
+    "repeated": 0,
+    "slept": 191
+   },
+   "labels_changed_later": 285
+  },
+  "waiting for a later reading": {
+   "self_check_on": {
+    "labelled": 16352,
+    "wrong": 946,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0
+   },
+   "self_check_off": {
+    "labelled": 16352,
+    "wrong": 946,
+    "misplaced": 0,
+    "repeated": 0,
+    "slept": 0
+   },
+   "labels_changed_later": 56
+  }
+ },
+ "yield_by_round_trip_s": {
+  "0-0.1": {
+   "sessions": 1400,
+   "yield": 0.9681
+  },
+  "0.1-0.5": {
+   "sessions": 62,
+   "yield": 0.827
+  },
+  "0.5-1": {
+   "sessions": 156,
+   "yield": 0.7393
+  },
+  "1-2": {
+   "sessions": 182,
+   "yield": 0.6441
+  }
+ },
+ "gates": {
+  "1 safety": true,
+  "2 yield": {
+   "steady": true,
+   "mac_jump": true,
+   "watch_jump": true,
+   "repeats": true,
+   "lag": true,
+   "sleep": true,
+   "reconnect": true,
+   "one_sided": false,
+   "combined": true
+  },
+  "3 finality": true,
+  "4 need": true,
+  "5 power": {
+   "lower time bound": true,
+   "drift allowance": true,
+   "clock-step search": true,
+   "repeat handling": true,
+   "sleep-counting Mac time": true,
+   "waiting for a later reading": true
+  }
+ }
+}

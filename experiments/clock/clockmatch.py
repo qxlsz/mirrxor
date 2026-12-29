@@ -24,14 +24,34 @@ REPEAT = "repeat"
 def mac_now():
     """Read uptime and continuous time on macOS within 1 ms of each other.
 
-    Uptime is the host time on camera frames and stops in sleep. Avoid time.monotonic(),
-    which before Python 3.10 starts from zero in every process.
+    Uptime is macOS host time and stops in sleep. Avoid time.monotonic(), which before
+    Python 3.10 starts from zero in every process.
     """
     while True:
         uptime = time.clock_gettime(time.CLOCK_UPTIME_RAW)
         continuous = time.clock_gettime(time.CLOCK_MONOTONIC_RAW)
         if time.clock_gettime(time.CLOCK_UPTIME_RAW) - uptime < .001:
             return uptime, continuous
+
+
+class Ceiling:
+    """The lowest of many bounds on a value that moves by at most DRIFT per second."""
+
+    def __init__(self, bounds):
+        points = sorted(bounds)
+        self.when, self.best = [when for when, _ in points], [bound for _, bound in points]
+        # Each bound also limits its neighbours, loosened by the time between them.
+        ahead = [(i, i - 1) for i in range(1, len(points))]
+        for i, j in ahead + [(j, i) for i, j in reversed(ahead)]:
+            self.best[i] = min(self.best[i], self._from(j, self.when[i]))
+
+    def _from(self, i, when):
+        return self.best[i] + DRIFT * abs(when - self.when[i])
+
+    def at(self, when):
+        i = bisect.bisect(self.when, when)
+        return min((self._from(j, when) for j in (i - 1, i) if 0 <= j < len(self.when)),
+                   default=math.inf)
 
 
 class Run:
@@ -44,51 +64,63 @@ class Run:
         self.upper = []         # (elapsed, greatest possible Mac time minus elapsed time)
         self.conflict = False   # one number or one measurement arrived with two values
 
+    def settle(self):
+        """Index the offset bounds received so far, before a round of matching."""
+        self.greatest = Ceiling(self.upper)
+        self.least = Ceiling((e, -bound) for e, bound in self.lower)
+
     def contradicts(self):
         """True when no single pair of clocks could have produced this evidence."""
-        return self.conflict or any(low - DRIFT * abs(e - f) > high
-                                    for e, low in self.lower for f, high in self.upper)
+        return self.conflict or any(low > self.greatest.at(e) for e, low in self.lower)
 
     def measured(self):
-        """Map each number to its (earliest, latest) elapsed time, REPEAT or None.
+        """Bound when each reading was measured, on the Watch's elapsed clock.
 
-        HealthKit dates readings by the Watch wall clock, which can step. Neighbouring
-        clock pairs limit what that clock showed between them, so a reading belongs only
-        to a gap whose wall times can include its stamp. HealthKit is assumed to hand
-        readings over in the order they were measured.
+        Return ({number: (earliest, latest), REPEAT or None}, [spans of late readings]).
+        HealthKit should hand readings over in the order they were measured. One that fits
+        only if that order is ignored is late, and casts doubt on wherever it does fit.
         """
         pairs = sorted(self.pairs)
-        spans, after, previous = {}, -math.inf, None
+        spans, late, seen, after, previous = {}, [], set(), -math.inf, None
         for number in sorted(self.readings):
             reading = self.readings[number]
-            fits = []
-            for i in range(max(1, bisect.bisect_left(pairs, (after,))), len(pairs)):
-                if pairs[i][0] > reading.noted:
-                    break
-                for low, high in _offsets(pairs[i - 1], pairs[i]):
-                    earliest = max(after, pairs[i - 1][0] - TICK, reading.stamp - high)
-                    latest = min(pairs[i][0] + TICK, reading.stamp - low)
-                    if earliest <= latest:
-                        fits.append((earliest, latest))
-            if not fits:
-                spans[number] = None
-                continue
-            span = min(fits)[0], max(latest for _, latest in fits)
-            if previous and previous[0].stamp == reading.stamp and all(
+            span = _fit(pairs, reading, after)
+            if span is None:
+                spans[number] = REPEAT if (reading.stamp, reading.bpm) in seen else None
+                stray = _fit(pairs, reading, -math.inf)
+                if spans[number] is None and stray:
+                    late.append(stray)
+            elif previous and previous[0].stamp == reading.stamp and all(
                     abs(a - b) < APART for a, b in zip(previous[1], span)):
                 self.conflict |= previous[0].bpm != reading.bpm
                 spans[number] = REPEAT
-                continue
-            spans[number] = span
-            after, previous = span[0], (reading, span)
-        return spans
+            else:
+                spans[number] = span
+                after, previous = span[0], (reading, span)
+            seen.add((reading.stamp, reading.bpm))
+        return spans, late
 
     def on_mac(self, earliest, latest):
         """Carry an elapsed span to the Mac clock that keeps counting in sleep."""
-        return (earliest + max((b - DRIFT * abs(earliest - e) for e, b in self.lower),
-                               default=-math.inf),
-                latest + min((b + DRIFT * abs(latest - e) for e, b in self.upper),
-                             default=math.inf))
+        return earliest - self.least.at(earliest), latest + self.greatest.at(latest)
+
+
+def _fit(pairs, reading, after):
+    """Bound a reading by its wall-clock stamp, or return None if no time explains it.
+
+    The Watch wall clock can step. Neighbouring clock pairs limit what it showed between
+    them, so a reading belongs only to a gap whose wall times can include its stamp.
+    """
+    fits = []
+    for i in range(max(1, bisect.bisect_left(pairs, (after,))), len(pairs)):
+        if pairs[i][0] > reading.noted:
+            break
+        for low, high in _offsets(pairs[i - 1], pairs[i]):
+            earliest = max(after, pairs[i - 1][0] - TICK, reading.stamp - high)
+            latest = min(pairs[i][0] + TICK, reading.stamp - low)
+            if earliest <= latest:
+                fits.append((earliest, latest))
+    return (min(fits)[0], max(latest for _, latest in fits)) if fits else None
 
 
 def _offsets(before, after):
@@ -106,10 +138,10 @@ def _offsets(before, after):
 class Matcher:
     """Collect clock evidence in any order, then label windows as often as needed.
 
-    A label is final. "ok" means the listed readings are exactly those measured in the
-    window. Otherwise the list is empty and the status says why:
+    "ok" means the listed readings are exactly those measured in the window, and stays so
+    unless a reading turns up out of order. Otherwise the list is empty and the status says why:
       waiting  later lines may settle it
-      unsure   a reading could fall on either side of an edge
+      unsure   a reading could fall on either side of an edge, or arrived out of order
       gap      the Mac slept, or its two clocks were not logged, during the window
       broken   the Watch evidence contradicts itself
     """
@@ -155,12 +187,13 @@ class Matcher:
         return [self._label(start, end, runs) for start, end in windows]
 
     def _place(self, name, run):
-        spans = run.measured()
+        run.settle()
+        spans, late = run.measured()
         if run.contradicts():
             return None
         return {number: span if span in (None, REPEAT) else
                 Placed(name, number, run.readings[number].bpm, *run.on_mac(*span))
-                for number, span in spans.items()}
+                for number, span in spans.items()}, [run.on_mac(*span) for span in late]
 
     def _edges(self, start, end):
         """Bound both window edges on the clock that counts sleep."""
@@ -178,7 +211,7 @@ class Matcher:
         if isinstance(edges, str):
             return Window(edges, [])
         opens, closes = edges
-        for placed in filter(None, runs):
+        for placed, late in filter(None, runs):
             known = [p for p in placed.values() if isinstance(p, Placed)]
             first = max((p.number for p in known if p.latest < opens[0]), default=None)
             if first is None:
@@ -191,7 +224,8 @@ class Matcher:
                 return Window("waiting", [])
             between = [placed[number] for number in range(first + 1, last)
                        if placed[number] != REPEAT]
-            if any(p is None or p.earliest < opens[1] or p.latest >= closes[0] for p in between):
+            if (any(p is None or p.earliest < opens[1] or p.latest >= closes[0] for p in between)
+                    or any(latest >= opens[0] and earliest < closes[1] for earliest, latest in late)):
                 return Window("unsure", [])
             return Window("ok", between)
         return Window("broken" if None in runs else "waiting", [])

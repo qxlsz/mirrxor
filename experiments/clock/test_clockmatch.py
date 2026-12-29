@@ -3,6 +3,7 @@
 Run with: python3 -m unittest -v (standard library only, a few seconds)
 """
 import math
+import random
 import time
 import unittest
 
@@ -197,9 +198,39 @@ class HandWritten(unittest.TestCase):
             session.read(number)
         self.assertEqual({status for status, _ in session.result()}, {"waiting"})
 
+    def test_backlog_out_of_order_is_never_labelled_incomplete(self):
+        # Suspended from 58 to 118, then readings 5-10 arrive together in the wrong order.
+        session = self.filled([1, 2, 3, 4])
+        for number, t in ((5, 115), (6, 75), (7, 65), (8, 95), (9, 105), (10, 85)):
+            session.read(number, t=t, handed=118 - t + number / 1000)
+        session.read(11)
+        self.assertEqual(session.result(), [("ok", [2, 3, 4]), ("unsure", []), ("unsure", [])])
+
+    def test_late_reading_reopens_only_its_own_window(self):
+        session = self.filled()
+        session.read(12, t=78, handed=50)
+        session.read(13, t=135)
+        self.assertEqual(session.result(), [EXPECTED[0], ("unsure", []), EXPECTED[2]])
+
+    def test_old_history_sent_again_under_new_numbers_is_ignored(self):
+        session = self.filled()
+        for number, t in ((12, 45), (13, 55), (14, 65)):
+            session.read(number, t=t, handed=128 - t, bpm=60 + (t - 15) // 10)
+        self.assertEqual(session.result(), EXPECTED)
+
     def test_impossible_clocks_are_reported(self):
         session = self.filled()
         session.matcher.to_watch("a", 5080, 70)     # received 10 s before it was sent
+        self.assertEqual({status for status, _ in session.result()}, {"broken"})
+
+    def test_watch_clock_that_stops_in_sleep_is_caught(self):
+        # The app reads the wrong Watch clock, which freezes for 20 s after second 70.
+        session = self.filled([1, 2, 3, 4, 5])
+        for number in range(6, 12):
+            t = 10 * number + 15
+            session.matcher.reading("a", number, WALL + t, 60 + number, WALL + t + 1, t - 19,
+                                    5000 + t + 1.05)
+        session.matcher.to_watch("a", 5100, 80.05)
         self.assertEqual({status for status, _ in session.result()}, {"broken"})
 
     def test_bad_numbers(self):
@@ -217,7 +248,22 @@ class HandWritten(unittest.TestCase):
         session.read(8, wall=-8, wall_later=0)      # measured at 95, dated 87
         for number in range(9, 12):
             session.read(number)
-        self.assertEqual(session.result()[1:], [("ok", [5, 6, 7, 8]), ("ok", [9, 10])])
+        self.assertEqual(session.result()[1:], [("ok", [5, 6, 7, 8]), ("ok", [9, 10])])  # wrong
+        # A clock pair sent at each change closes it.
+        session.matcher.watch_clocks("a", 94, WALL + 94 - 8)
+        session.matcher.watch_clocks("a", 95.5, WALL + 95.5)
+        self.assertEqual(session.result()[1:], [("unsure", []), ("unsure", [])])
+
+
+    def test_indexed_bounds_match_a_full_scan(self):
+        rng = random.Random(7)
+        for size in (0, 1, 2, 40):
+            bounds = [(rng.uniform(0, 600), rng.uniform(0, .1)) for _ in range(size)]
+            ceiling = clockmatch.Ceiling(bounds)
+            for when in [rng.uniform(-50, 650) for _ in range(50)] + [when for when, _ in bounds]:
+                scan = min((bound + clockmatch.DRIFT * abs(when - at) for at, bound in bounds),
+                           default=math.inf)
+                self.assertAlmostEqual(ceiling.at(when), scan, places=12)
 
 
 class Simulated(unittest.TestCase):

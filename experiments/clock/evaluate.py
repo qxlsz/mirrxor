@@ -1,4 +1,4 @@
-"""Run the locked comparison in PLAN.md and write results.json. Takes about a minute."""
+"""Run the locked comparison in PLAN.md and write results.json. Takes about 15 s."""
 import collections
 import concurrent.futures
 import json
@@ -10,7 +10,8 @@ import clockmatch
 import matchers
 import synthetic
 
-SEEDS, UNGUARDED, REPLAYED = 200, 50, 10  # per scenario: compared, guards removed, replayed
+# Seeds per scenario: compared, replayed, compared and replayed with a guard removed.
+SEEDS, REPLAYED, UNGUARDED, UNREPLAYED = 200, 10, 50, 2
 MATCHERS = ("arrival", "anchor", "wall", "mac_only", "midpoint", "interval")
 YIELD = {"steady": .9, "combined": .6}  # every other scenario needs .8
 
@@ -19,8 +20,7 @@ class OneWay(clockmatch.Run):
     """Trust the smallest delay seen as if it were zero, with no lower bound."""
 
     def on_mac(self, earliest, latest):
-        return tuple(at + min(b + clockmatch.DRIFT * abs(at - e) for e, b in self.upper)
-                     for at in (earliest, latest))
+        return earliest + self.greatest.at(earliest), latest + self.greatest.at(latest)
 
 
 class NoDrift(clockmatch.Run):
@@ -39,24 +39,24 @@ class NoStepSearch(clockmatch.Run):
     """Date each reading with only the clock pair from the moment the app got it."""
 
     def measured(self):
-        spans = super().measured()
+        spans, _ = super().measured()
         for number, span in spans.items():
             if span != clockmatch.REPEAT:
                 reading = self.readings[number]
                 at = reading.noted - (reading.noted_wall - reading.stamp)
                 spans[number] = at - clockmatch.TICK, at + clockmatch.TICK
-        return spans
+        return spans, []
 
 
 class NoRepeats(clockmatch.Run):
     """Count a measurement again when the app reads it again."""
 
     def measured(self):
-        spans, last = super().measured(), None
+        (spans, late), last = super().measured(), None
         for number in sorted(spans):
             spans[number] = last if spans[number] == clockmatch.REPEAT else spans[number]
             last = spans[number]
-        return spans
+        return spans, late
 
 
 class NoWaiting(clockmatch.Matcher):
@@ -67,16 +67,22 @@ class NoWaiting(clockmatch.Matcher):
         if isinstance(edges, str):
             return clockmatch.Window(edges, [])
         opens, closes = edges
-        known = [p for placed in runs if placed for p in placed.values()
+        known = [p for placed, _ in filter(None, runs) for p in placed.values()
                  if isinstance(p, clockmatch.Placed)]
         return clockmatch.Window("ok", [p for p in known if p.earliest >= opens[1]
                                         and p.latest < closes[0]])
 
 
 def on_uptime(trace):
-    """Stamp every Mac event with uptime, which stops in sleep."""
-    return trace._replace(events=[(kind, seen._replace(continuous=seen.uptime), run, body)
-                                  for kind, seen, run, body in trace.events])
+    """Stamp every Mac event, replies included, with uptime, which stops in sleep."""
+    events, replied = [], {}
+    for kind, seen, run, body in trace.events:
+        if kind == "ping":
+            sent, answered, echo = body
+            replied[answered] = answered - seen.continuous + seen.uptime
+            body = sent, replied[answered], echo and (replied[echo[0]], echo[1])
+        events.append((kind, seen._replace(continuous=seen.uptime), run, body))
+    return trace._replace(events=events)
 
 
 GUARDS = {
@@ -89,19 +95,19 @@ GUARDS = {
 }
 
 
-def without(guard, trace, self_check):
-    """Label with one guard removed, and optionally without the contradiction check."""
+def without(guard, trace, self_check=True):
+    """The trace and matcher with one guard removed, and optionally the contradiction check."""
     matcher_class, run_class, change = GUARDS[guard]
     if not self_check:
         run_class = type("Unchecked", (run_class,), {"contradicts": lambda self: self.conflict})
     matcher = matcher_class()
     matcher.runs = collections.defaultdict(run_class)
-    return matchers.interval(change(trace) if change else trace, matcher)
+    return change(trace) if change else trace, matcher
 
 
-def replay(trace):
+def replay(trace, matcher=None):
     """Relabel after every tenth line. Count labels that later change or disappear."""
-    matcher, seen, lines, checks, changed = clockmatch.Matcher(), {}, 0, 0, 0
+    matcher, seen, lines, checks, changed = matcher or clockmatch.Matcher(), {}, 0, 0, 0
     for event in trace.events:
         matchers.feed(matcher, event)
         lines += event[0] != "clocks"
@@ -129,8 +135,11 @@ def session(job):
     scenario, seed = job
     trace = synthetic.simulate(scenario, seed)
     found = {name: synthetic.score(trace, getattr(matchers, name)(trace)) for name in MATCHERS}
-    guards = {(guard, check): synthetic.score(trace, without(guard, trace, check))[0]
-              for guard in GUARDS for check in (True, False) if seed < UNGUARDED}
+    guards = {(guard, check): synthetic.score(
+        trace, matchers.interval(*without(guard, trace, check)))[0]
+        for guard in GUARDS for check in (True, False) if seed < UNGUARDED}
+    for guard in GUARDS if seed < UNREPLAYED else ():
+        guards[guard, True]["changed"] = replay(*without(guard, trace))[1]
     return (scenario, found, guards, replay(trace) if seed < REPLAYED else (0, 0),
             round_trip(trace))
 
@@ -183,6 +192,8 @@ def main():
             key: guards[guard, check][key]
             for key in ("labelled", "wrong", "misplaced", "repeated", "slept")}
         for check in (True, False)} for guard in GUARDS}
+    for guard in GUARDS:
+        results["guards_removed"][guard]["labels_changed_later"] = guards[guard, True]["changed"]
     results["yield_by_round_trip_s"] = {}
     for low, high in ((0, .1), (.1, .5), (.5, 1), (1, 2)):
         group = [count for trip, count in trips if low <= trip < high]
@@ -202,7 +213,8 @@ def main():
         "4 need": (results["decisive_pair"]["current_line_identical"]
                    and results["decisive_pair"]["truth_differs"]
                    and found["watch_jump"]["wall"]["wrong"] > 0),
-        "5 power": {guard: guards[guard, True]["wrong"] > 0 for guard in GUARDS}}
+        "5 power": {guard: guards[guard, True]["wrong"] > 0 or guards[guard, True]["changed"] > 0
+                    for guard in GUARDS}}
     path = pathlib.Path(__file__).with_name("results.json")
     path.write_text(json.dumps(results, indent=1) + "\n")
     print(json.dumps(results["gates"], indent=1))
