@@ -14,6 +14,10 @@ a = Analysis([str(root / "mac_app/__main__.py")], pathex=[str(root)],
            for file in ("model.safetensors", "model.gguf")],
     hiddenimports=["mlx.core", "mlx._reprlib_fix", "mlx._os_warning", "safetensors.numpy"],
     excludes=["scipy", "av", "gguf", "torch", "PySide6.QtNetwork"])
+# The pinned wheel's Rust build inventory embeds its CI runner's absolute
+# paths. Keep runtime metadata and licenses, omit only that build artifact.
+inventory = "cryptography-51.0.1.dist-info/sboms/cryptography-rust.cyclonedx.json"
+a.datas = [entry for entry in a.datas if entry[0] != inventory]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Pulse",
           console=False, target_arch="arm64", argv_emulation=False)
