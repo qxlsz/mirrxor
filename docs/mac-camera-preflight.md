@@ -619,3 +619,208 @@ mocked camera/permissions before `Dashboard()` init, and explicit single-process
     rebuilds, or code signing were touched.
 - **Next decision.** Whether dense multi-hour Watch pairing (>10k pairs) warrants
   incremental `Session` statistics caching in a future UI-performance pass.
+
+## Offline MLX numerical precision, edge-case safety, and long-run stability record
+
+29 December 2026, `qxlsz/sprint-mlx-precision` (based on `origin/qxlsz/sprint-mac-v3`,
+`b017d59`). Pre-registered hypotheses, 4-backend × 2-format × 2-regime matrix,
+pass/fail thresholds, and directional predictions were locked in commit `846e9a9`
+([`experiments/mlx_precision/PLAN.md`](../experiments/mlx_precision/PLAN.md),
+[`experiments/mlx_precision/protocol.py`](../experiments/mlx_precision/protocol.py),
+`protocol_sha256 = 637a7e4f53d946ee16ad0f8bafa9593b187d3204f8cf4952f790d8deba7c9e35`)
+**before** running any benchmark. Production `mac_app/` and `macpulse/` were left
+completely untouched; all benchmarks and tests run offline under
+`experiments/mlx_precision/` using synthetic weights and synthetic inputs only (zero
+private weights, zero physical cameras, zero downloads/network, zero paid compute).
+
+- **Claim and gap.** Prior Mac MLX checks (`macpulse/DECODER.md` and
+  `mac_app/test_soak.py`) tested only `metal_float32` over 41–101 evaluations and
+  260 windows. They did not quantify whether reduced-precision Metal (`float16`,
+  `bfloat16`) degrades score parity, rank order, or abstention decisions on dense
+  signed 35-element rankers and boundary/near-tie windows; whether Metal active/cache
+  memory and tail latency stay flat over 2,000+ consecutive window evaluations with
+  periodic vs. disabled `mx.clear_cache()`; how MLX CPU `float32` compares as a
+  deterministic fallback; or how all four backends handle adversarial numerical
+  inputs (flat/near-zero variance, saturated/high-gain, subnormals, `NaN`/`Inf`
+  injection, and non-contiguous slices).
+- **Closest rival.** (a) Adopting `float16` or `bfloat16` on Metal based only on
+  the 2-nonzero dyadic CI fixture (`w[0]=0.5, w[4]=0.5`) or easy physiological
+  windows; (b) extrapolating 101-eval soak tests to long sessions or blindly calling
+  `mx.clear_cache()` periodically without measuring memory/tail-latency impact;
+  (c) assuming `mx.array()` safely imports arbitrary NumPy views and that `decide()`
+  fails closed on non-finite ranker scores.
+- **Decisive test.** [`experiments/mlx_precision/runner.py`](../experiments/mlx_precision/runner.py)
+  and [`experiments/mlx_precision/test_mlx_precision.py`](../experiments/mlx_precision/test_mlx_precision.py)
+  on Apple M5 Max (`applegpu_g17s`, 48 GiB unified memory, macOS 27.3, Python 3.12.16,
+  MLX 0.33.0, NumPy 2.6.0, OpenCV 4.14.0, safetensors 0.8.0; full output in
+  [`experiments/mlx_precision/results.json`](../experiments/mlx_precision/results.json)):
+  1. **Parity & decision agreement (360 synthetic windows × 4 backends × 2 formats
+     `.safetensors`/`.gguf` × 2 weight regimes `canonical_fixture` and
+     `dense_signed`):** 135 clean physiological windows (`55–165` BPM), 30 out-of-band
+     (`36, 39, 186` BPM), 70 controls (`flat`, `white`, `smooth`, `shared`,
+     `mix30`/`50`/`60`), 65 near-tie dual-peak windows, and 60 gate-boundary windows,
+     referenced against `cpu_float32` (and cross-checked against NumPy `float64` and
+     unmodified live `PulseDecoder.estimate()`).
+  2. **Long-run sequential stability (`2,400` consecutive window evaluations per run):**
+     all 4 backends × 2 formats × 2 cache policies (`none` vs. `periodic_250`), plus
+     2,400 consecutive `PulseDecoder.rank()` calls on both canonical `.safetensors`
+     and `.gguf`.
+  3. **Adversarial numerical inputs (all 5 categories):** flat/near-zero variance
+     (`sigma = 0, 1e-6, 1e-4, 1e-2`), saturated/high-gain (`0`/`255` clipped frames
+     and unit-normalized matrices scaled `1e3..1e5`), subnormal/denormal inputs
+     (`1e-6` down to `1e-42` plus timed slowdown check), `NaN`/`+Inf`/`-Inf`
+     injection (RGB resample + direct ranker matrix raw vs. finite-guarded), and
+     non-contiguous slices (strided `[::2, ::2]`, reversed `[::-1, ::-1]`,
+     Fortran-order, strided weights `[::3]`).
+
+### Measured parity & decision agreement (360 windows per regime, vs. `cpu_float32`)
+
+Live unmodified `PulseDecoder.estimate()` matched `metal_float32` bit-for-bit
+(`0.0` max abs diff) on both `.safetensors` and `.gguf` in both regimes. Within every
+backend, `.safetensors` and `.gguf` were bitwise identical (`0.0` diff).
+
+| Regime | Backend | Max abs diff vs CPU f32 | p99 abs diff | Max diff vs NumPy f64 | Max BPM drift | Top-1 rank flips (of 350) | Top-5 rank flips (of 350) | Abstention agree | Reason agree | Fmt diff (st vs gguf) | Prod pass (`<=1e-5`) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `canonical_fixture` | `cpu_float32` (ref) | `0.000e+00` | `0.000e+00` | `5.153e-08` | `0.0` | `0` (0.00%) | `0` (0.00%) | 100.00% | 100.00% | `0.0` | **PASS** |
+| `canonical_fixture` | `metal_float32` | `0.000e+00` | `0.000e+00` | `5.153e-08` | `0.0` | `0` (0.00%) | `0` (0.00%) | 100.00% | 100.00% | `0.0` | **PASS** |
+| `canonical_fixture` | `metal_float16` | `4.196e-04` | `9.368e-05` | `4.196e-04` | `0.0` | `0` (0.00%) | `6` (1.71%) | 100.00% | 100.00% | `0.0` | **FAIL** |
+| `canonical_fixture` | `metal_bfloat16` | `2.666e-03` | `7.882e-04` | `2.666e-03` | `0.0` | `9` (2.57%) | `46` (13.14%) | **99.72%** (1 false accept) | 99.44% | `0.0` | **FAIL** |
+| `dense_signed` | `cpu_float32` (ref) | `0.000e+00` | `0.000e+00` | `4.926e-08` | `0.0` | `0` (0.00%) | `0` (0.00%) | 100.00% | 100.00% | `0.0` | **PASS** |
+| `dense_signed` | `metal_float32` | `5.960e-08` | `1.490e-08` | `5.263e-08` | `0.0` | `0` (0.00%) | `0` (0.00%) | 100.00% | 100.00% | `0.0` | **PASS** |
+| `dense_signed` | `metal_float16` | `4.229e-04` | `7.679e-05` | `4.229e-04` | `0.0` | `0` (0.00%) | `4` (1.14%) | 100.00% | 100.00% | `0.0` | **FAIL** |
+| `dense_signed` | `metal_bfloat16` | `2.679e-03` | `5.423e-04` | `2.679e-03` | `0.0` | `11` (3.14%) | `44` (12.57%) | 100.00% | 99.72% | `0.0` | **FAIL** |
+
+*(Diagnostic note: on the 135 clean physiological windows alone, both `metal_float16`
+and `metal_bfloat16` showed 0 top-1 flips and 100% abstention agreement; the `bfloat16`
+false accept (`near_tie`) and 9–11 top-1 rank flips surfaced specifically in the
+`near_tie`, `gate_boundary`, `out_of_band`, and `control` slices.)*
+
+### Measured long-run sequential stability (2,400 consecutive evals, post-warmup evals 100→2,400)
+
+Every run had `0` non-finite scores, `0.0` temporal replay drift between eval 1 and
+eval 2,400, `0 B` active memory after object deletion, and `0 B` cache memory after
+`mx.clear_cache()`.
+
+| Backend | Format | Cache policy | Steady p50 (ms) | Steady p99 (ms) | Steady max (ms) | Post-clear p50 / max (ms) | Creep ratio | Active / drift (B) | Cache / drift (B) | Peak (B) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `cpu_float32` | `.safetensors` | `none` | 0.0241 | 0.0723 | 0.1822 | — | 1.02 | 696 / 0 | 33,324 / 0 | 34,020 |
+| `cpu_float32` | `.safetensors` | `periodic_250` | 0.0314 | 0.1706 | 0.4695 | 0.0572 / 0.1168 | 1.37 | 696 / 0 | 33,324 / 0 | 34,020 |
+| `cpu_float32` | `.gguf` | `none` | 0.0373 | 0.1268 | 0.8784 | — | 0.97 | 696 / 0 | 33,324 / 0 | 34,020 |
+| `cpu_float32` | `.gguf` | `periodic_250` | 0.0387 | 0.1140 | 0.8274 | 0.0715 / 0.0958 | 1.00 | 696 / 0 | 33,324 / 0 | 34,020 |
+| `metal_float32` | `.safetensors` | `none` | 0.1604 | 0.2496 | 0.4871 | — | 1.00 | 696 / 0 | 33,324 / 0 | 34,020 |
+| `metal_float32` | `.safetensors` | `periodic_250` | 0.1565 | 0.2549 | 0.3573 | 0.2008 / 0.2604 | 0.95 | 696 / 0 | 33,324 / 0 | 34,020 |
+| `metal_float32` | `.gguf` | `none` | 0.1728 | 0.9571 | 2.5015 | — | 1.03 | 696 / 0 | 33,324 / 0 | 34,020 |
+| `metal_float32` | `.gguf` | `periodic_250` | 0.1754 | 0.9215 | 2.8283 | 0.2254 / 1.7854 | 0.96 | 696 / 0 | 33,324 / 0 | 34,020 |
+| `metal_float16` | `.safetensors` | `none` | 0.3319 | 0.4685 | 0.7584 | — | 0.95 | 348 / 0 | 10,564 / 0 | 10,912 |
+| `metal_float16` | `.safetensors` | `periodic_250` | 0.3108 | 0.4291 | 0.5475 | 0.3543 / 0.4377 | 0.96 | 348 / 0 | 10,564 / 0 | 10,912 |
+| `metal_float16` | `.gguf` | `none` | 0.3485 | 1.0789 | 2.4567 | — | 1.04 | 348 / 0 | 10,564 / 0 | 10,912 |
+| `metal_float16` | `.gguf` | `periodic_250` | 0.3263 | 0.4787 | 1.0307 | 0.3630 / 0.4716 | 0.90 | 348 / 0 | 10,564 / 0 | 10,912 |
+| `metal_bfloat16` | `.safetensors` | `none` | 0.3242 | 0.4500 | 0.8129 | — | 1.04 | 348 / 0 | 10,564 / 0 | 10,912 |
+| `metal_bfloat16` | `.safetensors` | `periodic_250` | 0.3121 | 0.7305 | 2.0456 | 0.3316 / 0.4558 | 1.09 | 348 / 0 | 10,564 / 0 | 10,912 |
+| `metal_bfloat16` | `.gguf` | `none` | 0.3110 | 0.5990 | 1.9511 | — | 0.99 | 348 / 0 | 10,564 / 0 | 10,912 |
+| `metal_bfloat16` | `.gguf` | `periodic_250` | 0.3086 | 0.5264 | 2.6868 | 0.3059 / 0.5438 | 0.93 | 348 / 0 | 10,564 / 0 | 10,912 |
+| Live `PulseDecoder` (`metal_float32`) | `.safetensors` | `none` | 0.1511 | 0.2763 | 0.6128 | — | — | drift `0 B` | drift `556 B` | 66,788 |
+| Live `PulseDecoder` (`metal_float32`) | `.gguf` | `none` | 0.1546 | 0.3025 | 1.4793 | — | — | drift `0 B` | drift `556 B` | 66,788 |
+
+Key long-run findings:
+- **Zero memory leak without cache clearing:** Active memory drift was `0 B` across all
+  18 runs (16 matrix runs + 2 live `PulseDecoder` runs), and cache memory stayed flat at
+  `33.3 KiB` (`0 B` drift) for `float32` without periodic cache clearing (peak `34.0–66.8 KiB`,
+  >240× below the `16 MiB` cap). Periodic `mx.clear_cache()` every 250 evals provided
+  zero steady-state cache reduction while adding re-allocation latency on post-clear
+  evaluations (`0.201–0.225 ms` vs. `0.157–0.175 ms` steady p50 on `metal_float32`).
+- **Reduced precision is ~2× slower, not faster:** `metal_float16` (`0.31–0.35 ms`) and
+  `metal_bfloat16` (`0.31–0.32 ms`) ran **~2× slower** than `metal_float32`
+  (`0.16–0.17 ms`) because of host-readback `float32` widening overhead on this tiny
+  `(139, 35)` tensor.
+- **MLX CPU `float32` is ~4.5–6.6× faster than Metal `float32`** (`0.024–0.037 ms` vs.
+  `0.160–0.173 ms` steady p50) because GPU command-buffer dispatch outweighs `139 × 35`
+  multiply-adds.
+
+### Measured adversarial numerical safety (all 5 categories)
+
+| Category | Measured behavior across backends | Guardrail implication |
+| --- | --- | --- |
+| **1. Near-zero / flat frames** | 100% abstention across all 4 backends on exact flat and `sigma = 1e-6, 1e-4, 1e-2` RGB windows with all finite scores; `PulseDecoder.push` returns `status = "frozen"` on both formats. | Existing CPU freeze/`flat`/`stale_chroma` checks suffice. |
+| **2. Saturated / high-gain** | All 4 backends abstain 100% on clipped `0`/`255`, clipped-pulse, and full-swing RGB windows (`flat`, `stale_chroma`, `spatial_correlation`). On unit-normalized high-gain matrices: `cpu_float32` and `metal_float32` stay finite through `1e5` (`max_rel_err <= 1.45e-7`); **`metal_float16` overflows to `NaN`** at `7e4` (`1` NaN) and `1e5` (`5` NaNs), caught 100% by `guard_non_finite=True` (`reasons = ["non_finite_score"]`). | Prohibit `float16` (dynamic range ceiling `65,504`); keep finite-score output check. |
+| **3. Subnormal / denormal** | Zero `NaN`/`Inf` and zero slowdown (`0.97×–1.02×` ratio vs. normal) on all 4 backends. `metal_float16` flushes `91.4%` of outputs to `0.0` at `1e-6` and `100%` at `<= 6e-8`. **Hardware finding:** Apple Silicon Metal GPU flushes `float32` subnormals (`1e-40`, `1e-42`) to `0.0` (`100%` zero) in `metal_float32` and `metal_bfloat16`, whereas `cpu_float32` preserves them (`0.0%` zero at `1e-40`, `0.72%` at `1e-42`). | Benign for normalized rPPG features (`~1e-7..1.0`), but documents exact Metal FTZ vs. CPU IEEE-754 subnormal semantics. |
+| **4. `NaN` / `+Inf` / `-Inf` injection** | RGB burst injection (110/600 frames) is rejected 100% by `resample()` (`None`); single-frame injection is linearly interpolated to finite values. **Concrete hazard exposed on direct ranker-matrix injection:** raw unguarded `estimate()`/`decide()` produced **12/24 false accepts** across all 4 backends (`nan_at_bpm90_peak -> bpm=90`, `pos_inf_at_bpm90_peak -> bpm=90`, `neg_inf_at_bpm90_peak -> bpm=91`) because `nan < minimum` (`0.15`) and `nan < separation` (`0.03`) evaluate to `False` in Python. With `guard_non_finite=True`, **24/24 (100%)** fail closed (`bpm = None`, `reasons = ["non_finite_input"]`). | **Mandatory finite-input and finite-score guardrail** before `measurements()`/`decide()` in any future `macpulse/decoder.py` hardening pass. |
+| **5. Non-contiguous slices** | Positive-stride views (`[::2, ::2]`, weights `[::3]`) matched contiguous copies bit-for-bit (`0.0` diff) raw on all 4 backends. **Two raw hazards discovered (refuting H4's raw-materialization assumption):** (a) Fortran-order views shifted `float32` GEMV rounding by `1.49e-8` (Metal) and `4.47e-8` (CPU) via transposed kernel reduction order; (b) **negative-stride views (`[::-1, ::-1]`) crashed all 4 backends** with `ValueError: Cannot convert DLPack arrays with negative strides to mlx array.`. Materializing via `np.ascontiguousarray(..., dtype=np.float32)` achieved exact `0.0` bitwise equality on 100% (`20/20`) of view × backend cells. | **Mandatory `np.ascontiguousarray(..., dtype=np.float32)` guardrail** at the NumPy→MLX boundary before `mx.array()`. |
+
+### Pre-registered hypothesis verdicts (`H1`–`H4`)
+
+- **`H1_METAL_FP32_PARITY` — SUPPORTED:** `metal_float32` passed every production
+  parity gate (`max_abs_diff = 0.0` on `canonical_fixture`, `5.96e-8` on
+  `dense_signed`, `0` BPM drift, `0.0%` top-1 and top-5 flips, `100%` abstention and
+  reason agreement, `0.0` `.safetensors`-vs-`.gguf` diff).
+- **`H2_REDUCED_PRECISION_FAILURE` — SUPPORTED:** Both `metal_float16` (`max_abs_diff = 4.23e-4`,
+  high-gain `NaN` overflow `> 65,504`, `100%` underflow flush at `<= 6e-8`, ~2× slower)
+  and `metal_bfloat16` (`max_abs_diff = 2.68e-3`, `2.57–3.14%` top-1 flips,
+  `12.57–13.14%` top-5 flips, `1` false accept on `near_tie`, ~2× slower) failed
+  production parity eligibility.
+- **`H3_LONG_RUN_STABILITY_AND_CACHE` — SUPPORTED:** Over 2,400 consecutive evals,
+  active drift was `0 B` and cache drift was `0 B` without periodic clearing; periodic
+  clearing added post-clear latency with no memory benefit; `cpu_float32` beat
+  `metal_float32` on median rank latency (`0.024 ms` vs. `0.160 ms`).
+- **`H4_ADVERSARIAL_AND_NAN_GUARDRAIL` — PARTIALLY REFUTED (new guardrail discovered):**
+  The `NaN`/`Inf` false-accept hazard (`12/24` raw false accepts; `24/24` blocked by
+  finite guard) was confirmed, while the prediction that raw `mx.array()` would
+  bitwise-match all non-contiguous slices was refuted by MLX 0.33.0's `ValueError` on
+  negative-stride views and `1.49e-8..4.47e-8` Fortran-order GEMV rounding drift—both
+  eliminated (`0.0` diff) by `np.ascontiguousarray(..., dtype=np.float32)`.
+
+### Explicit Apple Silicon dtype, cache, fallback, and safety guardrail recommendation
+
+1. **Dtype lock (`float32` only):** Keep MirrXor's Mac pulse ranker strictly in
+   `float32`. Explicitly **prohibit `float16` and `bfloat16`**—neither provides a speed
+   benefit on `(139, 35)` tensors (both are ~2× slower due to readback widening), while
+   `bfloat16` flips candidate rankings and abstention gates and `float16` violates both
+   precision (`4.2e-4`) and dynamic-range safety (`NaN` overflow `> 65,504`, total
+   underflow `<= 6e-8`).
+2. **Primary device & deterministic fallback:** Keep `mx.gpu` (`metal_float32`) as the
+   verified primary Mac path (bitwise identical across `.safetensors` and `.gguf`,
+   `<= 5.96e-8` vs. `cpu_float32`). If Metal is unavailable, reset fails, or Metal
+   produces a non-finite output, **MLX `mx.cpu` (`cpu_float32`) is a verified
+   deterministic fallback** (`<= 5.96e-8` parity, `0` flips, `0.024–0.037 ms` median
+   latency—4.5–6.6× faster than Metal for this tiny ranker—and exact IEEE-754 subnormal
+   preservation).
+3. **Cache clearing policy:** Do **not** call `mx.clear_cache()` periodically during
+   steady-state streaming; keep cache clearing strictly at session stop/reset and
+   decoder teardown where it reclaims cache to `0 B`.
+4. **Input contiguity & finite-score fail-closed guardrails (recommended for next
+   `macpulse/decoder.py` hardening PR; not applied here to keep `mac_app/`/`macpulse/`
+   untouched):**
+   - Materialize ranker input with `np.ascontiguousarray(matrix, dtype=np.float32)`
+     before `mx.array()` so negative-stride slices cannot raise `ValueError` and
+     Fortran views stay bitwise deterministic.
+   - Check `np.all(np.isfinite(matrix))` and `np.all(np.isfinite(scores))` before
+     `measurements()` / `decide()`, failing closed (`bpm=None`, `status="non_finite"`)
+     so `NaN`/`±Inf` can never bypass Python `nan < threshold` gates.
+
+- **Verification.** Offline tests pass **100/100** in both forward and reverse module
+  order (`experiments.mlx_precision.test_mlx_precision` **11/11** — also verified
+  **11/11** in reverse method order, `macpulse.test_fixtures` **10/10**,
+  `mac_app.test_preflight` **18/18**, `mac_app.test_camera_status` **13/13**,
+  `mac_app.test_portability` **16/16**, `mac_app.test_offline` **2/2**,
+  `calibration.test_baseline` **6/6**, `calibration.test_personal` **10/10**,
+  `calibration.test_consent` **14/14**; `mac_app.test_real_model_parity` **3/3**
+  skips cleanly without owner-local weights). `mac_app.portability --source .` reports
+  `0` errors and `0` warnings; `compileall` compiles cleanly.
+- **Limits.**
+  - All runs used deterministic synthetic ranker weights (`canonical_fixture` and
+    isolated `dense_signed`) and synthetic RGB/feature windows on a single Apple M5 Max
+    (`macOS 27.3`, `MLX 0.33.0`). They do not measure owner-local frozen Pulse v0.4
+    weights (`.private/macpulse/model.*`), live camera feeds, Haar detector jitter, or
+    older Apple Silicon generations (M1/M2/M3/M4) / earlier MLX releases.
+  - The 2,400-eval long-run suite exercises sequential ranker + `measurements()`/`decide()`
+    evaluations on a 64-window bank with per-step perturbations rather than 40 minutes
+    of wall-clock 30 fps video capture; extreme host CPU/GPU contention can still cause
+    transient OS scheduling spikes in `max` single-eval latency on shared machines
+    (observed during an earlier busy-host trial before the quiet run).
+  - Recommended finite-score and contiguity guardrails are validated in the isolated
+    experiment harness only; applying them to `macpulse/decoder.py` remains a separate
+    production PR subject to owner-local real-model parity verification.
+- **Next decision.** Whether to open a small follow-up PR adding the two-line
+  `np.ascontiguousarray` + `np.all(np.isfinite(...))` guardrails (and optional explicit
+  `cpu_float32` fallback path) to `macpulse/decoder.py`, gated by owner-local
+  `macpulse/verify.py` and `MIRRXOR_REQUIRE_REAL_MODELS=1`.
