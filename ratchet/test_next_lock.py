@@ -11,6 +11,7 @@ must fail with the stated message, so an unrelated error does not count as the d
 other lock each must pass. The unmarked tests hold at 657ffef and guard what a fix could break.
 
 All trials go through the command line in a throwaway root on invented rows. No private data.
+Findings and limits are in README.md under "Next lock".
 """
 import contextlib
 import functools
@@ -132,6 +133,14 @@ class Trials(Case):
             yield
         if not Path(f'{shim}.out').exists():
             self.skipTest('the ratchet no longer starts the audit through sys.executable')
+
+    def overlap(self):
+        """Score `slow`, a copy of v0.4, while `other`, which gains, runs from start to end."""
+        other = [sys.executable, HERE/'ratchet.py', '--root', self.root, *self.run_args('other', 'better')]
+        bounded = [sys.executable, '-c', 'import subprocess, sys; subprocess.run(sys.argv[1:], timeout=30, '
+                                         'stdout=subprocess.DEVNULL)', *other]
+        with self.audit_then(shlex.join(map(str, bounded))):
+            return self.run_trial('slow', 'copy')
 
     def evidence(self, name):
         return self.root/'ratchet'/'evidence'/f'{name}.json'
@@ -295,11 +304,7 @@ class SameCheckpoints(Trials):
 
     @known_defect('slow kept a report on other rows')
     def test_a_trial_scored_meanwhile_does_not_lend_its_report(self):
-        other = [sys.executable, HERE/'ratchet.py', '--root', self.root, *self.run_args('other', 'better')]
-        bounded = [sys.executable, '-c', 'import subprocess, sys; subprocess.run(sys.argv[1:], timeout=30, '
-                                         'stdout=subprocess.DEVNULL)', *other]
-        with self.audit_then(shlex.join(map(str, bounded))):
-            out = self.run_trial('slow', 'copy')
+        out = self.overlap()
         self.assertOwn('slow')
         self.assertEqual((out['verdict'], out['failed']), ('rejected', ['overall_yield_gain']))
 
@@ -311,6 +316,31 @@ class SameCheckpoints(Trials):
                   (self.root/'.private').rglob('report-*.json')]
         self.assertIn(self.own('later')[0]['groups'], groups)
         self.assertTrue(self.own('first')[0]['groups'] in groups, 'the private report of the first trial is gone')
+
+
+class Verify(Trials):
+    """Added after reading the patch proposed on qxlsz/sprint-freeze at 2f1915c. Its `verify` fails when the
+    audit scored a candidate the ledger had not recorded by then, and nothing recorded later clears that."""
+
+    def recorded(self):
+        return [e['trial']['id'] for e in self.outcomes()], self.cli('verify')[1]['verdict']
+
+    def test_overlapping_trials_leave_a_ledger_that_verifies(self):
+        self.overlap()
+        self.assertEqual(self.recorded(), (['other', 'slow'], 'pass'))
+
+    def test_recording_a_killed_run_lets_the_ledger_verify(self):
+        python, args = sys.executable, [str(a) for a in self.run_args('killed', 'copy')]
+        code = ('import sys; sys.path.insert(0, sys.argv.pop(1)); sys.executable = sys.argv.pop(1); '
+                'import ratchet; ratchet.main(sys.argv[1:])')
+        with self.audit_then('kill -9 $PPID'):   # the audit has logged the scoring
+            done = subprocess.run([python, '-c', code, str(HERE), sys.executable, '--root', str(self.root), *args],
+                                  capture_output=True)
+        self.assertEqual((done.returncode, self.outcomes()), (-9, []))
+        self.run_trial('next', 'better')
+        args[args.index('--work')+1] += '-again'
+        self.cli(*args)
+        self.assertEqual(self.recorded(), (['next', 'killed'], 'pass'))
 
 
 class Recorded(unittest.TestCase):

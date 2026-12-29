@@ -13,6 +13,11 @@ nothing about accuracy, other people or release. No mode opens replay or the
 holdout, publishes anything or spends anything. The
 [card restrictions](../pulse/README.md) and the release hold stay in place.
 
+**Do not approve an `eligible` outcome under the current lock.** A trial can
+be recorded as `eligible` on the report of another trial. No recorded outcome
+is `eligible`, and none used the report of another recorded trial. See
+[Next lock](#next-lock).
+
 ## Run it
 
 From the repository root:
@@ -189,7 +194,8 @@ python3 ratchet/ratchet.py run ratchet/trials/v0.9.json \
 the checkpoints after `train` and again after `eval`, has
 `temporal_audit/v07.py` score the paired file, copies the public counts to
 the evidence path and records the outcome. A failed stage or a checkpoint
-that changed is recorded as `rejected`. Private rows never leave `W`.
+that changed is recorded as `rejected`, apart from the cases in
+[Next lock](#next-lock). Private rows never leave `W`.
 
 [example_adapter.py](example_adapter.py) is a runnable adapter on invented
 numbers. Try the contract in a throwaway root, which keeps the tracked
@@ -255,6 +261,145 @@ opens neither replay nor the holdout.
 and the audit's `v07.sha256`. Its SHA-256 is the ratchet lock id, printed by
 `lock` and stored in every entry. Every mode refuses to run when a pinned
 file differs. `relock.sh` rewrites the manifest for a new lock commit.
+
+## Next lock
+
+A review of the ratchet at 657ffef, lock `9a56a409…`, and of the patch
+proposed on `qxlsz/sprint-freeze` at 2f1915c. Invented rows only. Nothing
+locked or recorded has changed, and the patch is not applied here.
+
+**Decision: put the proposed patch into the next lock with the five additions
+below, not as it stands. Until then approve nothing.**
+
+**The defect.** `audit_stage` (`ratchet.py:704`) looks for the audit's report
+in a directory all trials share, under a name made only of the five
+checkpoint digests, and accepts exit code 1. The audit exits 1 for `fail`
+and `no_improvement`. Python [also exits
+1](https://docs.python.org/3/c-api/interp-lifecycle.html#c.Py_RunMain) on an
+unhandled exception. A trial whose audit died therefore keeps the report of
+the last trial with the same checkpoints.
+
+**Decisive test.** Two witnessed runs share a commit and checkpoints. The
+first gains six accurate readings. The second abstains on every window and
+lists one attempt twice, as a reading and as an abstention, which kills the
+audit. The second is recorded as `eligible` on a byte copy of the first
+report. `verify` passes, and an approval makes it the baseline. Without the
+first run, the same second run is `rejected`. Had it been rejected both
+times, the current lock could have stayed.
+
+The proposal expects this to be rare. Three findings say otherwise:
+
+* v0.7 from the CPU start and v0.8-clean already share all five checkpoints.
+  Each report cites its own commit, so neither came from the other.
+* No crash is needed when runs overlap. If a better trial with the same
+  checkpoints finishes before the ratchet copies the report, a plain copy of
+  v0.4 becomes `eligible`.
+* An abstention listed again with a reading is among the 50 row defects the
+  proposal calls refused or rejected. Through the command line it kills the
+  audit, and becomes `eligible` in the same way.
+
+**Closest alternative.** This is a known kind of fault. GNU make describes a
+failed recipe whose [target exists and looks up to
+date](https://www.gnu.org/software/make/manual/html_node/Errors.html), and
+its remedy is to delete the target. That is not enough here. Each fix below
+was tried in a throwaway copy against the 21 tests of
+[test_next_lock.py](test_next_lock.py):
+
+| Fix | Failed | Main gap |
+|---|---:|---|
+| Accept exit code 0 only | 8 | drops every legitimate `fail` and `no_improvement` report |
+| Compare the exit code with the verdict, and the commit | 5 | an earlier `no_improvement` can be `eligible`, and agrees with exit 1 |
+| Delete the old report before the audit | 5 | overlapping runs, output cut short |
+| Give each trial its own directory and share the log | 3 | output cut short |
+| Read standard output and compare its verdict with the exit code | 3 | the earlier private report is overwritten |
+| The proposed patch, which reads standard output unchecked | 6 | see below |
+| The proposed patch with the five additions | 0 | |
+
+**What the patch gets right.** It applies cleanly to 657ffef, and no trial
+keeps the report of another, overlap included. Legitimate `pass`, `fail` and
+`no_improvement` reports are kept byte for byte, eligible or not. All seven
+recorded outcomes keep their verdict and failed gates.
+
+**What it leaves or adds.** With the patch none of these gives a false
+`eligible`. They lose attempts or records, or leave a ledger that cannot
+pass.
+
+| Case | At 657ffef | With the patch |
+|---|---|---|
+| The disk fills while the ratchet writes the evidence | recorded loss, broken file kept | **no ledger entry**, broken file kept, trial id blocked |
+| Two runs overlap and both are recorded | wrong report, `verify` passes | right reports, **`verify` fails for good** |
+| A run is killed after its audit, and recorded after the next trial | `verify` passes | **`verify` fails for good** |
+| The audit's output is cut short with exit 1 | broken file kept, rejected | the same |
+| A checkpoint disappears during the audit | the ratchet crashes, no ledger entry | the same |
+| A later trial has the same checkpoints | the earlier private report is overwritten | the same |
+
+**Five additions**, 23 lines added and 7 removed on top of the patch:
+
+1. Keep the audit's output only if it parses and its verdict agrees with the
+   exit code.
+2. Write the evidence under a temporary name and
+   [rename it](https://docs.python.org/3/library/os.html#os.replace). If that
+   fails, record a loss without evidence.
+3. Treat a checkpoint that is missing after the audit as one that changed.
+4. Give each trial its own audit directory, with the shared `receipts.json`
+   linked into it.
+5. In `verify`, compare `earlier_candidates` with every candidate in the
+   ledger, not only the ones before. Recording a missed trial then clears
+   the alarm.
+
+The extended copy passes all 21 tests, the 25 of the proposal and 41 of the
+42 in `test_ratchet.py`. The other one expects the tracked outcomes under the
+current lock and fails after any relock. Tests marked `known_defect` must
+fail under the current lock and must pass under every other.
+
+**To decide before relocking:**
+
+* *The old ledger.* Under a new ratchet lock `verify` recomputes none of the
+  seven outcomes, and with the patch it answers `incomplete` and exits 1 from
+  then on. Recommended: close this ledger at head `07a43b15…`, name that head
+  and lock in the next genesis, and check the old file with an export of
+  657ffef, which still recomputes all seven.
+* *Reports recorded by hand.* The patch refuses a report it has seen, by file
+  digest. The same report with other spacing is still `eligible`. Requiring a
+  witnessed run closes this. The digest rule does not.
+* *The audit lock.* The public report does not name the paired file it
+  scored. Adding its SHA-256, and another exit code for a crash, would tie
+  evidence to its rows however the file is moved.
+
+**Until then**, run one trial at a time. Before relying on an outcome, repeat
+the audit on the trial's own paired file in an empty directory:
+
+```sh
+python3 temporal_audit/v07.py pairs W/pairs.json --out W/recheck \
+  --checkpoint fold0=W/checkpoints/fold0.bin   # and fold1, fold2, fold3 and full
+```
+
+The result must equal the evidence except for `earlier_candidates` and the
+`lock` check. Add `--start-sha256` if the manifest names a start. This
+exposed every false `eligible` here and none of the legitimate outcomes. v0.9
+and v0.10 have already had it.
+
+**Limits of this review:**
+
+* The rows are invented. They show that these paths exist, not how often
+  they occur.
+* Kills, the full disk, cut output, the overlap and the missing checkpoint
+  were forced with a stand-in interpreter or a file size limit.
+* 19 of the tests were committed at e1e1192, before the patch was read. The
+  two in `Verify` were written after it.
+* The additions and the tests have the same author. They need a review by
+  someone else before a lock.
+* No recorded trial repeats both the commit and the checkpoints of another,
+  and each exit code agrees with its verdict. For the three v0.8 trials,
+  public files cannot exclude the report of an unrecorded rehearsal. All
+  three were rejected, and the repeated audit above would settle it.
+* With the patch, two runs that agree to the last bit cannot be recorded from
+  one evidence file. Listing both counts as one run twice, and listing one
+  counts as hiding the other. This has no test and needs a decision.
+* One Mac. The tests pass on Python 3.9.6, 3.12.16, 3.13.18 and 3.15.3. The
+  patched copies ran on 3.9.6 only.
+* Not tested: two ledger entries written at the same instant, power loss, and
+  file systems without symbolic links, which addition 4 needs.
 
 ## Limits
 
