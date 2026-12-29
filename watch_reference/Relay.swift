@@ -48,6 +48,7 @@ final class Relay: ObservableObject {
             return
         }
         task = Task {
+            guard !Task.isCancelled else { return }
             let store = HKHealthStore()
             let type = HKQuantityType(.heartRate)
             do {
@@ -139,11 +140,15 @@ final class Relay: ObservableObject {
             anchor: nil
         )
         task = Task {
+            guard !Task.isCancelled, connection === client else { return }
             do {
                 for try await batch in query.results(for: store) {
                     guard !Task.isCancelled, connection === client else { return }
                     let now = Date()
                     guard now < deadline else { stop("15-minute session ended."); return }
+                    guard now.timeIntervalSince(lastResponse) < 20 else {
+                        stop("Connection timed out. Pair again."); return
+                    }
                     for sample in batch.addedSamples {
                         let reading = HealthReader.reading(sample)
                         guard reading.start >= start, reading.start <= now,
@@ -154,9 +159,9 @@ final class Relay: ObservableObject {
                         status = "Connected"
                     }
                 }
-                if !Task.isCancelled { stop("Health stream ended.") }
+                if !Task.isCancelled, connection === client { stop("Health stream ended.") }
             } catch {
-                if !Task.isCancelled { stop("Health stream unavailable.") }
+                if !Task.isCancelled, connection === client { stop("Health stream unavailable.") }
             }
         }
     }
