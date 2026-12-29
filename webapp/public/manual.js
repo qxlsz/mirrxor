@@ -9,7 +9,8 @@ const fallback = document.querySelector("#fallback");
 const paste = document.querySelector("#privateLink");
 let pair, fragment, attempt;
 
-function reset(message) {
+// The tone only styles the status line.
+function reset(message, tone = "") {
   attempt = fragment = undefined;
   const previous = pair;
   pair = undefined;
@@ -20,6 +21,7 @@ function reset(message) {
   join.disabled = true;
   fallback.hidden = false;
   status.textContent = message;
+  status.className = tone;
 }
 
 function prepare(value) {
@@ -31,9 +33,11 @@ function prepare(value) {
     fallback.hidden = true;
     join.disabled = false;
     status.textContent = "Ready to connect.";
+    status.className = "ready";
   } catch {
     status.textContent =
       "Incomplete link. Scan again or paste the full private link.";
+    status.className = "warn";
   }
 }
 
@@ -54,7 +58,7 @@ paste.onpaste = (event) => {
   const link = event.clipboardData?.getData("text/plain").trim() || "";
   const prefix = location.origin + "/pair";
   if (!link.startsWith(prefix + "#")) {
-    reset("Paste the full private link from this dashboard.");
+    reset("Paste the full private link from this dashboard.", "warn");
     return;
   }
   prepare(link.slice(prefix.length));
@@ -64,16 +68,14 @@ join.onclick = async () => {
   if (!fragment || join.disabled) return;
   join.disabled = true;
   status.textContent = "Connecting…";
+  status.className = "busy";
   const current = (attempt = {});
   const code = fragment;
   fragment = undefined;
   function ended(state) {
     if (attempt !== current) return;
-    reset(
-      state === "closed"
-        ? "Disconnected."
-        : "Pairing unavailable. Scan a fresh code.",
-    );
+    if (state === "closed") reset("Disconnected.");
+    else reset("Pairing unavailable. Scan a fresh code.", "warn");
   }
   try {
     const connection = await joinManual(code, ended);
@@ -81,6 +83,7 @@ join.onclick = async () => {
     pair = connection;
     join.hidden = true;
     status.textContent = "Connected for up to 30 minutes.";
+    status.className = "ok";
     form.hidden = false;
   } catch {
     ended("error");

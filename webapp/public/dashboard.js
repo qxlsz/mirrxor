@@ -5,6 +5,7 @@ import { createPair } from "./pair.js";
 const $ = (id) => document.getElementById(id);
 const sync = wearables($);
 const video = document.querySelector("video");
+const pairButtons = [...document.querySelectorAll("[data-pair]")];
 const initialHint = $("hint").textContent;
 const clock = (seconds) =>
   [Math.floor(seconds / 60), seconds % 60]
@@ -68,6 +69,10 @@ function drawGuide() {
 drawGuide();
 
 let camera, pairing, sessionStart, demoTimer, cameraReading, watchReading;
+// Last valid camera estimate. Display only: it stays out of the difference,
+// the export and delayed comparison, which use fresh readings alone.
+let lastEstimate;
+const hold = 60000;
 let cameraState = "off",
   pairState = "closed";
 let history = [];
@@ -104,8 +109,8 @@ function drawBoxes(boxes) {
   if (!boxes || !canvas.width) return;
   const ctx = canvas.getContext("2d");
   ctx.lineWidth = Math.max(2, canvas.width / 500);
-  ctx.strokeStyle = "#60f4d4";
-  ctx.fillStyle = "#60f4d420";
+  ctx.strokeStyle = "#5eead4";
+  ctx.fillStyle = "#5eead420";
   for (const [x, y, w, h] of boxes) {
     const rect = [
       x * canvas.width,
@@ -127,13 +132,33 @@ function plot(samples) {
   $("empty").hidden = !!samples?.length;
   if (!samples?.length) return;
   const ctx = canvas.getContext("2d");
-  const scale = (h * 0.44) / Math.max(0.001, ...samples.map(Math.abs));
-  ctx.strokeStyle = "#60f4d4";
-  ctx.lineWidth = 1.7 * devicePixelRatio;
+  const scale = (h * 0.4) / Math.max(0.001, ...samples.map(Math.abs));
+  const path = () => {
+    ctx.beginPath();
+    samples.forEach((v, i) =>
+      ctx.lineTo((i * w) / (samples.length - 1), h / 2 - v * scale),
+    );
+  };
+  ctx.strokeStyle = "#5eead440";
+  ctx.lineWidth = devicePixelRatio;
+  ctx.setLineDash([4 * devicePixelRatio, 6 * devicePixelRatio]);
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const shade = ctx.createLinearGradient(0, 0, 0, h);
+  shade.addColorStop(0, "#5eead430");
+  shade.addColorStop(1, "#5eead400");
+  path();
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.fillStyle = shade;
+  ctx.fill();
+  path();
+  ctx.strokeStyle = "#5eead4";
+  ctx.lineWidth = 1.6 * devicePixelRatio;
   ctx.lineJoin = "round";
-  samples.forEach((v, i) =>
-    ctx.lineTo((i * w) / (samples.length - 1), h / 2 - v * scale),
-  );
   ctx.stroke();
 }
 new ResizeObserver(() => {
@@ -152,6 +177,10 @@ function render() {
   const fresh = (r, limit) =>
     r && age(r) >= 0 && age(r) <= limit && Number.isFinite(r.bpm);
   const cam = fresh(cameraReading, 3000) && cameraState === "ready";
+  const held =
+    !cam && camera && performance.now() - lastEstimate?.at <= hold
+      ? lastEstimate
+      : null;
   const watch = fresh(watchReading, 10000);
   const manual = watchReading?.source === "manual";
   const skew =
@@ -164,6 +193,13 @@ function render() {
   document.body.classList.toggle("active", active);
   document.body.classList.toggle("streaming", streaming);
   document.body.classList.toggle("synthetic", demo);
+  document.body.classList.toggle("held", !!held);
+  for (const state of ["waiting", "connected", "expired", "error"])
+    document.body.classList.toggle("pair-" + state, pairState === state);
+  for (const button of pairButtons) {
+    button.hidden = demo;
+    button.disabled = !!pairing;
+  }
   const mode = demo ? "Synthetic demo" : active ? "Session" : "Standby";
   if ($("mode").textContent !== mode) $("mode").textContent = mode;
   $("elapsed").textContent = clock(
@@ -185,15 +221,25 @@ function render() {
   const hint = demo
     ? "Simulated readings only. No camera or Watch in use."
     : streaming
-      ? "Align forehead and cheeks with the boxes. Hold still for 20 seconds."
+      ? "Face the camera with forehead and cheeks near the boxes. Estimates update on their own."
       : initialHint;
   if ($("hint").textContent !== hint) $("hint").textContent = hint;
-  $("cam").textContent = cam ? Math.round(cameraReading.bpm) : "—";
+  $("cam").textContent = cam
+    ? Math.round(cameraReading.bpm)
+    : held
+      ? Math.round(held.bpm)
+      : "—";
   $("bpm").textContent = watch ? Math.round(watchReading.bpm) : "—";
   const timing = (r) => Math.floor(age(r) / 1000) + "s ago";
+  const status = states[cameraState] || "Signal lost";
   $("camTime").textContent = cam
     ? "20 s · " + timing(cameraReading)
-    : states[cameraState] || "Signal lost";
+    : held
+      ? status +
+        " · last estimate " +
+        Math.floor((performance.now() - held.at) / 1000) +
+        "s ago"
+      : status;
   $("source").textContent = manual ? "Manual" : "Watch";
   const watchTime = watch
     ? (demo ? "Synthetic" : "Received") + " · " + timing(watchReading)
@@ -226,7 +272,7 @@ function render() {
   $("empty").textContent = camera
     ? $("camTime").textContent
     : "Waiting for camera signal";
-  plot(cam ? cameraReading.trace : undefined);
+  plot(cam ? cameraReading.trace : held?.trace);
 }
 
 $("start").onclick = () => $("consent").showModal();
@@ -239,7 +285,7 @@ $("allow").onclick = async () => {
   function fail() {
     if (camera !== current) return;
     sync.stop();
-    camera = cameraReading = undefined;
+    camera = cameraReading = lastEstimate = undefined;
     if (!history.length && pairState !== "connected") sessionStart = undefined;
     cameraState = "error";
     drawBoxes();
@@ -263,6 +309,7 @@ $("allow").onclick = async () => {
         cameraState = r.status;
         drawBoxes(r.rois);
         if (r.status === "ready") {
+          lastEstimate = { bpm: r.bpm, trace: r.trace, at: performance.now() };
           record("webcam", r);
           sync.record(r);
         }
@@ -353,6 +400,7 @@ $("copy").onclick = async () => {
     $("copy").textContent = label;
 };
 $("pairing").oncancel = () => disconnect();
+for (const button of pairButtons) button.onclick = () => $("pair").onclick();
 for (const button of document.querySelectorAll("[data-dismiss]")) {
   button.onclick = () =>
     button.closest("dialog") === $("pairing")
@@ -404,7 +452,7 @@ $("demo").onclick = () => {
 function stop() {
   sync.stop();
   const current = camera;
-  camera = cameraReading = sessionStart = undefined;
+  camera = cameraReading = lastEstimate = sessionStart = undefined;
   current?.abort();
   cameraState = "off";
   history.length = 0;

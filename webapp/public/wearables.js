@@ -13,7 +13,9 @@ export function wearables($) {
     relay = false,
     oura = false,
     imported = "",
+    digest = "",
     revision = 0;
+  const copySha = document.querySelector("#copySha");
   function links() {
     const list = [relay && "QR relay", oura && "Oura Cloud", imported].filter(
       Boolean,
@@ -21,6 +23,7 @@ export function wearables($) {
     $("links").textContent = list.length
       ? "Linked · " + list.join(" + ")
       : "No wearable linked";
+    $("links").className = list.length ? "linked" : "";
     $("setup").hidden = !!list.length;
   }
   function controls() {
@@ -155,6 +158,14 @@ export function wearables($) {
       $("copyWindow").textContent = "Copy the link manually";
     }
   };
+  copySha.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(digest);
+      copySha.textContent = "SHA-256 copied";
+    } catch {
+      copySha.textContent = "Select the checksum to copy";
+    }
+  };
   async function api(path, data) {
     const response = await fetch(
       "/api/oura/" + path,
@@ -182,6 +193,8 @@ export function wearables($) {
         $("checksum").textContent =
           "SHA-256 · " + (sha || "Unavailable. Verify before opening.");
       }
+      digest = (dmg && sha) || "";
+      copySha.hidden = !digest;
       oura = linked;
       $("authorize").hidden = !configured || oura;
       $("fetchOura").hidden = $("disconnectOura").hidden = !oura;

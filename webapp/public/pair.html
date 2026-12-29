@@ -1,51 +1,91 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Manual reference · Mirrxor</title>
-  <link rel="stylesheet" href="/pair.css" />
-  <script type="module" src="/manual.js"></script>
-  <main>
-    <p class="brand">MIRRXOR / PHONE</p>
-    <h1>Manual reference</h1>
-    <p>
-      This browser can’t read HealthKit. For live Watch readings, scan the
-      dashboard code in an HTTPS-compatible companion app.
-    </p>
-    <p>
-      To share a value by hand, confirm you recognize the dashboard. Connecting
-      uses this code once.
-    </p>
-    <div id="fallback">
-      <label for="privateLink"
-        >Missing code? On the dashboard choose Copy private link, then paste it
-        here.</label
-      >
-      <input
-        id="privateLink"
-        type="text"
-        inputmode="none"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        placeholder="Paste private link"
-      />
-    </div>
-    <button id="join" disabled>Connect for manual entry</button>
-    <form hidden autocomplete="off">
-      <label for="bpm">Heart rate in beats per minute</label>
-      <input
-        type="number"
-        id="bpm"
-        inputmode="numeric"
-        min="25"
-        max="250"
-        required
-        placeholder="25–250"
-      />
-      <button id="send">Send encrypted reading</button>
-      <button id="stop" type="button">Disconnect</button>
-    </form>
-    <p role="status">Scan the code or paste a private link to begin.</p>
-  </main>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0a0d10" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Manual reference · Mirrxor</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='10' fill='%230a0d10'/%3E%3Cpath d='M6 33V11l14 20m4-20 14 20V11M6 33 20 11m4 20L38 11' fill='none' stroke='%235eead4' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/pair.css" />
+    <script type="module" src="/manual.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 44 36" aria-hidden="true">
+          <path d="M3 30V6l16 23m6-22 16 23V6M3 30 19 7m6 22L41 6" /></svg
+        >MirrXor<span>.com</span>
+      </div>
+      <span class="tag">Phone · Experimental</span>
+    </header>
+    <main>
+      <h1>Manual reference</h1>
+      <p class="lede">
+        Send a heart rate you read from your wearable to the dashboard you
+        scanned. It is encrypted on this phone first.
+      </p>
+      <p role="status">Scan the code or paste a private link to begin.</p>
+      <section id="connect">
+        <h2><span>1</span>Connect</h2>
+        <p>
+          To share a value by hand, confirm you recognize the dashboard.
+          Connecting uses this code once.
+        </p>
+        <button id="join" disabled>Connect for manual entry</button>
+        <div id="fallback">
+          <label for="privateLink"
+            >Missing code? On the dashboard choose Copy private link, then
+            paste it here.</label
+          >
+          <input
+            id="privateLink"
+            type="text"
+            inputmode="none"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Paste private link"
+          />
+        </div>
+      </section>
+      <form hidden autocomplete="off">
+        <h2><span>2</span>Send a reading</h2>
+        <label for="bpm">Heart rate in beats per minute</label>
+        <div class="entry">
+          <input
+            type="number"
+            id="bpm"
+            inputmode="numeric"
+            min="25"
+            max="250"
+            required
+            placeholder="25–250"
+          /><span aria-hidden="true">bpm</span>
+        </div>
+        <button id="send">Send encrypted reading</button>
+        <button id="stop" type="button">Disconnect</button>
+      </form>
+      <ul>
+        <li>
+          Code expired or already used? Scan the new one from the dashboard.
+          This tab picks it up, so there is no need to close it.
+        </li>
+        <li>
+          This browser can’t read HealthKit. For live Watch readings, scan the
+          dashboard code in an HTTPS-compatible companion app.
+        </li>
+        <li>
+          Experimental research tool. Readings are provisional and not medical
+          advice.
+        </li>
+      </ul>
+    </main>
+  </body>
 </html>
