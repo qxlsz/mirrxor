@@ -35,3 +35,22 @@ absolute error <=5 per eligible window, count >10 and both MAEs only on
 joint outputs. Also compare source and CRF on each method's intersection.
 Report total counts, suppress MAEs below three distinct people. No subgroup
 breakdowns, individual magnitudes or claims of clinical or population validity.
+
+## Selection lock
+
+The first 29 archive entries contained 16 distinct people. Four pilot
+people and 13 repeat recordings were skipped, leaving 12 new people.
+SHA-256 over Python default JSON serialization of the ordered list of
+(part, CSV header offset, CSV length, video data offset, video length)
+is 916401e1f9b2cd84813b766a016039b523d4376e841243fb6acca9e0bfe2e2f5.
+The frozen weights SHA-256 is
+bb462c2e874836ea2586222c3cbe80c4e6b9f4c6714c86438db1c4b128d1531a.
+
+For authorized local replication use pulse/requirements.txt, FFmpeg and
+curl supporting content-range output. Run from the repository root with
+the Part 1 EPMD_metadata.csv and frozen single checkpoint directory.
+
+```
+python -m unittest test_empd_external
+python empd_external.py /private/EPMD_metadata.csv /private/checkpoint
+```
