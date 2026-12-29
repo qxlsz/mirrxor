@@ -142,15 +142,16 @@ class Dashboard(QWidget):
         self.reset()
 
     def closeEvent(self, event):
-        self._closed = True
-        if hasattr(self, "timer") and hasattr(self.timer, "stop"):
-            self.timer.stop()
-        app = QApplication.instance()
-        if app is not None and hasattr(app, "applicationStateChanged"):
-            try:
-                app.applicationStateChanged.disconnect(self.state_changed)
-            except (RuntimeError, TypeError):
-                pass
+        if not self._closed:  # Closing twice must not disconnect twice.
+            self._closed = True
+            if hasattr(self, "timer") and hasattr(self.timer, "stop"):
+                self.timer.stop()
+            app = QApplication.instance()
+            if app is not None and hasattr(app, "applicationStateChanged"):
+                try:
+                    app.applicationStateChanged.disconnect(self.state_changed)
+                except (RuntimeError, TypeError):
+                    pass
         self._pause_profile()
         self.reset()
         event.accept()

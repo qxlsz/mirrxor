@@ -454,3 +454,136 @@ first rule back opens it again.
 a process can still ask other apps and services to act for it. A test could also listen on
 every network interface, for the same `0.0.0.0` reason. A sandbox cannot start another
 one, so `test_offline` skips when it is already inside.
+
+## Offline soak, GUI stall, and MLX timing record
+
+29 December 2026, `qxlsz/sprint-mlx-soak` (based on `84c4340`). Bounded offline
+accelerated multi-hour session accounting, GUI stall vs. stable delivery comparisons,
+and short real MLX Metal timing/memory runs using only the deterministic synthetic
+fixtures from `84c4340`, cached Python 3.13 wheels (`--no-index`, no live network),
+mocked camera/permissions before `Dashboard()` init, and explicit single-process RSS
+(768 MiB) and runtime (90 s) caps.
+
+- **Claim and gap.** Short 20–60 s unit tests on `84c4340` did not quantify multi-hour
+  in-memory session growth (`Session.windows`, `pairs`, `overlap`, `disputed`),
+  bounded queue/history churn (`RepeatGuard.seen`, `Receiver._queue`,
+  `PulseDecoder.batch`/`green`/`activity`), MLX Metal cache/active memory stability
+  over repeated evaluations, stop/reset/close reclamation, or how GUI event-loop
+  stalls compare with steady 30 fps frame delivery.
+- **Closest alternative.**
+  1. *Short unit tests plus manual inspection of `reset()`/`stop()`*: misses PySide6
+     signal-closure retention (`Dashboard.closeEvent`), linear `Session.stats()` paint
+     scaling under multi-hour dense Watch pairing, and real `QProcess` pipe backpressure
+     behavior across sub-threshold vs. over-threshold GUI stalls.
+  2. *Unbounded wall-clock multi-hour live camera soak*: violates offline/no-camera
+     constraints, risks unbounded RSS/runtime on CI hosts, and cannot deterministically
+     isolate GUI stalls from hardware cadence jitter.
+  3. *Broad refactors of `Session` / `charts.py` (capping window history or rewriting
+     stats)*: would alter documented full-session CSV export/metrics semantics without
+     evidence of a retention bug. Instead, fixes were strictly isolated to the single
+     tested retention issue found in `Dashboard.closeEvent` / `Dashboard.__init__`.
+- **Decisive test.** `mac_app/test_soak.py` (6 tests, ~8 s wall time, peak RSS
+  ~336 MiB < 768 MiB cap, mocked `native.bridge`/`discover`/`auth_status`/`Camera`
+  before `Dashboard()` init):
+  - `DashboardCloseRetentionTests.test_closed_dashboards_stop_timers_detach_app_state_and_collect`:
+    fails on unmodified `84c4340` (`10/10` closed `Dashboard` widgets retained,
+    `10/10` 100 ms `QTimer`s still active after `close()`, and closed widgets still
+    handling `QApplication.applicationStateChanged`), and passes after the isolated fix
+    (`0/10` retained, `0/10` active timers, `applicationStateChanged` detached, zero
+    `RuntimeWarning` on double `close()`).
+  - `AcceleratedMultiHourSessionSoakTests`: drives 8-hour (28,800-window) session
+    accounting with Watch pairing, disputes, typed entries, offscreen `ui.grab()` paint,
+    `stop()`/`reset()`/`hide()` verification, plus 1-hour (108,000-frame) `RepeatGuard`
+    churn and `Receiver._queue` `maxlen=4096` / `close()` cleanup.
+  - `GuiStallVsStableDeliveryTests`: compares stable 30 fps 640×480 delivery against
+    sub-threshold (250–400 ms) and over-threshold (650 ms) GUI stalls across both
+    synthetic wire bursts and a real `QProcess` child over an OS pipe, verifying
+    `QProcess` collection after `DeferredDelete`.
+  - `RealMlxTimingAndMemoryTests`: streams 1,800 unique synthetic frames (41 real MLX
+    Metal evaluations per format) through `RepeatGuard` + `PulseDecoder` for both
+    `synthetic-fixture.safetensors` and `synthetic-fixture.gguf`, checking format
+    parity, flat Metal active/cache/peak memory, `reset()`/`del`/`clear_cache()`
+    reclamation, and 5 create/eval/reset/destroy cycles.
+- **Measured results (Apple Silicon Metal `Device(gpu, 0)`, MLX 0.29.3, PySide6 6.8.3):**
+
+  *Accelerated 12-hour session accounting (`43,200` 1-second windows, ~80% accepted,
+  Mock-free stub relay, offscreen Qt paint):*
+
+  | Checkpoint | Windows | Pairs (sparse 1/6s / dense 1/1s) | Overlap | Disputed | Python heap (`tracemalloc`) | Offscreen paint p50 | `Session.stats()` p50 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 h | 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0.08 / 0.08 MiB | 1.11 / 1.18 ms | 0.001 / 0.001 ms |
+  | 1 h | 3,600 | 476 / 2,856 | 600 / 3,600 | 4 / 24 | 1.87 / 1.00 MiB | 8.53 / 15.63 ms | 0.11 / 0.69 ms |
+  | 4 h | 14,400 | 1,904 / 11,424 | 2,400 / 14,400 | 16 / 96 | 4.13 / 3.76 MiB | 9.22 / 18.44 ms | 0.46 / 2.71 ms |
+  | 8 h | 28,800 | 3,808 / 22,849 | 4,800 / 28,800 | 32 / 191 | 7.00 / 8.41 MiB | 10.60 / 22.18 ms | 0.99 / 5.72 ms |
+  | 12 h | 43,200 | 5,712 / 34,274 | 7,200 / 43,200 | 48 / 286 | 10.21 / 11.54 MiB | 10.83 / 25.23 ms | 1.51 / 8.38 ms |
+  | After `stop()` | 43,200 | 5,712 / 34,274 | 7,200 / 43,200 | 48 / 286 | 10.21 / 11.54 MiB | 11.65 / 25.78 ms | 1.67 / 8.41 ms |
+  | After `reset()` | 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1.16* / 0.10 MiB | 1.52 / 1.57 ms | 0.001 / 0.001 ms |
+
+  *\*First run includes ~1.0 MiB of one-time stdlib/numpy/font lazy imports; second run
+  (`dense_1s`) reclaimed `11.44` of `11.54 MiB` (99.8%) on `reset()`. `stop()` clears
+  live capture/relay state (`proc`, `receiver`, `image`, `result`, `header`, `personal`,
+  `pending`, `edit_time`, `entry`, `watch_stamp`) while intentionally retaining
+  `Session` for post-stop CSV import and export.*
+
+  *Histories, queues, and lifecycle cleanup:*
+  - `RepeatGuard.seen` (4 simulated hours, 432,000 frames at 30 fps in 2.44 s): pinned at
+    `600` entries and flat Python heap (`179.9 KiB` at 20 min → `180.7 KiB` at 4 h →
+    `1.8 KiB` after delete); hard cap `2,400` enforced at 200 Hz.
+  - `Receiver._queue`: strictly capped at `4,096` entries (oldest dropped) and cleared
+    to `0` on `close()`.
+  - `QProcess` child objects: `0/5` retained after `stop()` + `DeferredDelete`; even
+    when the worker is blocked mid-write on a 921.6 KiB frame, `ui.stop()` finishes in
+    `~17.7 ms` with `NormalExit (0)` and runs the worker `finally` block.
+  - `Dashboard.closeEvent` (isolated fix in `mac_app/app.py`): replaced the
+    `devices.currentIndexChanged` closure lambda with bound method `_select_camera`,
+    stopped `self.timer`, and disconnected `QApplication.applicationStateChanged` once
+    in `closeEvent`. Reduced closed `Dashboard` retention from `20/20` alive (with
+    `20/20` active timers) to `0/10` alive (`0/10` active timers).
+
+  *GUI stalls vs. stable delivery (640×480 BGR, 921.6 KiB/frame):*
+
+  | Scenario (real `QProcess` OS pipe / synthetic burst) | Frames delivered | Stopped by watchdog? | Max frame age / gap | Cleanup / exit |
+  | --- | ---: | --- | ---: | --- |
+  | Stable 30 fps (0 ms stall) | 44 (real) / 120 (synth) | No | 0.84 ms age / 42.8 ms dt | Manual `stop()` 13.4 ms, `NormalExit (0)` |
+  | Sub-threshold stall (150–450 ms) | 40–43 (real) / 120 (synth) | No | 126–427 ms age/dt (< 550 ms) | Catches up in 2–3 frames; `NormalExit (0)` |
+  | Over-threshold stall (650 ms / 1500 ms) | Stops at stall onset | Yes (`Camera stalled` / `Frame gap`) | Aborts on first >550 ms frame | `image`/`result`/`pending` cleared; `NormalExit (0)` |
+
+  *Short real MLX Metal timing & memory runs (3,600 frames = 120 s simulated, 101 real
+  Metal evaluations per format, `FixedFace`, synthetic fixtures from `84c4340`):*
+
+  | Metric | `synthetic-fixture.safetensors` | `synthetic-fixture.gguf` |
+  | --- | ---: | ---: |
+  | Wall time (3,600 frames / 101 evals) | 2.40 s | 2.39 s |
+  | Non-eval `RepeatGuard.push` p50 / p95 | 0.39 / 0.58 ms | 0.37 / 0.59 ms |
+  | Eval `RepeatGuard.push` p50 / p95 | 9.07 / 12.58 ms | 9.31 / 10.38 ms |
+  | MLX Metal `rank()` p50 / p95 | 0.65 / 1.85 ms | 0.68 / 0.74 ms |
+  | MLX Metal `estimate()` p50 / p95 | 7.26 / 10.90 ms | 7.42 / 8.30 ms |
+  | MLX active / cache / peak (eval 1 → 100) | 0.69 / 32.5 / 33.2 KiB (flat) | 0.69 / 32.5 / 33.2 KiB (flat) |
+  | `batch` / `green` / `activity` / `seen` | 600 / 600 / 19 / 600 → 0 on `reset()` | 600 / 600 / 19 / 600 → 0 on `reset()` |
+  | 10-cycle create/eval/reset/del RSS delta | flat after Metal init (`+0.05 MiB` on GGUF) | active `0.008 KiB` after `del`; cache `0 KiB` after `clear_cache()` |
+
+- **Verification.** Full synthetic suite passes **138/138** in both forward and reverse
+  module orders (`mac_app.test_soak` 6/6 + 132 existing tests, 0 failures, 0 errors, 0
+  `RuntimeWarning`s); `mac_app.test_real_model_parity` skips cleanly (3/3);
+  `python3.13 -m mac_app.portability --source .` reports 0 errors and 0 warnings;
+  `compileall` and `swiftc` (`-typecheck` and `-emit-object`) succeed cleanly.
+- **Limits.**
+  - Accelerated session runs compress wall-clock timestamps and use synthetic 1×1 /
+    640×480 frames, `FixedFace`, and offscreen Qt (`QT_QPA_PLATFORM=offscreen`); they
+    do not exercise real macOS WindowServer/CoreAnimation compositing, Haar cascade
+    face detection jitter, or multi-hour thermal throttling on a physical camera feed.
+  - Real MLX runs use the tiny 35-float synthetic ranker fixtures (`84c4340`), which
+    match the production ranker tensor shape (`(35,)` F32 on Metal) but carry no
+    trained weights and do not establish rPPG accuracy or real-model parity.
+  - `charts.timeline` caps rendered points to the latest 900 windows, but
+    `Session.stats()` and `charts.draw()` still scan all `Session.pairs` linearly on
+    every paint; under extreme 12-hour dense 1 Hz Watch pairing (34,274 pairs),
+    offscreen paint reached `25.2 ms` p50 (`28.8 ms` max), approaching a 33.3 ms
+    30 fps frame budget (recorded as an architectural limit, not modified since it is
+    not a retention leak).
+  - No private model weights, real cameras, participant files, network sockets, app
+    rebuilds, or code signing were touched.
+- **Next decision.** Whether to include `mac_app.test_soak` alongside `mac_app.test_loop`
+  in `Build.command` before the owner-local private rebuild with real weights, and
+  whether dense multi-hour Watch pairing (>10k pairs) warrants incremental `Session`
+  statistics caching in a future UI-performance pass.
