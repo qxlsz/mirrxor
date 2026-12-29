@@ -77,6 +77,11 @@
           </button>
         </div>
       </div>
+      <label class="retain"
+        ><input type="checkbox" id="retain" autocomplete="off" /> Keep camera
+        windows after Stop for delayed comparison ·
+        <a href="#linkTitle">Wearable setup</a></label
+      >
       <div class="layout">
         <section class="view">
           <div class="stage">
@@ -155,6 +160,129 @@
         </button>
       </div>
       <p id="notice" role="status"></p>
+      <section class="sync" aria-labelledby="linkTitle">
+        <h2 id="linkTitle">Wearable sync</h2>
+        <p id="links" role="status">Checking links…</p>
+        <div id="setup">
+          <h3>Set up your Mac</h3>
+          <a id="dmg" hidden rel="noreferrer"
+            >Download Mac .dmg · Check releases</a
+          >
+          <p id="checksum">SHA-256 pending release · Verify before opening.</p>
+          <p>
+            Experimental POS · Bring your own model weights. For an ad-hoc
+            build, verify the publisher and checksum before using right-click →
+            Open.
+          </p>
+          <h3>Choose your wearable</h3>
+          <p>
+            Use Pair Watch above for the live QR relay, or compare delayed Apple
+            Health, Oura or Health Connect readings below.
+          </p>
+        </div>
+        <p id="bounds">
+          Start a camera session and select delayed comparison before Stop.
+        </p>
+        <button id="forget" hidden>Clear comparison</button>
+        <details id="shortcut">
+          <summary>Apple Health · Build the iPhone Shortcut</summary>
+          <ol>
+            <li>
+              Allow Watch or Oura to write heart rate to Health. Create
+              <strong>MirrXor Watch Sync</strong> in Shortcuts. Accept text
+              input.
+            </li>
+            <li>
+              Split Shortcut Input by new lines. Get First Item and Last Item,
+              then Get Dates from each. Use these as Start and End.
+            </li>
+            <li>
+              Find Health Samples where Type is Heart Rate and Start Date is
+              between Start and End. Filter to one source. Allow read access.
+            </li>
+            <li>
+              Repeat with Each. Get Details of Health Sample for Start Date
+              (Format Date as ISO 8601) and Value (number in bpm). Add Text with
+              the two variables separated by a comma, date first.
+            </li>
+            <li>
+              Combine Repeat Results with new lines. Copy to Clipboard.
+              Optionally Open URLs with
+              <a href="/#shortcut">MirrXor Shortcut return link</a> (copy link
+              address) to return. If a new tab opens, return to the original
+              dashboard.
+            </li>
+          </ol>
+          <p>
+            After sync, launch on iPhone or copy the launcher link to your
+            iPhone. It contains only session times. Paste results below using
+            the same device or Universal Clipboard. Other apps may read the
+            clipboard. Clear it afterwards.
+          </p>
+          <div class="actions">
+            <a id="launch" hidden>Run MirrXor Watch Sync</a
+            ><button id="copyWindow" disabled>Copy Shortcut link</button>
+          </div>
+        </details>
+        <details id="oura" open>
+          <summary>Oura Cloud</summary>
+          <p id="cloud" role="status">Checking availability…</p>
+          <div class="actions">
+            <a
+              id="authorize"
+              hidden
+              target="_blank"
+              rel="noopener"
+              href="/api/oura/auth?start=1"
+              >Connect Oura ↗</a
+            >
+            <button id="fetchOura" hidden>Compare Oura</button>
+            <button id="disconnectOura" hidden>Disconnect Oura</button>
+          </div>
+        </details>
+        <details open>
+          <summary>Shortcut paste or local file</summary>
+          <p>
+            Apple Health or Health Connect · CSV, JSON or XML up to 4 MiB. Use
+            timestamp with zone and bpm. Choose a single source. Files stay in
+            this tab.
+          </p>
+          <label
+            >Sample source
+            <select id="profile">
+              <option value="health">Health export · variable</option>
+              <option value="workout">Watch workout · ~5 s</option>
+              <option value="desk">Watch desk · ~30 s</option>
+              <option value="oura">Oura daytime · ~5 min</option>
+            </select></label
+          >
+          <div class="actions">
+            <input
+              type="file"
+              id="healthFile"
+              aria-label="Local heart rate export"
+              accept=".csv,.json,.xml"
+              disabled
+            />
+            <input
+              id="paste"
+              spellcheck="false"
+              autocorrect="off"
+              autocomplete="off"
+              aria-label="Paste Shortcut results"
+              placeholder="Paste Shortcut results here"
+              disabled
+            />
+          </div>
+        </details>
+        <p id="comparison" role="status"></p>
+        <pre id="paired" hidden></pre>
+        <p>
+          Provisional · Compare at steady state with synchronized clocks. Each
+          sample uses the closest centered 20 s window containing it. Sparse or
+          delayed readings may leave gaps. Cadences are estimates.
+        </p>
+      </section>
     </main>
     <dialog id="consent" aria-labelledby="consentTitle">
       <h2 id="consentTitle">Start camera?</h2>
@@ -163,8 +291,9 @@
         Video is processed in this tab and never uploaded or saved.
       </p>
       <p>
-        Stop clears both sources and the reading history. Export CSV saves up to
-        30 minutes of readings locally.
+        Stop clears live readings. If selected, the latest camera windows stay
+        in this tab for 30 minutes or until cleared or replaced. Export CSV
+        saves up to 30 minutes of readings locally.
       </p>
       <div class="actions">
         <button data-dismiss>Cancel</button

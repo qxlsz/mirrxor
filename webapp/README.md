@@ -4,7 +4,7 @@ From this directory with Node 22, run `npm ci`, `npm test`, then `npm start`. Op
 
 ## Vercel Hobby and Upstash Free
 
-Set the Vercel project root to `webapp/`, framework Other, Node 22 or newer. The build copies the pinned QR library into public/. Keep the framework preset at Other (`framework: null`) and the output directory at `public`. Only the six files under `api/*.mjs` are Node functions. The dashboard loads `/dashboard.js` as a browser module. No persistent process or WebSocket service is required.
+Set the Vercel project root to `webapp/`, framework Other, Node 22 or newer. The build copies the pinned QR library into public/. Keep the framework preset at Other (`framework: null`) and the output directory at `public`. The six relay functions and four `api/oura/*.mjs` handlers are Node functions. The dashboard loads `/dashboard.js` as a browser module. No persistent process or WebSocket service is required.
 
 Configure server-only environment variables before running `vercel deploy` from this directory.
 
@@ -27,7 +27,7 @@ Align forehead and cheeks with the fixed boxes. The experimental POS (plane orth
 
 Camera values disappear after 3 seconds without an update or on signal loss. Remote readings expire on screen after 10 seconds. The difference is the absolute difference of the displayed rounded BPM values when the camera window end and a Watch timestamp are within 2 seconds. This assumes synchronized device clocks. The Watch aggregation window may differ. Manual values are excluded. All estimates and comparisons are provisional and unvalidated.
 
-Export CSV saves up to 30 minutes of received readings locally, including delayed samples. Columns contain the source, Unix time in milliseconds (camera window end or sender timestamp), BPM and provisional status. Stop before switching users.
+Export CSV saves up to 30 minutes of received readings locally, including delayed samples. Columns contain the source, Unix time in milliseconds (camera window end or sender timestamp), BPM and provisional status. Clear any retained comparison and disconnect Oura before switching users.
 
 ## Synthetic browser check
 
@@ -36,3 +36,15 @@ Install the existing Playwright dependency in `../browser` and its Chromium bina
 ## Security audit
 
 [The original audit](SECURITY-AUDIT.md) describes the retired WebSocket implementation. Run `npm test` for the current HTTPS regressions. Tests use synthetic inputs and loopback only. The mock REST server executes the in-memory equivalent of the Lua transaction. Live Redis execution, edge routing and Swift integration require separate checks.
+
+## Delayed comparison
+
+Select **Keep camera windows** before stopping. The latest camera run keeps up to 30 minutes of valid windows in tab memory for another 30 minutes, until a new run, Clear comparison or page exit. Demo and QR pairing never start a camera interval. Timestamps use the local wall clock and monotonic clock. A discrepancy over one second between session durations invalidates comparison. Each distinct in-range wearable timestamp uses the nearest midpoint of a containing 20-second window. Results show signed camera minus wearable bpm and the mean across pairs. Treat them as provisional steady-state comparisons. Sparse or unsynchronized sources can have no matches.
+
+- On iPhone follow the dashboard builder for **MirrXor Watch Sync**. The launcher carries two UTC lines. Its optional return link contains no measurements. Paste the result in the original tab using the clipboard or Universal Clipboard. Clear clipboard copies. The Shortcut requires Health read permission and prior source sync.
+- Local imports support single-source extracts up to 4 MiB and 50,000 samples. Use CSV with timestamp,bpm columns, JSON arrays or Health Connect records with samples containing time and beatsPerMinute, or flat Apple Health XML Record elements. Use Unix seconds or milliseconds or ISO datetimes with offsets. Extract a heart-rate subset from large archives first. Select the source profile manually.
+- For Oura register `https://mirrxor.com/api/oura/callback` with the [Oura authorization service](https://cloud.ouraring.com/docs/authentication). Add `OURA_CLIENT_ID` and `OURA_CLIENT_SECRET` to Vercel alongside the origin and Redis variables. Redis needs SET EX NX and GETDEL for five-minute flow seeds. Without credentials the dashboard offers local import. Authorization uses a new tab and only the heartrate scope. Return to the original dashboard. Link status checks the cookie, and comparison detects provider rejection. The access cookie lasts at most 30 minutes. Disconnect clears cookies locally. Revoke provider access separately through Oura.
+- The HTTPS Oura proxy receives session bounds and sees Oura responses in memory. It never receives webcam readings or local imports. It requests at most the last 30 minutes and five pages. Keep callback query strings, cookies, request and response bodies and authorization headers out of logs and analytics. OAuth uses top-level redirects, so the existing self-only CSP remains in force.
+- Optional `PUBLIC_MAC_DMG_URL` must be a public HTTPS installer URL. Set `PUBLIC_MAC_DMG_SHA256` to its 64-character hex digest. Otherwise the card points to GitHub Releases and labels missing verification information. Installing a helper does not imply a live connection. Link status reflects connected QR relay, Oura cookie or matching local import.
+
+For constrained offline verification, build the QR module with `npm run build`, then run `OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1` and both Chromium scripts sequentially with `node --single-threaded`. In this mode the relay logging test captures the same streams in process. Standard test runs still exercise the isolated server fixture.

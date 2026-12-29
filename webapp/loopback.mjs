@@ -28,6 +28,16 @@ export function relay(options = {}) {
       if (/^\/api\/(session|join|send|stop|poll|healthz)$/.test(path))
         return endpoint(path.slice(5), settings)(req, res);
       if (!trusted(req, settings.origin)) return res.writeHead(403).end();
+      if (path === "/api/oura/auth" && req.method === "GET")
+        return res
+          .writeHead(200, { "Content-Type": "application/json" })
+          .end(
+            JSON.stringify({
+              configured: false,
+              linked: false,
+              releases: "https://github.com/qxlsz/mirrxor/releases/latest",
+            }),
+          );
       if (!["GET", "HEAD"].includes(req.method))
         return res.writeHead(405).end();
       const file = path === "/" ? "/index.html" : path;

@@ -1,7 +1,9 @@
+import { wearables } from "./wearables.js";
 import { startCamera } from "./camera.js";
 import { createPair } from "./pair.js";
 
 const $ = (id) => document.getElementById(id);
+const sync = wearables($);
 const video = document.querySelector("video");
 const initialHint = $("hint").textContent;
 const clock = (seconds) =>
@@ -140,6 +142,7 @@ new ResizeObserver(() => {
 }).observe($("trace").parentElement);
 
 function render() {
+  sync.relay(pairState === "connected");
   const now = Date.now();
   const demo = !!demoTimer;
   const streaming = !!camera && cameraState !== "starting";
@@ -235,6 +238,7 @@ $("allow").onclick = async () => {
   render();
   function fail() {
     if (camera !== current) return;
+    sync.stop();
     camera = cameraReading = undefined;
     if (!history.length && pairState !== "connected") sessionStart = undefined;
     cameraState = "error";
@@ -249,6 +253,7 @@ $("allow").onclick = async () => {
       onState(state) {
         if (camera !== current) return;
         if (state === "error" || state === "stopped") return fail();
+        if (state === "running") sync.start();
         cameraState = state;
         render();
       },
@@ -257,7 +262,10 @@ $("allow").onclick = async () => {
         cameraReading = r;
         cameraState = r.status;
         drawBoxes(r.rois);
-        if (r.status === "ready") record("webcam", r);
+        if (r.status === "ready") {
+          record("webcam", r);
+          sync.record(r);
+        }
         render();
       },
     });
@@ -394,6 +402,7 @@ $("demo").onclick = () => {
 };
 
 function stop() {
+  sync.stop();
   const current = camera;
   camera = cameraReading = sessionStart = undefined;
   current?.abort();

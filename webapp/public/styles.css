@@ -315,7 +315,7 @@ h2 {
 b {
   display: inline-block;
   font:
-    500 clamp(46px, 5.4vw, 76px)/1.1 "Helvetica Neue",
+    500 clamp(46px, 5.4vw, 76px) / 1.1 "Helvetica Neue",
     sans-serif;
   letter-spacing: -0.065em;
   color: var(--ink);
@@ -531,4 +531,61 @@ img {
   dialog {
     padding: 20px;
   }
+}
+
+.retain {
+  display: block;
+  color: var(--quiet);
+  margin: 0 0 18px;
+  line-height: 1.5;
+}
+.retain a,
+.sync a,
+#links {
+  color: var(--mint);
+}
+.sync {
+  padding: clamp(16px, 3vw, 32px);
+  margin: 20px 0 52px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.sync p,
+.sync li {
+  margin: 9px 0;
+  color: var(--quiet);
+}
+.sync h3 {
+  margin: 12px 0 5px;
+  font-size: 17px;
+}
+.sync details,
+#setup {
+  border-top: 1px solid var(--line);
+  padding: 15px 0;
+}
+.sync summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.sync input,
+.sync select {
+  background: #090d12;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 10px;
+  max-width: 100%;
+  font: inherit;
+}
+.sync .actions {
+  margin-top: 12px;
+}
+#paired {
+  max-height: 13em;
+  overflow: auto;
+  font: 13px/1.7 var(--mono);
+}
+#comparison {
+  color: var(--ink);
 }

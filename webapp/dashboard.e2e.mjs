@@ -13,6 +13,12 @@ const { chromium } = createRequire(
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
   args: [
+    "--single-process",
+    "--no-zygote",
+    "--disable-gpu",
+    "--renderer-process-limit=1",
+    "--num-raster-threads=1",
+    "--js-flags=--single-threaded --max-old-space-size=64",
     "--disable-background-networking",
     "--use-fake-device-for-media-stream",
   ],
@@ -92,6 +98,11 @@ try {
         fullPage: true,
       });
   };
+  await page.waitForSelector("#setup:visible");
+  assert.match(await page.textContent("#dmg"), /Mac .dmg/);
+  await page.waitForFunction(() =>
+    document.querySelector("#cloud").textContent.includes("OURA_CLIENT_ID"),
+  );
   await preview("desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await preview("phone");
@@ -124,6 +135,7 @@ try {
   await phone.fill("#bpm", "71");
   await phone.click("#send");
   await waitText("source", "Manual");
+  assert.equal(await page.isVisible("#setup"), false);
   await waitText("bpm", "71");
   await waitText("delta", "— bpm");
   await click("stop");
@@ -201,6 +213,7 @@ try {
   assert.match(csv, /webcam,/);
   assert.match(csv, /watch,\d+,89,provisional/);
   assert.doesNotMatch(csv, /manual/);
+  await page.check("#retain");
   await click("stop");
   await waitText("cam", "—");
   await waitText("bpm", "—");
@@ -212,6 +225,60 @@ try {
         !document.querySelector("video").srcObject,
     ),
   );
+  const url = new URL(await page.getAttribute("#launch", "href"));
+  const [start, end] = url.searchParams.get("text").split("\n").map(Date.parse);
+  assert.ok(end - start >= 20000);
+  const sample = start + 12000;
+  const requests = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.selectOption("#profile", "workout");
+  await page.locator("#paste").evaluate((input, t) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", new Date(t).toISOString() + ",87");
+    input.dispatchEvent(new ClipboardEvent("paste", { clipboardData }));
+  }, sample);
+  assert.match(
+    await page.textContent("#comparison"),
+    /Health Shortcut.*5 s.*1 paired/,
+  );
+  await page.setInputFiles("#healthFile", {
+    name: "heart.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify([{ samples: [{ time: sample, beatsPerMinute: 78 }] }]),
+    ),
+  });
+  await page.waitForFunction(() =>
+    document.querySelector("#comparison").textContent.includes("Local file"),
+  );
+  assert.match(await page.textContent("#paired"), /78.0/);
+  assert.deepEqual(requests, []);
+  await click("forget");
+  assert.equal(await page.isVisible("#setup"), true);
+  assert.equal(await page.textContent("#paired"), "");
+  let linked = true;
+  const sha = "a".repeat(64);
+  await page.route("**/api/oura/*", (route) => {
+    if (route.request().url().endsWith("/disconnect")) linked = false;
+    return route.fulfill({
+      json: {
+        configured: true,
+        linked,
+        dmg: "https://example.test/mac.dmg",
+        sha,
+      },
+    });
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await waitText("links", "Linked · Oura Cloud");
+  assert.equal(await page.isVisible("#setup"), false);
+  await click("disconnectOura");
+  await waitText("links", "No wearable linked");
+  assert.equal(
+    await page.getAttribute("#dmg", "href"),
+    "https://example.test/mac.dmg",
+  );
+  assert.ok((await page.textContent("#checksum")).includes(sha));
   assert.deepEqual(errors, []);
   console.log("Dashboard synthetic Chromium checks passed");
 } finally {

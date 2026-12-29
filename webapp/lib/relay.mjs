@@ -37,7 +37,7 @@ export function trusted(req, origin) {
   );
 }
 
-async function body(req) {
+export async function body(req) {
   const h = req.headers;
   if (
     !/^application\/json(?:;\s*charset=utf-8)?$/i.test(h["content-type"]) ||

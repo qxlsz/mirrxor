@@ -389,28 +389,44 @@ test("no token, key, plaintext or stack leaks to errors, Redis or health", async
     assert.ok(!JSON.stringify([bad, error, health, commands]).includes(secret));
 });
 test("isolated server process emits zero stdout and stderr during sharing and invalid requests", async (t) => {
-  const { spawn } = await import("node:child_process");
-  const child = spawn(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      `
+  let origin,
+    finish,
+    output = "";
+  if (process.execArgv.includes("--single-threaded")) {
+    origin = await listen(t, relay());
+    for (const stream of [process.stdout, process.stderr])
+      t.mock.method(stream, "write", (chunk) => {
+        output += chunk;
+        return true;
+      });
+    finish = () => t.mock.restoreAll();
+  } else {
+    const { spawn } = await import("node:child_process");
+    const child = spawn(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
     import {relay} from './loopback.mjs';
     const app=relay().listen(0,'127.0.0.1',()=>process.send(app.address().port));
     process.on('message',()=>{app.close();app.closeAllConnections();process.disconnect()});
   `,
-    ],
-    { stdio: ["ignore", "pipe", "pipe", "ipc"] },
-  );
-  t.after(() => {
-    if (child.exitCode === null) child.kill();
-  });
-  let output = "";
-  for (const stream of [child.stdout, child.stderr])
-    stream.on("data", (chunk) => (output += chunk));
-  const [port] = await once(child, "message");
-  const origin = "http://127.0.0.1:" + port;
+      ],
+      { stdio: ["ignore", "pipe", "pipe", "ipc"] },
+    );
+    t.after(() => {
+      if (child.exitCode === null) child.kill();
+    });
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", (chunk) => (output += chunk));
+    const [port] = await once(child, "message");
+    origin = "http://127.0.0.1:" + port;
+    finish = async () => {
+      child.send("end");
+      assert.deepEqual(await once(child, "close"), [0, null]);
+    };
+  }
   const post = async (path, data, headers = {}) =>
     fetch(origin + "/api/" + path, {
       method: "POST",
@@ -422,8 +438,7 @@ test("isolated server process emits zero stdout and stderr during sharing and in
   assert.equal((await post("send", { seq: 1, box }, auth(s))).status, 200);
   assert.equal((await post("send", { bpm: 77, ...v }, auth(s))).status, 400);
   assert.equal((await post("stop", {}, auth(v))).status, 204);
-  child.send("end");
-  assert.deepEqual(await once(child, "close"), [0, null]);
+  await finish();
   assert.equal(output, "");
 });
 
@@ -456,13 +471,20 @@ test("all six Vercel handlers accept platform-parsed requests using shared REST 
     };
     let status, response;
     await handler(req, {
-      writeHead(code) { status = code; },
-      end(data) { response = data && JSON.parse(data); },
+      writeHead(code) {
+        status = code;
+      },
+      end(data) {
+        response = data && JSON.parse(data);
+      },
     });
     assert.equal(status, expected);
     return response;
   }
-  assert.deepEqual(await invoke("healthz"), { ok: true, relay_configured: true });
+  assert.deepEqual(await invoke("healthz"), {
+    ok: true,
+    relay_configured: true,
+  });
   const v = await invoke("session", {});
   const s = await invoke("join", { invite: v.invite });
   await invoke("send", { seq: 1, box }, s);
@@ -471,11 +493,17 @@ test("all six Vercel handlers accept platform-parsed requests using shared REST 
   assert.equal(db.rooms.size, 0);
 });
 
-test("Vercel static root and browser module are separate from all six functions", async (t) => {
+test("Vercel static root and browser module are separate from relay and Oura functions", async (t) => {
   const config = JSON.parse(readFileSync("vercel.json"));
   assert.equal(config.framework, null);
   assert.deepEqual(readdirSync("api").sort(), [
-    "healthz.mjs", "join.mjs", "poll.mjs", "send.mjs", "session.mjs", "stop.mjs",
+    "healthz.mjs",
+    "join.mjs",
+    "oura",
+    "poll.mjs",
+    "send.mjs",
+    "session.mjs",
+    "stop.mjs",
   ]);
   assert.ok(!readdirSync("public").includes("app.js"));
   const { call } = await fixture(t);
@@ -488,8 +516,12 @@ test("Vercel static root and browser module are separate from all six functions"
 });
 
 test("health routes stay live with absent, incomplete or malformed Redis configuration", async (t) => {
-  const vars = ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN",
-    "KV_REST_API_URL", "KV_REST_API_TOKEN"];
+  const vars = [
+    "UPSTASH_REDIS_REST_URL",
+    "UPSTASH_REDIS_REST_TOKEN",
+    "KV_REST_API_URL",
+    "KV_REST_API_TOKEN",
+  ];
   for (const name of vars) {
     const saved = process.env[name];
     delete process.env[name];
