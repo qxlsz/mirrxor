@@ -30,3 +30,27 @@ of Technology. Header traversal can run independently across archives.
 Only selected new pairs enter local excerpting, recompression and
 measurement. Retry failed byte transfers for the same ranges only.
 Clean private working files after aggregate verification.
+
+## Batch lock
+
+The first 84 archive entries contained 40 people and 44 repeat
+recordings. Both earlier selections were excluded, with the 12-person
+digest matching the first lock. The 24 new locations have SHA-256
+`df157ae729b115d07f268cc93f30c39c0d24098be27d317de09df469411c810d`.
+Only these locations are eligible for scoring. Header-only lookahead
+in later parts does not enter the batch.
+
+Qian Feng et al., [Part 1](https://doi.org/10.5281/zenodo.18765701),
+[Part 2](https://doi.org/10.5281/zenodo.18766031),
+[Part 3](https://doi.org/10.5281/zenodo.18767005),
+[Part 4](https://doi.org/10.5281/zenodo.18794932),
+[Part 5](https://doi.org/10.5281/zenodo.18774420) and
+[Part 6](https://doi.org/10.5281/zenodo.18794936), with header
+lookahead into [Part 7](https://doi.org/10.5281/zenodo.18794938).
+All listed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+For authorized replication with the first protocol's environment run
+
+```
+python -m unittest test_empd_external test_empd_batch2
+python empd_batch2.py /private/EPMD_metadata.csv /private/checkpoint
+```

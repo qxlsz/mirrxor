@@ -11,7 +11,7 @@ import tempfile
 
 import empd_external as first
 
-LOCK = 'pending'
+LOCK = 'df157ae729b115d07f268cc93f30c39c0d24098be27d317de09df469411c810d'
 
 
 def digest(locations):
