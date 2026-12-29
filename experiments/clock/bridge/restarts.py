@@ -30,7 +30,7 @@ class Napping(Clock):
     naps = ()
 
     def seconds(self, t):
-        return super().seconds(t) - sum(min(max(t - max(a, self.start), 0), b - a) for a, b in self.naps)
+        return super().seconds(t - sum(max(0, min(t, b) - max(a, self.start)) for a, b in self.naps))
 
 
 def lives(rng, restarting, stops, bursts):
@@ -84,7 +84,7 @@ def simulate(restarting, faults, seed, reuse=None):
         clocks[device] = [(a, b, kind(first if keeps[device] else f"{ids.getrandbits(64):016x}", a, rate))
                           for a, b in runs[device]]
     if has("naps"):
-        naps = [(at, at + rng.uniform(2, 30)) for at in (rng.uniform(60, LENGTH - 60) for _ in range(3))]
+        naps = [(at, at + rng.uniform(2, 30)) for at in (rng.uniform(first, first + 200) for first in (60, 320, 580))]
         for _, _, clock in clocks["watch"]:
             clock.naps = naps
 

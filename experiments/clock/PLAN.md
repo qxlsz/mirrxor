@@ -354,3 +354,5 @@ locked seeds had been run.
   rule then timed a few of them seconds late, and where the Mac had seen nothing from before the
   step no rule could do better. The locked runs hand over none, as the assumptions above say.
 - **Extra runs, reported but not gated.** 100 sessions each with one assumption broken on purpose.
+- **One false start.** The first attempt to score, at 2d118e2, stopped on an error in one of those extra
+  runs before it printed or saved anything. Only that run's clock, which stands still, was corrected.
