@@ -1,0 +1,21 @@
+{
+  "dependencies": {
+    "qrcode-generator": "2.0.4",
+    "sirv": "3.0.2",
+    "ws": "8.23.4"
+  },
+  "name": "webapp",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true,
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "omggif": "1.0.10"
+  }
+}

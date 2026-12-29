@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Manual reference · Mirrxor</title>
+  <link rel="stylesheet" href="/pair.css" />
+  <script type="module" src="/manual.js"></script>
+  <main>
+    <p class="brand">MIRRXOR / PHONE</p>
+    <h1>Manual reference</h1>
+    <p>
+      This browser can’t read HealthKit. For live Watch readings, scan the
+      dashboard code in the iPhone companion app.
+    </p>
+    <p>
+      To share a value by hand, confirm you recognize the dashboard. Connecting
+      uses this code once.
+    </p>
+    <button id="join" disabled>Connect for manual entry</button>
+    <form hidden autocomplete="off">
+      <label for="bpm">Heart rate in beats per minute</label>
+      <input
+        type="number"
+        id="bpm"
+        inputmode="numeric"
+        min="25"
+        max="250"
+        required
+        placeholder="25–250"
+      />
+      <button id="send">Send encrypted reading</button>
+      <button id="stop" type="button">Disconnect</button>
+    </form>
+    <p role="status">Scan a new code from the dashboard to begin.</p>
+  </main>
+</html>
