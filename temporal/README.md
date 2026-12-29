@@ -3,6 +3,9 @@
 Research only. Follow the [consent and data restrictions](../pulse/README.md).
 Do not use readings for decisions about people or for health monitoring.
 
+The [v0.5 hybrid evaluation](HYBRID-RESULTS.md) stopped at grouped FIT.
+Neither fixed-coverage rule reduced large misses.
+
 The model sees 20 seconds of RGB means from three face regions at 30 Hz.
 Average each triple of frames, normalize by channel mean, form G−R and G−B,
 filter to 0.6–3.3 Hz and standardize within the window. Each prediction uses

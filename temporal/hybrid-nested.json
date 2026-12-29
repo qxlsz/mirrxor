@@ -1,0 +1,541 @@
+{
+  "encodes": {
+    "avi": {
+      "structural": 53,
+      "changed": 4,
+      "vs_single": {
+        "corrected": 0,
+        "residual6to10": 0,
+        "withheld": 0,
+        "persistent": 1,
+        "new": 1,
+        "new_from_abstention": 0,
+        "new_from_accurate": 1,
+        "matched": 101,
+        "matched_before_over10": 1,
+        "matched_after_over10": 2,
+        "gained_good": 0,
+        "lost_good": 1
+      },
+      "temporal_vs_single": {
+        "corrected": 1,
+        "residual6to10": 0,
+        "withheld": 0,
+        "persistent": 0,
+        "new": 2,
+        "new_from_abstention": 1,
+        "new_from_accurate": 1,
+        "matched": 80,
+        "matched_before_over10": 1,
+        "matched_after_over10": 1,
+        "gained_good": 25,
+        "lost_good": 19
+      },
+      "shared": {
+        "v04": {
+          "total": 80,
+          "accepted": 80,
+          "abstained": 0,
+          "within5": 77,
+          "over10": 1
+        },
+        "temporal": {
+          "total": 80,
+          "accepted": 80,
+          "abstained": 0,
+          "within5": 77,
+          "over10": 1
+        },
+        "hybrid": {
+          "total": 80,
+          "accepted": 80,
+          "abstained": 0,
+          "within5": 76,
+          "over10": 2
+        }
+      },
+      "v04": {
+        "total": 224,
+        "accepted": 101,
+        "abstained": 123,
+        "within5": 95,
+        "over10": 1,
+        "coverage": 0.45089285714285715,
+        "yield5": 0.42410714285714285
+      },
+      "temporal": {
+        "total": 224,
+        "accepted": 107,
+        "abstained": 117,
+        "within5": 101,
+        "over10": 2,
+        "coverage": 0.47767857142857145,
+        "yield5": 0.45089285714285715
+      },
+      "hybrid": {
+        "total": 224,
+        "accepted": 101,
+        "abstained": 123,
+        "within5": 94,
+        "over10": 2,
+        "coverage": 0.45089285714285715,
+        "yield5": 0.41964285714285715
+      }
+    },
+    "28": {
+      "structural": 53,
+      "changed": 3,
+      "vs_single": {
+        "corrected": 0,
+        "residual6to10": 0,
+        "withheld": 0,
+        "persistent": 3,
+        "new": 0,
+        "new_from_abstention": 0,
+        "new_from_accurate": 0,
+        "matched": 53,
+        "matched_before_over10": 3,
+        "matched_after_over10": 3,
+        "gained_good": 0,
+        "lost_good": 0
+      },
+      "temporal_vs_single": {
+        "corrected": 0,
+        "residual6to10": 0,
+        "withheld": 2,
+        "persistent": 1,
+        "new": 4,
+        "new_from_abstention": 4,
+        "new_from_accurate": 0,
+        "matched": 24,
+        "matched_before_over10": 1,
+        "matched_after_over10": 1,
+        "gained_good": 20,
+        "lost_good": 26
+      },
+      "shared": {
+        "v04": {
+          "total": 24,
+          "accepted": 24,
+          "abstained": 0,
+          "within5": 23,
+          "over10": 1
+        },
+        "temporal": {
+          "total": 24,
+          "accepted": 24,
+          "abstained": 0,
+          "within5": 23,
+          "over10": 1
+        },
+        "hybrid": {
+          "total": 24,
+          "accepted": 24,
+          "abstained": 0,
+          "within5": 23,
+          "over10": 1
+        }
+      },
+      "v04": {
+        "total": 224,
+        "accepted": 53,
+        "abstained": 171,
+        "within5": 49,
+        "over10": 3,
+        "coverage": 0.23660714285714285,
+        "yield5": 0.21875
+      },
+      "temporal": {
+        "total": 224,
+        "accepted": 49,
+        "abstained": 175,
+        "within5": 43,
+        "over10": 5,
+        "coverage": 0.21875,
+        "yield5": 0.19196428571428573
+      },
+      "hybrid": {
+        "total": 224,
+        "accepted": 53,
+        "abstained": 171,
+        "within5": 49,
+        "over10": 3,
+        "coverage": 0.23660714285714285,
+        "yield5": 0.21875
+      }
+    },
+    "43": {
+      "structural": 48,
+      "changed": 0,
+      "vs_single": {
+        "corrected": 0,
+        "residual6to10": 0,
+        "withheld": 0,
+        "persistent": 2,
+        "new": 0,
+        "new_from_abstention": 0,
+        "new_from_accurate": 0,
+        "matched": 4,
+        "matched_before_over10": 2,
+        "matched_after_over10": 2,
+        "gained_good": 0,
+        "lost_good": 0
+      },
+      "temporal_vs_single": {
+        "corrected": 0,
+        "residual6to10": 0,
+        "withheld": 2,
+        "persistent": 0,
+        "new": 10,
+        "new_from_abstention": 10,
+        "new_from_accurate": 0,
+        "matched": 1,
+        "matched_before_over10": 0,
+        "matched_after_over10": 0,
+        "gained_good": 2,
+        "lost_good": 0
+      },
+      "shared": {
+        "v04": {
+          "total": 1,
+          "accepted": 1,
+          "abstained": 0,
+          "within5": 1,
+          "over10": 0
+        },
+        "temporal": {
+          "total": 1,
+          "accepted": 1,
+          "abstained": 0,
+          "within5": 1,
+          "over10": 0
+        },
+        "hybrid": {
+          "total": 1,
+          "accepted": 1,
+          "abstained": 0,
+          "within5": 1,
+          "over10": 0
+        }
+      },
+      "v04": {
+        "total": 224,
+        "accepted": 4,
+        "abstained": 220,
+        "within5": 1,
+        "over10": 2,
+        "coverage": 0.017857142857142856,
+        "yield5": 0.004464285714285714
+      },
+      "temporal": {
+        "total": 224,
+        "accepted": 15,
+        "abstained": 209,
+        "within5": 3,
+        "over10": 10,
+        "coverage": 0.06696428571428571,
+        "yield5": 0.013392857142857142
+      },
+      "hybrid": {
+        "total": 224,
+        "accepted": 4,
+        "abstained": 220,
+        "within5": 1,
+        "over10": 2,
+        "coverage": 0.017857142857142856,
+        "yield5": 0.004464285714285714
+      }
+    }
+  },
+  "pooled": {
+    "structural": 154,
+    "changed": 7,
+    "vs_single": {
+      "corrected": 0,
+      "residual6to10": 0,
+      "withheld": 0,
+      "persistent": 6,
+      "new": 1,
+      "new_from_abstention": 0,
+      "new_from_accurate": 1,
+      "matched": 158,
+      "matched_before_over10": 6,
+      "matched_after_over10": 7,
+      "gained_good": 0,
+      "lost_good": 1
+    },
+    "temporal_vs_single": {
+      "corrected": 1,
+      "residual6to10": 0,
+      "withheld": 4,
+      "persistent": 1,
+      "new": 16,
+      "new_from_abstention": 15,
+      "new_from_accurate": 1,
+      "matched": 105,
+      "matched_before_over10": 2,
+      "matched_after_over10": 2,
+      "gained_good": 47,
+      "lost_good": 45
+    },
+    "shared": {
+      "v04": {
+        "total": 105,
+        "accepted": 105,
+        "abstained": 0,
+        "within5": 101,
+        "over10": 2
+      },
+      "temporal": {
+        "total": 105,
+        "accepted": 105,
+        "abstained": 0,
+        "within5": 101,
+        "over10": 2
+      },
+      "hybrid": {
+        "total": 105,
+        "accepted": 105,
+        "abstained": 0,
+        "within5": 100,
+        "over10": 3
+      }
+    },
+    "v04": {
+      "total": 672,
+      "accepted": 158,
+      "abstained": 514,
+      "within5": 145,
+      "over10": 6,
+      "coverage": 0.23511904761904762,
+      "yield5": 0.21577380952380953
+    },
+    "temporal": {
+      "total": 672,
+      "accepted": 171,
+      "abstained": 501,
+      "within5": 147,
+      "over10": 17,
+      "coverage": 0.2544642857142857,
+      "yield5": 0.21875
+    },
+    "hybrid": {
+      "total": 672,
+      "accepted": 158,
+      "abstained": 514,
+      "within5": 144,
+      "over10": 7,
+      "coverage": 0.23511904761904762,
+      "yield5": 0.21428571428571427
+    }
+  },
+  "controls": {
+    "flat": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "white": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 8,
+        "failures": 8
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "smooth": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 11,
+        "failures": 11
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "shared": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 10,
+        "failures": 10
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "mix30": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 11,
+        "failures": 11
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "mix50": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 13,
+        "failures": 13
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "mix60": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 12,
+        "failures": 12
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "36": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 5,
+        "failures": 5
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "39": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 1,
+        "failures": 1
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "186": {
+      "v04": {
+        "accepted": 0,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 7,
+        "failures": 7
+      },
+      "hybrid": {
+        "accepted": 0,
+        "failures": 0
+      }
+    },
+    "60": {
+      "v04": {
+        "accepted": 100,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 100,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 100,
+        "failures": 0
+      }
+    },
+    "90": {
+      "v04": {
+        "accepted": 100,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 100,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 100,
+        "failures": 0
+      }
+    },
+    "120": {
+      "v04": {
+        "accepted": 100,
+        "failures": 0
+      },
+      "temporal": {
+        "accepted": 100,
+        "failures": 0
+      },
+      "hybrid": {
+        "accepted": 100,
+        "failures": 0
+      }
+    }
+  },
+  "failures": [
+    "avi_yield",
+    "avi_large",
+    "pooled_large",
+    "accurate_to_large"
+  ],
+  "commit": "bcde146092135330135ff1a24c930dec3aae5c01",
+  "synthetic": "7d3c8d9c8dcf43d70778f065202244fafca7f32df4d08bd15395ba4a58282e1e",
+  "binary": "4d4de4e16292eb48dd9977446938b6d0efb6bf38fc5aacadc910d8a5b04370d9",
+  "v04_full": "bb462c2e874836ea2586222c3cbe80c4e6b9f4c6714c86438db1c4b128d1531a",
+  "audit_lock": "45b5b56bffd4c6cfbb7338b1631a22d77d1302cea10132db82f6480903faf20c",
+  "rules": {
+    "fold0": "hybrid-v05-concentration-100",
+    "fold1": "hybrid-v05-concentration-25",
+    "fold2": "hybrid-v05-concentration-100",
+    "fold3": "hybrid-v05-concentration-100",
+    "full": "hybrid-v05-concentration-100"
+  },
+  "checkpoints": {
+    "fold0": "f4b4bef2f928b67c6c70f89b2a3824e75062061923a5296fbc4de8667fdc0663",
+    "fold1": "db10a86357860e829abccdb7083200ba02179def826a45f6a6bae2e71e77142c",
+    "fold2": "716ed3b5c93eb71614268f01d0948d3d326cc57f4a09e5d0849bc2c1ce2c9a22",
+    "fold3": "7eec0b901855782143386a66b63122fdd0f40f9832253cf8e49a2d3ccc6fe76a",
+    "full": "8de183eb6af0fa468e3154ce39da9e420b9bee834639dcfb403eb7056d17feec"
+  }
+}
