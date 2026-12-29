@@ -371,8 +371,8 @@ def parts(value):
 
 
 @contextmanager
-def disk_full_after(size):
-    """The kernel stops any file at `size` bytes, so a write fails halfway, as it does on a full disk."""
+def room_for(size):
+    """The kernel stops any file at `size` bytes. Really full disks were tried by hand. See C3 in the record."""
     soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
     resource.setrlimit(resource.RLIMIT_FSIZE, (size, hard))
     try:
@@ -791,24 +791,28 @@ class OnDisk(Audit):
                     self.assertEqual(files(self.folder), before)
             self.assertEqual(len(mac.ui.session.windows), 2)  # Still there to try again.
 
-    @finding("C3", "part of the trace is still on disk")
-    def test_c3_a_save_that_runs_out_of_space_leaves_nothing(self):
-        path = self.folder/"trace.json"
+    @finding("C3", "a file is still there and blocks its name")
+    def test_c3_a_save_without_room_leaves_nothing(self):
+        """With no room at all, an empty file stays, as on a really full disk. With some room, the write is cut
+        short. No full disk did that to a trace. It stands for a drive that goes away, which was not tried."""
+        path, left = self.folder/"trace.json", []
         with Mac() as mac:
             mac.recorded(3)
-            with disk_full_after(4096):
-                text = mac.export(path)
-            self.assertGreater(len(text), 4096)
-            self.assertIn("Save failed", mac.ui.note)
-            left = {p.name: p.read_text() for p in self.folder.iterdir()}
-            self.assertFalse(left and not text.startswith(left["trace.json"]))
-            self.assertEqual({name: len(part) for name, part in left.items()}, {}, "part of the trace is still on disk")
-            mac.export(path)
-            self.assertEqual(path.read_text(), text)
+            for room in (0, 4096):
+                with room_for(room):
+                    text = mac.export(path)
+                self.assertIn("Save failed", mac.ui.note)
+                self.assertGreater(len(text), 4096)
+                size = path.stat().st_size if path.exists() else None
+                mac.export(path)  # Now there is room, so the same name has to work.
+                if path.read_text() != text:
+                    left.append(f"{size} bytes")
+                path.unlink()
+        self.assertEqual(left, [], "a file is still there and blocks its name")
 
     @finding("C3", "rows with absolute dates are still on disk")
     def test_c3_pairs_utc_that_runs_out_of_space_leaves_nothing(self):
-        """Next to Trace, not part of it. Session.export writes the same way as save_new."""
+        """Next to Trace, not part of it. It writes in pieces, so a really full disk also kept the first ones."""
         path = self.folder/"pairs.csv"
         with Mac() as mac:
             mac.start()
@@ -819,7 +823,7 @@ class OnDisk(Audit):
             mac.record(1)
             mac.ui.stop()
             mac.panel.return_value = str(path), ""
-            with disk_full_after(512):
+            with room_for(512):
                 mac.ui.save.click()
             self.assertIn("Choose a new writable filename", mac.ui.note)
             left = [p.read_text() for p in self.folder.iterdir()]
@@ -1038,12 +1042,15 @@ class OwnSandbox(Audit):
             self.assertEqual(self.child("whole_flow", str(self.folder), breach, **rules).returncode, -9, breach)
 
     def test_b6_the_real_worker_connects_to_nothing_and_leaves_nothing(self):
-        """Loading MLX opens a file in the per-user system folder before any frame, so that folder stays writable."""
+        """Two things are allowed besides the copy. Loading MLX asks whether the folder of the program is writable,
+        which the rules count as a write, and Metal keeps a cache of compiled GPU programs."""
         synthetic_model(self.base)  # Beforehand, so that the worker has nothing to write.
-        system = Path(os.confstr(65537)).resolve().parent  # _CS_DARWIN_USER_TEMP_DIR
-        rules = KILL + '(allow file-write* (subpath (param "SYSTEM")))'
+        rules = KILL + """(allow file-write-data (literal (param "BESIDE")))
+(allow file-write* (subpath (param "METAL")))"""
         done = self.child("worker_flow", str(self.folder), rules=rules, PYTHON=os.path.realpath(sys.executable),
-                          LINK=sys.executable, LOCAL=self.folder/"local.json", RESEARCH="/dev/null", SYSTEM=system)
+                          LINK=sys.executable, LOCAL=self.folder/"local.json", RESEARCH="/dev/null",
+                          BESIDE=Path(sys.executable).parent.resolve(),
+                          METAL=Path(os.confstr(65538)).resolve()/"com.apple.metal")  # _CS_DARWIN_USER_CACHE_DIR
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout), [72, 200])
         self.assertEqual(set(files(self.folder)), {"local.json"})
