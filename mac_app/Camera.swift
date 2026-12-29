@@ -22,12 +22,20 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     let lock = NSLock()
     var frame: CVPixelBuffer?
     var stamp = 0.0
+    var presentationTime: Double?
+    var discontinuity = false
     var device: AVCaptureDevice?
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
         lock.lock()
         defer { lock.unlock() }
+        let pts = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+        if let previous = presentationTime, pts <= previous || pts - previous > 0.55 {
+            discontinuity = true
+        }
+        if !pts.isFinite { discontinuity = true }
+        presentationTime = pts
         frame = CMSampleBufferGetImageBuffer(sample)
         stamp = ProcessInfo.processInfo.systemUptime
     }
@@ -74,6 +82,10 @@ public func readFrame(_ dst: UnsafeMutableRawPointer, _ capacity: Int,
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.002))
     guard camera.device?.isConnected == true, camera.session.isRunning else { return -1 }
     camera.lock.lock()
+    if camera.discontinuity {
+        camera.lock.unlock()
+        return -2
+    }
     let pixel = camera.frame
     camera.frame = nil
     info[2] = ProcessInfo.processInfo.systemUptime - camera.stamp

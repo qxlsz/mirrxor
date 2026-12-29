@@ -44,6 +44,14 @@ offline script uses disjoint windows.
   are seconds on the input clock, initially None. progress measures time filled.
 - status is collecting, accepted or a rejection reason. Missing face, capture
   flags and gaps over 0.55 seconds immediately clear cached readings.
+  Nonmonotonic or nonfinite timestamps also reset the window. The sequence
+  number survives these resets so the UI consumes each evaluation once.
+- Repeated ROI samples and very quiet tails withhold the current estimate.
+  A rolling 0.6-second guard rejects sustained sparse changes or tiny
+  fluctuations in ROI green means before scoring. On freeze only the short
+  activity history is kept to detect recovery. A new full window is required.
+  These checks are heuristic. They can miss changing artifacts or reject faint
+  signals and do not prove that a camera feed is live.
 - rois are pixel (x, y, width, height) tuples. trace contains the mean green
   channel across the three regions for each observed frame with regions.
   Missing frames are omitted. It is raw optical intensity, with no pulse

@@ -36,7 +36,9 @@ def run(path, stop, source, factory=PulseDecoder):
             if stop.is_set():
                 break
             if not ok:
-                send(dict(error="Camera disconnected. Reconnect and start again."))
+                reason = ("Camera time jumped. Restart for a fresh window." if cap.code == -2
+                          else "Camera disconnected. Reconnect and start again.")
+                send(dict(error=reason))
                 break
             now = cap.stamp
             h, w = frame.shape[:2]

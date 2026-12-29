@@ -77,6 +77,10 @@ def _stream(decoder, kind, expected):
         result = decoder.push(frame, 100+i/30)
         if i < 599:
             assert result["bpm"] is None and result["reading_id"] == 0
+    if kind == "flat":
+        assert result["status"] == "frozen" and result["bpm"] is expected["bpm"] is None
+        assert not result["trace"] and not result["scores"] and not decoder.batch
+        return
     assert result["reading_id"] == 1 and len(result["trace"]) == 600
     assert result["window_start"] == 100 and result["window_end"] == 120
     assert len(result["rois"]) == 3
@@ -94,7 +98,7 @@ def _stream(decoder, kind, expected):
     decoder.detect_at = 0
     assert decoder.push(frame, 120)["bpm"] is None
     assert decoder.push(frame, 121)["bpm"] is None
-    assert decoder.reading["reading_id"] == 2
+    assert decoder.reading["reading_id"] == 1 and not decoder.batch
     decoder.reset()
     assert not decoder.batch and not decoder.green and decoder.reading["bpm"] is None
 

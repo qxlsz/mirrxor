@@ -65,7 +65,7 @@ def preview(p, ui, r):
         p.setPen(QPen(QColor(LINE), 2, Qt.DashLine))
         p.setBrush(Qt.NoBrush)
         p.drawEllipse(QPointF(257, 225), 63, 82)
-        label(p, 210, 226, "Camera off" if not ui.proc else "Connecting", 16, SOFT, True)
+        label(p, 210, 226, "Camera off" if not ui.proc else "No preview", 16, SOFT, True)
         label(p, 104, 348, "Face the light and hold still. One person only.", 14, SOFT)
     else:
         scale = min(target.width()/image.width(), target.height()/image.height())
@@ -156,11 +156,12 @@ def draw(ui):
     box(p, 527, 197, progress*508, 5, MINT, 2)
     box(p, 506, 235, 550, 173)
     label(p, 527, 267, "Apple Watch", 16, bold=True)
-    label(p, 527, 296, ui.note, 13, SOFT, width=506)
+    label(p, 527, 289, ui.watch_status(), 13, BLUE, True, 506)
+    label(p, 527, 306, ui.note, 12, SOFT, width=506)
     box(p, 527, 310, 508, 1, LINE)
     pair = max(ui.session.pairs, key=lambda w: w.end, default=None)
-    detail = (f"Last pair   {local(pair.start)} – {local(pair.end)}    /    Watch {local(pair.observed)}"
-              f"   ·   {pair.source}") if pair else "Last pair   /   No matched reference"
+    detail = (f"History   {local(pair.start)} – {local(pair.end)}    /    Watch {local(pair.observed)}"
+              f"   ·   {pair.source}") if pair else "History   /   No matched reference"
     label(p, 527, 334, detail, 13, SOFT)
     for x, name, color, value in [
         (527, "Camera", MINT, f"{pair.camera:g}" if pair else "—"),

@@ -82,6 +82,36 @@ class Pairing(TestCase):
         decoder.reset()
         self.assertFalse(decoder.batch)
 
+    def test_freeze_noise_recovery_and_clock(self):
+        for suffix in ("gguf", "safetensors"):
+            decoder = PulseDecoder(native.ROOT/f"macpulse/model.{suffix}")
+            decoder.detector = FixedFace()
+            for i, frame in enumerate(synthetic_frames()):
+                r = decoder.push(frame, i/30)
+            self.assertEqual(r["bpm"], 90)
+            rng = np.random.default_rng(2026)
+            for i in range(90):
+                noisy = frame if i < 30 else (frame + rng.integers(-1, 2, frame.shape)).astype(np.uint8)
+                r = decoder.push(noisy, 20+i/30)
+                self.assertIsNone(r["bpm"])
+                self.assertFalse(r["scores"] or r["trace"])
+                self.assertEqual(r["reading_id"], 1)
+            self.assertEqual(r["status"], "frozen")
+            for i, frame in enumerate(synthetic_frames()):
+                r = decoder.push(frame, 23+i/30)
+                if i < 599:
+                    self.assertIsNone(r["bpm"])
+            if not r["bpm"]:
+                r = decoder.push(next(synthetic_frames()), 43)
+            self.assertEqual(r["bpm"], 90)
+            self.assertGreaterEqual(r["window_start"], 23)
+            for t in (41, 42, 44, float("nan")):
+                decoder.reset()
+                decoder.push(frame, 42)
+                r = decoder.push(frame, t)
+                self.assertEqual(r["status"], "gap")
+                self.assertFalse(r["bpm"] or r["trace"] or r["scores"] or decoder.batch)
+
     def test_disconnect(self):
         cap, decoder = Mock(code=1), Mock()
         cap.read.return_value = False, None
@@ -151,6 +181,29 @@ class UI(TestCase):
         ui.tick()
         self.assertFalse(ui.pending)
         self.assertIn("skipped", ui.note)
+
+    def test_delayed_reference_and_stale_window(self):
+        ui = self.win
+        ui.profile = Mock()
+        ui.receiver = Mock(status="connected")
+        ui.receiver.poll.return_value = []
+        ui.tick()
+        self.assertIn("Waiting", ui.watch_status())
+        old = time.time()-80
+        ui.session.append(result(old+.2), 0)
+        ui.receiver.poll.return_value = [(old, 88)]
+        ui.tick()
+        self.assertIn("Stale", ui.watch_status())
+        self.assertIn("Historical", ui.note)
+        self.assertEqual(ui.session.stats(), (1, 2, 2))
+        ui.receiver.poll.return_value = [(time.time() + 20, 88)]
+        ui.tick()
+        self.assertIn("Future", ui.note)
+        ui.accept(dict(time=ui.started, w=1, h=1,
+                       result=dict(result(ui.started), status="frozen")), bytes(3))
+        self.assertEqual(len(ui.session.windows), 1)
+        ui.profile.observe.assert_not_called()
+        self.assertFalse(ui.image)
 
     def test_post_stop_import_and_profile(self):
         with tempfile.TemporaryDirectory() as directory:

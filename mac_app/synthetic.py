@@ -11,7 +11,7 @@ from . import native
 
 def stream():
     import cv2
-    from itertools import chain
+    from itertools import chain, repeat
     from macpulse.decoder import PulseDecoder
     from macpulse.verify import FixedFace, synthetic_frames
     from . import capture
@@ -21,11 +21,16 @@ def stream():
 
         def __init__(self):
             self.i = 0
-            self.frames = chain(synthetic_frames(90), synthetic_frames(90))
-            self.start = time.monotonic() - 40
+            first = iter(synthetic_frames(90))
+            def setup():
+                for frame in first:
+                    yield frame
+                yield from repeat(frame, 60)
+            self.frames = chain(setup(), synthetic_frames(90), synthetic_frames(90))
+            self.start = time.monotonic() - 62
 
         def read(self):
-            if self.i == 1200:
+            if self.i == 1860:
                 os.read(0, 1)
                 return False, None
             frame = next(self.frames)
@@ -46,15 +51,25 @@ def stream():
         return decoder
 
     selection = json.loads(sys.stdin.buffer.readline())
-    # Fast forward the first 599 frames without filling the GUI pipe.
+    # Accelerate fixture time while keeping real IPC arrival timestamps.
     send = capture.send
-
-    last_id = 0
+    count = last_id = 0
 
     def selected(meta, pixels=b""):
-        nonlocal last_id
-        if "error" in meta or meta["result"]["reading_id"] > last_id:
-            last_id += 1
+        nonlocal count, last_id
+        count += 1
+        if "error" in meta:
+            send(meta)
+            return
+        result = meta["result"]
+        if count == 600 and result["bpm"] != 90:
+            raise RuntimeError("Missing stationary positive control")
+        if 600 < count < 1260 and result["bpm"] is not None:
+            raise RuntimeError("Stale reading or premature recovery")
+        if count == 660 and (result["status"] != "frozen" or result["trace"] or result["scores"]):
+            raise RuntimeError("Freeze did not invalidate buffers")
+        if count % 30 == 0 or result["reading_id"] != last_id:
+            last_id = result["reading_id"]
             meta["time"] = time.monotonic()
             send(meta, pixels)
 
@@ -93,16 +108,24 @@ def main():
         if len(ui.session.windows) != 21 or len(ui.session.pairs) != 5:
             raise RuntimeError("Missing fixture windows")
         ui.note = "Synthetic Watch sample   ·   Paired within the camera window"
-        ui.elapsed = 40
+        ui.elapsed = 62 - (time.monotonic() - ui.started)
         ui.update()
         app.processEvents()
         if model == 0:
             ui.grab().save(str(Path.cwd() / "pulse-synthetic.png"))
+        if ui.session.windows[1].end - ui.session.windows[0].end < 22:
+            raise RuntimeError("Recovery window overlaps the freeze")
+        until = time.monotonic() + 3
+        while ui.proc and time.monotonic() < until:
+            app.processEvents()
+            time.sleep(.01)
+        if ui.proc or ui.image or ui.result or "stalled" not in ui.note:
+            raise RuntimeError("Watchdog failed during callback silence")
         ui.hide()
         if ui.proc or ui.image or ui.session.windows:
             raise RuntimeError("Hide failed")
         ui.show()
         app.processEvents()
     ui.close()
-    print("PASS: both model formats, Metal, camera injection, ROI, pairing, hide")
+    print("PASS: both model formats, Metal, camera injection, ROI, freeze, recovery, watchdog, pairing, hide")
     return 0

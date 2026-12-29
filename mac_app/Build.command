@@ -17,9 +17,9 @@ py="$envdir/bin/python"
 swiftc -O -emit-library -target arm64-apple-macos15.0 -o .private/Camera.dylib mac_app/Camera.swift
 "$py" mac_app/icon.py
 iconutil -c icns .private/Pulse.iconset
-"$py" -m PyInstaller --noconfirm --distpath .private/dist --workpath .private/build313 mac_app/Pulse.spec
-cd .private
+"$py" -m PyInstaller --noconfirm --distpath .private/v2/dist --workpath .private/build313 mac_app/Pulse.spec
+cd .private/v2
 codesign --verify --deep --strict dist/Pulse.app
 dist/Pulse.app/Contents/MacOS/Pulse --check
-ditto -c -k --keepParent --norsrc dist/Pulse.app Pulse-Mac-arm64.zip
+ditto -c -k --keepParent --norsrc dist/Pulse.app Pulse-v2-Mac-arm64.zip
 echo "Private build and ZIP are ready. Double-click Launch.command."

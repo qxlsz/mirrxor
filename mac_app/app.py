@@ -25,6 +25,8 @@ class Dashboard(QWidget):
         self.active = False
         self.labels = deque()
         self.link_dialog = None
+        self.watch_stamp = None
+        self.watch_state = "Offline"
         self.setStyleSheet("""
             QWidget {color:#edf3ff; font: 14px 'Helvetica Neue';}
             QPushButton, QComboBox, QLineEdit {background:#233145; border:1px solid #35445a;
@@ -54,7 +56,7 @@ class Dashboard(QWidget):
         self.train = self.button("Personalize", self.personalize, 789, 648, 149)
         self.button("Reset", self.reset, 949, 648, 107)
         self.reset()
-        self.timer = QTimer(self, interval=200)
+        self.timer = QTimer(self, interval=100)
         self.timer.timeout.connect(self.tick)
         self.timer.start()
         QApplication.instance().applicationStateChanged.connect(self.state_changed)
@@ -151,6 +153,8 @@ class Dashboard(QWidget):
 
     def stop(self, reason="Paused. Import Watch CSV, export pairs, or resume with a fresh window."):
         self.unlink()
+        self.watch_stamp = None
+        self.watch_state = "Offline"
         proc, self.proc = self.proc, None
         if proc:
             self.elapsed += time.monotonic() - self.started
@@ -196,12 +200,23 @@ class Dashboard(QWidget):
         if "multiple_faces" in meta["result"]["status"]:
             self.stop("Multiple faces detected. Paused for privacy. Restart only when alone.")
             return
-        if time.monotonic() - t > .55:
+        clock = time.monotonic()
+        if abs(time.time() - clock - self.offset) > 1:
+            self.stop("Clock changed. Check time synchronization and restart.")
+            return
+        if not 0 <= clock - t <= .55 or (self.last_frame is not None and
+                (t < self.last_frame or t - self.last_frame > .55)):
+            self.stop("Frame gap. Restart for a fresh 20-second window.")
             return
         self.last_frame = t
         self.image = QImage(pixels, w, h, 3*w, QImage.Format_BGR888).copy()
         r = self.result = meta["result"]
-        if r["reading_id"] > self.reading_id:
+        if r["status"] in ("frozen", "repeated_frame", "gap"):
+            self.result = dict(status=r["status"])
+            self.image = self.personal = None
+            self.update()
+            return
+        if r["reading_id"] > self.reading_id and r["window_end"] is not None:
             self.reading_id = r["reading_id"]
             self.session.append(r, self.offset)
             row = self.session.windows[-1]
@@ -220,6 +235,8 @@ class Dashboard(QWidget):
         if not self.proc:
             return "Refresh to choose a camera."
         status = self.result.get("status", "")
+        if status in ("frozen", "repeated_frame"):
+            return "Waiting for fresh frames. Check the camera."
         if status == "accepted":
             return "Window  " + charts.local(self.result["window_start"] + self.offset) + " – " + charts.local(self.result["window_end"] + self.offset)
         if "multiple_faces" in status:
@@ -264,18 +281,21 @@ class Dashboard(QWidget):
             self.stop("Clock changed. Check clock synchronization and restart.")
             return
         if self.last_frame is not None and clock - self.last_frame > .55:
-            self.image = self.personal = None
-            self.result = dict(status="Frame gap")
-        if (clock - self.last_frame > 3 if self.last_frame else clock - self.started > 45):
+            self.stop("Camera stalled. Restart for a fresh 20-second window.")
+            return
+        if self.last_frame is None and clock - self.started > 45:
             self.stop("Camera timed out. Reconnect and refresh.")
             return
         if self.receiver:
-            self.relay.setText("End · " + self.receiver.status)
+            self.watch_state = self.receiver.status.capitalize()
+            self.relay.setText("End link")
             for t, bpm in self.receiver.poll():
-                if 0 <= now-t <= 15:
-                    self.pending.append((t, bpm, "Relay"))
-                else:
-                    self.note = "Delayed or future Watch sample skipped. Use CSV after Stop."
+                if t > now:
+                    self.note = "Future Watch sample skipped. Check device clocks."
+                    continue
+                if self.watch_stamp is None or t > self.watch_stamp:
+                    self.watch_stamp = t
+                self.pending.append((t, bpm, "Relay"))
             if self.receiver.status == "disconnected":
                 self.unlink()
         pending, self.pending = self.pending, []
@@ -288,6 +308,8 @@ class Dashboard(QWidget):
                 status = "No matching camera window"
             if status in ("Paired", "Camera abstained"):
                 self.attach(t, bpm, source)
+            if source == "Relay" and now-t > 15:
+                status = "Historical pair" if status == "Paired" else "Delayed sample skipped · " + status
             self.note = f"{source}   ·   {charts.local(t)}   ·   {status}"
         self.update()
 
@@ -349,12 +371,20 @@ class Dashboard(QWidget):
                 self.note = "Choose a new writable filename. Existing files are preserved."
             self.update()
 
+    def watch_status(self):
+        if self.watch_stamp is None:
+            return self.watch_state + (" · Waiting for measurement" if self.receiver else " · No measurement")
+        age = max(0, time.time() - self.watch_stamp)
+        freshness = "Stale" if age > 15 else "Latest sample"
+        return f"{self.watch_state}   ·   {freshness}   ·   {age:.0f} s ago"
+
     def unlink(self):
         if self.link_dialog:
             self.link_dialog.reject()
         if self.receiver:
             self.receiver.close()
             self.receiver = None
+            self.watch_state = "Disconnected"
         self.relay.setText("Link iPhone")
 
     def link(self):
@@ -367,6 +397,7 @@ class Dashboard(QWidget):
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes or not self.proc:
             return
         from .watch_relay import Receiver
+        self.watch_stamp = None
         self.receiver = Receiver()
         try:
             url = self.receiver.start()

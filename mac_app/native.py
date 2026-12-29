@@ -37,6 +37,8 @@ class Camera:
         details = (c.c_double * 3)()
         while not self.stop.is_set():
             code = self.lib.pulse_read(self.buffer.ctypes.data, self.buffer.size, details)
+            if code == -2:
+                self.code = -2
             if code < 0:
                 break
             if code:

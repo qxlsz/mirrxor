@@ -75,11 +75,16 @@ class PulseDecoder:
         self.reset()
 
     def reset(self):
+        self.activity = deque(maxlen=240)
+        self.sequence = 0
+        self._clear()
+
+    def _clear(self):
         self.prev = self.box = self.origin = self.last = None
         self.detect_at = 0
         self.batch = deque()
         self.green = deque()
-        self.reading = dict(reading_id=0, bpm=None, status="collecting",
+        self.reading = dict(reading_id=self.sequence, bpm=None, status="collecting",
                             window_start=None, window_end=None, bpm_axis=[], scores=[])
 
     def rank(self, matrix):
@@ -111,24 +116,54 @@ class PulseDecoder:
             reasons = row["reasons"]
             bpm = float(row["bpm"]) if row["bpm"] is not None else None
             axis, scores = signal.BPM.tolist(), raw.tolist()
-        self.reading = dict(reading_id=self.reading["reading_id"] + 1,
+        self.sequence += 1
+        self.reading = dict(reading_id=self.sequence,
                             window_start=start, window_end=start+WINDOW,
                             bpm=bpm, status="+".join(reasons) or "accepted",
                             bpm_axis=axis, scores=scores)
 
+    def _invalidate(self, reason):
+        self._clear()
+        self.reading["status"] = reason
+        return dict(self.reading, progress=0., rois=[], trace=[])
+
+    def _static(self, t, colors):
+        # Use the signal regions, so a moving background or an advancing codec
+        # timestamp cannot keep a stationary patch alive. No image retention.
+        self.activity.append((t, colors[:, 1].copy()))
+        while len(self.activity) > 2 and self.activity[1][0] <= t - .6:
+            self.activity.popleft()
+        if len(self.activity) < 5 or t - self.activity[0][0] < .55:
+            return False
+        green = np.stack([g for _, g in self.activity])
+        delta = np.abs(np.diff(green, axis=0))
+        # Repeated GOPs with occasional keyframe jumps, or quantization noise
+        # without appreciable optical change. Ignore isolated outliers.
+        active = np.any(delta > 1e-4, axis=1)
+        # Count activity in any region. A compressed but changing stationary
+        # face may have long runs of identical samples in one cheek.
+        sparse = active.mean() < .10
+        quiet = np.std(green.mean(axis=1)) < .04 and np.ptp(green, axis=0).max() < .15
+        return sparse or (quiet and (active.mean() > .8 or np.ptp(green, axis=0).max() < .08))
+
     def push(self, frame_bgr, timestamp_seconds):
         """One monotonic capture timestamp per BGR frame. Retains only statistics."""
         t = float(timestamp_seconds)
-        if not np.isfinite(t) or (self.last is not None and t <= self.last):
-            raise ValueError("Expected strictly increasing finite timestamps")
+        if not np.isfinite(t) or (self.last is not None and not 0 < t-self.last <= .55):
+            self.activity.clear()
+            return self._invalidate("gap")
         if self.origin is None:
             self.origin = t
         colors, flags, rois = self._sample(frame_bgr, t-self.origin)
-        gap = self.last is not None and t-self.last > .55
+        if flags or colors is None:
+            self.activity.clear()
+            return self._invalidate("+".join(sorted(flags)) or "face")
+        duplicate = bool(self.activity and np.array_equal(colors[:, 1], self.activity[-1][1]))
+        if self._static(t, colors):
+            return self._invalidate("frozen")
         self.last = t
         self.batch.append((t, colors, flags))
-        if colors is not None:
-            self.green.append(float(colors[:, 1].mean()))
+        self.green.append(float(colors[:, 1].mean()))
         # Use the frozen video convention for the final sample's duration.
         end = t + 1/30
         start = max(self.origin, end-WINDOW)
@@ -137,11 +172,14 @@ class PulseDecoder:
                 self.green.popleft()
         progress = min(1., (end-self.origin)/WINDOW)
         last_end = self.reading["window_end"]
+        quiet_tail = len(self.green) >= 6 and np.ptp(list(self.green)[-6:]) < .08
+        if duplicate or quiet_tail:
+            # Do not publish or train on an unchanged frame even before the
+            # longer freeze detector has enough samples to discard the window.
+            return dict(self.reading, bpm=None, status="repeated_frame", scores=[],
+                        bpm_axis=[], progress=progress, rois=rois, trace=[])
         if progress >= 1.-1e-9 and (last_end is None or end-last_end >= 1.-1e-8):
             self._evaluate(start)
-        if flags or gap or colors is None:
-            reason = "+".join(sorted(flags)) or ("gap" if gap else "face")
-            self.reading.update(bpm=None, status=reason, scores=[], bpm_axis=[])
-        elif not self.reading["reading_id"]:
+        elif last_end is None:
             self.reading["status"] = "collecting"
         return dict(self.reading, progress=progress, rois=rois, trace=list(self.green))
