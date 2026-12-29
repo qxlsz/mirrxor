@@ -237,6 +237,45 @@ to `may_propose_replay`. Replay and the holdout stay closed either way.
 Fit lists are declarations. Hashing a file shows it is the declared file,
 not what it was fitted on.
 
+### Recorded v0.7 result
+
+Two runs of one candidate from `qxlsz/v07-blood` at fa03132, adapted from
+a CPU and a GPU pretrained start, were scored under v0.7 lock `cc0c6f55…`.
+Both **fail**. The decision is **stop**. Replay and the holdout stay
+closed. The two runs gave the same output on all 672 attempts and 1,300
+controls and are logged as one candidate. Counts are in
+[v07-report.json](v07-report.json), accepted / within 5 / over 10 BPM of
+224 attempts per encode.
+
+| Encode | v0.4 | v0.7 | New accepts / withheld | Large errors on v0.4 abstentions |
+|---|---:|---:|---:|---:|
+| Original | 101 / 95 / 1 | 102 / 98 / 1 | 20 / 19 | 0 |
+| CRF 28 | 53 / 49 / 3 | 32 / 27 / 3 | 15 / 36 | 2 |
+| CRF 43 | 4 / 1 / 2 | 11 / 3 / 7 | 9 / 2 | 6 |
+| Pooled | 158 / 145 / 6 | 145 / 128 / 11 | 44 / 57 | 8 |
+
+* `noise` fails. v0.7 accepted 46 of 1,000 negative controls: white 5,
+  smooth 5, shared 9, mixed 8, 7 and 8, and 4 at 36 BPM. Flat, 39 and 186
+  BPM were rejected. All 300 positives were exact.
+* `coverage`, `all_window_yield` and `encode_yield` fail on CRF 28, where
+  accepted readings fell to 60% and within-5 readings to 55% of v0.4.
+* `over10` and `improvement` fail, 6 → 11 pooled. `encode_over10` fails
+  on CRF 43, 2 → 7.
+* `paired_regressions` fails. One original reading v0.4 had within 5 BPM
+  became an error over 10, offsetting the one large miss corrected there.
+  On readings both models accept, large errors did not rise on any encode.
+* Passed: v0.4 reproduced its tracked counts and control accepts, the 154
+  structural failures matched and carried no reading, the fold lists
+  exclude every scored participant, the full v0.4 refit is the frozen
+  checkpoint, and all ten v0.7 checkpoint files and both start digests
+  matched their declarations.
+* The paired files cite the lock id and were written about half a minute
+  before the lock commit b5003dd. The locked files were not changed after
+  the id was issued, and the auditor read no output before committing.
+* Fit lists and start digests are the exporter's declarations. Counts are
+  single readings on 28 reused participants and say nothing about replay,
+  other people or release.
+
 ## Gaps
 
 * No candidate exporter exists. The temporal branch must write its rows in

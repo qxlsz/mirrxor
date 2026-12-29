@@ -425,5 +425,62 @@ class V07(unittest.TestCase):
             self.assertEqual((code, out['verdict']), (2, 'refused'))
 
 
+class Recorded(unittest.TestCase):
+    """The tracked counts of the scored v0.7 runs follow from the locked gates."""
+
+    def setUp(self):
+        self.record = json.loads((v07.HERE/'v07-report.json').read_text())
+
+    def test_record_has_counts_only(self):
+        text = json.dumps(self.record)
+        for word in ('"participant"', '"label"', '"bpm"', '"people"', '"windows"', '"findings"',
+                     '"detail"', '"v07"', '.private'):
+            self.assertNotIn(word, text)
+
+    def test_both_runs_fail_under_this_lock_and_open_nothing(self):
+        self.assertEqual(self.record['lock'], LOCK['id'])
+        self.assertEqual(set(self.record['runs']), {'v07-cpu', 'v07-gpu'})
+        for run in self.record['runs'].values():
+            self.assertEqual((run['lock'], run['freeze']['lock'], run['base_lock']),
+                             (LOCK['id'], LOCK['id'], BASE['id']))
+            self.assertEqual((run['verdict'], run['decision']), ('fail', 'stop'))
+            self.assertIs(run['holdout_eligible'], False)
+            self.assertIs(run['replay_opened'], False)
+            self.assertEqual(run['checkpoints'], dict(files_verified=5, files_expected=5,
+                                                      start_declared=True, start_verified=True))
+            self.assertEqual(run['freeze']['folds']['full']['v04_sha256'], LOCK['v04_full_sha256'])
+
+    def test_runs_differ_only_in_their_freeze(self):
+        cpu, gpu = (self.record['runs'][k] for k in ('v07-cpu', 'v07-gpu'))
+        self.assertEqual({k for k in cpu if cpu[k] != gpu[k]}, {'freeze'})
+        self.assertNotEqual(cpu['freeze']['start_sha256'], gpu['freeze']['start_sha256'])
+
+    def test_statuses_follow_from_the_recorded_counts(self):
+        cfg = development.config(BASE)
+        for run in self.record['runs'].values():
+            groups, controls = run['groups'], run['controls']
+            self.assertEqual(audit.check_tables(groups, controls, cfg, ['single']), [])
+            found = audit.gates(groups, cfg, 'single') + audit.check_noise(controls, cfg)
+            found += v07.check_encodes(groups, LOCK)
+            for check in (*audit.PER_BASELINE, 'noise', *v07.NEEDS_PAIRING):
+                rows = [f for f in found if f['check'] == check]
+                want = ('fail' if any(f['level'] == 'fail' for f in rows) else
+                        'warn' if any(f['level'] == 'warn' for f in rows) else 'pass')
+                if check == 'paired_regressions':
+                    self.assertEqual(run['checks'][check]['status'], 'fail')
+                    self.assertEqual(want, 'fail')
+                else:
+                    self.assertEqual(run['checks'][check]['status'], want, check)
+            frozen = development.published()
+            for codec, want in frozen['groups'].items():
+                self.assertEqual(groups['combined'][codec]['single'], want)
+            pooled = [sum(groups['combined'][c]['candidate'][k] for c in BASE['codecs'])
+                      for k in ('accepted', 'within5', 'over10')]
+            self.assertEqual(pooled, [145, 128, 11])
+            negatives = sum(controls['0'][k]['candidate']['accepted'] for k in BASE['negatives'])
+            positives = sum(controls['0'][k]['candidate']['failures'] for k in BASE['positives'])
+            self.assertEqual((negatives, positives), (46, 0))
+
+
 if __name__ == '__main__':
     unittest.main()
