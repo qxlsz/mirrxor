@@ -4,6 +4,7 @@ import json
 import math
 import sys
 import time
+import weakref
 
 from PySide6.QtCore import QEvent, QProcess, QTimer, Qt
 from PySide6.QtGui import QImage
@@ -175,7 +176,7 @@ class Dashboard(QWidget):
         self.update()
 
     def find(self):
-        if self.proc:
+        if self.proc or self._closed:
             return
         prev_uid = self.devices.currentData()
         if prev_uid is None and self.camera_status.selected_camera_id:
@@ -227,6 +228,8 @@ class Dashboard(QWidget):
         if self.proc:
             self.stop()
             return
+        if self._closed:
+            return  # Without a window or its timer, nothing would show or stop the camera.
         if not getattr(self, "synthetic", False):
             if not self.camera_status.can_start():
                 self.note = self.camera_status.snapshot().note
@@ -277,9 +280,12 @@ class Dashboard(QWidget):
         self.image = self.header = self.personal = None
         self.note = start_note
         proc = self.proc = QProcess(self)
-        proc.readyReadStandardOutput.connect(lambda: self.receive(proc))
-        proc.finished.connect(lambda: self.failed(proc))
-        proc.errorOccurred.connect(lambda: self.failed(proc))
+        # The dashboard owns this process. If the callbacks kept the dashboard alive in return,
+        # deleting the process could delete the dashboard, and with it the process again.
+        me = weakref.proxy(self)
+        proc.readyReadStandardOutput.connect(lambda: me.receive(proc))
+        proc.finished.connect(lambda: me.failed(proc))
+        proc.errorOccurred.connect(lambda: me.failed(proc))
         args = [] if getattr(sys, "frozen", False) else ["-m", "mac_app"]
         proc.start(sys.executable, args + ["--fixture" if getattr(self, "synthetic", False) else "--capture"])
         proc.write(json.dumps(dict(model=self.model.currentData(),

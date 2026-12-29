@@ -2,7 +2,8 @@
 
 Uses only deterministic synthetic fixtures from 84c4340, mocks camera and
 permission bridges before Dashboard initialization, uses zero live network,
-and enforces hard single-process RSS and wall-clock runtime caps.
+and enforces hard single-process RSS and wall-clock runtime caps. Results depend on the
+machine, so run this module by itself. The build runs test_close.py instead.
 """
 from __future__ import annotations
 
@@ -16,7 +17,6 @@ import tempfile
 import time
 import tracemalloc
 import unittest
-import warnings
 import weakref
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,7 +26,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 import mlx.core as mx
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QProcess, QTimer, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QProcess, QTimer
 from PySide6.QtWidgets import QApplication
 
 from macpulse.decoder import PulseDecoder
@@ -230,47 +230,6 @@ class _CameraMockedTestCase(unittest.TestCase):
         self.bridge_mock.assert_not_called()
         self.camera_mock.assert_not_called()
         return ui
-
-
-class DashboardCloseRetentionTests(_CameraMockedTestCase):
-    """Decisive test for Dashboard closeEvent timer, app-state signal, and GC retention."""
-
-    def test_closed_dashboards_stop_timers_detach_app_state_and_collect(self):
-        refs = []
-        for _ in range(10):
-            ui = self._make_dashboard()
-            ui.show()
-            self.app.processEvents()
-            self.assertTrue(ui.timer.isActive())
-            with warnings.catch_warnings(record=True) as caught:
-                warnings.simplefilter("always", RuntimeWarning)
-                ui.close()
-                ui.close()  # Idempotent close must not emit RuntimeWarning on double disconnect.
-            self.assertEqual(caught, [], f"Unexpected warnings on double close: {caught}")
-            self.app.processEvents()
-            self.assertFalse(ui.timer.isActive(), "QTimer kept running after close()")
-
-            # Closed Dashboard must no longer react to QApplication.applicationStateChanged.
-            ui.session.windows.append(Window(0.0, 20.0, 72.0))
-            self.app.applicationStateChanged.emit(Qt.ApplicationHidden)
-            self.assertEqual(
-                len(ui.session.windows),
-                1,
-                "Closed Dashboard still handled applicationStateChanged",
-            )
-            ui.session.windows.clear()
-
-            refs.append(weakref.ref(ui))
-            del ui
-
-        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
-        self.app.processEvents()
-        gc.collect()
-        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
-        gc.collect()
-
-        still_alive = sum(1 for r in refs if r() is not None)
-        self.assertEqual(still_alive, 0, f"{still_alive}/10 closed Dashboard widgets remained retained")
 
 
 class AcceleratedMultiHourSessionSoakTests(_CameraMockedTestCase):

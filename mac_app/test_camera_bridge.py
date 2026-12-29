@@ -4,6 +4,7 @@ Camera.swift is compiled unchanged next to test_camera_bridge.swift, whose stand
 classes. The result does not refer to the real ones, so it cannot find or open a camera.
 """
 import ctypes as c
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -117,6 +118,19 @@ class CameraBridge(unittest.TestCase):
         limit.cancel()
         return reads
 
+    def play(self, ui, model, *steps):
+        """Run a dashboard's worker with a synthetic model. Return what each message left on screen."""
+        def factory(path):
+            decoder = PulseDecoder(path, weight_loader=load_synthetic_weights)
+            decoder.detector = FixedFace()
+            return decoder
+
+        shown, uid = [], json.loads(ui.proc.written[0])["uid"]
+        look = lambda: shown.append((ui.status_headline(), ui.result.get("bpm"), len(ui.session.windows)))
+        with patch.object(sys, "stdout", Pipe(ui.proc, look)):
+            self.work(uid, iter(steps), factory, model)
+        return shown
+
     def test_swift_and_python_agree_on_every_interruption(self):
         event, step = self.lib.fake_event, self.clock.step
         cases = {
@@ -179,18 +193,6 @@ class CameraBridge(unittest.TestCase):
         self.assertTrue(second.read()[0])
 
     def test_only_an_explicit_start_resumes_and_with_a_fresh_window(self):
-        def factory(path):
-            decoder = PulseDecoder(path, weight_loader=load_synthetic_weights)
-            decoder.detector = FixedFace()
-            return decoder
-
-        def run(ui, *steps):
-            shown, uid = [], json.loads(ui.proc.written[0])["uid"]
-            look = lambda: shown.append((ui.status_headline(), ui.result.get("bpm"), len(ui.session.windows)))
-            with patch.object(sys, "stdout", Pipe(ui.proc, look)):
-                self.work(uid, iter(steps), factory, model=model)
-            return shown
-
         with tempfile.TemporaryDirectory() as folder:
             interruptions = [
                 (lambda: self.lib.fake_event(INTERRUPTED, 0), read_error_message(-3), 2),
@@ -203,7 +205,7 @@ class CameraBridge(unittest.TestCase):
                     self.addCleanup(ui.close)
                     ui.find()
                     ui.toggle()
-                    shown = run(ui, *synthetic_frames(72), interrupt, *[BLANK] * 3)
+                    shown = self.play(ui, model, *synthetic_frames(72), interrupt, *[BLANK] * 3)
                     self.assertEqual(shown[599], ("accepted", 72, 1))
                     self.assertEqual((len(shown), ui.proc, ui.note, ui.result, ui.image), (601, None, reason, {}, None))
                     # Pairs can still be exported, whatever Start does to the session later.
@@ -220,10 +222,30 @@ class CameraBridge(unittest.TestCase):
                     self.assertFalse(self.lib.fake_running())
                     restarted = self.clock.time()
                     ui.toggle()
-                    shown = run(ui, *synthetic_frames(90))
+                    shown = self.play(ui, model, *synthetic_frames(90))
                     self.assertFalse(any(bpm for _, bpm, _ in shown[:-1]))
                     self.assertEqual(shown[-1], ("accepted", 90, windows))
                     self.assertGreater(ui.session.windows[-1].start, restarted)
+
+    def test_a_window_closed_during_a_capture_ignores_what_still_arrives(self):
+        """The worker goes on for a moment, until it sees that its input was closed."""
+        frames = list(islice(synthetic_frames(72), 60))
+        with tempfile.TemporaryDirectory() as folder:
+            for model in write_synthetic_model_pair(folder):
+                with self.subTest(model.suffix):
+                    _SyntheticProcess.instances.clear()
+                    ui = Dashboard()
+                    ui.show()
+                    ui.find()
+                    ui.toggle()
+                    worker = ui.proc
+                    close = lambda: (ui.close(), self.clock.step(1/30), self.frame(frames[30]))
+                    shown = self.play(ui, model, *frames[:30], close, *frames[31:])
+                    self.assertEqual(shown[29], ("collecting", None, 0))
+                    self.assertEqual((len(shown), set(shown[30:])), (60, {("Camera off", None, 0)}))
+                    self.assertTrue(worker.closed)
+                    self.assertEqual((ui.proc, ui.image, len(_SyntheticProcess.instances)), (None, None, 1))
+                    self.assertFalse(self.lib.fake_running())
 
 
 if __name__ == "__main__":

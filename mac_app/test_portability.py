@@ -543,6 +543,9 @@ case "$call" in *"$FAIL"*) exit 1;; esac
                 self.assertNotEqual(code, 0)
                 self.assertEqual(stopped, calls[:i + 1])  # Nothing after the failed step ran.
         self.assertEqual(build(weights=False)[:2], (1, []))
+        for module in ("mac_app.test_loop", "mac_app.test_close"):  # Both required, on the same line.
+            self.assertEqual(build(fail=module)[1], calls[:2])
+        self.assertNotIn("mac_app.test_soak", " ".join(calls))  # Depends on the machine.
 
     @unittest.skipUnless(shutil.which("swiftc") and shutil.which("otool") and shutil.which("lipo"),
                          "Requires swiftc, otool, and lipo")

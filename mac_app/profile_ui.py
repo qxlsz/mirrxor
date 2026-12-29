@@ -1,5 +1,6 @@
 """Explicit consent for persistent numeric training data on this Mac."""
 from pathlib import Path
+import weakref
 
 from PySide6.QtCore import QProcess
 from PySide6.QtWidgets import QMessageBox
@@ -15,9 +16,12 @@ PAUSED = True
 
 def exclude_from_backups(ui, folder):
     """Keep later backups from outliving an erase. tmutil can take seconds, so do not wait."""
+    me = weakref.proxy(ui)  # This callback must not keep a closed dashboard alive.
+
     def failed(*_):
-        ui.note = "Time Machine may still back up the profile folder. See the README."
-        ui.update()
+        me.note = "Time Machine may still back up the profile folder. See the README."
+        me.update()
+
     proc = QProcess(ui)
     proc.finished.connect(lambda code, _: failed() if code else None)
     proc.errorOccurred.connect(failed)

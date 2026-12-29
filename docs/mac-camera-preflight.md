@@ -35,7 +35,9 @@ repository root (no camera access, no prompting, no package rebuild):
 
 ```sh
 python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status
-QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_camera_resume mac_app.test_camera_bridge mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_camera_resume mac_app.test_camera_bridge mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_close mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
+# Long sessions, memory and timing. Depends on the machine, so run it by itself.
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest mac_app.test_soak
 python3.13 -m mac_app.portability --source .
 python3.13 -m compileall -q macpulse mac_app calibration
 swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift
@@ -406,7 +408,7 @@ The review changed three things.
 
 ## Required build checks
 
-`mac_app/Build.command` stops at the first step that fails. Two checks were missing. Both
+`mac_app/Build.command` stops at the first step that fails. These checks were missing, and
 now have to pass before anything is compiled or packaged.
 
 - **Replay guard.** `mac_app.test_loop` was not part of the build. With the guard removed,
@@ -416,6 +418,8 @@ now have to pass before anything is compiled or packaged.
   only synthetic weights before packaging. Adding the module alone would not have fixed
   that. Its tests skip when weights are missing, and a skip counts as success. The build
   now makes missing weights a failure, and fixes the folder to the one it packages.
+- **Closing.** `mac_app.test_close` checks that a closed window ends everything it started.
+  See [Closing the window](#closing-the-window).
 - **Closest alternative.** Rely on `Pulse --check`, which loads both real models. It runs
   only once the app is built, and never compares the scores of the two formats.
 - **Decisive test.** `test_build_command_stops_at_the_first_failed_step` runs the whole
@@ -455,7 +459,37 @@ a process can still ask other apps and services to act for it. A test could also
 every network interface, for the same `0.0.0.0` reason. A sandbox cannot start another
 one, so `test_offline` skips when it is already inside.
 
+## Closing the window
+
+f402f62 found closed dashboards still in memory with their timers running. 65101e6 had
+already fixed that on this branch. What f402f62 adds here is a window that can be closed
+twice, and the soak tests below. The review found three more problems.
+
+- **Crash.** The callbacks of a capture held the closed dashboard, which owned the process
+  they belonged to. Deleting that process could delete the dashboard, and then the process
+  a second time. Python crashed if nothing else held the dashboard. The app does hold it
+  until it quits, but only by chance. The callbacks now hold it weakly.
+- **Leak after opting in.** The Time Machine helper held the dashboard the same way. This
+  could not happen yet, because Personalize is paused.
+- **Start after closing.** A late click could still start the camera, with no window, timer
+  or hide check left to stop it. Start and Refresh now do nothing after closing.
+
+- **Closest alternative.** Run all of `mac_app.test_soak` in the build, which f402f62 left
+  open. It has limits on memory, paint time and total time, so a busy Mac could fail it
+  for no good reason. It stays out of the build.
+- **Decisive test.** `mac_app.test_close` gives the same answer on any Mac, and the build
+  requires it. It closes a dashboard in seven situations, one of them during a capture in a
+  real child process, and each has to be released. Then it sends every callback that can
+  still arrive, and nothing may change. `mac_app.test_camera_bridge` closes the window
+  while the real worker is still sending, with both model formats. The close test caught
+  all eight mistakes we tried.
+- **Limits.** Qt ran offscreen with stand-ins for the camera. Nobody has yet closed the
+  window during a real capture with these changes.
+
 ## Offline soak, GUI stall, and MLX timing record
+
+Recorded on its own branch, before the changes above. The close test it names has moved to
+`mac_app.test_close`.
 
 29 December 2026, `qxlsz/sprint-mlx-soak` (based on `84c4340`). Bounded offline
 accelerated multi-hour session accounting, GUI stall vs. stable delivery comparisons,
@@ -583,7 +617,5 @@ mocked camera/permissions before `Dashboard()` init, and explicit single-process
     not a retention leak).
   - No private model weights, real cameras, participant files, network sockets, app
     rebuilds, or code signing were touched.
-- **Next decision.** Whether to include `mac_app.test_soak` alongside `mac_app.test_loop`
-  in `Build.command` before the owner-local private rebuild with real weights, and
-  whether dense multi-hour Watch pairing (>10k pairs) warrants incremental `Session`
-  statistics caching in a future UI-performance pass.
+- **Next decision.** Whether dense multi-hour Watch pairing (>10k pairs) warrants
+  incremental `Session` statistics caching in a future UI-performance pass.
