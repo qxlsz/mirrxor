@@ -45,6 +45,7 @@ negative controls of 1,000 and exact positive controls of 300.
 | v0.8-robust | rejected | 107 / 101 / 4 | 38 | 300 |
 | v0.8 | rejected | 140 / 124 / 10 | 42 | 300 |
 | v0.9 | rejected | 124 / 114 / 8 | 52 | 300 |
+| v0.10 | rejected | 158 / 145 / 6 | 0 | 300 |
 
 * v0.4 reproduces its tracked counts in
   [pair-development.json](../pulse/pair-development.json) on every encode
@@ -81,6 +82,34 @@ negative controls of 1,000 and exact positive controls of 300.
   student weights and its acceptance minimum. Every participant sits in
   one fold on all three encodes and no fold model lists a participant it
   scores. Training seeds and control seeds 0 to 99 do not overlap.
+* v0.10 comes from `qxlsz/v10-blood` at 349484e, with its recipe committed
+  at 1857e41 before training. It was scored with `run`: the five
+  checkpoints were hashed before any paired file existed and were
+  unchanged after scoring. It adds a signed offset of at most 2 BPM to
+  each accepted v0.4 reading and keeps every abstention. It fails one
+  gate, `overall_yield_gain`: within-5 readings stay at 145 of 672. After
+  rounding, the offset changed none of the 158 accepted readings and none
+  of the 1,300 controls, so every count equals v0.4 on every encode and
+  control kind. The largest offset before rounding was 0.24 BPM on
+  windows and 0.03 BPM on controls. Four accepted v0.4 readings have an
+  error of 6 or 7 BPM, the only ones a 2 BPM offset could bring within 5.
+  None was rescued and none was lost.
+* The recipe's diagnostic, a three-point parabola on pooled POS power, is
+  not a trial and is not in the ledger. It changed 28 accepted readings:
+  9 moved closer to contact, 18 moved away and 1 kept its error. No
+  reading crossed 5 or 10 BPM, so its counts also equal v0.4.
+* An independent recheck of v0.10 on the private files, outside the
+  ratchet run, re-hashed the five checkpoints and the five fold v0.4
+  rankers, re-ran the locked audit to a byte-identical public report and
+  recomputed all 672 window and 1,300 control estimates, for v0.4, the
+  offset and the parabola, from the frozen files with a separate
+  implementation of the recipe, one encode at a time, with no difference.
+  Each checkpoint holds only the two weight arrays. Every participant
+  sits in one fold on all three encodes and no fold model lists a
+  participant it scores. The four fold v0.4 digests equal those declared
+  for v0.9 and the full-data one is the frozen v0.4 checkpoint. Inference
+  takes no label. Nothing was refitted in the recheck, so which rows each
+  fit used rests on the committed code and the declared lists.
 
 ## Gates
 
