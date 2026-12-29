@@ -1,39 +1,41 @@
-"""Isolated prospective participant coverage audit on matched window rows.
+"""Isolated experimental prospective participant coverage audit on matched window rows.
 
 Standard library only (Python 3.9+). Imports nothing from pulse/, runs no
 model, reads no recordings or weights, uses no network and edits no locked
 judge, lock or ledger.
 
 Purpose
-  Pooled window counts (accepted, within 5 BPM, over 10 BPM) and even
-  equal-window macro-averaged coverage cannot detect when a candidate drops
-  all readings for a subset of participants (for example, 8 of 28) while
-  compensating on other participants. This standalone prospective module
-  audits participant-level coverage on matched baseline/candidate window rows,
-  compares alternative review flags and compares public small-cell suppression
-  policies before any future lock revision is considered.
+  Pooled window counts (accepted, within 5 BPM, over 10 BPM) and equal-window
+  macro-averaged coverage cannot detect when a candidate drops all readings
+  for a subset of participants (for example, 8 of 28) while compensating on
+  other participants. Following review 37d0754, detailed public tables and
+  suppression-disabled outputs are removed: public output is restricted to at
+  most a single non-approving review status (`review_required` or
+  `no_review_flag`), with `automatic_approval: false` and `guard_active: false`.
+  Detailed diagnostics may be written only to an explicit private destination
+  file under `.private/`, created exclusively (`O_CREAT | O_EXCL`) with
+  restrictive `0600` permissions.
 
 Modes
-  synthetic   run the synthetic scenario matrix (8/28 dropout at unchanged and
-              improved pooled counts, swap churn, per-encode loss, subgroup
-              collapse, sparse baseline, over-10 withholding, benign gains and
-              small-subgroup disclosure) and print the public comparison JSON
-  rows        audit a local private matched-rows JSON file, writing private
-              and suppressed public reports under a .private/ directory
+  synthetic   run the synthetic scenario suite and print status-only public JSON
+  rows        audit a local private matched-rows JSON file, write the detailed
+              report exclusively to --private-report under .private/, and print
+              status-only public JSON to stdout
 
-Prospective diagnostic only. Never modifies a locked verdict, never reviews
-stale aggregate reports and never opens replay or the holdout.
+Experimental diagnostic only. Activates no guard, never grants automatic
+approval, never modifies a locked verdict, never reviews stale aggregate
+reports and never opens replay or the holdout.
 """
 import argparse
 from collections import Counter
-import hashlib
+import errno
 import json
 import math
 import os
 from pathlib import Path
 import sys
 
-SCHEMA = 'prospective-coverage-audit/1'
+SCHEMA = 'prospective-coverage-audit/2'
 DEFAULT_CODECS = ('avi', '28', '43')
 DEFAULT_GATED_CODECS = ('avi', '28')
 RESERVED_PARTICIPANTS = frozenset(range(57, 65))
@@ -55,36 +57,29 @@ FLAG_POLICIES = (
     'effective_coverage_concentration',
     'prospective_coverage_guard',
 )
-SUPPRESSION_POLICIES = (
-    'none',
-    'single_person',
-    'primary_k5',
-    'complementary_k5',
-)
+PUBLIC_REVIEW_STATUSES = frozenset({'review_required', 'no_review_flag'})
+PUBLIC_KEYS = frozenset({
+    'schema',
+    'scope',
+    'review_status',
+    'automatic_approval',
+    'guard_active',
+    'prospective_only',
+    'holdout_eligible',
+    'replay_opened',
+})
 PRIVATE_KEYS = frozenset({
     'participant', 'participants', 'label', 'bpm', 'v04', 'v07',
     'people', 'windows', 'per_participant', 'dropped_participants',
-    'vendored', 'findings', 'detail',
+    'vendored', 'findings', 'detail', 'summary', 'raw_summary',
+    'subgroups', 'by_codec', 'flags', 'flag_details', 'trigger_codes',
+    'suppression', 'suppression_comparison', 'attempt_counts',
 })
 STATUS_RANK = {'pass': 0, 'review': 1, 'fail': 2}
-SUBGROUP_COUNT_FIELDS = (
-    'baseline_covered',
-    'candidate_covered',
-    'retained',
-    'lost_all',
-    'harmful_lost_all',
-    'lost_all_over10_only',
-    'gained_from_zero',
-    'never_covered',
-    'baseline_within5_covered',
-    'candidate_within5_covered',
-    'lost_all_within5',
-    'gained_within5_from_zero',
-)
 
 
 class Refusal(Exception):
-    """The prospective audit refused the input before computing metrics."""
+    """The prospective audit refused the input or destination before acting."""
 
 
 def _number(value):
@@ -422,7 +417,7 @@ def summarize_scope(rows):
     return aggregate, private_detail
 
 
-# ---------------------------------------------------------------- review flags
+# ---------------------------------------------------------------- private review flags
 
 def _rate(num, den):
     return 0.0 if den <= 0 else num / den
@@ -430,7 +425,10 @@ def _rate(num, den):
 
 def evaluate_flags(summary, codecs=DEFAULT_CODECS, gated_codecs=DEFAULT_GATED_CODECS,
                    min_baseline_covered=5, min_subgroup_covered=4):
-    """Evaluate six alternative review flag policies on one coverage summary."""
+    """Evaluate experimental private review flag policies on one coverage summary.
+
+    Private diagnostic output only. None of these policies is an active gate.
+    """
     overall = summary['overall']
     by_codec = summary['by_codec']
     subgroups = summary['subgroups']
@@ -532,7 +530,7 @@ def evaluate_flags(summary, codecs=DEFAULT_CODECS, gated_codecs=DEFAULT_GATED_CO
         status=_worst(conc_statuses), trigger_codes=conc_codes, reasons=conc_reasons,
     )
 
-    # 6. prospective_coverage_guard: recommended dual-bound + subgroup + sparse-baseline guard.
+    # 6. prospective_coverage_guard: experimental heuristic challenged in 37d0754 (not active).
     guard_reasons, guard_codes, guard_statuses = [], [], []
     for scope_name, cell in [('overall', overall)] + [(f'codec/{c}', by_codec[c]) for c in gated]:
         prefix = 'overall' if scope_name == 'overall' else f'codec_{scope_name.split("/")[1]}'
@@ -646,234 +644,43 @@ def evaluate_flags(summary, codecs=DEFAULT_CODECS, gated_codecs=DEFAULT_GATED_CO
     return out
 
 
-# ---------------------------------------------------------------- suppression
+# ---------------------------------------------------------------- main audit
 
-def _is_primary_sensitive(value, total, policy, k=5):
-    """Whether a count cell requires primary suppression under policy."""
-    if value is None:
-        return False
-    if policy == 'none':
-        return False
-    if policy == 'single_person':
-        return total <= 1 or value == 1
-    if policy in ('primary_k5', 'complementary_k5'):
-        if total < k:
-            return True
-        if 0 < value < k:
-            return True
-        # Protect both near-unanimous (0 < total - value < k) and exact unanimous (value == total).
-        if value > 0 and (total - value) < k:
-            return True
-        return False
-    raise Refusal(f'unknown suppression policy {policy!r}')
-
-
-def apply_suppression(summary, policy='complementary_k5', k=5):
-    """Produce a public copy of summary with the named suppression policy applied."""
-    if policy not in SUPPRESSION_POLICIES:
-        raise Refusal(f'unknown suppression policy {policy!r}')
-
-    public = json.loads(json.dumps(summary))
-    suppressed_cells = 0
-    secondary_cells = 0
-    suppressed_subgroups = 0
-
-    def suppress_scope_counts(cell):
-        nonlocal suppressed_cells
-        n = cell['total_participants']
-        for field in SUBGROUP_COUNT_FIELDS:
-            if field in cell and _is_primary_sensitive(cell[field], n, policy, k=k):
-                cell[field] = None
-                suppressed_cells += 1
-        # Keep net_covered_delta hidden whenever either endpoint was suppressed.
-        if cell.get('baseline_covered') is None or cell.get('candidate_covered') is None:
-            if cell.get('net_covered_delta') is not None:
-                cell['net_covered_delta'] = None
-                suppressed_cells += 1
-        # Movement counts also describe participants; suppress small/near-unanimous cells at k=5.
-        for mv_key in ('accepted_movement', 'within5_movement'):
-            mv = cell.get(mv_key)
-            if not isinstance(mv, dict):
-                continue
-            for side in ('better', 'worse', 'tied'):
-                if _is_primary_sensitive(mv.get(side), n, policy, k=k):
-                    mv[side] = None
-                    suppressed_cells += 1
-            if policy in ('primary_k5', 'complementary_k5') and (
-                mv.get('better') is None or mv.get('worse') is None
-            ):
-                mv['sign_p'] = None
-
-    suppress_scope_counts(public['overall'])
-    for cell in public['by_codec'].values():
-        suppress_scope_counts(cell)
-
-    # Subgroup table suppression (primary + optional complementary/secondary).
-    subgroups = public['subgroups']
-    raw_subgroups = summary['subgroups']
-    names = sorted(subgroups)
-    for name in names:
-        cell = subgroups[name]
-        n = cell['total_participants']
-        if policy in ('primary_k5', 'complementary_k5') and n < k:
-            suppressed_subgroups += 1
-            cell['suppressed'] = True
-            cell['total_participants'] = None
-            for field in SUBGROUP_COUNT_FIELDS:
-                if field in cell:
-                    cell[field] = None
-                    suppressed_cells += 1
-            cell['net_covered_delta'] = None
-            for mv_key in ('accepted_movement', 'within5_movement'):
-                if mv_key in cell:
-                    cell[mv_key] = dict(better=None, worse=None, tied=None, sign_p=None)
-            cell['effective_participants'] = dict(baseline=None, candidate=None)
-            cell['bottom_quartile_mean_accepted'] = dict(baseline=None, candidate=None)
-        else:
-            suppress_scope_counts(cell)
-            cell['suppressed'] = any(cell.get(f) is None for f in SUBGROUP_COUNT_FIELDS)
-
-    # Complementary (secondary) suppression across additive subgroup partitions.
-    if policy == 'complementary_k5' and len(names) >= 2:
-        # 1. If exactly one subgroup had total_participants suppressed, suppress the next-smallest.
-        sup_tot = [n for n in names if subgroups[n]['total_participants'] is None]
-        if len(sup_tot) == 1:
-            vis = [n for n in names if subgroups[n]['total_participants'] is not None]
-            victim = min(vis, key=lambda n: (raw_subgroups[n]['total_participants'], n))
-            subgroups[victim]['total_participants'] = None
-            subgroups[victim]['suppressed'] = True
-            secondary_cells += 1
-            suppressed_subgroups += 1
-
-        # 2. For each additive count field, if the overall total is visible and exactly
-        #    one subgroup is suppressed, suppress the smallest visible sibling subgroup.
-        for field in SUBGROUP_COUNT_FIELDS:
-            if public['overall'].get(field) is None:
-                continue
-            sup = [n for n in names if subgroups[n].get(field) is None]
-            if len(sup) == 1:
-                vis = [n for n in names if subgroups[n].get(field) is not None]
-                if vis:
-                    victim = min(vis, key=lambda n: (raw_subgroups[n][field], raw_subgroups[n]['total_participants'], n))
-                    subgroups[victim][field] = None
-                    subgroups[victim]['suppressed'] = True
-                    secondary_cells += 1
-                    if field in ('baseline_covered', 'candidate_covered'):
-                        subgroups[victim]['net_covered_delta'] = None
-
-        # 3. Also protect complementary subtraction on better/worse/tied across subgroups.
-        for mv_key in ('accepted_movement', 'within5_movement'):
-            for side in ('better', 'worse', 'tied'):
-                if public['overall'][mv_key].get(side) is None:
-                    continue
-                sup = [n for n in names if subgroups[n][mv_key].get(side) is None]
-                if len(sup) == 1:
-                    vis = [n for n in names if subgroups[n][mv_key].get(side) is not None]
-                    if vis:
-                        victim = min(vis, key=lambda n: (raw_subgroups[n][mv_key][side], n))
-                        subgroups[victim][mv_key][side] = None
-                        subgroups[victim][mv_key]['sign_p'] = None
-                        subgroups[victim]['suppressed'] = True
-                        secondary_cells += 1
-
-    public['suppression'] = dict(
-        policy=policy,
-        threshold_k=k,
-        primary_suppressed_cells=suppressed_cells,
-        secondary_suppressed_cells=secondary_cells,
-        suppressed_subgroups=suppressed_subgroups,
+def _public_status_payload(review_status):
+    if review_status not in PUBLIC_REVIEW_STATUSES:
+        raise RuntimeError(f'invalid public review_status {review_status!r}')
+    public = dict(
+        schema=SCHEMA,
+        scope='prospective-coverage-status',
+        review_status=review_status,
+        automatic_approval=False,
+        guard_active=False,
+        prospective_only=True,
+        holdout_eligible=False,
+        replay_opened=False,
     )
+    keys = set(_walk_keys(public))
+    if keys != PUBLIC_KEYS or (keys & PRIVATE_KEYS):
+        raise RuntimeError('internal hygiene violation: public output exceeded status-only contract')
     return public
 
 
-def audit_disclosure(raw_summary, public_summary, k=5):
-    """Audit a public coverage summary for small-cell, unanimous and differencing leaks."""
-    leaks = dict(
-        small_subgroup_exposed=0,
-        small_cell_exposed=0,
-        unanimous_or_near_exposed=0,
-        complementary_recoverable=0,
-        visible_subgroup_cells=0,
-        total_subgroup_cells=0,
-    )
-    names = sorted(raw_summary['subgroups'])
-
-    def check_cell(raw_cell, pub_cell, count_visibility=False):
-        n = raw_cell['total_participants']
-        for field in SUBGROUP_COUNT_FIELDS:
-            if count_visibility:
-                leaks['total_subgroup_cells'] += 1
-            val = pub_cell.get(field)
-            if val is None:
-                continue
-            if count_visibility:
-                leaks['visible_subgroup_cells'] += 1
-            if n < k:
-                leaks['small_cell_exposed'] += 1
-            elif 0 < val < k:
-                leaks['small_cell_exposed'] += 1
-            elif val > 0 and (n - val) < k:
-                leaks['unanimous_or_near_exposed'] += 1
-        for mv_key in ('accepted_movement', 'within5_movement'):
-            pub_mv = pub_cell.get(mv_key, {})
-            for side in ('better', 'worse', 'tied'):
-                val = pub_mv.get(side)
-                if val is None:
-                    continue
-                if n < k or (0 < val < k):
-                    leaks['small_cell_exposed'] += 1
-                elif val > 0 and (n - val) < k:
-                    leaks['unanimous_or_near_exposed'] += 1
-
-    check_cell(raw_summary['overall'], public_summary['overall'], count_visibility=False)
-    for codec, raw_cell in raw_summary['by_codec'].items():
-        check_cell(raw_cell, public_summary['by_codec'][codec], count_visibility=False)
-
-    for name in names:
-        raw_cell = raw_summary['subgroups'][name]
-        pub_cell = public_summary['subgroups'][name]
-        if raw_cell['total_participants'] < k and pub_cell.get('total_participants') is not None:
-            leaks['small_subgroup_exposed'] += 1
-        check_cell(raw_cell, pub_cell, count_visibility=True)
-
-    # Check complementary subtraction across subgroups when overall marginal is published.
-    if len(names) >= 2:
-        sup_tot = [n for n in names if public_summary['subgroups'][n].get('total_participants') is None]
-        if len(sup_tot) == 1 and public_summary['overall'].get('total_participants') is not None:
-            leaks['complementary_recoverable'] += 1
-        for field in SUBGROUP_COUNT_FIELDS:
-            if public_summary['overall'].get(field) is None:
-                continue
-            sup = [n for n in names if public_summary['subgroups'][n].get(field) is None]
-            if len(sup) == 1:
-                leaks['complementary_recoverable'] += 1
-        for mv_key in ('accepted_movement', 'within5_movement'):
-            for side in ('better', 'worse', 'tied'):
-                if public_summary['overall'][mv_key].get(side) is None:
-                    continue
-                sup = [n for n in names if public_summary['subgroups'][n][mv_key].get(side) is None]
-                if len(sup) == 1:
-                    leaks['complementary_recoverable'] += 1
-
-    leaks['total_leaks'] = (
-        leaks['small_subgroup_exposed']
-        + leaks['small_cell_exposed']
-        + leaks['unanimous_or_near_exposed']
-        + leaks['complementary_recoverable']
-    )
-    return leaks
-
-
-# ---------------------------------------------------------------- main audit
-
 def audit_matched_rows(data, reserved=RESERVED_PARTICIPANTS, gated_codecs=DEFAULT_GATED_CODECS,
-                       suppression='complementary_k5', k=5, min_baseline_covered=5,
+                       suppression='status_only', min_baseline_covered=5,
                        min_subgroup_covered=4):
-    """Run the isolated prospective participant coverage audit.
+    """Run the isolated experimental prospective participant coverage audit.
 
-    Returns (private_report, public_report). Raises Refusal before scoring on
-    schema, pairing or holdout-boundary violations.
+    Returns (private_report, public_status). Raises Refusal before scoring on
+    schema, pairing, holdout-boundary or suppression-policy violations.
+
+    Public output contains at most a single non-approving review status and
+    never includes detailed tables, counts, trigger codes or automatic approval.
     """
+    if suppression != 'status_only':
+        raise Refusal(
+            'detailed public tables and disabled suppression are prohibited; '
+            'public output is restricted to status_only'
+        )
     rows, codecs = admit_matched_rows(data, reserved=reserved)
     overall, overall_private = summarize_scope(rows)
     by_codec = {}
@@ -899,44 +706,16 @@ def audit_matched_rows(data, reserved=RESERVED_PARTICIPANTS, gated_codecs=DEFAUL
         min_baseline_covered=min_baseline_covered,
         min_subgroup_covered=min_subgroup_covered,
     )
-    suppression_comparison = {}
-    for policy in SUPPRESSION_POLICIES:
-        sup_pub = apply_suppression(raw_summary, policy=policy, k=k)
-        suppression_comparison[policy] = dict(
-            suppression=sup_pub['suppression'],
-            disclosure_audit=audit_disclosure(raw_summary, sup_pub, k=k),
-        )
-
-    public_summary = apply_suppression(raw_summary, policy=suppression, k=k)
-    public_flags = {
-        name: dict(
-            status=entry['status'],
-            trigger_codes=entry['trigger_codes'],
-            reason_count=len(entry['reasons']),
-        )
-        for name, entry in flags.items()
-    }
-    primary_status = flags['prospective_coverage_guard']['status']
-    public = dict(
-        schema=SCHEMA,
-        scope='prospective-participant-coverage',
-        prospective_only=True,
-        holdout_eligible=False,
-        replay_opened=False,
-        status=primary_status,
-        recommended_flag='prospective_coverage_guard',
-        codecs=list(codecs),
-        gated_codecs=[c for c in gated_codecs if c in codecs],
-        flags=public_flags,
-        summary=public_summary,
-        suppression_comparison=suppression_comparison,
+    review_status = (
+        'review_required'
+        if flags['prospective_coverage_guard']['status'] != 'pass'
+        else 'no_review_flag'
     )
-    leaked_keys = set(_walk_keys(public)) & PRIVATE_KEYS
-    if leaked_keys:
-        raise RuntimeError(f'internal hygiene violation: public output contained {sorted(leaked_keys)}')
-
+    public = _public_status_payload(review_status)
     private = dict(
         public,
+        codecs=list(codecs),
+        gated_codecs=[c for c in gated_codecs if c in codecs],
         flag_details=flags,
         raw_summary=raw_summary,
         private_detail=dict(
@@ -946,6 +725,115 @@ def audit_matched_rows(data, reserved=RESERVED_PARTICIPANTS, gated_codecs=DEFAUL
         ),
     )
     return private, public
+
+
+# ---------------------------------------------------------------- private report writer
+
+def _validate_private_destination(destination):
+    """Validate an explicit destination file path under a .private/ directory.
+
+    Rejects missing paths, paths outside .private/, symlinks (including
+    dangling symlinks and symlinked ancestors under .private/), directories,
+    and any existing path so prior files are always preserved.
+    """
+    if destination is None or not str(destination).strip():
+        raise Refusal('--private-report requires an explicit file path under a .private/ directory')
+    raw_path = Path(destination)
+    if not raw_path.name or raw_path.name in ('.', '..', '.private'):
+        raise Refusal('--private-report must name a file inside a .private/ directory, not a directory')
+
+    abs_path = Path(os.path.abspath(str(raw_path)))
+    parts = abs_path.parts
+    if '.private' not in parts:
+        raise Refusal('--private-report must lie under a .private/ directory, which Git ignores')
+    priv_idx = len(parts) - 1 - parts[::-1].index('.private')
+    if priv_idx == len(parts) - 1:
+        raise Refusal('--private-report must name a file inside .private/, not .private itself')
+
+    # Walk from .private down to target: refuse any symlink at or beneath .private,
+    # and refuse any existing target (file, symlink or directory).
+    cur = Path(*parts[:priv_idx + 1])
+    if cur.is_symlink():
+        raise Refusal('--private-report .private directory must not be a symlink')
+    for part in parts[priv_idx + 1:-1]:
+        cur = cur / part
+        if cur.is_symlink():
+            raise Refusal('--private-report parent directory under .private/ must not be a symlink')
+        if cur.exists() and not cur.is_dir():
+            raise Refusal('--private-report parent path is not a directory')
+
+    if abs_path.is_symlink() or abs_path.exists():
+        raise Refusal('--private-report destination already exists; refusing to overwrite')
+
+    # Confirm the resolved nearest existing ancestor still keeps .private in its resolved path
+    # once joined with the relative suffix (guards against symlinked ancestors above .private).
+    existing = abs_path.parent
+    suffix = []
+    while not existing.exists() and existing != existing.parent:
+        suffix.append(existing.name)
+        existing = existing.parent
+    resolved_parent = existing.resolve()
+    for part in reversed(suffix):
+        resolved_parent = resolved_parent / part
+    if '.private' not in resolved_parent.parts:
+        raise Refusal('--private-report resolved parent escapes .private/')
+    return abs_path, priv_idx
+
+
+def _ensure_private_dirs(abs_path, priv_idx):
+    """Create missing directories from .private down to abs_path.parent with 0700 mode."""
+    parts = abs_path.parts
+    # First ensure any missing ancestors above .private exist? No: refuse if parent of .private is missing
+    # so typos do not create stray directories outside an existing root.
+    above = Path(*parts[:priv_idx])
+    if not above.is_dir():
+        raise Refusal('parent directory of .private/ does not exist')
+    cur = above
+    for part in parts[priv_idx:-1]:
+        cur = cur / part
+        if cur.is_symlink():
+            raise Refusal('--private-report path component under .private/ is a symlink')
+        if not cur.exists():
+            os.mkdir(cur, 0o700)
+            os.chmod(cur, 0o700)
+        elif not cur.is_dir():
+            raise Refusal('--private-report parent path is not a directory')
+
+
+def write_private_report(report, destination):
+    """Atomically and exclusively create a 0600 private report file under .private/."""
+    abs_path, priv_idx = _validate_private_destination(destination)
+    payload = json.dumps(report, indent=2, allow_nan=False) + '\n'
+    _ensure_private_dirs(abs_path, priv_idx)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
+    fd = None
+    created = False
+    try:
+        fd = os.open(str(abs_path), flags, 0o600)
+        created = True
+        if hasattr(os, 'fchmod'):
+            os.fchmod(fd, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            fd = None
+            handle.write(payload)
+            handle.flush()
+    except FileExistsError:
+        raise Refusal('--private-report destination already exists; refusing to overwrite') from None
+    except OSError as error:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if created:
+            try:
+                os.unlink(str(abs_path))
+            except OSError:
+                pass
+        if error.errno in (errno.EEXIST, errno.ELOOP, errno.EISDIR):
+            raise Refusal('--private-report destination already exists or is not a regular file') from None
+        raise
+    return abs_path
 
 
 # ---------------------------------------------------------------- synthetic fixtures
@@ -973,8 +861,6 @@ def _make_base_rows(counts=V04_FIT_COUNTS, participants=FIT_PARTICIPANTS,
 
     windows = []
     for codec, spec in counts.items():
-        # Order slots round-robin over covered participants first so every covered
-        # participant receives readings before any participant gets extra windows.
         slots = [(p, w) for w in range(8) for p in covered]
         slots += [(p, w) for w in range(8) for p in uncovered]
         mid = spec['accepted'] - spec['within5'] - spec['over10']
@@ -1024,10 +910,8 @@ def _reassign_dropped_readings(rows, dropped_set, codecs=DEFAULT_CODECS,
             continue
         allowed = (set(target_pool) if target_pool is not None
                    else {r['participant'] for r in crows} - dropped_set)
-        # Candidate usable abstention slots on non-dropped participants.
         free = [r for r in crows if r['participant'] in allowed and r['usable'] and r['v07'] is None]
         if prefer_many_recipients:
-            # Round-robin across recipients so many distinct recipients gain >=1 reading.
             by_p = {}
             for r in free:
                 by_p.setdefault(r['participant'], []).append(r)
@@ -1045,20 +929,17 @@ def _reassign_dropped_readings(rows, dropped_set, codecs=DEFAULT_CODECS,
 
 
 def build_synthetic_scenarios():
-    """Return the eight deterministic synthetic matched-row scenarios."""
+    """Return the nine deterministic synthetic matched-row scenarios."""
     scenarios = {}
 
     # 1. Core counterexample: 8 of 28 participants lose ALL readings at unchanged pooled counts.
-    #    Drop 8 participants (2 per fold, none holding a baseline over10 slot) and distribute their
-    #    displaced readings across the remaining 20 participants so pooled counts are 158/145/6
-    #    unchanged, new_from_abstention == 0, AND within5_better > within5_worse.
     s1 = _make_base_rows()
     dropped8 = list(FIT_PARTICIPANTS[4:12])  # ranks 7..14: 2 per fold, no baseline over10 errors
     _reassign_dropped_readings(s1['windows'], dropped8, codecs=DEFAULT_CODECS)
     scenarios['unchanged_pooled_8_of_28_lost'] = s1
 
     # 2. Promoted variant: 8 of 28 lose ALL readings while the remaining 20 correct all 6 over10
-    #    errors and gain +2 within5 readings -> passes locked v07.py AND ratchet pooled gates!
+    #    errors and gain +2 within5 readings -> passes locked v07.py AND ratchet pooled gates.
     s2 = _make_base_rows()
     _reassign_dropped_readings(s2['windows'], dropped8, codecs=DEFAULT_CODECS)
     for r in s2['windows']:
@@ -1073,22 +954,18 @@ def build_synthetic_scenarios():
 
     # 3. 1-for-1 swap churn: baseline covers 20 of 28 (leaving 8 uncovered), then 8 covered lose
     #    all readings while the 8 uncovered absorb the exact same reading distribution.
-    #    Net people_with_output (20 -> 20), pooled counts, and effective participants are unchanged!
     cov20 = list(FIT_PARTICIPANTS[:20])
     uncov8 = list(FIT_PARTICIPANTS[20:])
     s3 = _make_base_rows(covered_participants=cov20)
-    # Give uncov8 usable abstention slots on avi/28/43 by placing structural failures on cov20 tail.
     for codec, spec in V04_FIT_COUNTS.items():
         crows = [r for r in s3['windows'] if r['codec'] == codec]
         for r in crows:
             r['usable'] = True
         abstained_cov = [r for r in crows if r['v04'] is None and r['participant'] in set(cov20)]
         abstained_uncov = [r for r in crows if r['v04'] is None and r['participant'] in set(uncov8)]
-        # Put structural failures on cov20 first, then tail of uncov8, keeping plenty usable on uncov8.
         pool = abstained_cov + list(reversed(abstained_uncov))
         for r in pool[:spec['structural']]:
             r['usable'] = False
-    # Reassign readings from first 8 of cov20 onto the exact 8 uncovered participants.
     drop_swap = cov20[:8]
     for codec in DEFAULT_CODECS:
         crows = [r for r in s3['windows'] if r['codec'] == codec]
@@ -1108,19 +985,13 @@ def build_synthetic_scenarios():
 
     # 5. Subgroup collapse: 4 declared subgroups of 7 participants each, with 6 baseline-covered
     #    per subgroup (24 baseline-covered total, 1 uncovered per subgroup). 3 of 6 (50.0%) in
-    #    stratum_a lose ALL readings while 2 uncovered participants in stratum_b/stratum_c gain
-    #    readings -> overall net coverage is 24 -> 23 (95.8% >= 90%), overall gross dropout is
-    #    3/24 (12.5% < 20%) and lost_all_within5 is 3 < ceil(0.15 * 24) = 4, so overall-only
-    #    fail thresholds do NOT fire; ONLY the subgroup floor escalates this localized loss to fail!
+    #    stratum_a lose ALL readings while 2 uncovered participants in stratum_b/stratum_c gain.
     strata = {p: f'stratum_{"abcd"[i // 7]}' for i, p in enumerate(FIT_PARTICIPANTS)}
     cov24 = [p for i, p in enumerate(FIT_PARTICIPANTS) if i % 7 != 6]
     uncov_by_s = [p for i, p in enumerate(FIT_PARTICIPANTS) if i % 7 == 6]
     s5 = _make_base_rows(subgroup_map=strata, covered_participants=cov24)
-    drop_sub = list(FIT_PARTICIPANTS[:3])  # 3 of 6 covered (50.0%) in stratum_a
-    # Reassign displaced readings across other strata including 2 previously uncovered participants
-    # (uncov_by_s[1] in stratum_b and uncov_by_s[2] in stratum_c) so net overall coverage stays >=90%.
+    drop_sub = list(FIT_PARTICIPANTS[:3])
     recipients_s5 = [p for p in FIT_PARTICIPANTS if strata[p] != 'stratum_a' and p != uncov_by_s[3]]
-    # Ensure uncov_by_s[1] and uncov_by_s[2] get readings first on avi and 28.
     for codec in DEFAULT_CODECS:
         crows = [r for r in s5['windows'] if r['codec'] == codec]
         displaced = []
@@ -1134,7 +1005,6 @@ def build_synthetic_scenarios():
                          and r['usable'] and r['v07'] is None]
         other_free = [r for r in crows if r['participant'] in set(recipients_s5) - {uncov_by_s[1], uncov_by_s[2]}
                       and r['usable'] and r['v07'] is None]
-        # Take 1 slot each from the 2 uncovered recipients first, then round-robin across remaining recipients.
         seeded = []
         for up in (uncov_by_s[1], uncov_by_s[2]):
             slot = next((r for r in priority_free if r['participant'] == up), None)
@@ -1155,10 +1025,7 @@ def build_synthetic_scenarios():
             slot['v07'] = slot['label'] + err
     scenarios['subgroup_collapse'] = s5
 
-    # 6. Sparse baseline jitter: hard condition where baseline only covers 4 of 28 participants
-    #    on avi/28 and 2 on CRF 43. One covered participant loses 1 marginal reading on avi/28
-    #    and another loses 1 marginal reading on sparse CRF 43 (2 -> 1 on CRF 43), while 2 new
-    #    participants gain accurate readings on avi/28 (overall 4 -> 5 covered).
+    # 6. Sparse baseline jitter: baseline covers 4 of 28 on avi/28 and 2 on CRF 43.
     sparse_counts = {
         'avi': dict(total=224, accepted=4, within5=3, over10=0, structural=53),
         '28': dict(total=224, accepted=4, within5=3, over10=0, structural=53),
@@ -1169,7 +1036,6 @@ def build_synthetic_scenarios():
     for r in s6['windows']:
         if r['participant'] == p_drop and r['v07'] is not None:
             r['v07'] = None
-    # Also drop the 1 marginal reading on CRF 43 (covered 2 -> 1 on sparse diagnostic codec 43).
     c43_mid = next(r for r in s6['windows']
                    if r['codec'] == '43' and r['v07'] is not None and abs(r['v07'] - r['label']) > 5)
     c43_mid['v07'] = None
@@ -1180,9 +1046,7 @@ def build_synthetic_scenarios():
             slot['v07'] = slot['label']
     scenarios['sparse_baseline_jitter'] = s6
 
-    # 7. Beneficial over10-only withholding: 2 participants whose ONLY baseline reading across
-    #    all encodes was an over10 error have that error withheld (candidate abstains), while
-    #    all other 26 participants retain coverage.
+    # 7. Beneficial over10-only withholding: 2 participants whose ONLY baseline reading was over10.
     s7 = _make_base_rows(covered_participants=FIT_PARTICIPANTS[:26])
     over10_rows = [r for r in s7['windows'] if r['v04'] is not None and abs(r['v04'] - r['label']) > 10][:2]
     for idx, r in enumerate(over10_rows):
@@ -1194,11 +1058,10 @@ def build_synthetic_scenarios():
                           if x['codec'] == r['codec'] and x['participant'] == target_p and x['usable']
                           and x['v04'] is None)
         target_row['v04'] = target_row['label'] + err
-        target_row['v07'] = None  # candidate rightly withholds the sole over10 error
+        target_row['v07'] = None
     scenarios['beneficial_over10_withholding'] = s7
 
-    # 8. Benign gains: all 28 baseline-covered participants remain covered, all 6 over10 errors
-    #    are corrected, and 12 participants gain additional within5 readings across avi/28/43.
+    # 8. Benign gains: all 28 baseline-covered participants remain covered and over10 errors fixed.
     s8 = _make_base_rows()
     for r in s8['windows']:
         if r['v07'] is not None and abs(r['v07'] - r['label']) > 10:
@@ -1209,9 +1072,7 @@ def build_synthetic_scenarios():
             r['v07'] = r['label']
     scenarios['benign_gains'] = s8
 
-    # 9. Small-subgroup disclosure stress case: uneven subgroups (sizes 4, 8, 8, 8) where
-    #    subgroup 'small_n4' has n=4 < 5, 'group_b' has 2 dropped (0 < 2 < 5), 'group_c'
-    #    has 8 of 8 dropped (unanimous), and 'group_d' has 0 dropped.
+    # 9. Small-subgroup disclosure stress case: uneven subgroups (sizes 4, 8, 8, 8).
     uneven = {}
     for i, p in enumerate(FIT_PARTICIPANTS):
         if i < 4:
@@ -1223,7 +1084,6 @@ def build_synthetic_scenarios():
         else:
             uneven[p] = 'group_d'
     s9 = _make_base_rows(subgroup_map=uneven)
-    # Drop 2 in group_b and all 8 in group_c (total 10 dropped) without shifting onto small_n4.
     drop_disc = list(FIT_PARTICIPANTS[4:6]) + list(FIT_PARTICIPANTS[12:20])
     for r in s9['windows']:
         if r['participant'] in set(drop_disc):
@@ -1233,90 +1093,77 @@ def build_synthetic_scenarios():
     return scenarios
 
 
-def run_synthetic_suite(suppression='complementary_k5', k=5):
-    """Run all synthetic scenarios and return a strictly public comparison table."""
+def run_synthetic_suite():
+    """Run all synthetic scenarios and return strictly status-only public JSON."""
     scenarios = build_synthetic_scenarios()
-    results = {}
+    statuses = {}
     for name, data in scenarios.items():
-        _, public = audit_matched_rows(data, suppression=suppression, k=k)
-        ov = public['summary']['overall']
-        results[name] = dict(
-            pooled_attempts=ov['attempt_counts'],
-            pooled_vs_macro_coverage=dict(
-                pooled=ov['pooled_window_coverage'],
-                macro=ov['macro_window_coverage'],
-            ),
-            participant_coverage=dict(
-                total_participants=ov['total_participants'],
-                baseline_covered=ov['baseline_covered'],
-                candidate_covered=ov['candidate_covered'],
-                lost_all=ov['lost_all'],
-                harmful_lost_all=ov['harmful_lost_all'],
-                gained_from_zero=ov['gained_from_zero'],
-            ),
-            flag_statuses={f: public['flags'][f]['status'] for f in FLAG_POLICIES},
-            suppression_leaks={
-                p: public['suppression_comparison'][p]['disclosure_audit']['total_leaks']
-                for p in SUPPRESSION_POLICIES
-            },
-            recommended_trigger_codes=public['flags']['prospective_coverage_guard']['trigger_codes'],
-        )
+        _, public = audit_matched_rows(data)
+        statuses[name] = public['review_status']
     return dict(
         schema=SCHEMA,
-        scope='synthetic-scenario-comparison',
+        scope='synthetic-status-only',
+        automatic_approval=False,
+        guard_active=False,
         prospective_only=True,
         holdout_eligible=False,
         replay_opened=False,
-        scenarios=results,
+        scenarios=statuses,
     )
 
 
 # ---------------------------------------------------------------- CLI
 
-def _tag(data):
-    raw = json.dumps(data, sort_keys=True, separators=(',', ':')).encode()
-    return hashlib.sha256(raw).hexdigest()[:12]
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest='mode', required=True)
-    s = sub.add_parser('synthetic', help='run the synthetic scenario and policy comparison')
-    s.add_argument('--suppression', choices=SUPPRESSION_POLICIES, default='complementary_k5')
-    s.add_argument('--k', type=int, default=5)
-    r = sub.add_parser('rows', help='audit a local matched-rows JSON file')
+    sub.add_parser('synthetic', help='run synthetic scenarios and print status-only JSON')
+    r = sub.add_parser('rows', help='audit a local matched-rows JSON file (status-only stdout)')
     r.add_argument('rows', type=Path)
-    r.add_argument('--out', type=Path, required=True, help='private directory under .private/')
-    r.add_argument('--suppression', choices=SUPPRESSION_POLICIES, default='complementary_k5')
-    r.add_argument('--k', type=int, default=5)
+    r.add_argument(
+        '--private-report',
+        type=Path,
+        required=True,
+        help='explicit non-existing destination file under a .private/ directory (created 0600 exclusively)',
+    )
     args = parser.parse_args(argv)
     try:
-        if args.k < 2:
-            raise Refusal('--k must be an integer >= 2')
         if args.mode == 'synthetic':
-            result = run_synthetic_suite(suppression=args.suppression, k=args.k)
+            result = run_synthetic_suite()
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0
         os.umask(0o077)
-        out = args.out.resolve()
-        if '.private' not in out.parts:
-            raise Refusal('--out must lie under a .private/ directory, which Git ignores')
+        # Validate destination before reading or scoring so invalid/existing paths fail cleanly
+        # with zero side effects and preserve existing files.
+        _validate_private_destination(args.private_report)
         raw = json.loads(args.rows.read_text())
-        private, public = audit_matched_rows(raw, suppression=args.suppression, k=args.k)
-        out.mkdir(parents=True, exist_ok=True)
-        name = _tag(public['summary'])
-        (out / f'coverage-report-{name}.json').write_text(json.dumps(private, indent=2, allow_nan=False) + '\n')
-        (out / f'coverage-public-{name}.json').write_text(json.dumps(public, indent=2, allow_nan=False) + '\n')
+        private, public = audit_matched_rows(raw)
+        write_private_report(private, args.private_report)
         print(json.dumps(public, indent=2, allow_nan=False))
-        return 0 if public['status'] == 'pass' else 1
+        return 0 if public['review_status'] == 'no_review_flag' else 1
     except Refusal as error:
-        print(json.dumps(dict(schema=SCHEMA, status='refused', holdout_eligible=False,
-                              replay_opened=False, reason=str(error)), indent=2))
+        print(json.dumps(dict(
+            schema=SCHEMA,
+            review_status='refused',
+            automatic_approval=False,
+            guard_active=False,
+            prospective_only=True,
+            holdout_eligible=False,
+            replay_opened=False,
+            reason=str(error),
+        ), indent=2))
         return 2
     except (OSError, ValueError) as error:
-        print(json.dumps(dict(schema=SCHEMA, status='refused', holdout_eligible=False,
-                              replay_opened=False, reason=f'input could not be read: {type(error).__name__}'),
-                         indent=2))
+        print(json.dumps(dict(
+            schema=SCHEMA,
+            review_status='refused',
+            automatic_approval=False,
+            guard_active=False,
+            prospective_only=True,
+            holdout_eligible=False,
+            replay_opened=False,
+            reason=f'input could not be read: {type(error).__name__}',
+        ), indent=2))
         return 2
 
 

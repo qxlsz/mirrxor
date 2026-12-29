@@ -293,12 +293,50 @@ controls and are logged as one candidate. Counts are in
   single-window suppression stays in the private report.
 * Runs locally on demand. No CI is configured.
 
-## Prospective participant coverage audit (isolated)
+## Prospective participant coverage audit (isolated, experimental)
 
-`coverage_audit.py` is a standalone, stdlib-only prospective audit for
+`coverage_audit.py` is a standalone, stdlib-only experimental diagnostic for
 **future** matched baseline/candidate window rows. It imports nothing from
-`pulse/`, edits no locked judge, lock manifest or ratchet ledger, stays
-separate from stale report review and never opens replay or the holdout.
+`pulse/`, activates no guard, edits no locked judge, lock manifest or ratchet
+ledger, stays separate from stale report review and never opens replay or the
+holdout.
+
+**Review 37d0754 hardening.** An independent synthetic challenge in commit
+`37d0754` (`qxlsz/sprint-coverage-review`) refuted the earlier `a922a0b`
+public tables and guard proposal:
+
+* The `a922a0b` `complementary_k5` public tables leaked 434 of 639 hidden
+  cells on its own scenarios and 247 of 426 on eight new synthetic panels
+  under a min/max algebraic audit (including via cross-encode comparisons,
+  effective participants, quartile means, subgroup totals and trigger codes).
+* The `a922a0b` `prospective_coverage_guard` failed three of five synthetic
+  challenge criteria (harmless churn up to 7.7%, sparse baseline 3-of-4
+  dropout passing, and wrong >10 BPM readings passing where silence was
+  flagged) and is **not recommended or activated**.
+* Operationally, `rows --out <dir>` named files from the suppressed summary
+  (so a second candidate with the same public summary overwrote the first
+  private report) and `--suppression none` still wrote a `coverage-public`
+  file.
+
+Following `37d0754`, `coverage_audit.py` (`schema: prospective-coverage-audit/2`)
+was hardened as follows:
+
+* **Status-only public output, never automatic approval.** Detailed public
+  tables, counts, trigger codes, `apply_suppression` and `audit_disclosure`
+  are removed. Public output carries at most one review status
+  (`review_required` or `no_review_flag`, or `refused` on exit 2) alongside
+  `automatic_approval: false`, `guard_active: false`, `prospective_only: true`,
+  `holdout_eligible: false` and `replay_opened: false`.
+* **No suppression-disabled publication.** `--suppression`, `--k` and `--out`
+  are removed from the CLI, and `audit_matched_rows(..., suppression=...)`
+  refuses any value other than `'status_only'`.
+* **Explicit exclusive private destination.** `rows` requires
+  `--private-report <file>` pointing to a non-existing file under `.private/`,
+  rejects symlinks (including symlinked parents under `.private/`) and
+  directories, creates missing `.private/` directories with mode `0700`,
+  creates the report atomically with `O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW`
+  at mode `0600`, preserves any preexisting file untouched and writes no
+  secondary public file or stray artifact.
 
 ```sh
 python3 temporal_audit/coverage_audit.py synthetic
@@ -307,13 +345,15 @@ python3 -m unittest discover -s temporal_audit
 
 For local private matched rows (`v07-pairs/1` windows or matched
 `baseline`/`candidate` rows), `rows` refuses reserved holdout ranks 57–64
-and requires `--out` under `.private/`:
+and writes detailed diagnostics only to the explicit `--private-report` file
+while printing status-only JSON to stdout:
 
 ```sh
-python3 temporal_audit/coverage_audit.py rows .private/dev/pairs.json --out .private/dev/coverage
+python3 temporal_audit/coverage_audit.py rows .private/dev/pairs.json \
+  --private-report .private/dev/coverage/candidate-a.json
 ```
 
-### Synthetic scenario and policy comparison
+### Synthetic scenario check (private diagnostics vs status-only stdout)
 
 All nine synthetic scenarios use invented rows matched to the tracked v0.4
 grouped FIT development counts (28 participants × 8 windows × 3 encodes =
@@ -321,88 +361,89 @@ grouped FIT development counts (28 participants × 8 windows × 3 encodes =
 failures). When every participant has the same number of scheduled windows,
 equal-window macro-averaged coverage equals pooled window coverage
 identically (`158 / 672 = 0.235119`), so both miss total participant
-dropout.
+dropout. Public stdout returns only the single status column below; all
+counts and flag comparisons stay strictly in the private report.
 
-| Scenario | `pooled_only` | `net_people_half` | `within5_sign_test` | `zero_total_dropout` | `effective_coverage_concentration` | `prospective_coverage_guard` |
-|---|---|---|---|---|---|---|
-| `unchanged_pooled_8_of_28_lost` (8/28 lost all; 158/145/6 unchanged) | pass | review | pass | fail | fail | **fail** |
-| `promoted_pooled_8_of_28_lost` (8/28 lost all; 160/153/0; passes locked `v07.py`) | pass | review | pass | fail | fail | **fail** |
-| `swap_churn_8_of_28` (20→20 covered; 8 lost all, 8 new) | pass | pass | pass | fail | pass | **fail** |
-| `per_encode_loss_crf28` (overall 28→28; CRF 28 loses 8/28 at 53/49/3) | pass | review | pass | fail | fail | **fail** |
-| `subgroup_collapse` (overall 24→23, 3/24 lost; `stratum_a` loses 3/6 = 50%) | pass | review | pass | fail | fail | **fail** (`subgroup_dropout_fail` only) |
-| `sparse_baseline_jitter` (4→5 covered; CRF 43 2→1) | fail | fail | pass | fail | pass | **pass** |
-| `beneficial_over10_withholding` (2 people lose sole >10 BPM error) | fail | review | pass | fail | review | **pass** |
-| `benign_gains` (0 lost; +18 accepted, +24 within 5, 0 over 10) | pass | pass | pass | pass | pass | **pass** |
-| `small_subgroup_disclosure` (sizes 4/8/8/8; 8/8 collapse + 2/8 loss) | fail | review | fail | fail | fail | **fail** |
+| Scenario | Public `review_status` (stdout) | Key synthetic property verified in private diagnostics |
+|---|---|---|
+| `unchanged_pooled_8_of_28_lost` | `review_required` | 8/28 lose all readings at unchanged 158/145/6 pooled counts (`v07.py` `paired_regressions: pass`) |
+| `promoted_pooled_8_of_28_lost` | `review_required` | 8/28 lose all readings at 160/153/0; passes unmodified locked `v07.py` (`may_propose_replay`) |
+| `swap_churn_8_of_28` | `review_required` | 20→20 covered (8 lost all, 8 new); net people and effective participants unchanged |
+| `per_encode_loss_crf28` | `review_required` | Overall coverage 28→28; CRF 28 loses 8/28 at unchanged 53/49/3 |
+| `subgroup_collapse` | `review_required` | Overall 24→23 (3/24 lost); `stratum_a` loses 3/6 (50%) |
+| `sparse_baseline_jitter` | `no_review_flag` | 4→5 covered, CRF 43 2→1 (`automatic_approval: false`) |
+| `beneficial_over10_withholding` | `no_review_flag` | 2 people lose sole >10 BPM error (`automatic_approval: false`) |
+| `benign_gains` | `no_review_flag` | 0 lost, +18 accepted, +24 within 5, 0 over 10 (`automatic_approval: false`) |
+| `small_subgroup_disclosure` | `review_required` | Uneven sizes 4/8/8/8; zero counts or tables emitted publicly |
 
-Suppression policies compared on `small_subgroup_disclosure` (`k = 5`
-disclosure audit checking small subgroups `n < 5`, small counts `0 < c < 5`,
-unanimous/near-unanimous counts `n - c < 5` for `c > 0` and complementary
-subtraction across additive subgroup partitions):
+### Affected callers
 
-| Suppression policy | Direct/unanimous leaks | Complementary-subtraction leaks | Total leaks | Public verdict preserved |
-|---|---:|---:|---:|---|
-| `none` | 59 | 0 | 59 | yes |
-| `single_person` (`c == 1` only) | 57 | 0 | 57 | yes |
-| `primary_k5` (no secondary suppression) | 0 | 7 | 7 | yes |
-| `complementary_k5` (primary + secondary) | 0 | 0 | **0** | yes (status + non-disclosing trigger codes only) |
+* **Updated on `qxlsz/sprint-coverage-audit`:**
+  * `temporal_audit/test_coverage_audit.py` — updated to assert status-only
+    public output (`PUBLIC_KEYS` only, `automatic_approval: false`,
+    `guard_active: false`), refusal of `suppression != 'status_only'` and
+    removed CLI flags (`--suppression`, `--out`), exclusive `0600` creation
+    under `.private/`, preservation of preexisting files/symlinks/directories,
+    and zero stray artifacts or detailed stdout.
+  * `temporal_audit/README.md` — updated CLI contract, review `37d0754`
+    retraction of public tables and the `a922a0b` guard, and caller impact.
+* **Affected out-of-branch caller (`qxlsz/sprint-coverage-review` at `37d0754`, untouched here):**
+  * `temporal_audit/coverage_challenge.py` and
+    `temporal_audit/test_coverage_challenge.py` import `coverage_audit`
+    (`audit_matched_rows`, `admit_matched_rows`, `summarize_scope`,
+    `evaluate_flags`, `build_synthetic_scenarios`, `V04_FIT_COUNTS`,
+    `FIT_PARTICIPANTS`, `main`), read detailed `public['summary']` and
+    `public['flags']`, invoke `main(['rows', ..., '--out', ..., '--suppression', 'none'])`,
+    and pin the `a922a0b` SHA-256 of `coverage_audit.py`. Those challenge
+    assertions describe the historical `a922a0b` version and are
+    intentionally invalidated by removing detailed public tables, `--out`,
+    and `--suppression`.
+* **Unaffected (no references to `coverage_audit.py`, untouched):**
+  `temporal_audit.py`, `development.py`, `v07.py`, `pulse_audit.py`,
+  `lock.json`, `lock.sha256`, `v07-lock.json`, `v07.sha256`,
+  `ratchet/ratchet.py`, `ratchet/ratchet-lock.json`, `ratchet/ratchet.sha256`
+  and `ratchet/ledger.jsonl`.
 
 ### Research-value-loop decision record
 
 * **Claim and gap:** Under the locked FIT development audit (`v07.py`) and
-  ratchet (`ratchet.py`), pooled and per-encode window counts (and even
-  equal-window macro-averaged window coverage) can stay unchanged or
-  improve while 8 of 28 participants lose every reading. In synthetic
-  cross-checks against the unmodified locked `v07.py`,
-  `promoted_pooled_8_of_28_lost` receives `verdict: "pass"` and
-  `decision: "may_propose_replay"` with `paired_regressions: "pass"` even
-  though 8 of 28 participants have zero readings.
+  ratchet (`ratchet.py`), pooled and per-encode window counts (and
+  equal-window macro-averaged window coverage) can stay unchanged or improve
+  while 8 of 28 participants lose every reading. In synthetic cross-checks
+  against unmodified locked `v07.py`, `promoted_pooled_8_of_28_lost`
+  receives `verdict: "pass"` and `decision: "may_propose_replay"`. However,
+  review `37d0754` established that both the `a922a0b` public suppressed
+  tables and the `a922a0b` heuristic guard fail their acceptance criteria.
 * **Closest alternative:**
-  * *Directly inspected repository priors:* (1) `pulse_audit.py`
-    (lines 191–192, 383–385) tracks net `people_with_output`, warning on
-    any drop and failing only when `pb * 2 <= pa` (≥50% net drop); it only
-    warns on 8/28 (28→20), passes 8-for-8 swap churn (20→20), fails sparse
-    CRF 43 jitter (2→1) and ignores subgroups. (2) `temporal_audit.py`
-    (lines 211–221, 407–416) and `pulse_audit.py` (lines 209–215) check
-    `within5` participant sign tests (`worse > better`), which only warn
-    (permitted under `ratchet.py` `SOFT` checks, line 61) and do not even
-    warn when ≥9 other participants gain ≥1 reading. (3) `pulse_audit.py`
-    (lines 56–65) suppresses only single-window MAE (`accepted == 1` or
-    `matched == 1`), leaving small/unanimous participant counts and
-    complementary subgroup differences exposed.
+  * *Directly inspected repository priors:* `pulse_audit.py`
+    (lines 56–65, 191–192, 209–215, 383–385), `temporal_audit.py`
+    (lines 211–221, 407–416), `ratchet/ratchet.py` (line 61), and the
+    review challenge `37d0754` (`coverage_challenge.py`), which recommends
+    status-only public output and a baseline-calibrated private review rule
+    (Rule C) rather than any active gate or published count table.
   * *Public literature context (secondary search summaries only; full PDFs
     not fetched here):* Selective classification can magnify group
     disparities under abstention (Jones et al., ICLR 2021), and tabular
-    disclosure control requires primary plus complementary (secondary)
-    suppression to block algebraic recovery from marginal totals (FCSM
-    Statistical Policy Working Paper 22). Relative to those priors, the
-    remaining contribution here is narrow and operational: a self-contained
-    prospective matched-row check tailored to MirrXor's 28-participant
-    multi-encode schema that separates harmful total dropout from
-    over-10-only withholding, guards sparse baselines and enforces
-    complementary `k = 5` suppression on public outputs.
-* **Value:** Prevents a future candidate from passing pooled development
-  gates by concentrating readings onto easier participants or silencing a
-  subgroup, while keeping public audit outputs free of small-cell and
-  differencing leaks.
-* **Decisive test:** `test_coverage_audit.py` tests nine synthetic
-  scenarios against six review flags and four suppression policies, plus a
-  read-only cross-check against unmodified `v07.py`. What would change
-  direction: (1) any benign improvement or over-10-only withholding
-  triggering `prospective_coverage_guard` would require narrowing the flag;
-  (2) any disclosure leak (`total_leaks > 0`) under `complementary_k5`
-  would block public subgroup tables in favor of status-only output.
-* **Limits:** Tested on synthetic matched rows only; no private participant
-  files, recordings or stale historical reports were read or re-audited. At
-  `N = 28` reused FIT participants, subgroup denominators are small (4–7),
-  so `complementary_k5` hides most exact subgroup cell counts in public
-  outputs while preserving the review/fail status and trigger codes. Fold
-  or subgroup labels remain caller declarations. Thresholds (`90%` net
-  retention, `20%` gross dropout, `50%` subgroup dropout, `k = 5`) are
-  prospective proposals, not locked gates.
-* **Decision and bounds:** Keep `coverage_audit.py` isolated on synthetic
-  fixtures with zero edits to locked judges, lock manifests or the ratchet
-  ledger. Next decision: whether a future prospective audit lock commit
-  should adopt `prospective_coverage_guard` + `complementary_k5` as a
-  non-retroactive check alongside the pooled gates before any new candidate
-  is frozen.
+    disclosure control requires min/max algebraic auditing beyond
+    single-pass suppression (FCSM Statistical Policy Working Paper 22).
+* **Value:** Removes the broken public-table disclosure surface and private
+  report overwrite hazard from the experimental CLI without activating any
+  unvalidated guard or altering locked judges or the ledger.
+* **Decisive test:** `test_coverage_audit.py` verifies on synthetic rows
+  that (1) public stdout and `public` return objects contain only
+  `PUBLIC_KEYS` with `review_status` in `{'review_required', 'no_review_flag'}`
+  and `automatic_approval: false`, `guard_active: false`; (2) passing
+  `--suppression none`, `--out`, or `suppression != 'status_only'` is
+  refused with zero files written; and (3) `--private-report` creates a
+  single `0600` file exclusively under `.private/` while preserving any
+  existing file, symlink, or directory untouched.
+* **Limits:** Synthetic matched rows only; no private participant files,
+  recordings, or stale reports were accessed. The underlying heuristic in
+  `evaluate_flags` remains challenged per `37d0754` and is not activated as
+  a gate; `no_review_flag` is never automatic approval.
+* **Decision and bounds:** Keep `coverage_audit.py` isolated and experimental
+  with status-only public output and no active guard. Do not edit locked
+  judges, lock manifests, or the ratchet ledger. Next decision stays with
+  the `37d0754` challenge roadmap (whether to approve the single private
+  clustering count on existing v0.4/v0.3 FIT rows before deciding whether a
+  separate private-review rule should later be independently checked).
