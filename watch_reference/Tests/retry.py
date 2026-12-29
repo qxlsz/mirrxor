@@ -72,7 +72,8 @@ def build_retry(source, work, mod, name="retry", relay_patch=None):
     if relay_patch is not None:
         relay_path = folder / "Relay.swift"
         relay_path.write_text(relay_patch((source / "Relay.swift").read_text()))
-    sources = [*(source / f"{n}.swift" for n in PHONE if n != "Relay"),
+    phone = [n for n in (*PHONE, "WebRelay") if n != "Relay" and (source / f"{n}.swift").is_file()]
+    sources = [*(source / f"{n}.swift" for n in phone),
                relay_path, folder / "Pairing.swift", HERE / "Retry/main.swift"]
     output = folder / "retry"
     subprocess.run([

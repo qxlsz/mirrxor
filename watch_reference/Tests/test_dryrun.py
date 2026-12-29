@@ -209,7 +209,7 @@ class DryrunContractAndMutationTests(unittest.TestCase):
             (
                 "desk_drops_in_loop_timeout_guard",
                 "Relay.swift",
-                '                    guard now.timeIntervalSince(lastResponse) < 20 else {\n                        stop("Connection timed out. Pair again."); return\n                    }',
+                '                    guard web != nil || now.timeIntervalSince(lastResponse) < 20 else {\n                        stop("Connection timed out. Pair again."); return\n                    }',
                 "                    // timeout guard removed",
                 "desk_cancellation_stop_and_timeout",
             ),

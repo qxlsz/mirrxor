@@ -58,6 +58,7 @@ SWIFT_PHONE_FILES = (
     "Relay.swift",
     "WorkoutWire.swift",
     "PhoneBridge.swift",
+    "WebRelay.swift",
 )
 WATCH_EXTRACT_FILES = (*SWIFT_PHONE_FILES, "Pairing.swift", "watch_relay.py")
 

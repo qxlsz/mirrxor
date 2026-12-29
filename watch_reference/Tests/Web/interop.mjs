@@ -1,24 +1,32 @@
 // Run from watch_reference with Node 22+ (no npm install required).
 // Uses an explicit webapp directory (argv[2]), ../webapp if present, or read-only
-// git show from origin/qxlsz/web-vercel-relay (1c08c74) into a cleaned temp dir.
+// git show from origin/qxlsz/web-vercel-relay (e5dbc02 / 1c08c74) into a cleaned temp dir.
 import assert from 'node:assert/strict'
 import {spawn, execFileSync} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
 import {once} from 'node:events'
 import {createServer, request as httpRequest} from 'node:http'
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
-import {tmpdir} from 'node:os'
+import {arch, tmpdir} from 'node:os'
 import {dirname, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-const RELAY_COMMIT = '1c08c74'
-const RELAY_FILES = [
-  'webapp/server.mjs',
+const RELAY_COMMIT = process.env.WATCH_WEB_RELAY_COMMIT || 'e5dbc02'
+const RELAY_COMMON_FILES = [
   'webapp/vercel.json',
   'webapp/lib/relay.mjs',
   'webapp/lib/store.mjs',
   'webapp/public/pair.js',
 ]
+
+function gitFileExists(commit, rel) {
+  try {
+    execFileSync('git', ['cat-file', '-e', `${commit}:${rel}`], {stdio: 'pipe'})
+    return true
+  } catch {
+    return false
+  }
+}
 
 function materializeWebapp(folder) {
   const explicit = process.argv[2] ? resolve(process.argv[2]) : null
@@ -30,13 +38,63 @@ function materializeWebapp(folder) {
     return sibling
   }
   const extracted = resolve(folder, 'webapp')
-  for (const rel of RELAY_FILES) {
+  const serverFile = gitFileExists(RELAY_COMMIT, 'webapp/loopback.mjs')
+    ? 'webapp/loopback.mjs'
+    : 'webapp/server.mjs'
+  for (const rel of [serverFile, ...RELAY_COMMON_FILES]) {
     const content = execFileSync('git', ['show', `${RELAY_COMMIT}:${rel}`], {encoding: 'utf8'})
     const target = resolve(folder, rel)
     mkdirSync(dirname(target), {recursive: true})
     writeFileSync(target, content)
   }
   return extracted
+}
+
+function catalystFlags() {
+  const sdk = execFileSync('xcrun', ['--show-sdk-path'], {encoding: 'utf8'}).trim()
+  const support = `${sdk}/System/iOSSupport`
+  const machine = arch() === 'arm64' ? 'arm64' : 'x86_64'
+  return [
+    '-target', `${machine}-apple-ios17.0-macabi`,
+    '-sdk', sdk,
+    '-Fsystem', `${support}/System/Library/Frameworks`,
+    '-I', `${support}/usr/lib/swift`,
+    '-L', `${support}/usr/lib/swift`,
+  ]
+}
+
+function compileSourceParitySwift(workDir) {
+  const hkDir = resolve(workDir, 'hkmod')
+  mkdirSync(hkDir, {recursive: true})
+  const flags = catalystFlags()
+  execFileSync(
+    'swiftc',
+    [
+      '-swift-version', '5', '-suppress-warnings',
+      '-module-name', 'HealthKit', '-emit-module', '-emit-library',
+      '-parse-as-library', 'Tests/Source/HealthKit.swift',
+      '-o', resolve(hkDir, 'libHealthKit.dylib'),
+      '-emit-module-path', resolve(hkDir, 'HealthKit.swiftmodule'),
+      ...flags,
+    ],
+    {stdio: 'pipe'},
+  )
+  const binary = resolve(workDir, 'relay_source_interop')
+  execFileSync(
+    'swiftc',
+    [
+      '-DDEBUG', '-swift-version', '5', '-suppress-warnings',
+      'Reference.swift', 'HealthReader.swift', 'Relay.swift',
+      'Pairing.swift', 'WorkoutWire.swift', 'PhoneBridge.swift', 'WebRelay.swift',
+      'Tests/Web/RelaySourceInterop.swift',
+      '-I', hkDir, '-L', hkDir, '-lHealthKit',
+      '-Xlinker', '-rpath', '-Xlinker', hkDir,
+      ...flags,
+      '-o', binary,
+    ],
+    {stdio: 'pipe'},
+  )
+  return binary
 }
 
 function compileSwift(workDir, webRelaySourcePath, outName = 'test') {
@@ -534,12 +592,115 @@ async function runCoreSuite(binary, modules) {
         Authorization: 'Bearer ' + joined.senderToken,
       })
       assert.equal(badOriginRes.status, 403)
+      // Healthz contract (safe preconfiguration report in e5dbc02, ok:true in 1c08c74)
+      const healthRes = await callProd('/api/healthz', 'GET', {
+        Host: 'mirrxor.com',
+        'X-Forwarded-Proto': 'https',
+      })
+      assert.equal(healthRes.status, 200)
+      assert.equal(healthRes.body?.ok, true)
       results.public_origin_mirrxor_alignment = true
     } finally {
       const p = once(prodServer, 'close')
       prodServer.closeAllConnections()
       prodServer.close()
       await p
+    }
+  }
+
+  // 14. Three-way source attribution parity across CSV, Mac Desk, and HTTPS WebRelay +
+  //     CSV cancellation/revocation on WebRelay start + stop teardown + zero plaintext logging.
+  if (modules.sourceParityBinary) {
+    const h = await startHarness({sessionMs: 15000}, modules)
+    const auditTmp = mkdtempSync(resolve(tmpdir(), 'watch-web-csv-audit-'))
+    try {
+      const s = await h.createSession()
+      const procPromise = new Promise((resolvePromise) => {
+        const child = spawn(modules.sourceParityBinary, [s.link, auditTmp], {
+          env: {...process.env, TMPDIR: auditTmp},
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
+        let stdout = ''
+        let stderr = ''
+        child.stdout.on('data', (c) => { stdout += c })
+        child.stderr.on('data', (c) => { stderr += c })
+        child.on('close', (code) => resolvePromise({code, stdout, stderr}))
+      })
+
+      // Poll as browser viewer to collect every encrypted frame before phone tears down
+      const viewerFrames = []
+      let cursor = 0
+      let sawStopped = false
+      for (let i = 0; i < 120; i++) {
+        const poll = await h.api('poll', undefined, s.viewerAuth, cursor)
+        if (poll.body?.frames?.length) {
+          for (const f of poll.body.frames) {
+            viewerFrames.push(f)
+            cursor = Math.max(cursor, f.seq)
+          }
+        }
+        if (poll.body?.status === 'stopped') {
+          sawStopped = true
+          break
+        }
+        await new Promise((r) => setTimeout(r, 25))
+      }
+
+      const proc = await procPromise
+      assert.equal(proc.code, 0, `three-way source parity failed: ${proc.stderr || proc.stdout}`)
+      assertZeroPlaintextLogs(proc.stdout + proc.stderr, [
+        s.invite, s.secretB64, '72.5', '78.0', '99.0', '131.0', 'Polar H10', '张伟', '迈金',
+      ])
+      const report = JSON.parse(proc.stdout.trim())
+      assert.equal(report.parity_csv_mac_web_exclusions, true)
+      assert.equal(report.mac_and_csv_bpms_match, true)
+      assert.equal(report.csv_row_count, 2)
+      assert.equal(report.mac_sent, 2)
+      assert.equal(report.web_sent, 2)
+      assert.equal(report.web_sent_after_stop, 2)
+      assert.equal(report.web_active_after_stop, false)
+      assert.equal(report.csv_excluded, 9)
+      assert.equal(report.mac_excluded, 9)
+      assert.equal(report.web_excluded, 9)
+      assert.equal(report.csv_unknown, 4)
+      assert.equal(report.mac_unknown, 4)
+      assert.equal(report.web_unknown, 4)
+      assert.deepEqual(report.csv_reasons, report.mac_reasons)
+      assert.deepEqual(report.mac_reasons, report.web_reasons)
+      assert.equal(report.csv_cleared_on_web_relay_start, true)
+      assert.equal(report.csv_handle_revoked_on_web_relay_start, true)
+      assert.equal(report.csv_temp_files, 0)
+
+      // Viewer must see room stopped after phone POST /api/stop
+      if (!sawStopped) {
+        const stopPoll = await h.api('poll', undefined, s.viewerAuth, cursor)
+        sawStopped = stopPoll.body?.status === 'stopped'
+      }
+      assert.equal(sawStopped, true, 'Viewer must observe status == stopped after phone teardown')
+      assert.ok(h.requests.some((r) => r.method === 'POST' && r.url === '/api/stop'))
+
+      // Verify exact 2 encrypted /api/send calls and browser Web Crypto decryption -> [72.5, 78.0] only
+      const sendReqs = h.requests.filter((r) => r.method === 'POST' && r.url === '/api/send')
+      assert.equal(sendReqs.length, 2, `Expected exactly 2 encrypted sends, got ${sendReqs.length}`)
+      assert.equal(viewerFrames.length, 2, `Expected 2 decrypted viewer frames, got ${viewerFrames.length}`)
+      const decryptedBpms = []
+      for (const frame of viewerFrames) {
+        const reading = await modules.openReading(s.key, s.invite, frame)
+        assert.ok(reading, `openReading failed for seq ${frame.seq}`)
+        assert.equal(reading.source, 'watch')
+        decryptedBpms.push(reading.bpm)
+      }
+      assert.deepEqual(decryptedBpms, [72.5, 78.0])
+
+      // Verify zero plaintext biometrics or device names ever reached mock Upstash Redis
+      const upstashWire = JSON.stringify(h.upstashCommands)
+      assertZeroPlaintextLogs(upstashWire, [
+        '72.5', '78.0', '99.0', '131.0', 'Polar', '张伟', '迈金', s.secretB64,
+      ])
+      results.three_way_source_parity_csv_cancel_and_web_teardown = true
+    } finally {
+      rmSync(auditTmp, {recursive: true, force: true})
+      await h.close()
     }
   }
 
@@ -664,11 +825,13 @@ const folder = mkdtempSync(resolve(tmpdir(), 'watch-web-https-'))
 try {
   const webappDir = materializeWebapp(folder)
   const root = pathToFileURL(webappDir + '/')
-  const {relay} = await import(new URL('server.mjs', root))
+  const serverEntry = existsSync(resolve(webappDir, 'loopback.mjs')) ? 'loopback.mjs' : 'server.mjs'
+  const {relay} = await import(new URL(serverEntry, root))
   const {endpoint} = await import(new URL('lib/relay.mjs', root))
   const {memory, redis} = await import(new URL('lib/store.mjs', root))
   const {openReading} = await import(new URL('public/pair.js', root))
-  const modules = {relay, endpoint, memory, redis, openReading}
+  const sourceParityBinary = compileSourceParitySwift(folder)
+  const modules = {relay, endpoint, memory, redis, openReading, sourceParityBinary}
 
   const binary = compileSwift(folder, 'WebRelay.swift', 'interop')
   const scenarios = await runCoreSuite(binary, modules)
