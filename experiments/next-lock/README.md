@@ -644,3 +644,97 @@ files remain untouched.
   and executed; absence of other reproductions does not prove completeness, and
   labels/participant coverage remain open as documented under [Residual
   issues](#residual-issues).
+
+## Part 6
+
+### Design and criteria
+
+Locked on 2026-12-29 on top of 9a43407, before a line of the patch was written.
+This text stays as it is, and results go below it. Read first: this page, the
+five parts and the tests of both reviews. Tried first: the platform (hard links,
+renames, import paths, process groups, Git indexes) and eleven probes of part 5,
+listed as N1 to N11.
+
+**Decision record**
+
+* **Claim and gap.** With six parts none of the 21 reproduced defects is left, and
+  none of eleven neighbours found while planning. Every older promise still holds.
+  The gap: the review shows the defects and proposes fixes that nobody has tried.
+* **Closest rival.** The fixes as the review words them. Three of them contradict
+  its own tests or older ones, see [below](#where-the-design-leaves-the-proposal).
+  A stronger rival is to run each adapter as another user on an export of its
+  commit. It would settle more, but adapters read private data and packages next
+  to them, so it needs a decision of the owner.
+* **Value.** Part 4 can look back over one ledger only, so whatever is found after
+  the cut costs a third one. If part 6 holds, the review of it is the last step
+  before the cut. If it fails, it shows which promise the ratchet cannot keep.
+* **Decisive evidence.** The 24 tests of [test_part5_review.py](test_part5_review.py),
+  unchanged, as ordinary tests, together with all older suites. A single older
+  test that has to be weakened would count against the patch.
+* **Decision and bounds.** Write one patch, test it, record it, and stop. Invented
+  rows in throwaway copies of 657ffef, one test process at a time and under 500 MB.
+  The ratchet, audit, evidence and ledger of this tree are not touched. No trial,
+  no approval, no lock.
+
+**What each change must do**
+
+| | With five parts | With part 6 |
+|---|---|---|
+| V2, N1, N2 | A stray package beside the audit runs in its place. An edited `v07.py` that does not check itself passes `lock`. Code from `PYTHONPATH` runs inside the ratchet | The four audit modules are loaded by their path, and no line of them runs before its bytes match the locked digests. The ratchet takes other modules only from the library. The audit starts through the same door. A stray file has no effect |
+| V3, V8d, N3 | `store` writes through a link at a name known in advance, and fails on what a kill left there. The audit writes through a link in its folder, over the report of another trial | A new random name each time, opened only if nothing is there. Leftovers are removed first. A report is put in place with a hard link, which [fails on anything that is there](https://pubs.opengroup.org/onlinepubs/9799919799/functions/link.html). Each audit writes into a new folder |
+| V4, V8a, N10 | A linked folder gives one report two names, or hides reports outside. `.JSON` and other endings hide one too | No trial with evidence behind a link runs or is recorded. A report is read only as a plain file. A run needs a `.json` path. `verify` finds the ending in any case and fails on links that lead out of `ratchet/evidence/` |
+| V5 | A refused command starts the new ledger | The ledger starts with its first outcome, both in one write. Nothing that is refused creates it |
+| V6, N4 | The audit reads the rows twice from a file that the adapter can change. `rows_frozen` is true without a logged scoring. The report may declare other checkpoints than the frozen ones | The ratchet reads the rows once and hands the audit these bytes. `rows_frozen` needs exactly one logged scoring, and of these bytes. The declared checkpoints must be the frozen ones |
+| V7, N5, N6 | An untracked `json.py`, an edited file behind [`--assume-unchanged`](https://git-scm.com/docs/git-update-index) or poisoned bytecode runs as the trial commit. A script outside the commit borrows the name of a committed file | The checkout is compared with the commit itself, not with its own index. An untracked module that Python could import there is a changed source. The adapter reads no cached bytecode and keeps only those `PYTHONPATH` folders that are in the commit. `adapter` names files only if the command runs them: the program itself, or the first argument of a program that is not a script |
+| V8b, N9 | `record` takes `MIXED` after `mixed`, and a synthetic trial if the root is spelled in another way | Names a Mac takes for one are one, for ids and for the root |
+| V8c | Rehearsals under a commit of the closed ledger are excused | Where the audit left reports beside its log, a line counts as an old trial only if its report is the recorded one. The run says how many are not, and `verify` fails until they are recorded |
+| V9, N7, N8, N11 | A malformed note, manifest or entry crashes. `verify` accepts a review or advance that `review` would not have written | Malformed input is refused, and a malformed entry is a problem. `verify` accepts only what `review` could have written, so no approval without its advance |
+| V10 | A grandchild that Python [starts without the descriptors](https://docs.python.org/3/library/subprocess.html) does not keep the claims | Each stage gets a process group of its own. If the ratchet is killed, a small shell keeps the claims while anything of the group lives. A stage has ended when its group has. If something still runs 10 seconds later, the run is a loss. Ctrl-C ends the whole group |
+
+#### Where the design leaves the proposal
+
+* The review would refuse any unexpected file beside the audit. Its own test needs
+  `lock` to pass while the stray package is there. So the file must have no effect.
+* It would let the ratchet copy the rows to a private file. One of the 21 checks
+  allows the ratchet no file over 9,000 bytes and needs the audit to start all the
+  same. So the rows go through a pipe, and the audit's process writes the copy.
+* It would flag every link. Its own test needs `verify` to pass while `alias -> .`
+  is there. So only links that lead out are flagged.
+* It would accept V7 and V10 as documented limits. Both are to be fixed.
+
+**Older tests that must change, and no others.** Two of the 71 tests of the
+ratchet's suite expect one entry in the ledger after nothing but refusals:
+`test_a_dirty_or_other_source_is_refused_and_nothing_is_recorded` and
+`test_ids_and_reports_of_the_closed_ledger_are_not_used_again`. That is V5. One
+value changes in each. One of the 17 tests of part 5 lists which older tests part 5
+changed, so it can hold for five parts only.
+
+**Part 6 passes only if all of this holds,** on Python 3.9.6, 3.12.16, 3.13.18 and
+3.15.3:
+
+1. All 24 tests of `test_part5_review.py` pass unchanged as ordinary tests, and the
+   21 marked ones are among them. On five parts each of the 21 fails as stated.
+2. The 26 tests of `test_review.py` and the 21 checks pass unchanged. None skips.
+3. 69 of the 71 tests pass unchanged. The two named above change in one value each.
+4. 16 of the 17 tests of part 5 pass on six parts, unchanged. The other one passes
+   on five, and on six it names exactly these two tests more.
+5. The 13 tests of `test_series.py` pass with the sixth part added to its list.
+   Gates, thresholds, baseline and the seven recorded outcomes stay the same. Parts
+   1 to 5 and all older test files are the same bytes, and nothing here is active.
+6. N1 to N11 are shown on five parts and gone on six.
+7. Each protection of part 6, taken out alone, makes the ratchet's own suite fail.
+8. An adapter started [as v0.9 was](https://github.com/qxlsz/mirrxor/blob/fbaf8d7d4b7d3a40af4a1796f29c6a885aba928b/v09/README.md),
+   with `PYTHONPATH` folders of its commit and with `.venv`, `.private`, caches and
+   data beside it, is still `eligible`.
+
+**Dropped** if a test has to be weakened, if a gate, a threshold or a recorded
+verdict changes, or if 1 to 6 need a change to the locked audit or a dependency.
+**Said openly** where only a part of a defect can be closed.
+
+**Predictions.** V10 and V8c are the least certain, because older tests pin the
+other side of both. V8c will stay partial: a log without any report beside it has
+to be believed, since a test of part 5 has exactly that. The rest should pass.
+
+**Not attempted:** labels, coverage, adapters outside the commit, adapters that
+leave their process group or mean harm to the ratchet itself, Linux, network
+drives and lost power.
