@@ -1,0 +1,99 @@
+[
+ {
+  "broken": "backlog_out_of_order",
+  "scenario": "lag",
+  "eligible": 1541,
+  "labelled": 1214,
+  "wrong": 0,
+  "misplaced": 0,
+  "sessions_with_a_wrong_label": 0,
+  "eligible_status": {
+   "ok": 1214,
+   "unsure": 327,
+   "waiting": 0
+  }
+ },
+ {
+  "broken": "backlog_out_of_order",
+  "scenario": "combined",
+  "eligible": 997,
+  "labelled": 554,
+  "wrong": 1,
+  "misplaced": 0,
+  "sessions_with_a_wrong_label": 1,
+  "eligible_status": {
+   "gap": 3,
+   "ok": 554,
+   "unsure": 434,
+   "waiting": 6
+  }
+ },
+ {
+  "broken": "watch_clock_stops_in_sleep",
+  "scenario": "steady",
+  "eligible": 1544,
+  "labelled": 0,
+  "wrong": 0,
+  "misplaced": 0,
+  "sessions_with_a_wrong_label": 0,
+  "eligible_status": {
+   "broken": 1544
+  }
+ },
+ {
+  "broken": "watch_clock_stops_in_sleep",
+  "scenario": "combined",
+  "eligible": 997,
+  "labelled": 74,
+  "wrong": 0,
+  "misplaced": 0,
+  "sessions_with_a_wrong_label": 0,
+  "eligible_status": {
+   "broken": 869,
+   "gap": 3,
+   "ok": 74,
+   "unsure": 51,
+   "waiting": 0
+  }
+ },
+ {
+  "broken": "oscillator_out_of_spec",
+  "scenario": "steady",
+  "eligible": 1544,
+  "labelled": 0,
+  "wrong": 0,
+  "misplaced": 0,
+  "sessions_with_a_wrong_label": 0,
+  "eligible_status": {
+   "broken": 1544
+  }
+ },
+ {
+  "broken": "clock_steps_and_returns",
+  "scenario": "steady",
+  "eligible": 1544,
+  "labelled": 341,
+  "wrong": 5,
+  "misplaced": 1,
+  "sessions_with_a_wrong_label": 5,
+  "eligible_status": {
+   "ok": 341,
+   "unsure": 1201,
+   "waiting": 2
+  }
+ },
+ {
+  "broken": "steps_reported",
+  "scenario": "steady",
+  "eligible": 1544,
+  "labelled": 1492,
+  "wrong": 0,
+  "misplaced": 0,
+  "sessions_with_a_wrong_label": 0,
+  "eligible_status": {
+   "ok": 1492,
+   "unsure": 52,
+   "waiting": 0
+  }
+ }
+]
