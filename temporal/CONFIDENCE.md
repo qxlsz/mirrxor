@@ -35,3 +35,27 @@ paired within-five gains and losses, yield and errors >10. Require positive
 pooled within-five gain with zero losses, no added large errors on any
 encode and zero control failures. Stop on failure without further tuning.
 Reused development data cannot establish generalization.
+
+## Reproduction
+
+Use a fresh worktree, pinned pulse requirements, FFmpeg and the native
+CPU fit binary from the pulse-fit package at 0231ba431efcd6df83d1322e6d3ba0f324c68c47
+(BloodTorch 0.5.0). Only run with dataset authorization. The private
+directory must be new and removed after local verification.
+
+```sh
+umask 077
+export PYTHONPATH=pulse:temporal VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+mkdir .private
+python -m unittest temporal.test_confidence temporal.test_signal_fit
+python temporal/prepare_fit.py > .private/log 2>&1
+python temporal/confidence.py --consent --binary "$FIT_BINARY" > .private/counts.json
+```
+
+Use assertions. The scorer checks the pinned input digests and packet
+counts, caches fits by exact training group set and checks every ranker
+against the reference. The confidence solver uses Newton steps from
+zero with a maximum absolute gradient cutoff of 1e-8. The disabled
+option wins when no feasible threshold gains a correct prediction.
+Control counts pool four outer applications separately from one full
+refit. These repeat the same fixtures.
