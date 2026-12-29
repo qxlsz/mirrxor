@@ -1,23 +1,6 @@
-"""Public entry point. The UI sandbox is inherited by its capture child."""
-import ctypes
+"""Public POS entry point with optional private LAN Watch pairing."""
 import os
 import sys
-
-
-def restrict_network():
-    profile = b"""
-    (version 1)
-    (allow default)
-    (deny network*)
-    (allow network-outbound (remote ip "localhost:*"))
-    (allow network-bind network-inbound (local ip "localhost:*"))
-    (deny mach-lookup (global-name "com.apple.dnssd.service"))
-    """
-    init = ctypes.CDLL(None).sandbox_init
-    init.argtypes = ctypes.c_char_p, ctypes.c_uint64, ctypes.POINTER(ctypes.c_char_p)
-    error = ctypes.c_char_p()
-    if init(profile, 0, ctypes.byref(error)):
-        raise RuntimeError(f"Cannot restrict networking: {error.value!r}")
 
 
 def smoke():
@@ -26,6 +9,7 @@ def smoke():
     from mac_app import native
     from mac_app.app import Dashboard
     from mac_app.capture import RepeatGuard
+    from mac_app.watch_relay import _context
     from macpulse.pos_decoder import POSDecoder
 
     app = QApplication([])
@@ -36,6 +20,15 @@ def smoke():
     if (window.model.currentData() != "pos" or window.train.isEnabled()
             or window.relay.isEnabled() or window.session.camera_category or window.proc):
         raise RuntimeError("Unsafe public defaults")
+    # Simulate live controls and initialize TLS without opening a camera or listener.
+    window.proc = object()
+    window.controls()
+    if (window.relay.text() != "Link iPhone" or not window.relay.isEnabled()
+            or window.receiver is not None or window.train.isEnabled()):
+        raise RuntimeError("Watch pairing unavailable during capture")
+    window.proc = None
+    window.controls()
+    _context()
     decoder = POSDecoder()
     blank = RepeatGuard(decoder).push(np.zeros((200, 200, 3), dtype=np.uint8), 0)
     if blank["bpm"] is not None:
@@ -48,14 +41,13 @@ def smoke():
     if decoder.reading["bpm"] != 90:
         raise RuntimeError("Experimental POS self-check failed")
     window.close()
-    print("Experimental local POS OK (90 BPM synthetic, camera closed)")
+    print("Experimental local POS OK (90 BPM synthetic, Link iPhone and TLS ready, camera closed)")
 
 
 def launch():
     if sys.argv[1:] == ["--capture"]:
         from mac_app.capture import main
     else:
-        restrict_network()
         if sys.argv[1:] == ["--check"]:
             os.environ["QT_QPA_PLATFORM"] = "offscreen"
             return smoke()

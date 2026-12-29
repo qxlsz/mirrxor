@@ -648,7 +648,7 @@ class CameraStatusController:
         if "multiple_faces" in status:
             return "Pause until you are alone."
         if "face" in status:
-            return "Center one face in the frame."
+            return "Waiting for a face."
         if "gap" in status or "fps" in status:
             return "Check camera connection and frame rate."
-        return "Hold still in even light."
+        return "Waiting for clear frames."

@@ -99,7 +99,7 @@ def preview(p, ui, r):
         p.setBrush(Qt.NoBrush)
         p.drawEllipse(QPointF(257, 225), 63, 82)
         label(p, 210, 226, "Camera off" if not ui.proc else "No preview", 16, SOFT, True)
-        label(p, 104, 348, "Face the light and hold still. One person only.", 14, SOFT)
+        label(p, 192, 348, "One person only.", 14, SOFT)
     else:
         scale = min(target.width()/image.width(), target.height()/image.height())
         p.save()
@@ -159,7 +159,7 @@ def coverage(p, q):
     parts = [(color, s, f"{name} {minutes(s)}") for (name, color), s in zip(PARTS, seconds) if s > 0 or name == "Fresh"]
     box(p, 527, 572, 508, 1, LINE, 0)
     label(p, 527, 589, "Capture coverage (not accuracy)", 14, bold=True)
-    label(p, 795, 589, "Fresh   =   a reading was on screen", 12, SOFT)
+    label(p, 795, 589, "Fresh   =   current reading only", 12, SOFT)
     bar = [(color, s) for color, s, _ in parts if s > 0] or [(LINE, 1)]
     room = 508 - 2*(len(bar)-1)
     widths = [max(2, room*s/sum(s for _, s in bar)) for _, s in bar]
@@ -209,16 +209,21 @@ def draw(ui):
         for x, v in ((44, axis[0]), (240, axis[len(axis)//2]), (421, axis[-1])):
             label(p, x, 679, f"{v:g}", 12, SOFT)
     box(p, 506, 78, 550, 141)
-    label(p, 527, 108, "Live camera estimate", 16, bold=True)
+    prior = ui.previous_estimate() if getattr(ui, "public", False) else None
+    label(p, 527, 108, "Last camera estimate" if prior else "Live camera estimate", 16, bold=True)
     progress = r.get("progress", 0)
     label(p, 861, 108, f"{progress*20:4.1f} / 20 s window", 14, SOFT)
-    label(p, 526, 176, f"{bpm:g}" if bpm is not None else "—", 52, MINT, True)
+    shown = prior[0] if prior else bpm
+    label(p, 526, 176, f"{shown:g}" if shown is not None else "—", 52, SOFT if prior else MINT, True)
     label(p, 639, 174, "BPM", 14, SOFT, True)
     status = (ui.status_headline() if hasattr(ui, "status_headline")
               else r.get("status", "Starting" if ui.proc else "Camera off"))
-    label(p, 710, 147, status.replace("_", " ").replace("+", " · ").capitalize(),
-          16, MINT if bpm is not None else GOLD, True, 325)
-    label(p, 710, 174, ui.guidance(), 13, SOFT, width=325)
+    if prior:
+        label(p, 710, 158, f"{prior[1]}s ago · waiting for clear frames", 14, SOFT, width=325)
+    else:
+        label(p, 710, 147, status.replace("_", " ").replace("+", " · ").capitalize(),
+              16, MINT if bpm is not None else GOLD, True, 325)
+        label(p, 710, 174, ui.guidance(), 13, SOFT, width=325)
     box(p, 527, 197, 508, 5, LINE, 2)
     box(p, 527, 197, progress*508, 5, MINT, 2)
     box(p, 506, 235, 550, 173)

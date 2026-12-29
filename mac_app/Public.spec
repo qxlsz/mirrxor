@@ -9,8 +9,11 @@ a = Analysis([str(root / "mac_app/public_main.py")], pathex=[str(root)],
     binaries=[(str(assets / "Camera.dylib"), ".")],
     datas=[(cv2.data.haarcascades + "haarcascade_frontalface_default.xml", "cv2/data")],
     excludes=["mlx", "safetensors", "macpulse.weights", "macpulse.decoder",
-              "mac_app.profile_ui", "mac_app.watch_relay", "cryptography",
+              "mac_app.profile_ui",
               "scipy", "av", "gguf", "torch", "PySide6.QtNetwork"])
+# As in Pulse.spec, omit the Rust CI path inventory, retaining licenses.
+inventory = "cryptography-51.0.1.dist-info/sboms/cryptography-rust.cyclonedx.json"
+a.datas = [entry for entry in a.datas if entry[0] != inventory]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Pulse",
           console=False, target_arch="arm64", argv_emulation=False)
@@ -20,6 +23,7 @@ app = BUNDLE(coll, icon=str(assets / "Pulse.icns"), name="Pulse.app",
     info_plist={
         "NSCameraUsageDescription": "Estimate pulse locally after you press Start. No recording.",
         "NSCameraUseContinuityCameraDeviceType": True,
+        "NSLocalNetworkUsageDescription": "Receive Watch readings on your chosen private network when you select Link iPhone.",
         "LSMinimumSystemVersion": "15.0",
         "CFBundleShortVersionString": "4.0",
         "NSHighResolutionCapable": True,

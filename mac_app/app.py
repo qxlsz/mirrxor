@@ -19,6 +19,13 @@ from .session import TYPED, Session
 from .session_quality import SessionQualityTracker
 
 
+# Only signal-quality dips can retain a display value. Unknown statuses,
+# changes in face tracking and replay guards always discard it.
+DISPLAY_DIPS = frozenset(("awb_step", "weak_consensus", "weak_peak", "competing_peak",
+                          "pos_disagreement", "unstable", "spatial_correlation",
+                          "temporal_noise", "edge", "outside_band"))
+
+
 class Dashboard(QWidget):
     def __init__(self, *, public=False):
         super().__init__()
@@ -35,6 +42,7 @@ class Dashboard(QWidget):
         self.started = 0.0
         self.offset = 0.0
         self.last_frame = None
+        self._last_display = None
         self._session_device_uid = None
         self._active_device_uid = None
         self._last_selected_device_uid = None
@@ -194,9 +202,6 @@ class Dashboard(QWidget):
             self.train.setEnabled(False)
             self.train.setText("Paused")
             self.train.setToolTip("Personalize is paused")
-            self.relay.setEnabled(False)
-            self.relay.setText("Local only")
-            self.relay.setToolTip("Provisional Watch comparison via Pair or Import CSV")
         else:
             self.train.setText("Profile on" if self.profile else "Personalize")
         self.update()
@@ -305,6 +310,7 @@ class Dashboard(QWidget):
         self.started = time.monotonic()
         self.quality.record_start(self.started, permission_pending=self.camera_status.permission_pending)
         self.last_frame = None
+        self._last_display = None
         self.reading_id = 0
         self.result = {}
         self.image = self.header = self.personal = None
@@ -343,6 +349,7 @@ class Dashboard(QWidget):
                 proc.waitForFinished(1000)
             proc.deleteLater()
         self.last_frame = None
+        self._last_display = None
         self.result = {}
         self.image = self.header = self.personal = None
         self.pending = []
@@ -450,6 +457,8 @@ class Dashboard(QWidget):
         self.quality.record_decoder_result(t, meta["result"])
         self.image = QImage(pixels, w, h, 3*w, QImage.Format_BGR888).copy()
         r = self.result = meta["result"]
+        if r["status"] != "accepted" and r["status"] not in DISPLAY_DIPS:
+            self._last_display = None
         if r["status"] == "gap":
             self.stop("Frame gap. Restart for a fresh 20-second window.")
             return
@@ -464,6 +473,8 @@ class Dashboard(QWidget):
             # save a window from before consent.
             row = self.session.append(r, self.offset)
             if row is not None:
+                if self.public and row.camera is not None:
+                    self._last_display = (row.camera, t)
                 if self._session_device_uid is None and self._active_device_uid is not None:
                     self._session_device_uid = self._active_device_uid
                 if self.profile:
@@ -487,6 +498,18 @@ class Dashboard(QWidget):
         if r["bpm"] is None:
             self.personal = None
         self.update()
+
+    def previous_estimate(self):
+        """Paint only. Never substitute a prior BPM into the decoder result."""
+        if (not self.proc or self._last_display is None or self.last_frame is None
+                or self.result.get("status") not in DISPLAY_DIPS):
+            return None
+        bpm, stamp = self._last_display
+        now = time.monotonic()
+        age = now - stamp
+        if 0 <= now - self.last_frame <= .55 and 0 <= age < 20:
+            return bpm, int(age)
+        return None
 
     def status_headline(self):
         return self.camera_status.status_headline(live=self.proc is not None, result=self.result)
@@ -646,8 +669,6 @@ class Dashboard(QWidget):
         return discover_lan_inventory()
 
     def link(self):
-        if self.public:
-            return
         if self.receiver:
             self.unlink()
             return

@@ -8,12 +8,19 @@ The public build runs experimental local POS (plane-orthogonal-to-skin).
 The spectrum shows normalized POS power. It shares camera quality checks
 with the private build and ships the OpenCV face cascade, with no trained
 pulse weights, MLX ranker or weight loader. Personalize stays paused.
-The UI applies a loopback-only network sandbox inherited by camera capture.
-There is no LAN relay or automatic upload. Use Pair or Import CSV for
-provisional Apple Watch comparisons. Trace requires explicit opt-in.
+During capture, **Link iPhone** opens the private LAN picker. Confirm the
+network shared with Watch Reference on your iPhone to start the listener.
+**End link** or **Pause / Stop** closes it. The loopback sandbox in
+`offline.sb` is for automated tests only. Pair and Import CSV also work
+offline. All Watch comparisons are provisional. Trace requires explicit
+opt-in and nothing uploads automatically.
+During brief signal dips, a muted last BPM with its age can stay visible for
+up to 20 seconds from acceptance. It never supplies a new pair, Trace value
+or Fresh time. Face loss, detected motion or replay and stopping clear it.
+Face detection cannot guarantee detection of every person change.
 See [first run](README-First-Run.txt) for installation and Gatekeeper.
 
-Use a native Python 3.13 environment with the pinned NumPy, OpenCV and
+Use a native Python 3.13 environment with the pinned NumPy, OpenCV, cryptography and
 PySide6 Essentials versions in requirements.txt and PyInstaller 6.22.3
 already installed. With Apple developer command line tools installed, run
 `PYTHON=/absolute/path/to/python mac_app/Build-Public-DMG.command` offline.
@@ -42,7 +49,7 @@ The private ZIP at `.private/v2/Pulse-v2-Mac-arm64.zip` is for transfer to anoth
 
 The **Session** card splits capture time into parts that add up to the session timer. It is kept in memory. Reset, hide, minimize, close and **Erase profile** clear it.
 
-- **Fresh** – A reading was on screen.
+- **Fresh** – A current reading was available.
 - **Warm-up** – The app was starting, or collecting a full 20-second window again.
 - **Withheld** – Frames arrived but gave no reading, for example with no face, motion or a weak signal.
 - **Lost** – Frames were looped, frozen, repeated or missing, or capture stopped by itself.
