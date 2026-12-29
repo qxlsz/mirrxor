@@ -39,7 +39,7 @@ private struct ReferenceView: View {
                     Section {
                         if relay.active {
                             Button("Stop sharing", role: .destructive) { relay.stop() }
-                            Text("\(relay.sent) samples queued · \(relay.skipped) skipped")
+                            Text("\(relay.sent) eligible queued · \(relay.skipped) skipped")
                             if let latest = relay.latest {
                                 HStack {
                                     Text("Newest sample age")
@@ -59,12 +59,20 @@ private struct ReferenceView: View {
                             .disabled(link.isEmpty || loading)
                         }
                         if !relay.status.isEmpty { Text(relay.status) }
+                        if relay.exclusions.total > 0 {
+                            Text("Not sent: \(relay.exclusions.excluded) excluded · \(relay.exclusions.unknown) unknown")
+                            ForEach(relay.exclusions.entries) { entry in
+                                Text("\(entry.reason.label): \(entry.count)")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     } header: {
                         Text("Live relay to Mac")
                     } footer: {
                         Text(workout
                              ? "Use your own Mac’s link. Start a real indoor walk on Watch after pairing. Keep this screen open. Stopping sharing ends the walk on the next Watch check or timeout. Confirm on Watch."
-                             : "Trust only your own Mac’s link. Sends new Watch timestamps and BPM as Health syncs. No workout. Gaps may reflect delayed sync or missing access. Keep this app open.")
+                             : "Trust only your own Mac’s link. Sends eligible Watch-attributed timestamps and BPM as Health syncs. Unknown and excluded readings are not sent; metadata checks do not guarantee sensor provenance. No workout. Gaps may reflect delayed sync, incomplete metadata or missing access. Keep this app open.")
                     }
                 }
                 Section {
@@ -96,22 +104,28 @@ private struct ReferenceView: View {
                     Text("Couldn’t read Health data. Unlock your iPhone, check Health permissions and try again.")
                 }
                 if let preview {
-                    Section("Last read · local time") {
+                    Section {
                         Text("\(preview.interval.start.formatted(date: .abbreviated, time: .standard)) – \(preview.interval.end.formatted(date: .omitted, time: .standard))")
-                        Text("\(preview.rows.count) Watch samples")
+                        Text("\(preview.rows.count) eligible Watch-attributed samples")
                         if preview.rows.isEmpty {
-                            Text("No matching data visible. Access may be off, samples missing or sync pending.")
+                            Text("No eligible Watch-attributed data visible. Access may be off, metadata incomplete or sync pending.")
                         } else {
                             Text("Longest gap including interval edges: \(Int(preview.longestGap)) s")
                         }
-                        if preview.unverified > 0 {
-                            Text("Skipped \(preview.unverified) samples from other or uncertain sources.")
-                        }
-                        if preview.excluded > 0 {
-                            Text("Skipped \(preview.excluded) manual or invalid samples.")
+                        if preview.exclusions.total > 0 {
+                            Text("Not exported: \(preview.exclusions.excluded) excluded · \(preview.exclusions.unknown) unknown")
+                            ForEach(preview.exclusions.entries) { entry in
+                                Text("\(entry.reason.label): \(entry.count)")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         Button("Retry same interval") { fetch(preview.interval) }.disabled(relay.active)
                         Button("Clear preview") { self.preview = nil }
+                    } header: {
+                        Text("Last read · local time")
+                    } footer: {
+                        Text("Unknown and excluded readings stay out of CSV exports. Metadata checks do not guarantee optical sensor provenance.")
                     }
                     if let data = preview.csv {
                         Section {

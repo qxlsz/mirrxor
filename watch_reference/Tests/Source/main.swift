@@ -2,9 +2,9 @@ import Foundation
 import HealthKit
 
 // Isolated synthetic source-provenance evaluator and Desk-mode relay driver.
-// Compiles alongside unmodified Reference.swift, HealthReader.swift, Relay.swift,
+// Compiles alongside unmodified production Reference.swift, HealthReader.swift, Relay.swift,
 // WorkoutWire.swift, PhoneBridge.swift and a loopback-enabled copy of Pairing.swift.
-// Never touches real HealthKit data or modifies production code.
+// Never touches real HealthKit data or external hosts.
 
 struct DeviceSpec: Decodable {
     let name: String?
@@ -30,8 +30,6 @@ struct FixtureSpec: Decodable {
     let source_version: String?
     let os_major: Int?
     let device: DeviceSpec?
-    // user_entered_encoding: nil, "bool_true", "bool_false", "nsnumber_true",
-    // "nsnumber_1", "nsnumber_0", "nsnumber_2", "swift_int_1", "swift_int_0"
     let user_entered_encoding: String?
     let sensor_location: Int?
     let motion_context: Int?
@@ -102,22 +100,21 @@ func makeSample(_ spec: FixtureSpec, base: Date) -> HKQuantitySample {
     )
 }
 
-// MARK: - Isolated comparator classifiers (for audit comparison only; production code is unchanged)
+// MARK: - Production three-way check + isolated comparator classifiers
 
-enum ProvenanceVerdict: String {
+enum AuditVerdict: String {
     case accept
     case ambiguous
     case reject
 }
 
 struct ClassifierResult {
-    let verdict: ProvenanceVerdict
+    let verdict: AuditVerdict
     let reason: String
 }
 
 enum SourceClassifiers {
     static let watchProductRegex = #"^Watch[0-9]+,[0-9]+$"#
-    static let watchProductCaseInsensitiveRegex = #"^[Ww]atch[0-9]+,[0-9]+$"#
     static let knownNonSensorAppleBundles: Set<String> = [
         "com.apple.Health",
         "com.apple.shortcuts",
@@ -150,19 +147,34 @@ enum SourceClassifiers {
         knownNonSensorAppleBundles.contains(bundle) || bundle.hasPrefix("com.apple.shortcuts.")
     }
 
-    // Classifier 1: Current unmodified production HealthReader.reading + Reference.Reading
-    static func current(_ sample: HKQuantitySample) -> ClassifierResult {
+    // Production three-way conservative filter (actual HealthReader.reading + Reading.verdict)
+    static func productionThreeWay(_ sample: HKQuantitySample) -> ClassifierResult {
         let reading = HealthReader.reading(sample)
-        if !reading.valid {
-            return ClassifierResult(verdict: .reject, reason: reading.manual ? "manual" : "invalid_bpm")
+        switch reading.verdict {
+        case .eligible:
+            return ClassifierResult(verdict: .accept, reason: "eligible")
+        case .unknown(let reason):
+            return ClassifierResult(verdict: .ambiguous, reason: reason.rawValue)
+        case .excluded(let reason):
+            return ClassifierResult(verdict: .reject, reason: reason.rawValue)
         }
-        if !reading.isWatch {
-            return ClassifierResult(verdict: .reject, reason: "unverified_source")
-        }
-        return ClassifierResult(verdict: .accept, reason: "current_watch")
     }
 
-    // Classifier 2: Closest alternative — Apple HKQuery device-property model (HKDevice only)
+    // Historical pre-hardening filter (commit 1b9a41d baseline for regression comparison)
+    static func legacyV1(_ sample: HKQuantitySample) -> ClassifierResult {
+        let bpm = sample.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+        let manual = sample.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true
+        if manual || !bpm.isFinite || bpm <= 0 || bpm > 300 {
+            return ClassifierResult(verdict: .reject, reason: manual ? "manual" : "invalid_bpm")
+        }
+        let bundle = sample.sourceRevision.source.bundleIdentifier
+        if bundle.hasPrefix("com.apple.") && matchesASCIIWatchModel(sample.sourceRevision.productType) {
+            return ClassifierResult(verdict: .accept, reason: "legacy_watch")
+        }
+        return ClassifierResult(verdict: .reject, reason: "unverified_source")
+    }
+
+    // Closest alternative: Apple HKQuery device-property model (HKDevice only)
     static func closestAlternativeHKDevice(_ sample: HKQuantitySample) -> ClassifierResult {
         if !validBPM(sample) { return ClassifierResult(verdict: .reject, reason: "invalid_bpm") }
         if isUserEnteredNSNumber(sample) { return ClassifierResult(verdict: .reject, reason: "manual") }
@@ -175,9 +187,9 @@ enum SourceClassifiers {
         return ClassifierResult(verdict: .accept, reason: "hkdevice_watch")
     }
 
-    // Classifier 3: Conservative-Veto (binary hardening of Current: vetoes documented contradictions,
-    // still accepts device==nil on com.apple.* + Watch<m>,<n> with explicit caveat)
-    static func conservativeVeto(_ sample: HKQuantitySample) -> ClassifierResult {
+    // Veto-only comparator: binary hardening that rejects documented contradictions
+    // but accepts missing/partial device and alternate com.apple.* bundles on Watch
+    static func vetoOnly(_ sample: HKQuantitySample) -> ClassifierResult {
         if !validBPM(sample) { return ClassifierResult(verdict: .reject, reason: "invalid_bpm") }
         if isUserEnteredNSNumber(sample) { return ClassifierResult(verdict: .reject, reason: "manual") }
         let bundle = sample.sourceRevision.source.bundleIdentifier
@@ -208,101 +220,6 @@ enum SourceClassifiers {
         return ClassifierResult(verdict: .accept, reason: "watch_source_missing_device_caveat")
     }
 
-    // Classifier 4: Conservative-Strict (explicit tri-state: accept / ambiguous / reject;
-    // refuses to fabricate provenance when metadata is missing, partial, or unverified)
-    static func conservativeStrict(_ sample: HKQuantitySample) -> ClassifierResult {
-        if !validBPM(sample) { return ClassifierResult(verdict: .reject, reason: "invalid_bpm") }
-        if isUserEnteredNSNumber(sample) { return ClassifierResult(verdict: .reject, reason: "manual") }
-
-        let bundle = sample.sourceRevision.source.bundleIdentifier
-        let product = sample.sourceRevision.productType
-
-        // 1. Missing source info entirely -> ambiguous (not confirmed non-Watch)
-        if bundle.isEmpty {
-            return ClassifierResult(verdict: .ambiguous, reason: "missing_source_info")
-        }
-        // 2. Confirmed non-Apple third-party app bundle -> reject
-        if !bundle.hasPrefix("com.apple.") {
-            return ClassifierResult(verdict: .reject, reason: "non_apple_bundle")
-        }
-        // 3. Known Apple manual / automation bundle -> reject
-        if isNonSensorAppleBundle(bundle) {
-            return ClassifierResult(verdict: .reject, reason: "apple_non_sensor_bundle")
-        }
-
-        // 4. Explicit sensor location contradiction -> reject; .other -> ambiguous
-        if let loc = sensorLocation(sample) {
-            if loc != .wrist && loc != .other {
-                return ClassifierResult(verdict: .reject, reason: "non_wrist_sensor_location")
-            }
-        }
-
-        // 5. Explicit device contradiction -> reject (even if productType is nil)
-        if let device = sample.device {
-            if let mfg = device.manufacturer, mfg != "Apple Inc." {
-                return ClassifierResult(verdict: .reject, reason: "non_apple_device_manufacturer")
-            }
-            if let model = device.model, model != "Watch" {
-                return ClassifierResult(verdict: .reject, reason: "non_watch_device_model")
-            }
-            if let hw = device.hardwareVersion, !matchesASCIIWatchModel(hw) {
-                return ClassifierResult(verdict: .reject, reason: "non_watch_device_hardware")
-            }
-        }
-
-        // 6. Inspect sourceRevision.productType
-        guard let product, !product.isEmpty else {
-            if sample.device != nil {
-                return ClassifierResult(verdict: .ambiguous, reason: "missing_product_type_with_watch_device")
-            }
-            return ClassifierResult(verdict: .ambiguous, reason: "missing_product_type")
-        }
-        if !matchesASCIIWatchModel(product) {
-            // Known Apple non-Watch hardware families -> reject
-            if product.hasPrefix("iPhone") || product.hasPrefix("iPad") || product.hasPrefix("Mac")
-                || product.hasPrefix("RealityDevice") || product.hasPrefix("AppleTV")
-            {
-                return ClassifierResult(verdict: .reject, reason: "non_watch_apple_product_type")
-            }
-            // Lowercase "watch2,4" (printed in Apple web doc prose) -> ambiguous
-            if product.range(of: watchProductCaseInsensitiveRegex, options: .regularExpression) != nil {
-                return ClassifierResult(verdict: .ambiguous, reason: "lowercase_product_type")
-            }
-            // Malformed / non-ASCII digits -> ambiguous
-            return ClassifierResult(verdict: .ambiguous, reason: "malformed_product_type")
-        }
-
-        // 7. Require corroborating HKDevice (refuse to fabricate provenance when device is missing/partial)
-        guard let device = sample.device else {
-            return ClassifierResult(verdict: .ambiguous, reason: "missing_device")
-        }
-        guard device.manufacturer == "Apple Inc.",
-              device.model == "Watch",
-              let hw = device.hardwareVersion,
-              matchesASCIIWatchModel(hw)
-        else {
-            return ClassifierResult(verdict: .ambiguous, reason: "incomplete_device")
-        }
-
-        // 8. Hardware version mismatch between sourceRevision and HKDevice -> ambiguous
-        if hw != product {
-            return ClassifierResult(verdict: .ambiguous, reason: "watch_hardware_mismatch")
-        }
-
-        // 9. Explicit .other sensor location -> ambiguous
-        if sensorLocation(sample) == .other {
-            return ClassifierResult(verdict: .ambiguous, reason: "sensor_location_other")
-        }
-
-        // 10. Non-com.apple.health.* Apple bundle on Watch (undocumented whether first-party
-        // Watch apps write under com.apple.health.<UUID> or their app bundle) -> ambiguous
-        if !bundle.hasPrefix("com.apple.health.") {
-            return ClassifierResult(verdict: .ambiguous, reason: "unverified_apple_bundle")
-        }
-
-        return ClassifierResult(verdict: .accept, reason: "verified_watch")
-    }
-
     // Control classifier: Naive localized display-name heuristic (demonstrates locale failure)
     static func naiveLocalizedName(_ sample: HKQuantitySample) -> ClassifierResult {
         if !validBPM(sample) { return ClassifierResult(verdict: .reject, reason: "invalid_bpm") }
@@ -322,6 +239,20 @@ func argValue(_ flag: String) -> String? {
     return CommandLine.arguments[idx + 1]
 }
 
+func serializeExclusions(_ summary: ExclusionSummary) -> [String: Any] {
+    var counts: [String: Int] = [:]
+    for entry in summary.entries {
+        counts[entry.reason.rawValue] = entry.count
+    }
+    return [
+        "excluded": summary.excluded,
+        "unknown": summary.unknown,
+        "total": summary.total,
+        "counts": counts,
+        "lines": summary.lines,
+    ]
+}
+
 @MainActor
 func runEvaluate(fixturesPath: String) async {
     let data = try! Data(contentsOf: URL(fileURLWithPath: fixturesPath))
@@ -336,15 +267,15 @@ func runEvaluate(fixturesPath: String) async {
         let sample = makeSample(spec, base: base)
         allSamples.append(sample)
 
-        // Exercise unmodified CSV path (HealthReader.load) on this single fixture
+        // Exercise actual production CSV path (HealthReader.load -> Preview)
         SourceFixtureStore.shared.setSampleQuerySamples([sample])
         let singlePreview = try! await HealthReader.load(interval)
         let reading = HealthReader.reading(sample)
 
-        let cur = SourceClassifiers.current(sample)
+        let prod = SourceClassifiers.productionThreeWay(sample)
+        let legacy = SourceClassifiers.legacyV1(sample)
         let alt = SourceClassifiers.closestAlternativeHKDevice(sample)
-        let veto = SourceClassifiers.conservativeVeto(sample)
-        let strict = SourceClassifiers.conservativeStrict(sample)
+        let veto = SourceClassifiers.vetoOnly(sample)
         let naive = SourceClassifiers.naiveLocalizedName(sample)
 
         let csvRow: Any = singlePreview.rows.first ?? NSNull()
@@ -358,19 +289,19 @@ func runEvaluate(fixturesPath: String) async {
             "csv_accepted": !singlePreview.rows.isEmpty,
             "csv_row": csvRow,
             "csv_excluded": singlePreview.excluded,
-            "csv_unverified": singlePreview.unverified,
+            "csv_unknown": singlePreview.unknown,
             "desk_frame_accepted": reading.frame != nil,
             "desk_frame": deskFrame,
-            "current": ["verdict": cur.verdict.rawValue, "reason": cur.reason],
+            "production": ["verdict": prod.verdict.rawValue, "reason": prod.reason],
+            "legacy_v1": ["verdict": legacy.verdict.rawValue, "reason": legacy.reason],
             "closest_alternative": ["verdict": alt.verdict.rawValue, "reason": alt.reason],
-            "conservative_veto": ["verdict": veto.verdict.rawValue, "reason": veto.reason],
-            "conservative_strict": ["verdict": strict.verdict.rawValue, "reason": strict.reason],
+            "veto_only": ["verdict": veto.verdict.rawValue, "reason": veto.reason],
             "naive_localized_name": ["verdict": naive.verdict.rawValue, "reason": naive.reason],
         ]
         perFixture.append(entry)
     }
 
-    // Exercise unmodified CSV path on the full mixed 42-fixture batch
+    // Exercise production CSV path on the full mixed batch
     SourceFixtureStore.shared.setSampleQuerySamples(allSamples)
     let batchPreview = try! await HealthReader.load(interval)
     let csvText = batchPreview.csv.map { String(decoding: $0, as: UTF8.self) } ?? ""
@@ -380,7 +311,9 @@ func runEvaluate(fixturesPath: String) async {
         "calendar": String(describing: Calendar.current.identifier),
         "batch_csv_rows": batchPreview.rows.count,
         "batch_csv_excluded": batchPreview.excluded,
-        "batch_csv_unverified": batchPreview.unverified,
+        "batch_csv_unknown": batchPreview.unknown,
+        "batch_csv_longest_gap": batchPreview.longestGap,
+        "batch_csv_exclusions": serializeExclusions(batchPreview.exclusions),
         "batch_csv_text": csvText,
         "fixtures": perFixture,
     ]
@@ -391,19 +324,42 @@ func runEvaluate(fixturesPath: String) async {
 }
 
 @MainActor
-func runDeskRelay(fixturesPath: String, link: String) async {
+func runDeskRelay(fixturesPath: String, link: String, wrongPin: Bool) async {
     let data = try! Data(contentsOf: URL(fileURLWithPath: fixturesPath))
     let specs = try! JSONDecoder().decode([FixtureSpec].self, from: data)
 
-    let relay = Relay()
-    relay.start(link, workout: false)
+    let effectiveLink: String
+    if wrongPin {
+        let parts = link.split(separator: "/")
+        // watchref://host:port/<pin>/<token>
+        effectiveLink = "\(parts[0])//\(parts[1])/\(String(repeating: "0", count: 64))/\(parts[3])"
+    } else {
+        effectiveLink = link
+    }
 
-    let connectLimit = Date().addingTimeInterval(10.0)
+    let relay = Relay()
+    relay.start(effectiveLink, workout: false)
+
+    let connectLimit = Date().addingTimeInterval(wrongPin ? 4.0 : 10.0)
     while relay.active && Date() < connectLimit {
         if relay.status.hasPrefix("Connected") && SourceFixtureStore.shared.hasOpenStream() {
             break
         }
         try? await Task.sleep(for: .milliseconds(10))
+    }
+
+    if wrongPin {
+        let payload: [String: Any] = [
+            "active": relay.active,
+            "status": relay.status,
+            "sent": relay.sent,
+            "skipped": relay.skipped,
+            "stream_opened": SourceFixtureStore.shared.hasOpenStream(),
+        ]
+        relay.stop("Done")
+        print(String(decoding: try! JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]), as: UTF8.self))
+        fflush(stdout)
+        exit(0)
     }
 
     guard relay.active, let sessionStart = SourceFixtureStore.shared.streamStartDate() else {
@@ -416,8 +372,7 @@ func runDeskRelay(fixturesPath: String, link: String) async {
         exit(1)
     }
 
-    // Wait briefly so all 42 fixtures fit cleanly in [sessionStart, now] with distinct ms timestamps.
-    try? await Task.sleep(for: .milliseconds(120))
+    try? await Task.sleep(for: .milliseconds(140))
     let base = sessionStart.addingTimeInterval(0.010)
     var samples: [HKQuantitySample] = []
     var stampToId: [String: String] = [:]
@@ -427,7 +382,7 @@ func runDeskRelay(fixturesPath: String, link: String) async {
             group: spec.group,
             ground_truth: spec.ground_truth,
             basis: spec.basis,
-            offset_ms: idx * 2, // 0..82 ms after base, well inside [sessionStart, now]
+            offset_ms: idx * 2,
             bpm: spec.bpm,
             source_name: spec.source_name,
             bundle_id: spec.bundle_id,
@@ -444,26 +399,47 @@ func runDeskRelay(fixturesPath: String, link: String) async {
         stampToId[utcTimestamp(sample.startDate)] = spec.id
     }
 
-    _ = SourceFixtureStore.shared.deliverStreamBatch(samples)
-    // Wait until Relay has processed every sample in the batch (sent + skipped == specs.count)
+    // Also include one pre-start valid Watch sample to confirm out-of-window samples
+    // increment skipped without polluting source exclusion reason counts.
+    let preStartWatch = HKQuantitySample(
+        startDate: sessionStart.addingTimeInterval(-5.0),
+        endDate: sessionStart.addingTimeInterval(-5.0),
+        bpm: 71.0,
+        sourceRevision: HKSourceRevision(
+            source: HKSource(name: "Apple Watch", bundleIdentifier: "com.apple.health.prestart"),
+            version: "11.0",
+            productType: "Watch7,1"
+        ),
+        device: HKDevice(name: "Apple Watch", manufacturer: "Apple Inc.", model: "Watch", hardwareVersion: "Watch7,1"),
+        metadata: nil
+    )
+    let allDelivered = [preStartWatch] + samples
+
+    _ = SourceFixtureStore.shared.deliverStreamBatch(allDelivered)
     let processLimit = Date().addingTimeInterval(5.0)
-    while relay.active && (relay.sent + relay.skipped) < specs.count && Date() < processLimit {
+    while relay.active && (relay.sent + relay.skipped) < allDelivered.count && Date() < processLimit {
         try? await Task.sleep(for: .milliseconds(10))
     }
-    // Give NWConnection a brief moment to flush TLS records over loopback before stopping
     try? await Task.sleep(for: .milliseconds(250))
 
     let sent = relay.sent
     let skipped = relay.skipped
     let status = relay.status
+    let exclusions = serializeExclusions(relay.exclusions)
     relay.stop("Audit complete")
+    // Verify post-stop delivery is ignored and cannot alter sent or exclusions
+    _ = SourceFixtureStore.shared.deliverStreamBatch(samples)
+    try? await Task.sleep(for: .milliseconds(80))
 
     let payload: [String: Any] = [
         "locale": Locale.current.identifier,
         "calendar": String(describing: Calendar.current.identifier),
         "sent": sent,
         "skipped": skipped,
+        "post_stop_sent": relay.sent,
+        "post_stop_active": relay.active,
         "status": status,
+        "exclusions": exclusions,
         "stamp_to_id": stampToId,
     ]
     let out = try! JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
@@ -481,7 +457,8 @@ Task { @MainActor in
         await runEvaluate(fixturesPath: fixturesPath)
     case "desk-relay":
         let link = argValue("--link")!
-        await runDeskRelay(fixturesPath: fixturesPath, link: link)
+        let wrongPin = CommandLine.arguments.contains("--wrong-pin")
+        await runDeskRelay(fixturesPath: fixturesPath, link: link, wrongPin: wrongPin)
     default:
         fatalError("Unknown mode: \(mode)")
     }

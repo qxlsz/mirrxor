@@ -64,11 +64,19 @@ enum DeskPhone {
     }
 
     static func state() -> [String: Any] {
+        var counts: [String: Int] = [:]
+        for entry in relay.exclusions.entries {
+            counts[entry.reason.rawValue] = entry.count
+        }
         var answer: [String: Any] = [
             "active": relay.active,
             "status": relay.status,
             "sent": relay.sent,
             "skipped": relay.skipped,
+            "exclusions_excluded": relay.exclusions.excluded,
+            "exclusions_unknown": relay.exclusions.unknown,
+            "exclusion_counts": counts,
+            "exclusion_lines": relay.exclusions.lines,
             "health": FakeHealthController.shared.snapshot(),
         ]
         if let latest = relay.latest {

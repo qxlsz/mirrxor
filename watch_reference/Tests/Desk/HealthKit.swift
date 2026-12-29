@@ -5,6 +5,7 @@
 // queued arrivals after cancellation, errors, and synthetic Watch/non-Watch samples.
 
 public let HKMetadataKeyWasUserEntered = "HKWasUserEntered"
+public let HKMetadataKeyHeartRateSensorLocation = "HKHeartRateSensorLocation"
 
 public struct HKQuantityTypeIdentifier: Hashable, Sendable {
     public static let heartRate = HKQuantityTypeIdentifier()
@@ -79,25 +80,70 @@ public final class HKSourceRevision: @unchecked Sendable {
     }
 }
 
+public final class HKDevice: @unchecked Sendable {
+    public let name: String?
+    public let manufacturer: String?
+    public let model: String?
+    public let hardwareVersion: String?
+    public init(
+        name: String? = "Apple Watch",
+        manufacturer: String? = "Apple Inc.",
+        model: String? = "Watch",
+        hardwareVersion: String? = "Watch7,1"
+    ) {
+        self.name = name
+        self.manufacturer = manufacturer
+        self.model = model
+        self.hardwareVersion = hardwareVersion
+    }
+}
+
 public class HKSample: NSObject, @unchecked Sendable {
     public let startDate: Date
     public let sourceRevision: HKSourceRevision
+    public let device: HKDevice?
     public let metadata: [String: Any]?
-    public init(startDate: Date, sourceRevision: HKSourceRevision, metadata: [String: Any]?) {
+    public init(
+        startDate: Date,
+        sourceRevision: HKSourceRevision,
+        device: HKDevice? = nil,
+        metadata: [String: Any]? = nil
+    ) {
         self.startDate = startDate
         self.sourceRevision = sourceRevision
+        self.device = device
         self.metadata = metadata
     }
 }
 
 public final class HKQuantitySample: HKSample, @unchecked Sendable {
     public let quantity: HKQuantity
-    public init(startDate: Date, bpm: Double, bundle: String, product: String?, manual: Bool) {
+    public init(
+        startDate: Date,
+        bpm: Double,
+        bundle: String,
+        product: String?,
+        manual: Bool,
+        device: HKDevice? = nil,
+        sensorLocation: Int? = nil
+    ) {
         self.quantity = HKQuantity(bpm: bpm)
+        let resolvedDevice: HKDevice?
+        if let device {
+            resolvedDevice = device
+        } else if let product, product.hasPrefix("Watch"), product.contains(",") {
+            resolvedDevice = HKDevice(name: "Apple Watch", manufacturer: "Apple Inc.", model: "Watch", hardwareVersion: product)
+        } else {
+            resolvedDevice = nil
+        }
+        var meta: [String: Any] = [:]
+        if manual { meta[HKMetadataKeyWasUserEntered] = true }
+        if let sensorLocation { meta[HKMetadataKeyHeartRateSensorLocation] = NSNumber(value: sensorLocation) }
         super.init(
             startDate: startDate,
             sourceRevision: HKSourceRevision(bundle: bundle, product: product),
-            metadata: manual ? [HKMetadataKeyWasUserEntered: true] : nil
+            device: resolvedDevice,
+            metadata: meta.isEmpty ? nil : meta
         )
     }
 }

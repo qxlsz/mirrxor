@@ -8,6 +8,7 @@ final class Relay: ObservableObject {
     @Published private(set) var status = ""
     @Published private(set) var sent = 0
     @Published private(set) var skipped = 0
+    @Published private(set) var exclusions = ExclusionSummary()
     @Published private(set) var latest: Date?
     private var connection: NWConnection?
     private var task: Task<Void, Never>?
@@ -41,6 +42,7 @@ final class Relay: ObservableObject {
         self.workout = workout
         sent = 0
         skipped = 0
+        exclusions = ExclusionSummary()
         latest = nil
         status = "Requesting read access…"
         if workout {
@@ -152,7 +154,13 @@ final class Relay: ObservableObject {
                     for sample in batch.addedSamples {
                         let reading = HealthReader.reading(sample)
                         guard reading.start >= start, reading.start <= now,
-                              let data = reading.frame else { skipped += 1; continue }
+                              let data = reading.frame else {
+                            skipped += 1
+                            if reading.start >= start, reading.start <= now {
+                                exclusions.record(reading.verdict)
+                            }
+                            continue
+                        }
                         send(data, to: client)
                         latest = max(latest ?? start, reading.start)
                         sent += 1

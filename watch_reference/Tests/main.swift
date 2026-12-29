@@ -4,21 +4,54 @@ import Network
 // Synthetic inputs only. Run from watch_reference with the command in README.md.
 let start = ISO8601DateFormatter().date(from: "2026-01-02T03:04:00Z")!
 let range = DateInterval(start: start, duration: 60)
-func sample(_ offset: Double, _ bpm: Double = 70, product: String? = "Watch7,1",
-            bundle: String = "com.apple.health.example", manual: Bool = false) -> Reading {
-    Reading(start: start.addingTimeInterval(offset), bpm: bpm,
-            bundle: bundle, product: product, manual: manual)
+let defaultWatchDevice = Reading.Device(manufacturer: "Apple Inc.", model: "Watch", hardware: "Watch7,1")
+func sample(
+    _ offset: Double,
+    _ bpm: Double = 70,
+    product: String? = "Watch7,1",
+    bundle: String = "com.apple.health.example",
+    manual: Bool = false,
+    device: Reading.Device? = defaultWatchDevice,
+    sensorLocation: Int? = nil
+) -> Reading {
+    Reading(
+        start: start.addingTimeInterval(offset),
+        bpm: bpm,
+        bundle: bundle,
+        product: product,
+        manual: manual,
+        device: device,
+        sensorLocation: sensorLocation
+    )
 }
 
 let rejected = [
     sample(-1), sample(60), sample(61),
-    sample(1, product: nil), sample(2, product: "iPhone15,2"),
-    sample(3, product: "Watch App"), sample(4, bundle: "org.example"),
-    sample(5, manual: true), sample(6, .nan), sample(7, .infinity), sample(8, 0), sample(9, 301)
+    sample(1, product: nil),
+    sample(2, product: "iPhone15,2", device: Reading.Device(manufacturer: "Apple Inc.", model: "iPhone", hardware: "iPhone15,2")),
+    sample(3, product: "Watch App"),
+    sample(4, bundle: "org.example"),
+    sample(5, manual: true),
+    sample(6, .nan),
+    sample(7, .infinity),
+    sample(8, 0),
+    sample(9, 301),
+    sample(10, device: nil),
+    sample(11, device: Reading.Device(manufacturer: "Polar Electro Oy", model: "Polar H10", hardware: "3.1"), sensorLocation: 1),
+    sample(12, bundle: "com.apple.HeartRate"),
 ]
 let empty = Preview(interval: range, readings: rejected)
 precondition(empty.csv == nil && empty.rows.isEmpty)
-precondition(empty.excluded == 5 && empty.unverified == 4 && empty.longestGap == 60)
+precondition(empty.excluded == 8 && empty.unknown == 4 && empty.longestGap == 60)
+precondition(empty.exclusions.total == 12)
+precondition(empty.exclusions.counts[.invalidBPM] == 4)
+precondition(empty.exclusions.counts[.manualEntry] == 1)
+precondition(empty.exclusions.counts[.nonWatchSource] == 1)
+precondition(empty.exclusions.counts[.otherDeviceOrSensor] == 2)
+precondition(empty.exclusions.counts[.missingSourceOrProduct] == 1)
+precondition(empty.exclusions.counts[.missingOrPartialDevice] == 1)
+precondition(empty.exclusions.counts[.unverifiedAppleSource] == 1)
+precondition(empty.exclusions.counts[.uncertainMetadata] == 1)
 
 let preview = Preview(interval: range, readings: rejected + [
     sample(49.750, 73), sample(5.125, 72.5), sample(12.500, 74)

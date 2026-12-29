@@ -47,7 +47,7 @@ Select 1, 5, 10 or 15 minutes and tap **Read heart rate from Health**. The end i
 
 Use **Share CSV** and choose AirDrop to your Mac, then import the file into pulse-mac for the corresponding session. Share only with trusted recipients. The receiving app can retain a copy. **Clear preview** removes the in-memory preview.
 
-[example.csv](example.csv) is synthetic. CSV is UTF-8 with LF endings and exactly `timestamp_utc,bpm`. Time is HealthKit sample start in ISO 8601 UTC at millisecond resolution. Repeated timestamps are preserved in the preview and CSV. There is no interpolation, averaging, or substitution of sync time. Only nonmanual, finite readings in the importer range (0, 300] with an Apple source bundle prefix and a product type such as `Watch7,1` qualify. This conservative heuristic can reject genuine readings with missing or different metadata. Display names alone never qualify.
+[example.csv](example.csv) is synthetic. CSV is UTF-8 with LF endings and exactly `timestamp_utc,bpm`. Time is HealthKit sample start in ISO 8601 UTC at millisecond resolution. Repeated timestamps are preserved in the preview and CSV. There is no interpolation, averaging, or substitution of sync time. Both Desk mode and CSV apply a three-way conservative source rule (`eligible` / `unknown` / `excluded`): only nonmanual, finite readings in (0, 300] with consistent `com.apple.health.*` source metadata, a `Watch<m>,<n>` product type, matching Apple Watch `HKDevice` metadata, and non-contradictory sensor location are exported or relayed. Unknown and excluded readings stay out of Watch comparisons and exports, and the UI shows aggregate non-identifying exclusion counts without claiming optical sensor certainty. Display names alone never qualify.
 
 ## Pair a foreground desk session
 
@@ -255,3 +255,18 @@ Subject: commit `1b9a41d`, isolated synthetic Swift metadata tests and Apple pri
 - **Scope bounded to Desk and CSV source filtering.** `Watch/IndoorWalk.swift` (live Watch workout path) does not read HealthKit history and was not re-tested here.
 
 **Next decision: capture one real metadata dump from a paired iPhone + Apple Watch (after Xcode 16+ build) before choosing between `Conservative-Veto` and `Conservative-Strict`.** Record the exact `sourceRevision.source.bundleIdentifier`, `sourceRevision.productType`, `device.*`, and `metadata` keys emitted by (a) native Watch background HR, (b) Watch Heart Rate app spot check, (c) iPhone Health app manual entry in English and Chinese locales, and (d) an external BLE chest strap paired to Apple Watch if available. If native Watch HR consistently populates `HKDevice(manufacturer: "Apple Inc.", model: "Watch", hardwareVersion: "Watch<m>,<n>")`, adopt `Conservative-Strict` (tri-state) in production; otherwise ship `Conservative-Veto` first with an explicit missing-device ambiguity counter.
+
+### Three-way conservative implementation and false-exclusion comparison
+
+Implemented the three-way conservative source rule (`SourceVerdict`: `.eligible`, `.unknown(ExclusionReason)`, `.excluded(ExclusionReason)`) and shared non-identifying `ExclusionSummary` directly in `Reference.swift`, `HealthReader.swift`, `Relay.swift`, and `WatchReference.swift` (without touching walk workout code or `WatchReference.xcodeproj`).
+
+- **Desk and CSV behavior.** Both `HealthReader.load(_:)` -> `Preview` (CSV) and `Relay.observe` (Desk) export or forward only `.eligible` readings, keeping all `.unknown` and `.excluded` readings out of Watch comparisons, CSV bytes, `longestGap`, and Desk JSON frames. On the 42-fixture baseline across all 8 English and Chinese locales, both Desk and CSV accepted `6/6` verified Watch HR fixtures, rejected `26/26` confirmed negatives (`excluded = 26`), and held out `10/10` missing/ambiguous fixtures (`unknown = 10`) with identical aggregate reason lines (`Invalid BPM: 2`, `Manual entry: 7`, `Non-Watch app or source: 10`, `Other device or non-wrist sensor: 7`, `Missing source or product metadata: 3`, `Missing or partial device metadata: 2`, `Unverified Apple source bundle: 1`, `Uncertain hardware or sensor metadata: 4`) and zero identifying metadata or sensor-certainty claims.
+- **False-exclusion quantification vs veto-only (20 new synthetic fixtures).**
+
+| New synthetic fixture category (20 fixtures) | Production (Three-Way) | Veto-Only | Delta |
+|---|---|---|---|
+| Complete Watch HR controls (4, EN + ZH) | 4 acc / 0 unk / 0 rej | 4 acc / 0 rej | `0` false exclusions on complete controls |
+| Plausible incomplete / alternate-bundle Watch HR (11) | 0 acc / 11 unk / 0 rej | 9 acc / 2 rej | `+9` potential false exclusions under Three-Way (`4` `unverifiedAppleSource`, `3` `missingOrPartialDevice`, `3` `uncertainMetadata`, `1` `missingSourceOrProduct`) |
+| Sparse / unverified Apple-origin leak fixtures (5, incl. name-only BLE strap & `com.apple.WorkflowUI`) | 0 acc / 5 unk / 0 rej | 5 acc / 0 rej | `-5` provenance leaks under Three-Way (`0/5` leaked vs `5/5` leaked under Veto-Only) |
+
+- **Offline relay and project checks.** Passed `python3 preflight.py --mode project`, `Tests/test_preflight.py` (10/10), `Tests/main.swift`, `Tests/test_source_provenance.py` (7/7 including wrong-pin TLS rejection, 6/6 seeded production mutations caught in `Reference.swift`/`HealthReader.swift`/`WorkoutWire.swift`, `Tests/Desk` compile & `Tests/desk.py` `SEEDED` pattern compatibility, real Mac Catalyst SDK `Tests/Phone` build, and `Tests/Gate` 200-seed walk stress with 0 defects). All temporary directories are uniquely named and cleaned by their owner.

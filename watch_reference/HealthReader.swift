@@ -18,11 +18,24 @@ enum HealthReader {
 
     static func reading(_ sample: HKQuantitySample) -> Reading {
         let unit = HKUnit.count().unitDivided(by: .minute())
+        let rawManual = sample.metadata?[HKMetadataKeyWasUserEntered]
+        let manual = (rawManual as? NSNumber)?.boolValue ?? (rawManual as? Bool) ?? false
+        let device = sample.device.map {
+            Reading.Device(
+                manufacturer: $0.manufacturer,
+                model: $0.model,
+                hardware: $0.hardwareVersion
+            )
+        }
+        let sensorLocation = (sample.metadata?[HKMetadataKeyHeartRateSensorLocation] as? NSNumber)?.intValue
         return Reading(
-            start: sample.startDate, bpm: sample.quantity.doubleValue(for: unit),
+            start: sample.startDate,
+            bpm: sample.quantity.doubleValue(for: unit),
             bundle: sample.sourceRevision.source.bundleIdentifier,
             product: sample.sourceRevision.productType,
-            manual: sample.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true
+            manual: manual,
+            device: device,
+            sensorLocation: sensorLocation
         )
     }
 }
