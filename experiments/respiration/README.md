@@ -2,7 +2,7 @@
 
 **Recommendation: Hold as an unvalidated hypothesis and run one local Mac + respiratory-belt gate before building models or UI.** Zero open, permissively licensed datasets pair frontal shoulder/upper-chest RGB video, an independent respiratory belt, and spontaneous adult speech. Quiet-rest video baselines achieve sub-1 breath/min error when seated still, but speech introduces asymmetric sawtooth breathing, non-stationary rates (6–16 breaths/min), torso/head sway, and gestures that break standard spectral baselines. Before training any neural estimator or shipping a breathing readout, run the smallest credible Mac + belt feasibility test below using a zero-weight **rigid-motion-compensated inspiratory-onset estimator** on **60 s** windows against an uncompensated **vertical-profile FFT baseline** and a **constant personal median**.
 
-Verified **2026-12-29** using public primary pages, API manifests, READMEs, and license texts only. **No participant media, raw datasets, camera recordings, private data, or model weights were downloaded or accessed.** Machine-readable inventory: [benchmarks.json](benchmarks.json). Runnable pure-Python synthetic stress test: [estimator.py](estimator.py), [synthetic_eval.py](synthetic_eval.py), [synthetic_results.json](synthetic_results.json), and [test_respiration.py](test_respiration.py).
+Verified **2026-12-29** using public primary pages, API manifests, READMEs, and license texts only. **No participant media, raw datasets, camera recordings, physical sensors, private data, or model weights were downloaded or accessed.** Machine-readable inventory: [benchmarks.json](benchmarks.json). Runnable pure-Python synthetic stress tests: [estimator.py](estimator.py), [synthetic_eval.py](synthetic_eval.py), [synthetic_results.json](synthetic_results.json), [test_respiration.py](test_respiration.py), plus the offline asynchronous belt-reference adapter and sync benchmark in [belt_adapter.py](belt_adapter.py), [sync_eval.py](sync_eval.py), [sync_results.json](sync_results.json), and [test_belt_adapter.py](test_belt_adapter.py).
 
 ---
 
@@ -70,6 +70,52 @@ All errors are in breaths/min from [synthetic_results.json](synthetic_results.js
 
 ---
 
+## 3b. Offline belt-reference adapter & asynchronous clock-sync stress test (`research-value-loop`)
+
+### Decision record
+
+- **Claim and gap:** Prior synthetic checks in Section 3 evaluated video estimators against an exact analytical BPM on one shared, ideal clock. Real offline belt-plus-video recordings run on **asynchronous device and host clocks** subject to initial epoch offsets, oscillator/nominal-rate drift, mid-session BLE clock resets, missed/ambiguous sync triggers, dropped/frozen/clipped belt spans, and silent nod decoys (Block D). No physical hardware, firmware, Bluetooth/USB transport, or human recordings are tested here; this iteration tests whether an offline gated affine event-clock adapter (`affine_trigger_gated` in [belt_adapter.py](belt_adapter.py)) rejects invalid sync and corrupted belt spans while eliminating drift-induced timing and rate bias relative to naive alignment.
+- **Closest alternative (rivals):**
+  1. **External open-source prior — Lab Streaming Layer (LSL) / XDF (`pyxdf`):** [Kothe et al. (2025, *Imaging Neuroscience* 3: IMAG.a.136)](https://doi.org/10.1162/IMAG.a.136) and [`xdf-modules/pyxdf`](https://github.com/xdf-modules/pyxdf) synchronize streams via NTP-style UDP clock-offset exchanges and offline linear regression. LSL removes linear *host/computer* clock drift cleanly, **but** requires live LSL outlets and does not bound end-to-end physical sensor-to-camera lag (BLE batch buffering, transducer delay, camera exposure latency), which still requires co-registered physical markers seen by both sensors; exact `pyxdf` piecewise-dejitter internals on specific belt firmware remain untested here.
+  2. **Direct naive alignment baselines implemented in [belt_adapter.py](belt_adapter.py):**
+     - `naive_start_offset`: anchors belt to video using a single start timestamp/first trigger assuming nominal unit slope (`b = 1.0`), with no withheld-midpoint residual check and no belt gap/span QC.
+     - `naive_xcorr_align`: searches a constant lag maximizing Pearson cross-correlation between pooled video motion and belt waveform (explicitly prohibited in [docs/reference-recorder.md](../../docs/reference-recorder.md) because it breaks blinded reference independence and fails under decoys and drift).
+- **Value:** Proving rejection precision/recall, rate-error behavior, and decoy interactions offline *before* hardware purchase prevents two costly errors: (1) mistaking dropped-belt undercount bias (`−2.0 bpm`) or nominal-rate skew for video estimator error, and (2) running a 15 fps or 5 fps capture that cannot satisfy a conservative `<= 100 ms` quantization-plus-residual midpoint gate.
+- **Decisive evidence (synthetic gate + next physical gate):**
+  - *Synthetic gate (tested now, [sync_results.json](sync_results.json)):* `affine_trigger_gated` must achieve 100% rejection on missed triggers and clock resets, 100% clean-window acceptance and 100% corrupt-window rejection on dropped/flat/clipped belt spans, `< 100 ms` midpoint bound and `< 0.1 bpm` belt reference MAE on linear drift up to nominal-rate mismatch, and unbiased belt reference under Block D silent nod decoys.
+  - *Next physical gate (untested dependency):* Run the off-body 30 fps Mac + PLUX PZT bench trial (3 × 5 min trials, withheld midpoint bound `<= 100 ms`, 0 gaps `> 100 ms`) before any human recording. If non-rigid symmetric shoulder bobbing cannot be distinguished from breathing on real video without exceeding the Block D `<= 10%` decoy-lock cap, narrow or gate off video RR during active shoulder motion.
+- **Decision and bounds:** **Continue to offline decoy-gating refinement or off-body 30 fps Mac + belt bench verification; hold all human, hardware, and model-training claims.** Scope is strictly synthetic fixtures and public sources; zero cameras, participant files, hardware tests, external transfers, paid services, or training.
+
+### Synthetic asynchronous sync benchmark results (`seed=20261229`, 30 fps capture / 15 fps estimator / 50 Hz belt, 4 trials/condition)
+
+Reproduce locally with Python 3.9+ standard library only:
+
+```sh
+python3 experiments/respiration/sync_eval.py
+python3 -m unittest discover -s experiments/respiration -v
+```
+
+| Synthetic condition | `affine_trigger_gated` Rej / Max Timing / Ref MAE / Hyb MAE | `naive_start_offset` Rej / Max Timing / Ref MAE | `naive_xcorr_align` Rej / Max Timing / Ref MAE | What it isolates |
+|---|---:|---:|---:|---|
+| `clean_async_baseline` (35–65 ppm) | 0% / **8.2 ms** / **0.03** / **0.19** | 0% / 17.8 ms / 0.02 | 0% / 10.4 ms / 0.02 | Clean control: midpoint bound `52.2 ms <= 100 ms`; drift error `18.4 ppm` |
+| `clock_drift_moderate_gate` (480–705 ppm, 5×60 s) | 0% / **9.4 ms** / **0.03** / **0.07** | 0% / **194.7 ms** / 0.03 | 0% / **178.9 ms** / 0.04 | Moderate drift breaches 100 ms gate under naive alignment (`5.4 ppm` adapter error); small BPM error hides timing failure |
+| `clock_drift_severe_rate_shift` (14k–23k ppm, 6×60 s) | 0% / **12.1 ms** / **0.02** / **0.02** | 0% / **8,075 ms** / **0.43** | 0% / **14,784 ms** / **0.83** (16.7% >2 bpm) | Nominal-rate skew across 8↔24 bpm steps causes multi-second window shift and 24×–46× larger reference MAE under naive sync |
+| `clock_reset_nonlinear_jump` (+2.4/+3.8 s or −3.5/−5.0 s) | **100% reject** (2 midpoint, 2 nonmonotonic) | 0% / **5,024 ms** / **0.20** | 0% / **12,005 ms** / **0.38** | Withheld midpoint (`1,553 ms` max residual) + monotonicity gates catch forward and backward clock resets |
+| `missed_triggers` (4 distinct trigger faults) | **100% reject** (all 4 fault types caught) | 0% / **143.0 ms** / 0.02 | 0% / **167.7 ms** / 0.02 | Missing midpoint/end burst, dropped tap, or stray tap rejected honestly; naive baselines emit unverified sessions |
+| `dropped_belt_spans` (4 clean + 12 corrupt windows) | **75% reject** (**100%** clean kept, **100%** corrupt rejected) / **9.9 ms** / **0.03** / **0.01** | 0% / 80.6 ms / **2.06** (−2.04 bias, 56% >2 bpm) | 0% / 72.3 ms / **2.06** (−2.05 bias, 56% >2 bpm) | Unflagged 250 ms gaps, 14 s dropouts, 12 s frozen ADC spans, and rail clipping induce **−2.0 bpm** reference undercount bias under naive sync |
+| `silent_nod_decoy_rigid` (Block D common-mode nods) | 0% / **10.0 ms** / **0.02** / **0.02** (`0%` hyb / `100%` fft decoy lock) | 0% / **103.4 ms** / 0.02 | 0% / **5,900 ms** / **0.12** | Cross-correlation sync fails by **5.9 s** under 0.25–0.28 Hz nods; `vertical_profile_fft` hits `100%` decoy lock (`6.01 bpm` MAE) while `compensated_onset_hybrid` hits `0%` lock (`0.02 bpm`) |
+| `silent_nod_decoy_nonrigid_limit` (Block D shoulder bob) | 0% / **11.4 ms** / **0.03** / **5.09** (`16.7%` hyb / `100%` fft decoy lock) | 0% / **101.3 ms** / 0.02 | 0% / 99.5 ms / 0.02 | **Honest limit:** belt adapter remains exact (`0.03 bpm`), but symmetric non-rigid shoulder bobbing absent from the rigid reference ROI breaks `compensated_onset_hybrid` (`5.09 bpm` MAE, `16.7% > 10%` Block D decoy-lock cap) |
+
+All timing values are in ms and all rate errors are in breaths/min from [sync_results.json](sync_results.json).
+
+### Quantified adapter & protocol limits discovered
+
+1. **Camera frame-rate floor for the `<= 100 ms` midpoint gate:** Because `midpoint_bound_ms = max_midpoint_residual_ms + (0.5 / video_fps + 0.5 / belt_hz) * 1000 + marker_uncertainty_ms`, a **5 fps** camera alone carries `115.0 ms` of quantization + marker uncertainty (`> 100 ms`, guaranteed rejection in [test_belt_adapter.py](test_belt_adapter.py)), and a **15 fps** camera (`48.3 ms` uncertainty + up to `~52 ms` realized single-tap quantization residual) sits right on the `100 ms` cliff (`~100.6 ms` false rejections on clean sessions). Capture at **30 fps** (`31.7 ms` uncertainty, `52–63 ms` observed midpoint bounds across all clean conditions) before running the off-body bench gate.
+2. **Non-rigid bilateral shoulder decoy blind spot:** `compensated_onset_hybrid` rejects rigid common-mode head/torso nods (`0%` decoy lock, `0.02 bpm` MAE), **but** fails Block D on smooth symmetric non-rigid shoulder bobbing absent from the rigid reference ROI (`5.09 bpm` MAE, `16.7%` decoy lock > `10%` cap). Only an independently trigger-aligned belt reference guarantees Block D exposes this failure instead of masking it.
+3. **No hardware, BLE/USB, or human claims:** Synthetic BLE batch jitter (`18–45 ms`), oscillator drift, gaps, and tap impulses verify offline adapter math and rejection logic only. Real belt sensor hysteresis, strap slip, macOS camera exposure-to-PTS offset, USB/BLE packet loss bursts, and human anatomy remain untested until the off-body bench trial runs.
+
+---
+
 ## 4. Smallest credible Mac experiment
 
 ### Hardware & terms (avoiding the Vernier compliance trap)
@@ -119,13 +165,16 @@ Freeze ROI geometry, estimator code, and abstention thresholds before opening Bl
 
 ## 6. Limitations and handoff
 
-- **No human data tested here:** All quantitative numbers in Section 3 come from deterministic 2D synthetic patches ([synthetic_results.json](synthetic_results.json)); real clothing folds, non-rigid ribcage/abdominal coupling, neck phonation motion, and macOS auto-exposure flicker remain untested until the Mac + belt pilot runs.
+- **No human data or physical hardware tested here:** All quantitative numbers in Sections 3 and 3b come from deterministic 2D synthetic patches and synthetic asynchronous event clocks ([synthetic_results.json](synthetic_results.json), [sync_results.json](sync_results.json)); real clothing folds, non-rigid ribcage/abdominal coupling, neck phonation motion, macOS auto-exposure flicker, camera exposure-to-PTS lag, and physical BLE/USB belt transport remain untested until the off-body Mac + belt bench trial runs.
 - **No dataset downloads or EULA filings performed:** Benchmark framing, belt rates, and terms in [benchmarks.json](benchmarks.json) reflect public primary pages and API manifests verified on 2026-12-29, not local archive inspection.
-- **Compression fragility:** Even on synthetic data, coarse quantization + motion deadzones broke both zero-weight estimators (`2.32–2.47` breaths/min MAE), mirroring MirrXor's rPPG compression bottleneck.
+- **Compression fragility & non-rigid shoulder decoys:** Even on synthetic data, coarse quantization + motion deadzones broke both zero-weight estimators (`2.32–2.47` breaths/min MAE), mirroring MirrXor's rPPG compression bottleneck, and symmetric non-rigid shoulder bobbing absent from the rigid reference ROI broke `compensated_onset_hybrid` (`5.09` breaths/min MAE, `16.7%` decoy lock > `10%` Block D cap).
 - **Not medical advice or clinical monitoring:** Any future Mac pilot is an engineering feasibility gate only, not a diagnostic or clinical respiratory monitor.
 - **Handoff artifacts in `experiments/respiration/`:**
-  - [README.md](README.md) — full assessment, benchmark audit, synthetic findings, Mac experiment protocol, decisive test, and recommendation.
-  - [benchmarks.json](benchmarks.json) — machine-readable registry of 10 datasets, 3 Mac belt options, and 7 primary literature DOIs/URLs.
+  - [README.md](README.md) — full assessment, `research-value-loop` decision record, benchmark audit, synthetic respiration & async-sync findings, Mac experiment protocol, decisive test, limits, and recommendation.
+  - [benchmarks.json](benchmarks.json) — machine-readable registry of 10 datasets, 3 Mac belt options, and primary literature DOIs/URLs.
   - [estimator.py](estimator.py) — pure-Python stdlib `vertical_profile_fft` baseline and `compensated_onset_hybrid` comparator.
-  - [synthetic_eval.py](synthetic_eval.py) & [synthetic_results.json](synthetic_results.json) — deterministic 9-condition synthetic benchmark and pinned aggregate output.
+  - [synthetic_eval.py](synthetic_eval.py) & [synthetic_results.json](synthetic_results.json) — deterministic 9-condition synthetic video benchmark and pinned aggregate output.
   - [test_respiration.py](test_respiration.py) — 7 passing unit tests verifying schema integrity, determinism, abstention gates, and failure modes.
+  - [belt_adapter.py](belt_adapter.py) — offline asynchronous belt-reference adapter (`affine_trigger_gated`) plus `naive_start_offset` and `naive_xcorr_align` comparators, tap-event detector, and waveform-free JSON serialization.
+  - [sync_eval.py](sync_eval.py) & [sync_results.json](sync_results.json) — deterministic 8-condition asynchronous clock-sync, missed-trigger, dropped-belt-span, and Block D decoy benchmark and pinned output.
+  - [test_belt_adapter.py](test_belt_adapter.py) — 12 passing unit and regression tests verifying clock-domain/quantization gates, drift recovery, honest rejection, dropped-span isolation, and decoy limits.

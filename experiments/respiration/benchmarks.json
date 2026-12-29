@@ -244,6 +244,11 @@
     {
       "citation": "Fuchs & Rochet-Capellan (2021), The Respiratory Foundations of Spoken Language, Annual Review of Linguistics 7:13-30",
       "url": "https://doi.org/10.1146/annurev-linguistics-031720-103907"
+    },
+    {
+      "citation": "Kothe et al. (2025), The lab streaming layer for synchronized multimodal recording, Imaging Neuroscience 3: IMAG.a.136 (closest offline linear clock-regression sync prior)",
+      "url": "https://doi.org/10.1162/IMAG.a.136",
+      "code_url": "https://github.com/xdf-modules/pyxdf"
     }
   ]
 }
