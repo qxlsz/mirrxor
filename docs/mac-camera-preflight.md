@@ -966,3 +966,99 @@ network access:
   `.private/macpulse/model.{safetensors,gguf}`. Every pre-declared `H1`–`H6` pass criterion
   met, all v3 safety invariants remain intact, and the only remaining gates require real
   weights, signing, and physical Apple Silicon / iPhone hardware.
+
+## Mac v4 + incremental stats & sandboxed soak gate integration (`research-value-loop`)
+
+29 December 2026, `qxlsz/sprint-mac-v4-perf`. Integrates
+`origin/qxlsz/sprint-mac-perf-gate` (`f74916d`: Shewchuk `ExactSum` / `_ExactBucket`
+incremental provisional statistics, O(1) `typed_count()`, lazy `latest_pair()` in
+`mac_app/session.py` and `mac_app/charts.py`, plus the sandboxed `mac_app.test_soak`
+build gate under `mac_app/offline.sb` in `mac_app/Build.command`) cleanly onto
+`origin/qxlsz/sprint-mac-v4-merge` (`24a38e0`: Pulse v3 + Comparison Trace export +
+Multi-LAN Watch relay selection + Session coverage).
+
+### Pre-test risks, closest rivals, hypotheses, and pass/fail criteria
+
+- **Claim and gap.** `f74916d` was verified on `origin/qxlsz/sprint-mac-v3` (`b017d59`),
+  before `mac-trace-kit` (`5ba3b0e`), `sprint-lan-choice` (`63ec546`), and
+  `sprint-quality-integration` (`bff312a`) were merged in `24a38e0`. Combining both
+  branches introduces five concrete integration risks that neither branch tested alone:
+  1. **Incremental stats vs. comparison trace serialization (`H1`):** `24a38e0` extended
+     `Session.__init__` with `(camera_category, include_signal)`, `Window` with
+     `(quality, status, signal, received)`, and `Session.pair`/`load` with
+     `*, received=None`. Merging `f74916d`'s `ExactSum` buckets and overwrite/conflict
+     branches risks dropping `w.received` on typed→Watch overwrites or conflicts,
+     desynchronizing `Session.stats()` from errors recomputed from
+     `comparison.snapshot(session)` JSON, or leaving stale `w.received` after conflict
+     cancellation.
+  2. **Erase / reset / clock-discontinuity / close clearing incremental accumulators +
+     coverage + traces together (`H2`):** Direct `Session.reset()` (introduced by
+     `f74916d`), `Dashboard.reset()`, `profile_ui.erase_profile()` (with paused
+     Personalize `PAUSED = True`), clock-discontinuity restart (`_clock_discontinuity`),
+     hide/minimize, and window-close finality (`closeEvent`) must atomically clear
+     `_watch`/`_typed` `ExactSum` partials, `_latest_pair`/`_latest_dirty`, `windows`,
+     `pairs`, `disputed`, `overlap`, `camera_category`, `include_signal`, `quality`
+     (`SessionQualityTracker`), and any active multi-LAN relay listener with zero
+     leftover state or secret leaks.
+  3. **Dense 12-hour synthetic load with v4 coverage rendering and Trace export (`H3`):**
+     `24a38e0` added `charts.coverage(p, ui.quality_summary())` and the trace privacy
+     footer inside `charts.draw()`. Under a dense 12-hour 1 Hz Watch + 30 Hz paint load
+     (`43,200` windows, `>34k` pairs) with coverage telemetry active and Trace export
+     exercised, incremental stats must remain bit-exact against `math.fsum` linear scan
+     (and exported Trace paired errors), maintain `>50×` p50 / `>20×` p99 summary
+     speedup (`<1 ms` p99), keep offscreen `Dashboard.grab()` p50 well under `33.3 ms`,
+     stay under `<16 MiB` session heap, and reclaim memory cleanly on `reset()`.
+  4. **Sandboxed `mac_app.test_soak` gate under the full v4 test matrix (`H4`):**
+     `mac_app/Build.command` must run all v4 unit suites (`test_comparison`, `test_lan`,
+     `test_session_quality`, `test_v4_interactions`, plus all v3 suites), then run
+     `sandbox-exec -D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb "$py" -m unittest mac_app.test_soak`
+     before `MIRRXOR_REQUIRE_REAL_MODELS=1 ... mac_app.test_real_model_parity`, `swiftc`,
+     `PyInstaller`, `portability`, and `ditto`. A simulated soak failure under real
+     `mac_app/offline.sb` must halt `Build.command` cleanly while keeping
+     `.private/macpulse` denied. `test_v4_interactions.py` (`H6`) and
+     `test_portability.py` (`BuildCommandWiringTests`) must enforce this combined build
+     contract rather than contradicting each other.
+  5. **Zero regression across all v4 and v3 features (`H5`):** Trace export
+     (`test_comparison`), Multi-LAN selection (`test_lan`, `test_receiver`), Session
+     coverage (`test_session_quality`), v4 cross-feature interactions
+     (`test_v4_interactions`), camera resume/status/bridge/preflight, replay loop guard
+     (`test_loop`), window-close finality (`test_close`), paused Personalize
+     (`calibration.test_*`), and offline sandbox rules (`test_offline`) must remain
+     100% intact in both forward and reverse test module orders.
+- **Closest rivals evaluated:**
+  1. *Ship `24a38e0` without `f74916d`*: avoids merge work, but leaves O(N) per-paint
+     scans over `Session.pairs` in v4 (especially heavier now that `charts.draw()` also
+     paints `coverage()`) and leaves `mac_app.test_soak` outside `Build.command`.
+  2. *Port `ExactSum` without wiring `mac_app.test_soak` into `Build.command`*: fixes
+     paint scaling, but leaves multi-hour memory/paint/stall/MLX-timing regressions
+     ungated before owner-local packaging.
+  3. *Replace `Session.stats()` with naive float64 sums or dirty-flag linear cache*:
+     already refuted on `e361063` / `f74916d` (naive float64 drifts `>1e-12` under
+     catastrophic conflict cancellation; dirty-flag cache gives `1.0×` p99 speedup on
+     1 Hz Watch arrivals).
+- **Value:** Confirms whether the Mac v4 feature set (Trace + Multi-LAN + Coverage) and
+  the performance/soak gate compose cleanly into a single owner-local rebuild candidate
+  with exact numerical guarantees and fail-closed soak gating, or exposes a concrete
+  cross-feature defect that must be fixed before rebuilding `Pulse.app`.
+- **Decisive evidence and fixed pass/fail criteria (locked prior to editing/testing):**
+  - *Pass (ready for single owner-local Pulse v4-perf rebuild):*
+    - `H1`–`H5` all pass with `0` failures and `0` errors across:
+      - Full combined synthetic suite forward AND reverse under `mac_app/offline.sb`;
+      - Unsandboxed `mac_app.test_offline` (`2/2`) and `mac_app.test_portability`
+        (including real `sandbox-exec` simulated soak-failure halt test);
+      - Standalone `mac_app.test_soak` under `mac_app/offline.sb` (`6/6`, verifying 12 h
+        dense parity, `>50×` p50 / `>20×` p99 summary speedup, `<33.3 ms` offscreen paint
+        p50 with v4 coverage drawn, `<16 MiB` heap, and clean `reset()`);
+      - Pure-stdlib Qt-free test suite (`python3.13`), `mac_app.test_real_model_parity`
+        skip-without-weights / fail-when-required checks, `mac_app.portability --source .`
+        (`0` errors, `0` warnings), `compileall`, and `swiftc` (`-typecheck` and
+        `-emit-object`).
+    - Every commit on `qxlsz/sprint-mac-v4-perf` has both Git author and committer equal
+      to `qxlsz <qxlsz@users.noreply.github.com>`.
+  - *Fail (hold rebuild):* Any bit-exact parity mismatch against linear `math.fsum` or
+    Trace JSON, any stale accumulator/coverage/trace state after Erase/reset/close/restart,
+    any soak-gate bypass or failure to halt under `offline.sb`, any v4/v3 regression, or
+    any portability/compile/Swift failure.
+- **Status:** Pre-test risks, rivals, hypotheses, and pass/fail criteria locked before
+  merging `f74916d` or running any verification suite.
+
