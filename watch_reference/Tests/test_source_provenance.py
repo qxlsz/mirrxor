@@ -29,7 +29,7 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 SOURCE_DIR = HERE / "Source"
-PHONE = ("Reference", "HealthReader", "Relay", "WorkoutWire", "PhoneBridge")
+PHONE = ("Reference", "HealthReader", "Relay", "WorkoutWire", "PhoneBridge", "WebRelay")
 
 LOCALES = (
     "en_US",
@@ -1430,7 +1430,7 @@ class WatchSourceProvenanceTests(unittest.TestCase):
         seeded_targets = [
             "guard !Task.isCancelled else { return }\n            let store = HKHealthStore()",
             "guard !Task.isCancelled, connection === client else { return }\n            do {",
-            'guard now.timeIntervalSince(lastResponse) < 20 else {\n                        stop("Connection timed out. Pair again."); return\n                    }',
+            'guard web != nil || now.timeIntervalSince(lastResponse) < 20 else {\n                        stop("Connection timed out. Pair again."); return\n                    }',
             "guard !Task.isCancelled, connection === client else { return }\n                    let now = Date()",
             "guard reading.start >= start, reading.start <= now,",
             'guard now < deadline else { stop("15-minute session ended."); return }',

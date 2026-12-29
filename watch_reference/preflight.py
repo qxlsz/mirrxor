@@ -30,6 +30,7 @@ EXPECTED_IOS_SOURCES = {
     "Pairing.swift",
     "WorkoutWire.swift",
     "PhoneBridge.swift",
+    "WebRelay.swift",
 }
 EXPECTED_WATCH_SOURCES = {
     "WorkoutWire.swift",
@@ -477,6 +478,10 @@ def check_project(root, runner=default_runner, run_swift_parse=True):
                 f"WatchReference ({cfg_name}): read-only iPhone target must not declare "
                 f"INFOPLIST_KEY_NSHealthUpdateUsageDescription"
             )
+        if not str(i_set.get("INFOPLIST_KEY_NSCameraUsageDescription", "")).strip():
+            issues.append(f"WatchReference ({cfg_name}): missing camera purpose")
+        if i_set.get("INFOPLIST_FILE") != "PhoneInfo.plist" or not (root / "PhoneInfo.plist").is_file():
+            issues.append(f"WatchReference ({cfg_name}): missing PhoneInfo.plist")
         if not str(i_set.get("INFOPLIST_KEY_NSLocalNetworkUsageDescription", "")).strip():
             issues.append(f"WatchReference ({cfg_name}): missing INFOPLIST_KEY_NSLocalNetworkUsageDescription")
         if "INFOPLIST_KEY_UIBackgroundModes" in i_set or "UIBackgroundModes" in i_set:

@@ -1,6 +1,6 @@
 # Watch Reference
 
-A foreground iPhone companion for pulse-mac with two separate sources. **Desk · Health sync** is the default. It reads Watch heart rate synced to the phone with read-only permission. It starts no workout and needs no Watch app running. Readings can be minutes apart and arrive late. **Watch workout** is optional for genuine indoor walks. Both use the same paired Mac connection, without a cloud backend or app-owned measurement logs.
+A foreground iPhone companion for pulse-mac with two separate sources. **Desk · Health sync** is the default. It reads Watch heart rate synced to the phone with read-only permission. It starts no workout and needs no Watch app running. Readings can be minutes apart and arrive late. **Watch workout** is optional for genuine indoor walks. Both default to the native Mac connection. A separate opt-in web destination requires a configured relay.
 
 ## Build, sign and first launch
 
@@ -40,6 +40,17 @@ Both shared schemes live in `WatchReference.xcodeproj/xcshareddata/xcschemes/`. 
 2. **Install and verify desk mode first (no workout).** Select the `WatchReference` scheme and your iPhone run destination, then run. Verify the app opens to **Desk · Health sync**. Tap **Read heart rate from Health**, grant read-only Heart Rate access, and confirm no workout indicator appears on Apple Watch.
 3. **Verify private LAN relay.** Start `Receiver` on the Mac on the same private IPv4 Wi-Fi, paste the private pairing link on iPhone, allow the one-time **Local Network** prompt (`NSLocalNetworkUsageDescription`; see [TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)), confirm `Connected`, and tap **Stop sharing** to verify clean teardown.
 4. **Install and verify optional Indoor Walk only when walking indoors.** Because `WatchReference` embeds `IndoorWalk.app` (`Embed Watch Content` -> `$(CONTENTS_FOLDER_PATH)/Watch`), install it via the Watch app or run the `IndoorWalk` scheme targeting your paired Apple Watch. Pair iPhone in **Watch workout** mode first, open **Indoor Walk** on Watch, tap **Indoor walk…** -> **Start & share**, grant Workout + Heart Rate access on Watch, confirm samples arrive, then tap **Stop & discard** and confirm no workout record was saved in Apple Health.
+
+## Optional web dashboard pairing
+
+1. Build the iPhone target with **WEB_RELAY_HOST** set to the host portion of the relay's exact HTTPS `PUBLIC_ORIGIN`. For example, for `https://dashboard.example.org` use `dashboard.example.org` in the target's build settings. Include any non-default port. Use lowercase ASCII without scheme, path or trailing slash. Only configure a dashboard you operate and trust. A blank value disables release web pairing. Debug builds also accept `http://localhost:8080` and `http://127.0.0.1:8080` for local testing. Loopback on a physical phone points to the phone itself.
+2. Open your dashboard and request a fresh Watch QR. On iPhone choose the source and **Destination → Web dashboard**. Tap **Scan dashboard QR** and grant camera access for local recognition. If unsupported or denied, copy the dashboard’s private link through a trusted channel and paste it into the secure field. Overwrite the clipboard afterward. Keep the entire QR and link private, including the fragment. Never send them through chat, logs, screenshots or a third-party QR reader.
+3. Verify the displayed origin, then tap **Share with browser for up to 15 minutes** within two minutes of generating the QR. Scanning alone starts no sharing. Desk mode requests read access and applies the same Watch filters as the native flow. In workout mode wait for the connection before starting an indoor walk. Keep the app visible. The phone skips readings older than 60 seconds, outside 25–250 BPM or arriving less than 210 ms apart. Delayed Health sync can leave the dashboard empty.
+4. Tap **Stop sharing**, background the app or close the dashboard to end sharing. Phone sharing ends at the earlier of server expiry and 15 minutes. Connection loss can take a heartbeat timeout to appear. Verify any walk has ended on Watch. Generate a new QR for another session.
+
+The phone connects to the configured origin’s `/relay` WebSocket. The join token goes to the relay. The link fragment carries a separate AES-256-GCM key used locally by the phone and browser. Each reading encrypts BPM, measurement time and the Watch source label with a fresh nonce and authenticates the token and sequence number. The relay can see traffic timing and session metadata. The dashboard code can access plaintext, and anyone holding the link can impersonate a sender. Stopping cannot revoke data already delivered.
+
+For a synthetic check on macOS with Node 22+ and the webapp dependencies installed, run `node Tests/Web/interop.mjs` from this directory. Supply the webapp directory as the first argument if it lives in another checkout. The test needs free loopback port 8080. It uses the actual relay and browser decoder, a temporary Swift executable and synthetic data only.
 
 ## Share a recent interval
 

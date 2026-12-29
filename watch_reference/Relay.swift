@@ -10,6 +10,7 @@ final class Relay: ObservableObject {
     @Published private(set) var skipped = 0
     @Published private(set) var exclusions = ExclusionSummary()
     @Published private(set) var latest: Date?
+    private var web: WebRelay?
     private var connection: NWConnection?
     private var task: Task<Void, Never>?
     private var deadline = Date.distantPast
@@ -22,6 +23,8 @@ final class Relay: ObservableObject {
     #endif
 
     func stop(_ message: String = "Stopped") {
+        web?.stop()
+        web = nil
         gate = nil
         task?.cancel()
         task = nil
@@ -32,9 +35,16 @@ final class Relay: ObservableObject {
         status = message
     }
 
-    func start(_ text: String, workout: Bool) {
+    func start(_ text: String, workout: Bool, browser: Bool = false) {
         guard !active else { return }
-        guard let pairing = Pairing(text) else {
+        let pairing = browser ? nil : Pairing(text)
+        if browser {
+            guard let link = WebPairing(text) else {
+                status = "Use a fresh QR from the configured dashboard."
+                return
+            }
+            web = WebRelay(link) { [weak self] reason in self?.stop(reason) }
+        } else if pairing == nil {
             status = "Paste a fresh pairing link from a Mac on a private IPv4 network."
             return
         }
@@ -63,8 +73,12 @@ final class Relay: ObservableObject {
         }
     }
 
-    private func connect(_ pairing: Pairing, store: HKHealthStore) {
+    private func connect(_ pairing: Pairing?, store: HKHealthStore) {
         status = "Connecting securely…"
+        guard let pairing else {
+            web?.connect { [weak self] in self?.observe(store, client: nil) }
+            return
+        }
         let client = Pairing.connection(host: pairing.host, port: pairing.port, pin: pairing.pin)
         connection = client
         lastResponse = Date()
@@ -111,6 +125,12 @@ final class Relay: ObservableObject {
     }
 
     func tick() {
+        if let web {
+            guard connected else { return }
+            if gate?.expired(at: Date()) == true { stop("Watch disconnected.") }
+            else { web.ping() }
+            return
+        }
         guard let client = connection else { return }
         if Date().timeIntervalSince(lastResponse) >= 20 {
             stop("Connection timed out. Pair again.")
@@ -121,14 +141,14 @@ final class Relay: ObservableObject {
         }
     }
 
-    private func observe(_ store: HKHealthStore, client: NWConnection) {
+    private func observe(_ store: HKHealthStore, client: NWConnection?) {
         connected = true
         status = "Connected · waiting for Watch samples"
         let start = Date()
         deadline = start.addingTimeInterval(900)
         if workout {
             gate = WorkoutGate(opened: start)
-            status = "Mac connected. Start an indoor walk on Watch."
+            status = web == nil ? "Mac connected. Start an indoor walk on Watch." : "Browser connected. Start an indoor walk on Watch."
             #if os(iOS)
             bridge.receive = { [weak self] in self?.receiveWorkout($0) ?? false }
             bridge.activate()
@@ -148,7 +168,7 @@ final class Relay: ObservableObject {
                     guard !Task.isCancelled, connection === client else { return }
                     let now = Date()
                     guard now < deadline else { stop("15-minute session ended."); return }
-                    guard now.timeIntervalSince(lastResponse) < 20 else {
+                    guard web != nil || now.timeIntervalSince(lastResponse) < 20 else {
                         stop("Connection timed out. Pair again."); return
                     }
                     for sample in batch.addedSamples {
@@ -161,7 +181,11 @@ final class Relay: ObservableObject {
                             }
                             continue
                         }
-                        send(data, to: client)
+                        if let client { send(data, to: client) }
+                        else if web?.send(data, at: reading.start) != true {
+                            skipped += 1
+                            continue
+                        }
                         latest = max(latest ?? start, reading.start)
                         sent += 1
                         status = "Connected"
@@ -175,7 +199,7 @@ final class Relay: ObservableObject {
     }
 
     private func receiveWorkout(_ bytes: Data) -> Bool {
-        guard connected, let client = connection, let result = gate?.receive(bytes, now: Date())
+        guard connected, let result = gate?.receive(bytes, now: Date())
         else { return false }
         switch result {
         case .reject: return false
@@ -183,9 +207,13 @@ final class Relay: ObservableObject {
         case .ready: status = "Watch connected"
         case .skip: skipped += 1
         case .forward(let date, let data):
+            if let connection { send(data, to: connection) }
+            else if web?.send(data, at: date) != true {
+                skipped += 1
+                return true
+            }
             latest = date
             sent += 1
-            send(data, to: client)
         }
         return true
     }
