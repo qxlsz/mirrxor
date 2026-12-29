@@ -489,8 +489,15 @@ class Published(unittest.TestCase):
         self.assertGreater(len(quoted), 20)
         for line in quoted:
             self.assertIn(line, shown)
-        for number in re.findall(r"[+−]\d+\.\d\d", self.readme):
-            self.assertIn(number, shown)
+
+    def test_readme_numbers_come_from_the_results(self):
+        # Limits, settings and the hand-worked slope in Fits are not results.
+        known = {"0.25", "10%", "95%", "67%", "70%"}
+        prose = re.sub(r"\]\(\S+\)|https?://\S+|Python \d\.\d+", "", self.readme)
+        shown = tables.render(self.results)
+        numbers = set(re.findall(r"[+−]?\d+\.\d\d(?!\d)|\d+(?:\.\d)?%", prose)) - known
+        self.assertGreater(len(numbers), 40)
+        self.assertEqual([n for n in sorted(numbers) if n not in shown], [])
 
 
 if __name__ == "__main__":

@@ -61,6 +61,9 @@ def watched(r):
         for schedule in ("weekly", "twice weekly", "daily"):
             row = s["%s + rollback, %s" % (name, schedule)]
             body.append([name, schedule] + [cell(row[w]) for w in LATER] + [signed(row["state_bias"]["active"][0])])
+    for name in ("naive first", "shrunk first", "shrunk spread"):
+        row = s[name + " + rollback, daily at rest"]
+        body.append([name, "daily at rest"] + [cell(row[w]) for w in LATER] + [signed(row["state_bias"]["active"][0])])
     body.append(["refit, no rollback", "twice weekly"]
                 + [cell(s["refit, twice weekly"][w]) for w in LATER]
                 + [signed(s["refit, twice weekly"]["state_bias"]["active"][0])])
@@ -109,7 +112,7 @@ def shares(r):
         line = [share[1:]]
         for name in ("%s first", "%s spread", "%s first + rollback, twice weekly", "%s spread + rollback, twice weekly"):
             row = g[name % share]
-            text = "%.2f / %.2f / %s" % (row["benefit"][1], row["loss"][1], percent(row["harmed"][1]))
+            text = "%.2f / %.2f / %.1f%%" % (row["benefit"][1], row["loss"][1], 100 * row["harmed"][1])
             line.append("**%s**" % text if row["qualifies"] else text)
         body.append(line)
     return rows(["Share applied", "One day", "Three days", "One day + rollback", "Three days + rollback"], body)
