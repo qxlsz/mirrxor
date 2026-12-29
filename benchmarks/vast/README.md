@@ -56,3 +56,31 @@ PyTorch reported an allocator peak of 25,393,664 bytes. No comparable BloodTorch
 ## Cost and cleanup
 
 Require a fresh unique label, an empty preflight inventory, a short supervised deadline and independent cleanup before creating any contract. Reserve for disk, both transfer directions, image pull, setup and cleanup time as well as compute. Disable automatic retries of creation. Record the returned contract ID immediately. On ambiguous creation, reconcile only a unique new label and machine match. Arm an independent [container timer](https://docs.vast.ai/guides/instances/docker-environment) using only the provider's own instance identity before sending source. Keep a separate awake supervisor for boot failure and client disconnect. On any error, timeout or completion, destroy only the recorded contract and verify its absence with a fresh inventory. [Stopped instances still incur charges](https://docs.vast.ai/guides/reference/faq/billing). Review charges by contract after cleanup.
+
+## Temporal pretraining
+
+Use the same Python environment on macOS with caffeinate and the sibling
+`temporal-blood` checkout at `0607cbde6b7ccecd231b1ab2ecd8a78736b84a7c`.
+Run `python benchmarks/vast/test_temporal.py` for offline tests and
+`python benchmarks/vast/temporal.py` for a read-only access and offer check.
+The temporal job replaces the four benchmark inputs with exactly three
+SHA-256-pinned regular files from temporal/ (main.blood, build.sh, run.py).
+Only synthetic signals are generated on the GPU host. The script reuses the
+benchmark toolchain and CUDA probe. It skips the PyTorch baseline.
+
+Only with separate spending authorization, `--once` creates one rental.
+The local receipt directory under .private/temporal-vast blocks retries after submission and limits
+boot attempts to three distinct machines. Keep it intact. The budget estimate reserves $4 for one attempt
+including 12 hours of compute at $0.17/hour, 48 GB at $0.25/GB/month
+prorated over that period and 1 TB each way at $0.000014/GB. This leaves
+$3 of the $15 ceiling unused even after three attempts. These are conservative estimates, not a
+provider-enforced spending cap. Verify contract pricing and invoices.
+
+An independent local process starts before creation and initiates cleanup
+on parent exit or at 660 seconds. The container watchdog uses the provider's
+own container identity and a 780-second absolute deadline from local setup.
+The main process always requests destruction on exit and checks inventory.
+If verification fails, inspect the private receipt and account immediately.
+After cleanup, run `python benchmarks/vast/verify_temporal.py .private/temporal-vast/temporal-*`
+to check the SHA-256, reproduce SGD in NumPy and compare both parameter
+matrices, training loss and synthetic validation loss. Keep all outputs local.
