@@ -11,7 +11,8 @@ owner-local real-model parity tests
 ([`mac_app/test_real_model_parity.py`](../mac_app/test_real_model_parity.py)),
 and the offline synthetic test suites
 ([`mac_app/test_preflight.py`](../mac_app/test_preflight.py),
-[`mac_app/test_camera_status.py`](../mac_app/test_camera_status.py), and
+[`mac_app/test_camera_status.py`](../mac_app/test_camera_status.py),
+[`mac_app/test_camera_resume.py`](../mac_app/test_camera_resume.py), and
 [`mac_app/test_app.py`](../mac_app/test_app.py)).
 
 ## Design boundary
@@ -33,7 +34,7 @@ repository root (no camera access, no prompting, no package rebuild):
 
 ```sh
 python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status
-QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_camera_resume mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
 python3.13 -m mac_app.portability --source .
 python3.13 -m compileall -q macpulse mac_app calibration
 swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift
@@ -96,13 +97,43 @@ Key transition invariants verified by `mac_app/test_preflight.py`:
      `relaunch_required = True`, displays **Restart required** with explicit
      quit-and-reopen instructions, and disables/blocks **Start** until
      `APP_RELAUNCHED` clears `relaunch_required` and resets session consent.
-   - **Freeze protections preserved**: `Camera.swift` `captureOutput` PTS
-     monotonicity / `0.55` s discontinuity detection and `pulse_read` `-2`
-     return code, `capture.py` `"Camera time jumped. Restart for a fresh
-     window."`, `app.py` `frozen` / `repeated_frame` / `gap` frame invalidation,
-     and the `0.55` s post-first-frame watchdog remain untouched. The
-     [exact replay guard](../mac_app/LOOP.md) adds a `stale` status, which
-     clears the display and shows the same guidance as a freeze.
+   - **Freeze and resume protections (`Camera.swift`, `native.py`,
+     `capture.py`, `session.py`, `app.py`)**:
+     - `Camera.swift` preserves `captureOutput` PTS monotonicity / `0.55` s
+       discontinuity detection (`-2`) and adds session `generation` +
+       `activeOutput` isolation and full input/output/observer teardown on
+       `pulse_close` and reopen; observes
+       `AVCaptureSession.wasInterruptedNotification`,
+       `AVCaptureSession.runtimeErrorNotification`, and
+       `AVCaptureDevice.wasDisconnectedNotification`, checks
+       `device.isSuspended` (returning `-3` / `READ_INTERRUPTED`), checks
+       wall-clock vs `systemUptime` offset drift (`> 1.0` s) to catch macOS
+       sleep where uptime pauses, rejects stale buffered frame ages (`< 0` or
+       `> 0.55` s), and calls `session.stopRunning()` on any interruption,
+       disconnect, or discontinuity so AVFoundation cannot silently resume.
+     - `native.py` preserves all negative `pulse_read` return codes (`-1`
+       disconnect, `-2` discontinuity, `-3` interrupted) and rejects stale or
+       non-finite frame ages (`> 0.55` s / `< 0`) and invalid frame dimensions.
+     - `capture.py` immediately stops, releases the camera, resets the decoder,
+       and emits a terminal error on wall-clock-vs-monotonic jumps (`> 1.0` s,
+       flagged `clock_discontinuity: true`), non-monotonic or `> 0.55` s frame
+       timestamp gaps, or decoder `"gap"` status—never silently continuing into
+       post-gap frames.
+     - `app.py` and `session.py` prevent pre-gap readings, silent restart, and
+       mixed-session training: `accept()` ignores callbacks when stopped,
+       rejects pre-start frames (`t < started`), stops on `"gap"`, and only
+       passes newly appended windows (`Session.append() -> Window | None`) to
+       `PersonalCalibration.observe()`; `Qt.ApplicationSuspended` and wall-clock
+       discontinuities pause `PersonalCalibration` and require fresh explicit
+       start; `closeEvent()` stops the watchdog timer and disconnects
+       `applicationStateChanged`; `find()` preserves the user's selected camera
+       when still present, never silently falls back to a different camera when
+       the selected/session camera disappears (including across `[]` reconnects),
+       and explicit device reselection blocks mixed-device session starts until
+       `Reset` while pausing `PersonalCalibration` to prevent cross-device
+       training.
+     - The [exact replay guard](../mac_app/LOOP.md) adds a `stale` status, which
+       clears the display and shows the same guidance as a freeze.
 
 ## Hardware, OS, and bundle compatibility gates
 
@@ -190,29 +221,62 @@ one of these primary Apple documents:
     `macpulse/weights.py` completely unchanged and keeping owner-local
     real-model parity separate in `mac_app/test_real_model_parity.py` and
     `macpulse/verify.py`.
+  - *Camera resume, sleep/wake, disconnect/reconnect, clock-jump, delayed-callback,
+    and device-reselection resilience*: (a) Auto-restarting `AVCaptureSession`
+    or `QProcess` on wake/reconnect/Refresh (violates explicit per-session
+    consent and risks silently resuming capture when the user is no longer
+    alone or ready); (b) relying solely on `PulseDecoder`'s internal 20 s
+    invalidation while letting `capture.py`, `Camera.swift`, `Session`, and
+    `PersonalCalibration` continue across sleep/wake, wall-clock jumps,
+    disconnects, or camera swaps (reproduced 9 concrete failures: `capture.run`
+    continuing past >0.55 s timestamp gaps, `native.Camera.read` accepting
+    5 s stale buffered frames and dropping negative codes, `find()` clobbering
+    user-selected cameras and silently switching to another camera on
+    disconnect, non-monotonic `Session.append()` re-observing the previous
+    pre-gap window and destroying `PersonalCalibration`, delayed `accept()`
+    mutating UI/session while stopped, `ApplicationSuspended` leaving
+    `PersonalCalibration` active, stale `consume_labels` `QTimer.singleShot`
+    callbacks firing on a later session's label queue, and camera swaps mixing
+    two devices into one `Session` and `PersonalCalibration` profile); or (c)
+    triggering real macOS sleep/wake or `pmset` power changes during tests
+    (unsafe and non-deterministic). Instead, we fail closed and stop at every
+    boundary (`Camera.swift`, `native.py`, `capture.py`, `session.py`,
+    `app.py`), require explicit consent + fresh 20 s window on restart, and
+    guard callbacks and device/profile bindings with generation tokens and
+    explicit device UIDs.
 - **Decisive test**:
   1. *Completed offline (isolated temporary Python 3.13 venv built strictly
      from local cached pip wheels with `--no-index`, no private model files,
-     mocked camera/permissions before `Dashboard()` init,
-     `QT_QPA_PLATFORM=offscreen`, MLX Metal `Device(gpu, 0)`)*:
-     - Full public CI suite passes **76/76** (`0` failures, `0` errors, `0`
-       skips) across `macpulse.test_fixtures` (**10/10**: byte-for-byte
-       determinism, valid safetensors + GGUF v3 container structure, independent
-       `gguf.GGUFReader` validation, bit-flip/truncation/extension tamper
-       rejection, synthetic GGUF-vs-safetensors MLX Metal score parity, AST
-       proof that zero production modules import `fixtures` and
-       `macpulse/weights.py` exposes no synthetic/env-var bypass, default
-       production-loader rejection proofs across `load_weights`, `export`,
-       `PulseDecoder`, `capture.run` without opening camera, `v04.load_model`,
-       and `RealModelParityTests` separation/spoof rejection),
-       `mac_app.test_app` (**16/16**, including `test_decoder_invalidations`,
-       `test_freeze_noise_recovery_and_clock`,
-       `test_production_loaders_reject_synthetic_fixtures`, `CameraStatusUI`
-       4/4 real offscreen PySide6 paint, `UI` 6/6, and `Pairing` 6/6),
-       `mac_app.test_receiver` (3/3 real `cryptography` TLS loopback),
-       `mac_app.test_preflight` (18/18), `mac_app.test_camera_status` (13/13,
-       verified in both forward and reverse order with `test_app` and
-       `test_fixtures`), and `calibration` (16/16).
+     no system power changes, mocked camera/permissions/bridge/QProcess before
+     `Dashboard()` init, `QT_QPA_PLATFORM=offscreen`, MLX Metal
+     `Device(gpu, 0)`)*:
+     - Full public CI suite passes **86/86** (`0` failures, `0` errors, `0`
+       skips) in both forward and reverse module order across
+       `macpulse.test_fixtures` (**10/10**), `mac_app.test_app` (**16/16**),
+       `mac_app.test_camera_resume` (**10/10**: native read code preservation
+       and stale-age/invalid-dimension rejection; `capture.run` synthetic 30-min
+       sleep/wake wall-clock jump with real synthetic `PulseDecoder` on MLX
+       Metal; `READ_INTERRUPTED` / disconnect / discontinuity stop & decoder
+       reset; forward/equal/backward/NaN timestamp discontinuity immediate stop
+       with no silent restart; real `PulseDecoder` GGUF + safetensors gap
+       requiring full fresh 20 s with zero pre-gap readings; real offscreen Qt
+       `Dashboard` `ApplicationSuspended` -> `ApplicationActive` clearing
+       session/outputs/receiver and pausing `PersonalCalibration` with no silent
+       restart; delayed old `proc1` stdout/finished/error callbacks, delayed
+       stopped `accept()`, pre-start frames, truncated JSON, stale
+       `consume_labels` `QTimer.singleShot` callbacks across reset/re-import,
+       and post-close timer/signal cleanup; mid-capture disconnect + two-step
+       unplug/reconnect Refresh with no silent restart; forward/backward
+       wall-clock discontinuities, worker `clock_discontinuity`, non-monotonic
+       `Session.append()` no-duplicate-observe guard, and `"gap"` stop; and
+       device reselection preserving selected camera on Refresh, blocking silent
+       fallback on disconnect, blocking mixed-device `Session` starts until
+       `Reset`, and pausing `PersonalCalibration` so zero cross-device rows mix
+       into SQLite training data), `mac_app.test_receiver` (**3/3** real
+       `cryptography` TLS loopback), `mac_app.test_preflight` (**18/18**),
+       `mac_app.test_camera_status` (**13/13**, including Swift contract checks
+       for interruption/disconnect/suspend/wall-clock/generation guards and
+       `READ_INTERRUPTED = -3`), and `calibration` (**16/16**).
      - Separate real-model parity module `mac_app.test_real_model_parity` skips
        cleanly (**3/3 skipped**) when owner-local
        `.private/macpulse/model.{gguf,safetensors}` are absent, fails loudly
@@ -224,32 +288,42 @@ one of these primary Apple documents:
      - `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`
        and `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`
        typecheck and compile `Camera.swift` for arm64 macOS 15+ without
-       executing or accessing any camera.
+       executing or accessing any camera (verifying macOS 15 availability of
+       `AVCaptureDevice.isSuspended`,
+       `AVCaptureSession.wasInterruptedNotification`,
+       `AVCaptureSession.runtimeErrorNotification`, and
+       `AVCaptureDevice.wasDisconnectedNotification`).
   2. *Next on-device gate (not run here)*: On an Apple Silicon Mac (macOS 15+)
      with owner-local frozen `.private/macpulse/model.{safetensors,gguf}`, run
      explicit real-model parity (`python -m macpulse.verify .private/macpulse`
      and `MIRRXOR_REQUIRE_REAL_MODELS=1 python -m unittest mac_app.test_real_model_parity`),
      rebuild `Camera.dylib` and the private `Pulse.app` bundle locally via
      `mac_app/Build.command`, run the packaged Qt suite and `Pulse --check`,
-     then verify live macOS TCC behavior: first-run `Permission pending` prompt,
-     Deny → System Settings toggle → `Refresh` showing `Restart required` →
-     quit & reopen, and Screen Time / MDM `.restricted` (`-3`) handling across
-     built-in, USB, and Continuity cameras.
+     then verify live macOS behavior: TCC flows (`Permission pending`, Deny ->
+     System Settings -> `Restart required` -> relaunch, `.restricted`), real
+     clamshell/sleep-wake and Continuity Camera lock/unlock interruption (`-3`),
+     and physical USB unplug/replug + device swap without silent restart or
+     mixed-session training.
 - **Limits**:
   - Synthetic fixture weights (`w[0]=0.5, w[4]=0.5` analytic spectral selector)
     validate container parsing, MLX Metal execution, ROI resampling, and
-    decoder invalidation/freeze/recovery mechanics only—they carry **no**
+    decoder invalidation/freeze/gap/recovery mechanics only—they carry **no**
     trained Pulse v0.4 parameters and do not prove real-model accuracy,
     gate-boundary tie-breaking, or frozen GGUF-vs-safetensors parity (those
     remain separately verified by owner-local `macpulse/verify.py` and
     `mac_app/test_real_model_parity.py`).
-  - Offline verification uses synthetic fixtures, injected states, and mocked
-    camera/permissions only; it never opens a camera, enumerates hardware,
-    triggers `requestAccess`, reads private model weights, distributes model
-    files, or rebuilds/signs `.private/Camera.dylib` or `Pulse.app`.
-  - Cannot verify live macOS TCC prompt timing, ad hoc code-signing TCC
-    identity persistence across rebuilds, physical USB/Continuity frame
-    stability, or rPPG accuracy on people.
+  - Offline verification uses synthetic fixtures, injected clocks/events, and
+    mocked camera/permissions/bridge/QProcess only; it never opens a camera,
+    enumerates hardware, triggers `requestAccess`, triggers real macOS power
+    state transitions, executes compiled `Camera.dylib` against live
+    `AVCaptureSession` notifications, reads private model weights, distributes
+    model files, or rebuilds/signs `.private/Camera.dylib` or `Pulse.app`.
+  - Wall-clock discontinuity detection uses a `1.0` s drift threshold between
+    UTC wall time and monotonic uptime (sub-second NTP slewing is intentionally
+    tolerated); live driver-specific quirks during real macOS sleep/wake,
+    Continuity Camera reconnection latency, ad hoc code-signing TCC identity
+    persistence across rebuilds, and rPPG accuracy on people remain unverified
+    until the on-device gate runs.
 
 ## Integration record
 

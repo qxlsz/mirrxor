@@ -1,5 +1,6 @@
 import ctypes as c
 import json
+import math
 from pathlib import Path
 import sys
 import time
@@ -14,6 +15,7 @@ AUTH_PENDING = -4
 AUTH_UNKNOWN = -5
 OPEN_UNAVAILABLE = -1
 READ_DISCONTINUITY = -2
+READ_INTERRUPTED = -3
 
 
 def bridge():
@@ -57,13 +59,22 @@ class Camera:
         details = (c.c_double * 3)()
         while not self.stop.is_set():
             code = self.lib.pulse_read(self.buffer.ctypes.data, self.buffer.size, details)
-            if code == READ_DISCONTINUITY:
-                self.code = READ_DISCONTINUITY
             if code < 0:
+                self.code = code
                 break
             if code:
-                self.stamp = time.monotonic() - details[2]
-                w, h = map(int, details[:2])
+                age = details[2]
+                if not math.isfinite(age) or age < 0 or age > 0.55:
+                    self.code = READ_DISCONTINUITY
+                    break
+                if not (math.isfinite(details[0]) and math.isfinite(details[1])):
+                    self.code = OPEN_UNAVAILABLE
+                    break
+                w, h = int(details[0]), int(details[1])
+                if w <= 0 or h <= 0 or w * h * 4 > self.buffer.size:
+                    self.code = OPEN_UNAVAILABLE
+                    break
+                self.stamp = time.monotonic() - age
                 bgra = self.buffer[:w*h*4].reshape(h, w, 4)
                 return True, cv2.cvtColor(bgra, cv2.COLOR_BGRA2BGR)
         return False, None

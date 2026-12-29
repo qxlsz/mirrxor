@@ -59,21 +59,77 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     var frame: CVPixelBuffer?
     var stamp = 0.0
     var presentationTime: Double?
+    var wallOffset: Double?
     var discontinuity = false
+    var interrupted = false
+    var disconnected = false
+    var active = false
+    var generation: UInt64 = 0
+    var activeOutput: AVCaptureVideoDataOutput?
+    var observers: [NSObjectProtocol] = []
     var device: AVCaptureDevice?
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
         lock.lock()
         defer { lock.unlock() }
+        guard active, activeOutput === output, !interrupted, !disconnected, !discontinuity else {
+            return
+        }
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let currentWallOffset = Date().timeIntervalSince1970 - uptime
+        if let initialOffset = wallOffset, abs(currentWallOffset - initialOffset) > 1.0 {
+            discontinuity = true
+            active = false
+            frame = nil
+            return
+        }
         let pts = CMSampleBufferGetPresentationTimeStamp(sample).seconds
         if let previous = presentationTime, pts <= previous || pts - previous > 0.55 {
             discontinuity = true
         }
         if !pts.isFinite { discontinuity = true }
+        if discontinuity {
+            active = false
+            frame = nil
+            return
+        }
         presentationTime = pts
         frame = CMSampleBufferGetImageBuffer(sample)
-        stamp = ProcessInfo.processInfo.systemUptime
+        stamp = uptime
+    }
+
+    func teardown() {
+        lock.lock()
+        generation &+= 1
+        active = false
+        activeOutput = nil
+        frame = nil
+        stamp = 0.0
+        presentationTime = nil
+        wallOffset = nil
+        discontinuity = false
+        interrupted = false
+        disconnected = false
+        device = nil
+        let existingObservers = observers
+        observers.removeAll()
+        lock.unlock()
+
+        for observer in existingObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        if session.isRunning {
+            session.stopRunning()
+        }
+        session.beginConfiguration()
+        for input in session.inputs {
+            session.removeInput(input)
+        }
+        for output in session.outputs {
+            session.removeOutput(output)
+        }
+        session.commitConfiguration()
     }
 
     func start(_ id: String) -> Int32 {
@@ -98,9 +154,19 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     }
 
     private func beginSession(_ selected: AVCaptureDevice) -> Int32 {
-        guard let input = try? AVCaptureDeviceInput(device: selected),
-              session.canAddInput(input) else { return -1 }
-        device = selected
+        teardown()
+        guard selected.isConnected, !selected.isSuspended else { return -1 }
+        guard let input = try? AVCaptureDeviceInput(device: selected) else { return -1 }
+        let output = AVCaptureVideoDataOutput()
+        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        output.alwaysDiscardsLateVideoFrames = true
+        output.setSampleBufferDelegate(self, queue: queue)
+
+        session.beginConfiguration()
+        guard session.canAddInput(input) else {
+            session.commitConfiguration()
+            return -1
+        }
         session.addInput(input)
         for preset in [AVCaptureSession.Preset.vga640x480, .hd1280x720, .medium] {
             if session.canSetSessionPreset(preset) {
@@ -108,14 +174,71 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
                 break
             }
         }
-        let output = AVCaptureVideoDataOutput()
-        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        output.alwaysDiscardsLateVideoFrames = true
-        output.setSampleBufferDelegate(self, queue: queue)
-        guard session.canAddOutput(output) else { return -1 }
+        guard session.canAddOutput(output) else {
+            session.removeInput(input)
+            session.commitConfiguration()
+            return -1
+        }
         session.addOutput(output)
+        session.commitConfiguration()
+
+        let uptime = ProcessInfo.processInfo.systemUptime
+        lock.lock()
+        generation &+= 1
+        let sessionGen = generation
+        device = selected
+        activeOutput = output
+        wallOffset = Date().timeIntervalSince1970 - uptime
+        active = true
+        lock.unlock()
+
+        let center = NotificationCenter.default
+        let onInterrupt = { [weak self] (_: Notification) in
+            guard let self else { return }
+            self.lock.lock()
+            let match = self.generation == sessionGen
+            if match {
+                self.interrupted = true
+                self.active = false
+                self.frame = nil
+            }
+            self.lock.unlock()
+            if match {
+                self.session.stopRunning()
+            }
+        }
+        let onDisconnect = { [weak self] (_: Notification) in
+            guard let self else { return }
+            self.lock.lock()
+            let match = self.generation == sessionGen
+            if match {
+                self.disconnected = true
+                self.active = false
+                self.frame = nil
+            }
+            self.lock.unlock()
+            if match {
+                self.session.stopRunning()
+            }
+        }
+        let registered = [
+            center.addObserver(forName: AVCaptureSession.wasInterruptedNotification,
+                               object: session, queue: nil, using: onInterrupt),
+            center.addObserver(forName: AVCaptureSession.runtimeErrorNotification,
+                               object: session, queue: nil, using: onInterrupt),
+            center.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification,
+                               object: selected, queue: nil, using: onDisconnect),
+        ]
+        lock.lock()
+        observers = registered
+        lock.unlock()
+
         session.startRunning()
-        return session.isRunning ? 1 : -1
+        if !session.isRunning {
+            teardown()
+            return -1
+        }
+        return 1
     }
 }
 
@@ -130,15 +253,52 @@ public func start(_ id: UnsafePointer<CChar>) -> Int32 {
 public func readFrame(_ dst: UnsafeMutableRawPointer, _ capacity: Int,
                       _ info: UnsafeMutablePointer<Double>) -> Int32 {
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.002))
-    guard camera.device?.isConnected == true, camera.session.isRunning else { return -1 }
+    let uptime = ProcessInfo.processInfo.systemUptime
+    let currentWallOffset = Date().timeIntervalSince1970 - uptime
     camera.lock.lock()
+    if camera.disconnected {
+        camera.lock.unlock()
+        return -1
+    }
+    if camera.interrupted {
+        camera.lock.unlock()
+        return -3
+    }
     if camera.discontinuity {
         camera.lock.unlock()
         return -2
     }
+    if let initialOffset = camera.wallOffset, abs(currentWallOffset - initialOffset) > 1.0 {
+        camera.discontinuity = true
+        camera.active = false
+        camera.frame = nil
+        camera.lock.unlock()
+        camera.session.stopRunning()
+        return -2
+    }
+    if camera.device?.isSuspended == true {
+        camera.interrupted = true
+        camera.active = false
+        camera.frame = nil
+        camera.lock.unlock()
+        camera.session.stopRunning()
+        return -3
+    }
+    guard camera.active, camera.device?.isConnected == true, camera.session.isRunning else {
+        camera.lock.unlock()
+        return -1
+    }
     let pixel = camera.frame
     camera.frame = nil
-    info[2] = ProcessInfo.processInfo.systemUptime - camera.stamp
+    let age = uptime - camera.stamp
+    if pixel != nil && (!age.isFinite || age < 0 || age > 0.55) {
+        camera.discontinuity = true
+        camera.active = false
+        camera.lock.unlock()
+        camera.session.stopRunning()
+        return -2
+    }
+    info[2] = age
     camera.lock.unlock()
     guard let pixel else { return 0 }
     let w = CVPixelBufferGetWidth(pixel), h = CVPixelBufferGetHeight(pixel)
@@ -157,8 +317,5 @@ public func readFrame(_ dst: UnsafeMutableRawPointer, _ capacity: Int,
 
 @_cdecl("pulse_close")
 public func stop() {
-    camera.session.stopRunning()
-    camera.lock.lock()
-    camera.frame = nil
-    camera.lock.unlock()
+    camera.teardown()
 }

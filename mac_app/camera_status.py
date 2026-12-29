@@ -41,6 +41,7 @@ BRIDGE_AUTH_RESTRICTED = -3
 BRIDGE_AUTH_PENDING = -4
 BRIDGE_AUTH_UNKNOWN = -5
 BRIDGE_READ_DISCONTINUITY = -2
+BRIDGE_READ_INTERRUPTED = -3
 
 DEFAULT_IDLE_NOTE = "Refresh to list cameras. Start only when alone and with consent."
 DEFAULT_READY_NOTE = "Check the selected camera. Start only when alone."
@@ -150,6 +151,8 @@ def read_error_message(code: int) -> str:
     """Return the read-loop failure reason, preserving freeze/discontinuity copy."""
     if code == BRIDGE_READ_DISCONTINUITY:
         return "Camera time jumped. Restart for a fresh window."
+    if code == BRIDGE_READ_INTERRUPTED:
+        return "Camera interrupted or Mac woke from sleep. Restart for a fresh window."
     return "Camera disconnected. Reconnect and start again."
 
 

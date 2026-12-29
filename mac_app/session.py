@@ -1,5 +1,6 @@
 """Ephemeral window ledger. Watch samples never enter the capture process or the profile."""
 import csv
+import math
 import os
 from bisect import bisect_right
 from dataclasses import dataclass
@@ -48,15 +49,20 @@ class Session:
         self.usable = self.imports = 0
 
     def append(self, result, offset):
-        end = result["window_end"]
-        if end is None:
-            return
+        start, end = result.get("window_start"), result.get("window_end")
+        if start is None or end is None:
+            return None
+        start += offset
         end += offset
+        if not (math.isfinite(start) and math.isfinite(end)) or end <= start:
+            return None
         if self.windows and end <= self.windows[-1].end:
-            return
+            return None
         bpm = result["bpm"] if result["status"] == "accepted" else None
         self.usable += int(bpm is not None)
-        self.windows.append(Window(result["window_start"] + offset, end, bpm))
+        row = Window(start, end, bpm)
+        self.windows.append(row)
+        return row
 
     def pair(self, stamp, bpm, source, delivery=""):
         """Place one reading for comparison only.

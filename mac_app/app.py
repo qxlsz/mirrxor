@@ -1,6 +1,7 @@
 """Desktop UI. No camera discovery until refresh and no capture until consent."""
 import csv
 import json
+import math
 import sys
 import time
 
@@ -24,6 +25,17 @@ class Dashboard(QWidget):
         self.items = []
         self.proc = self.receiver = self.profile = None
         self.active = False
+        self.reading_id = 0
+        self.started = 0.0
+        self.offset = 0.0
+        self.last_frame = None
+        self._session_device_uid = None
+        self._active_device_uid = None
+        self._last_selected_device_uid = None
+        self._profile_device_uid = None
+        self._clock_discontinuity = False
+        self._populating_devices = False
+        self._closed = False
         self.link_dialog = None
         self.watch_stamp = None
         self.watch_state = "Offline"
@@ -42,9 +54,7 @@ class Dashboard(QWidget):
         """)
         self.devices = self.place(QComboBox(self), 666, 19, 147)
         self.devices.addItem("Select camera")
-        self.devices.currentIndexChanged.connect(
-            lambda _: self.camera_status.select_camera(self.devices.currentData())
-        )
+        self.devices.currentIndexChanged.connect(self._device_selected)
         self.refresh = self.button("Refresh", self.find, 820, 19, 79)
         self.action = self.button("", self.toggle, 906, 19, 150)
         self.model = self.place(QComboBox(self), 740, 86, 102, 29)
@@ -84,8 +94,42 @@ class Dashboard(QWidget):
     def paintEvent(self, event):
         charts.draw(self)
 
+    def _pause_profile(self, note=None):
+        if self.profile is not None or self.active or self.personal is not None:
+            self.profile = None
+            self.active = False
+            self.personal = None
+            self._profile_device_uid = None
+            if note:
+                self.note = note
+
+    def _device_selected(self, _index=None):
+        if self._populating_devices:
+            return
+        uid = self.devices.currentData()
+        self.camera_status.select_camera(uid)
+        if uid is not None:
+            self._last_selected_device_uid = uid
+            if self._profile_device_uid is not None and uid != self._profile_device_uid:
+                self._pause_profile(
+                    "Camera changed. Personalization paused to avoid mixing setups."
+                )
+            if (
+                self.session.windows
+                and self._session_device_uid is not None
+                and uid != self._session_device_uid
+            ):
+                self.note = "Camera changed. Export pairs or Reset before starting with another camera."
+            if not self.proc:
+                self.controls()
+
     def state_changed(self, state):
-        if state in (Qt.ApplicationHidden, Qt.ApplicationSuspended):
+        if self._closed:
+            return
+        if state == Qt.ApplicationSuspended:
+            self._pause_profile()
+            self.reset()
+        elif state == Qt.ApplicationHidden:
             self.reset()
 
     def changeEvent(self, event):
@@ -97,6 +141,16 @@ class Dashboard(QWidget):
         self.reset()
 
     def closeEvent(self, event):
+        self._closed = True
+        if hasattr(self, "timer") and hasattr(self.timer, "stop"):
+            self.timer.stop()
+        app = QApplication.instance()
+        if app is not None and hasattr(app, "applicationStateChanged"):
+            try:
+                app.applicationStateChanged.disconnect(self.state_changed)
+            except (RuntimeError, TypeError):
+                pass
+        self._pause_profile()
         self.reset()
         event.accept()
 
@@ -119,22 +173,52 @@ class Dashboard(QWidget):
         self.update()
 
     def find(self):
-        self.devices.clear()
-        try:
-            found = native.discover()
-            auth_code = native.auth_status()
-        except OSError:
-            snap = self.camera_status.apply_bridge_missing()
-            self.note = snap.note
-            self.controls()
+        if self.proc:
             return
-        for uid, name in found:
-            self.devices.addItem(name, uid)
+        prev_uid = self.devices.currentData()
+        if prev_uid is None and self.camera_status.selected_camera_id:
+            prev_uid = self.camera_status.selected_camera_id
+        anchor_uid = prev_uid or self._session_device_uid or self._last_selected_device_uid
+        self._populating_devices = True
+        try:
+            self.devices.clear()
+            try:
+                found = native.discover()
+                auth_code = native.auth_status()
+            except OSError:
+                snap = self.camera_status.apply_bridge_missing()
+                self.note = snap.note
+                self.controls()
+                return
+            found_uids = [uid for uid, _ in found]
+            previous_missing = anchor_uid is not None and anchor_uid not in found_uids
+            if previous_missing and found:
+                self.devices.addItem("Select camera", None)
+            for uid, name in found:
+                self.devices.addItem(name, uid)
+            if anchor_uid is not None and anchor_uid in found_uids:
+                target_idx = found_uids.index(anchor_uid)
+                if hasattr(self.devices, "setCurrentIndex"):
+                    self.devices.setCurrentIndex(target_idx)
+            elif previous_missing and found:
+                if hasattr(self.devices, "setCurrentIndex"):
+                    self.devices.setCurrentIndex(0)
+        finally:
+            self._populating_devices = False
+        selected_uid = self.devices.currentData()
+        if selected_uid is not None:
+            self._last_selected_device_uid = selected_uid
+        self.camera_status.select_camera(selected_uid)
         snap = self.camera_status.apply_refresh(found, auth_code=auth_code)
+        if previous_missing and found:
+            self.camera_status.select_camera(None)
         if not snap.can_start:
             self.result = {}
             self.image = self.personal = None
-        self.note = snap.note
+        if previous_missing and found and snap.can_start:
+            self.note = "Previous camera disconnected. Reconnect it or choose another camera."
+        else:
+            self.note = snap.note
         self.controls()
 
     def toggle(self):
@@ -146,20 +230,43 @@ class Dashboard(QWidget):
                 self.note = self.camera_status.snapshot().note
                 self.controls()
                 return
-            if not self.devices.currentData():
+            selected_uid = self.devices.currentData()
+            if not selected_uid:
                 self.find()
                 return
-            allowed, snap = self.camera_status.begin_start(self.devices.currentData())
+            if (
+                self.session.windows
+                and self._session_device_uid is not None
+                and selected_uid != self._session_device_uid
+            ):
+                self._pause_profile()
+                self.note = "Camera changed. Export pairs or Reset before starting with another camera."
+                self.controls()
+                return
+            if (
+                self.profile is not None
+                and self._profile_device_uid is not None
+                and selected_uid != self._profile_device_uid
+            ):
+                self._pause_profile()
+            allowed, snap = self.camera_status.begin_start(selected_uid)
             if not allowed:
                 self.note = snap.note
                 self.controls()
                 return
             start_note = snap.note
         else:
-            if not self.devices.currentData():
+            selected_uid = self.devices.currentData()
+            if not selected_uid:
                 self.find()
                 return
             start_note = "Type current Watch BPM. Timed from your first key, so pairs stay provisional."
+        if self._clock_discontinuity:
+            self._clock_discontinuity = False
+            self.session = Session()
+            self._session_device_uid = None
+            self.elapsed = 0
+        self._active_device_uid = selected_uid
         self.offset = time.time() - time.monotonic()
         self.started = time.monotonic()
         self.last_frame = None
@@ -174,7 +281,7 @@ class Dashboard(QWidget):
         args = [] if getattr(sys, "frozen", False) else ["-m", "mac_app"]
         proc.start(sys.executable, args + ["--fixture" if getattr(self, "synthetic", False) else "--capture"])
         proc.write(json.dumps(dict(model=self.model.currentData(),
-                                   uid=self.devices.currentData())).encode() + b"\n")
+                                   uid=selected_uid)).encode() + b"\n")
         self.controls()
 
     def failed(self, proc):
@@ -187,13 +294,15 @@ class Dashboard(QWidget):
         self.watch_state = "Offline"
         self.camera_status.on_stop()
         proc, self.proc = self.proc, None
+        self._active_device_uid = None
         if proc:
-            self.elapsed += time.monotonic() - self.started
+            self.elapsed += max(0.0, time.monotonic() - self.started)
             proc.closeWriteChannel()
             if not proc.waitForFinished(350):
                 proc.kill()
                 proc.waitForFinished(1000)
             proc.deleteLater()
+        self.last_frame = None
         self.result = {}
         self.image = self.header = self.personal = None
         self.pending = []
@@ -204,6 +313,9 @@ class Dashboard(QWidget):
 
     def reset(self):
         self.session = Session()
+        self._session_device_uid = None
+        self._last_selected_device_uid = None
+        self._clock_discontinuity = False
         self.elapsed = 0
         self.camera_status.on_reset()
         snap = self.camera_status.snapshot()
@@ -217,8 +329,16 @@ class Dashboard(QWidget):
             if self.header is None:
                 if not proc.canReadLine():
                     return
-                self.header = json.loads(bytes(proc.readLine()))
+                try:
+                    self.header = json.loads(bytes(proc.readLine()))
+                except (ValueError, TypeError):
+                    self.stop("Capture stream interrupted. Restart for a fresh window.")
+                    return
             meta = self.header
+            if not isinstance(meta, dict):
+                self.header = None
+                self.stop("Capture stream interrupted. Restart for a fresh window.")
+                return
             if "permission" in meta:
                 self.header = None
                 if meta["permission"] == "pending":
@@ -230,6 +350,11 @@ class Dashboard(QWidget):
                 continue
             if "error" in meta:
                 self.header = None
+                if meta.get("clock_discontinuity"):
+                    self._clock_discontinuity = True
+                    self._pause_profile()
+                    self.stop(meta["error"])
+                    return
                 if "camera_code" in meta or "permission_status" in meta:
                     snap = self.camera_status.on_open_error(
                         meta.get("camera_code"),
@@ -247,42 +372,66 @@ class Dashboard(QWidget):
             self.accept(meta, pixels)
 
     def accept(self, meta, pixels):
-        if self.camera_status.permission_pending:
-            snap = self.camera_status.on_first_frame()
-            self.note = snap.note
+        if not self.proc:
+            return
         t, w, h = meta["time"], meta["w"], meta["h"]
         if "multiple_faces" in meta["result"]["status"]:
             self.stop("Multiple faces detected. Paused for privacy. Restart only when alone.")
             return
         clock = time.monotonic()
         if abs(time.time() - clock - self.offset) > 1:
+            self._clock_discontinuity = True
+            self._pause_profile()
             self.stop("Clock changed. Check time synchronization and restart.")
             return
-        if not 0 <= clock - t <= .55 or (self.last_frame is not None and
-                (t < self.last_frame or t - self.last_frame > .55)):
+        if (
+            not math.isfinite(t)
+            or t < self.started - 1e-6
+            or not 0 <= clock - t <= .55
+            or (self.last_frame is not None and (t < self.last_frame or t - self.last_frame > .55))
+        ):
             self.stop("Frame gap. Restart for a fresh 20-second window.")
             return
+        if self.camera_status.permission_pending:
+            snap = self.camera_status.on_first_frame()
+            self.note = snap.note
         self.last_frame = t
         self.image = QImage(pixels, w, h, 3*w, QImage.Format_BGR888).copy()
         r = self.result = meta["result"]
-        if r["status"] in ("stale", "frozen", "repeated_frame", "gap"):
+        if r["status"] == "gap":
+            self.stop("Frame gap. Restart for a fresh 20-second window.")
+            return
+        if r["status"] in ("stale", "frozen", "repeated_frame"):
             self.result = dict(status=r["status"])
             self.image = self.personal = None
             self.update()
             return
         if r["reading_id"] > self.reading_id and r["window_end"] is not None:
             self.reading_id = r["reading_id"]
-            count = len(self.session.windows)
-            self.session.append(r, self.offset)
-            row = self.session.windows[-1]
-            # After a clock change the session can skip a window. The last one may predate consent.
-            if self.profile and len(self.session.windows) > count:
-                try:
-                    self.personal = self.profile.observe(row.start, row.end, row.camera,
-                                                         row.camera is not None)
-                except Exception:
-                    self.profile = self.personal = None
-                    self.note = "Profile write failed. Personalization disabled."
+            # After a clock change the session can skip a window. Storing the last one again could
+            # save a window from before consent.
+            row = self.session.append(r, self.offset)
+            if row is not None:
+                if self._session_device_uid is None and self._active_device_uid is not None:
+                    self._session_device_uid = self._active_device_uid
+                if self.profile:
+                    if (
+                        self._profile_device_uid is not None
+                        and self._active_device_uid is not None
+                        and self._active_device_uid != self._profile_device_uid
+                    ):
+                        self._pause_profile(
+                            "Camera changed. Personalization paused to avoid mixing setups."
+                        )
+                    else:
+                        try:
+                            self.personal = self.profile.observe(
+                                row.start, row.end, row.camera, row.camera is not None
+                            )
+                            if self._profile_device_uid is None and self._active_device_uid is not None:
+                                self._profile_device_uid = self._active_device_uid
+                        except Exception:
+                            self._pause_profile("Profile write failed. Personalization disabled.")
         if r["bpm"] is None:
             self.personal = None
         self.update()
@@ -351,6 +500,8 @@ class Dashboard(QWidget):
         clock = time.monotonic()
         now = clock + self.offset
         if abs(time.time() - now) > 1:
+            self._clock_discontinuity = True
+            self._pause_profile()
             self.stop("Clock changed. Check clock synchronization and restart.")
             return
         if self.last_frame is not None and clock - self.last_frame > .55:
@@ -460,6 +611,8 @@ class Dashboard(QWidget):
     def personalize(self):
         from .profile_ui import settings
         settings(self)
+        if self.profile is None:
+            self._profile_device_uid = None
         self.controls()
 
 

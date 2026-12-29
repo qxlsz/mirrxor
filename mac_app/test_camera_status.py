@@ -32,6 +32,7 @@ from mac_app.camera_status import (
     BRIDGE_AUTH_UNKNOWN,
     BRIDGE_OPEN_UNAVAILABLE,
     BRIDGE_READ_DISCONTINUITY,
+    BRIDGE_READ_INTERRUPTED,
     CameraStatusController,
     make_host_environment,
     open_error_payload,
@@ -92,6 +93,15 @@ class PurityAndSwiftContractTests(TestCase):
         self.assertIn("pts <= previous || pts - previous > 0.55", swift)
         self.assertIn("if !pts.isFinite { discontinuity = true }", swift)
         self.assertIn("if camera.discontinuity {", swift)
+        # Sleep/wake, interruption, disconnect, wall-clock drift, and stale callback guards.
+        self.assertIn("AVCaptureSession.wasInterruptedNotification", swift)
+        self.assertIn("AVCaptureSession.runtimeErrorNotification", swift)
+        self.assertIn("AVCaptureDevice.wasDisconnectedNotification", swift)
+        self.assertIn("isSuspended", swift)
+        self.assertIn("var wallOffset: Double?", swift)
+        self.assertIn("var generation: UInt64 = 0", swift)
+        self.assertIn("activeOutput === output", swift)
+        self.assertIn("return -3", swift)
 
     def test_native_constants_match_camera_status_codes(self) -> None:
         self.assertEqual(native.AUTH_NOT_DETERMINED, BRIDGE_AUTH_NOT_DETERMINED)
@@ -102,6 +112,7 @@ class PurityAndSwiftContractTests(TestCase):
         self.assertEqual(native.AUTH_UNKNOWN, BRIDGE_AUTH_UNKNOWN)
         self.assertEqual(native.OPEN_UNAVAILABLE, BRIDGE_OPEN_UNAVAILABLE)
         self.assertEqual(native.READ_DISCONTINUITY, BRIDGE_READ_DISCONTINUITY)
+        self.assertEqual(native.READ_INTERRUPTED, BRIDGE_READ_INTERRUPTED)
 
     def test_bridge_code_mapping_fails_closed(self) -> None:
         self.assertEqual(status_from_bridge_code(0), PermissionStatus.NOT_DETERMINED)
@@ -315,6 +326,10 @@ class CameraStatusControllerTransitionTests(TestCase):
             "Camera time jumped. Restart for a fresh window.",
         )
         self.assertEqual(
+            read_error_message(BRIDGE_READ_INTERRUPTED),
+            "Camera interrupted or Mac woke from sleep. Restart for a fresh window.",
+        )
+        self.assertEqual(
             read_error_message(-1),
             "Camera disconnected. Reconnect and start again.",
         )
@@ -384,6 +399,7 @@ class CaptureWorkerBridgeTests(TestCase):
         with _capture_module() as capture:
             for final_code, expected in [
                 (BRIDGE_READ_DISCONTINUITY, "Camera time jumped"),
+                (BRIDGE_READ_INTERRUPTED, "woke from sleep"),
                 (-1, "Camera disconnected"),
             ]:
                 cap = Mock(code=1)
