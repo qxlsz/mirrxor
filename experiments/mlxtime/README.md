@@ -172,3 +172,202 @@ Checked directly on 29 December 2026.
 3. [Apple TN2445](https://developer.apple.com/library/archive/technotes/tn2445/_index.html). Discarding late frames stops latency from building up. After a discontinuity the next timestamp jumps.
 4. [Mironenko et al., 2020](https://arxiv.org/abs/2004.12695). Irregular frame timing caused no significant spectral distortion in recordings from six smartphones.
 5. [Timing correction for remote pulse, 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11768942/). Missing samples can cause large errors without interpolation, which this decoder already does from capture times.
+
+---
+
+# Near-repeat detection for re-encoded loops (separate prototype)
+
+Follow-up to trial 10/200 and `qxlsz/sprint-mac-loop` (`78abd65`,
+`mac_app/LOOP.md`). Synthetic only, no app edits, no cameras, weights, or
+participant files.
+
+## Research-value-loop decision record
+
+- **Claim and gap:** Exact CRC32 frame matching (`78abd65`) stops pixel-exact
+  11-60 frame loops (`0/20` failed), but all `7/7` eligible re-encoded loops
+  (`loop_cbr`, seeds `41000..41007`) evaded it and emitted false pulse readings
+  for a median `17-20 s`, including completely fabricated post-onset-only
+  windows. The unresolved objection is whether any near-repeat check can catch
+  re-encoded, resized, and jittered loops in streaming video without falsely
+  stopping on a stationary, low-motion, temporally periodic live pulse or on
+  irregular frame timing.
+- **Closest rival / alternative:**
+  - *In-repo app comparator (read in full from git):* `78abd65` `RepeatGuard`
+    (`mac_app/capture.py`, `mac_app/LOOP.md`) layered over `77ecb4a`
+    `PulseDecoder` (which checks 0.6 s ROI brightness activity). Exact CRC32
+    costs `0.022 ms` median with `0` false stops on controls, but breaks under
+    any codec quantization, rescale, or pixel jitter.
+  - *Published external alternatives (reviewed from public summaries/metadata
+    only; full PDFs not downloaded):* Wang & Farid (2007, ACM MM&Sec, *Exposing
+    Digital Forgeries in Video by Detecting Duplication*) detect cloned frame
+    subsequences under lossy compression via pairwise spatial-temporal
+    correlation matrices offline; Meta ThreatExchange PDQ / TMK+PDQF
+    (`facebook/ThreatExchange/hashing/hashing.pdf`) use 256-bit DCT perceptual
+    hashes and temporal match kernels for clip-level copy detection. Standard
+    spatial perceptual hashes / raw frame similarity conflate a stationary
+    periodic live face with a repeating loop (on dev seeds, raw downsampled
+    frame similarity was higher on a low-noise periodic live face than on a
+    300 kbit/s CBR loop). Remaining distinction: [near.py](near.py) operates
+    causally per frame on edge-downweighted spatial-high-pass temporal second
+    differences with local lag-sharpness subtraction
+    `S(L) = R(L) - max(0, R(L-1), R(L+1))`, which cancels smooth 0.7-3.0 Hz
+    cardiac periodicity while amplifying sharp integer-lag loop residuals.
+- **Value:** A passing prototype proves re-encoded loops can be blocked before
+  emitting fabricated readings (`new_s == 0`) at sub-millisecond cost without
+  hurting periodic live pulse or irregular-timing controls, justifying a scoped
+  follow-up integration decision after consented camera testing. A failing or
+  high-false-stop result would keep the app on exact matching alone.
+- **Decisive evidence:** Predeclared parameters and five pass rules locked in
+  [PLAN.md](PLAN.md) and [near.py](near.py) at commit `05baea7` before running
+  the retrospective `41000..41007` comparator set or the separate `51000+`
+  prospective fresh set (`200` streams across faults, boundary probes, and `112`
+  live controls).
+- **Decision and bounds:** Keep as an isolated prototype; do not edit app code
+  yet. Before app integration, validate false-stop rates on consented live
+  camera recordings (real sensor noise, real codec/virtual-camera pipelines,
+  and real v0.4 weights) and decide whether loops > 2 s (`> 60` frames) or
+  loops with dropped frames matter operationally.
+
+## Method and predeclared thresholds (`05baea7`)
+
+[near.py](near.py) layers `NearRepeatGuard` around `78abd65` `RepeatGuard`
+(loaded unmodified from git in [trial_near.py](trial_near.py)):
+
+- Downsample BGR to `64x48` (`INTER_AREA`), apply `5x5` box spatial high-pass
+  (`small - boxFilter`), then causal temporal second difference
+  `hp[t] - 2*hp[t-1] + hp[t-2]` with per-channel mean removal.
+- Downweight static sharp borders using a causal EMA (`alpha = 0.05`) gradient
+  weight `1 / (1 + 0.25 * g2)` so subpixel spatial jitter does not dominate.
+- L2-normalize each residual vector (vectors `<= 1e-6` zeroed), dot against a
+  62-slot ring buffer covering lags `10..61`, clip per-frame cosines to
+  `[-0.15, +0.15]` so isolated outliers or short hiccups cannot spike a window,
+  and score `S(L) = R(L) - max(0, R(L-1), R(L+1))` for `L in [11, 60]`.
+- Trigger if `max_L S_fast >= 0.056` (`W_FAST = 24` frames, `0.80 s`) or
+  `max_L S_slow >= 0.042` (`W_SLOW = 45` frames, `1.50 s`). On trigger, reset
+  the wrapped decoder, preserve monotonically non-decreasing `reading_id`, and
+  return a blanked `status="near_repeat"` state.
+
+## Retrospective comparator cases (`41000..41007`, exposed in prior trial)
+
+Kept separate from prospective fresh seeds. Full outputs are in
+[results_near.json](results_near.json). (`libx264` runs multi-threaded, so
+re-encoding `41000..41007` shifts `77ecb4a` durations slightly vs `41641f7`.)
+
+| Scenario (`41000..41007`) | Eligible | `78abd65` (`>0.55s` / `>2s`, med, `new_s`) | `78abd65+near` (`>0.55s` / `>2s`, med, max, `new_s`) |
+|---|---:|---|---|
+| **loop_cbr** | 7/8 | 7/7, 7/7, 17.40 s, `17.63 s` new | 3/7, **0/7**, **0.00 s**, **0.13 s**, **`0.00 s` new** |
+| still_cbr | 7/8 | 4/7, 2/7, 0.07 s, `0.00 s` new | 4/7, 2/7, 0.07 s, 1.27 s, `0.00 s` new |
+
+On all 7 eligible retrospective `loop_cbr` streams that evaded `78abd65`,
+`78abd65+near` triggered on `7/7`, cut total `stale_s` from `90.30 s` to
+`0.20 s` (`-99.8%`), eliminated all `17.63 s` of fabricated `new_s` windows,
+and stopped every stream within `0.68 s` of onset (`0.13 s` past the `0.55 s`
+grace; `4/7` stopped before `0.55 s`).
+
+## Prospective fresh fault results (`51000+`, locked at `05baea7`)
+
+| Scenario (`51000+`) | Eligible | `78abd65` (`>0.55s` / `>2s`, med, `new_s`) | `78abd65+near` (`>0.55s` / `>2s`, med, max, `new_s`) |
+|---|---:|---|---|
+| **loop_cbr** (`51000..51011`) | 11/12 | 11/11, 11/11, 19.37 s, `32.03 s` new | 6/11, **0/11**, **0.07 s**, **0.23 s**, **`0.00 s` new** |
+| **loop_crf20** (`51000..51007`) | 8/8 | 8/8, 8/8, 7.35 s, `5.00 s` new | 7/8, **0/8**, **0.15 s**, **0.40 s**, **`0.00 s` new** |
+| **loop_resize** (`51000..51007`) | 8/8 | 8/8, 8/8, 19.88 s, `23.93 s` new | 5/8, **0/8**, **0.03 s**, **0.20 s**, **`0.00 s` new** |
+| **loop_up640** (`51000..51007`) | 8/8 | 8/8, 8/8, 17.90 s, `27.80 s` new | 6/8, **0/8**, **0.03 s**, **0.13 s**, **`0.00 s` new** |
+| **loop_jitter** (`51000..51007`) | 7/8 | 7/7, 7/7, 17.36 s, `16.90 s` new | 6/7, **0/7**, **0.11 s**, **0.29 s**, **`0.00 s` new** |
+| **loop_combo** (`51000..51011`) | 6/12 | 6/6, 6/6, 19.36 s, `15.12 s` new | 3/6, **0/6**, **0.10 s**, **0.35 s**, **`0.00 s` new** |
+| **loop5_cbr** (`51000..51007`) | 7/8 | 7/7, 7/7, 4.40 s (7/7 rec @ 5.0 s) | 4/7, **0/7**, **0.03 s**, **0.10 s** (6/7 rec @ 25.78 s) |
+| still_cbr (`51000..51007`) | 8/8 | 5/8, 2/8, 0.30 s, `0.00 s` new | 5/8, 2/8, 0.30 s, 1.40 s, `0.00 s` new |
+
+Across all `48` eligible streams in the six core re-encoded loop scenarios,
+`78abd65` failed `48/48` (`628.48 s` stale, `120.80 s` fabricated `new_s`).
+`78abd65+near` triggered `48/48`, emitted **`0.00 s` fabricated `new_s`**,
+reduced total `stale_s` to `4.73 s` (`-99.2%`), and stopped every stream within
+`0.95 s` of loop onset (`0/48` past `2.0 s`, worst `0.40 s` past `0.55 s`).
+Pre-onset eligibility was lower on `loop_combo` (`6/12`) because combined
+CBR 300k + resize + brightness/spatial jitter already caused `77ecb4a` to
+abstain pre-onset on 6 seeds.
+
+On `loop5_cbr`, `78abd65+near` stopped all `7/7` eligible loops (`max_s = 0.10 s`,
+`0.00 s` `new_s`) and recovered `6/7` (`85.7%`, median `25.78 s`). That fell
+one stream short of the literal `7/8` count in predeclared Rule 4 because 1 of
+8 streams was pre-onset ineligible under CBR 300k and a read-only post-hoc
+check showed `NearRepeatGuard` released cleanly at `5.63-5.90 s` on all 8
+seeds, while `77ecb4a`'s own `spatial_correlation` gate rejected the single
+post-loop CBR window in the non-recovering stream.
+
+## Prospective boundary probes (`51000..51007`, predeclared limits)
+
+| Probe (`51000..51007`) | Eligible | `78abd65` (`>0.55s` / `>2s`, med, `new_s`) | `78abd65+near` (`>0.55s` / `>2s`, med, max, `new_s`) |
+|---|---:|---|---|
+| loop_drop10_cbr (10% post-onset drops) | 8/8 | 8/8, 7/8, 16.97 s, `12.67 s` new | 5/8, 2/8, 0.85 s, 4.73 s, `0.00 s` new (`8/8` trig) |
+| loop_long_cbr (75-120 frame loops) | 8/8 | 8/8, 8/8, 9.37 s, `8.00 s` new | 8/8, 8/8, 9.37 s, 23.40 s, `8.00 s` new (`0/8` trig) |
+
+Both structural limits behaved as predicted: random post-onset frame drops
+warped integer lag `L` (cutting `new_s` to `0.00 s`, but `2/8` exceeded `2.0 s`,
+up to `4.73 s`), and loops longer than `MAX_LAG = 60` frames (`> 2.0 s` at
+30 fps) were completely invisible (`0/8` triggered).
+
+## Prospective false stops on live controls (`51000..51007`, 112 streams)
+
+| Control group | Scenarios (`8` seeds each) | `78abd65` mean `right_share` | `78abd65+near` false stops | Changed frames vs `78abd65` |
+|---|---|---:|---:|---:|
+| Temporally periodic live pulse | `periodic_exact`, `periodic_cbr`, `periodic_lownoise`, `steady`, `steady_cbr` | 1.000, 0.867, 0.308, 1.000, 0.876 | **0/40** | **0** |
+| Low motion | `quiet`, `slow_drift`, `slow_drift_cbr` | 0.759, 1.000, 0.780 | **0/24** | **0** |
+| Irregular frame timing | `vfr`, `drop`, `burst`, `jitter`, `hiccup`, `missed` | 1.000, 1.000, 0.930, 1.000, 0.870, 0.191 | **0/48** | **0** |
+| **Total** | **14 scenarios (`112` streams)** | — | **0/112 (0.0%)** | **0** |
+
+Zero false stops, zero triggers, and zero changed displayed frames occurred
+across all `112` prospective live control streams (~78 minutes of synthetic
+video), including exact-integer-period (`18, 20, 24, 25`-frame) stationary
+sinusoidal pulses with and without CBR compression and low sensor noise.
+
+## Runtime and memory (`640x480`, Apple Silicon, load average 28.8)
+
+| Path | p50 ms | p95 ms | p99 ms | max ms |
+|---|---:|---:|---:|---:|
+| `NearRepeatDetector` standalone | **0.307** | **0.447** | 0.478 | 0.566 |
+| `77ecb4a` (`PulseDecoder`) | 0.121 | 4.800 | 5.861 | 6.123 |
+| `78abd65` (`RepeatGuard` + `77ecb4a`) | 0.146 | 4.959 | 5.708 | 6.296 |
+| `78abd65+near` (full guarded push) | 0.443 | 5.032 | 5.925 | 6.897 |
+
+The detector holds `2,354 KB` (`~2.3 MB`) of fixed float32 residual buffers
+(`62 x 9216` normalized high-pass vectors plus rolling lag sums) and retains no
+raw pixels.
+
+## Near-repeat limitations
+
+- **Detection delay (`0.55-0.95 s`):** Unlike exact CRC32, near-repeat
+  detection accumulates 24-45 frames, so a pre-existing live reading lingers
+  briefly (`0.03-0.40 s` past the `0.55 s` grace) before clearing, though no
+  fabricated loop window (`new_s`) was emitted.
+- **Horizon (`11-60` frames):** Loops longer than `60` frames (`> 2.0 s` at
+  30 fps) evade the buffer (`0/8` caught on `loop_long_cbr`). Shorter loops
+  (`2-10` frames) are caught via multiples `k*L in [11, 60]`.
+- **Lag-warping drops:** Random frame drops *during* a re-encoded loop shift
+  the integer frame lag and degrade speed (`loop_drop10_cbr`: `2/8` > `2.0 s`,
+  max `4.73 s`).
+- **Still re-encoded frames:** `still_cbr` carries no per-frame loop texture;
+  `77ecb4a`'s ROI `_static` check remains necessary.
+- **Heavy quantization / synthetic domain:** Extremely high CRF (e.g., CRF 28)
+  or aggressive temporal denoising can erase broadband frame residuals; all
+  fixtures here are synthetic drawn faces with a stand-in ranker, not real
+  consented camera video or the frozen v0.4 weights.
+- **External citations:** Wang & Farid (2007) and Meta ThreatExchange PDQ /
+  TMK+PDQF were compared from public search summaries and repository metadata
+  rather than full-text PDF inspection.
+
+## Run near-repeat checks
+
+```sh
+python -m unittest experiments.mlxtime.test_near
+python -m experiments.mlxtime.trial_near retro
+python -m experiments.mlxtime.trial_near prospective
+python -m experiments.mlxtime.trial_near latency
+```
+
+## Additional near-repeat sources
+
+Checked via public web search on 29 December 2026 (summaries/metadata only;
+full PDFs not downloaded).
+
+6. Wang & Farid, *Exposing Digital Forgeries in Video by Detecting Duplication*, ACM MM&Sec 2007 (spatial-temporal correlation matrices for duplicated video subsequences under lossy compression).
+7. Meta ThreatExchange, *PDQ & TMK+PDQF* ([facebook/ThreatExchange](https://github.com/facebook/ThreatExchange/blob/main/hashing/hashing.pdf)): DCT perceptual image hashing and temporal match kernels for near-duplicate video detection.
