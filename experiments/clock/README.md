@@ -434,6 +434,30 @@ Sessions without any restart gave 100.0 / 85.6 on 100 development seeds.
 3. **Choose between the designs on the bench, as before.** What remains is whether the phone may wait for
    the Mac before it answers. Quit and relaunch each app once in that session.
 
+## One format for both halves
+
+Follow-up that joins the restart trial with the steady gate. [Locked plan](PLAN.md#trace-contract-follow-up).
+
+### Decision record
+
+Committed before any of this follow-up's code.
+
+- **Claim and gap.** The clock trials say when a reading was measured and nothing about its BPM. The [steady
+  gate](https://github.com/qxlsz/mirrxor/blob/2d04dd0/docs/wearables.md#steady-state-watch-pairing-gate-for-comparison-traces)
+  judges the BPM and was given exact clocks and every reading. Unknown is whether it stays safe when readings
+  go missing or cannot be timed while the pulse changes, and which fields a line needs so that a repeated ID
+  can never hide a lost reading.
+- **Closest alternative.** No format change at all. The gate on today's line, trusting the Watch's wall clock.
+  For the fields, [RTP](https://www.rfc-editor.org/rfc/rfc3550.html#section-5.1) has long named a source by a
+  random number, which [may change when a program is restarted](https://www.rfc-editor.org/rfc/rfc3550.html#section-6),
+  and counted its packets so that a loss shows. No novelty is claimed.
+- **Value.** A pass gives the device bench one format to build, once. If the gate alone does as well, steady
+  labels need no new format.
+- **Decisive test.** Two histories whose lines differ only in random IDs although one lost a reading. Then sessions
+  with a known pulse, scored for wrong labels, labels from another sensor and steady windows kept.
+- **Bounds.** Synthetic inputs and public sources, offline. Nothing under `watch_reference` or in the Mac app
+  changes. Every label stays provisional.
+
 ## Reproduce
 
 Python 3.9 or later on macOS, standard library only. All result files are

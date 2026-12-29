@@ -366,3 +366,125 @@ pass on yield, the 15 s wait and the date check only on hand-written cases.
 
 One prediction failed. Plain held echo gave no wrong time in late. Its only one came in the extra run
 with replies up to 40 s late.
+
+# Trace contract follow-up
+
+Locked before any of its code was written. Synthetic data and public sources only. The plans above are
+unchanged, and so are their code, limits and result files.
+
+**What was already known.** Two trials each solved half of the problem. The restart trial above, at
+b11345b, dates readings without a wrong time. It passed 2 windows of 52,400 as complete although a reading
+was missing, because an app had given one ID to two readings and the first was lost. It has no heart rate
+in it. The [steady gate](https://github.com/qxlsz/mirrxor/blob/2d04dd0/docs/wearables.md#steady-state-watch-pairing-gate-for-comparison-traces),
+at 2d04dd0, labels 88.45% of steady 20 s windows and none wrongly while a pulse recovers. It was given exact
+clocks and every reading. Nobody has run the two together.
+
+**Question.** Does one line and file format that carries both keep both promises when clocks restart,
+readings go missing and the pulse changes at the same time? Which fields does that take?
+
+## The contract
+
+Rule 2's bounds, the window matcher and the gate are used through their own unchanged code.
+
+| Field | Found in | Rule |
+|---|---|---|
+| `watch_clock_run_id`, and the same for phone and Mac | line. The trace has only the Watch's | Random UUID, version 4, drawn together with the start of that clock and never stored |
+| `sample_id` | line, trace | Random UUID, version 4, one per reading |
+| `number`, `previous_sample_id` | line, trace | Counts from 1 in each run, and the ID given just before. Drawn together with `sample_id` before the app drops anything |
+| `source_provenance` | line, trace | `eligible`, `unknown` or `excluded`, the three answers of the source check at 69dcbce. Only an eligible reading carries a BPM |
+| `workout_mode` | line, trace | True only while a workout runs. A desk reading comes from the phone with false and has no Watch clock |
+| `clock_bound_ms` | trace | Earliest and latest moment on the trace's own axis, worked out by the Mac. Null with a reason when it cannot |
+| `watch_readings` | trace row | Whether the readings of the window are provably complete, and their IDs |
+| `watch_steady_gate` | trace row | The payload and six status tags of 2d04dd0, unchanged |
+
+**Invariants.** A checker must refuse a file that breaks one.
+
+1. Every ID is a lower-case version 4 UUID. Versions 1, 6 and 7 hold the time they were made. A
+   `sample_id` appears once in the list of readings.
+2. No line says how well its time is known. Every `clock_bound_ms` holds the true moment.
+3. Every row of the app's trace comes back once, in order, with its old fields unchanged and one of the six
+   tags. `label_bpm` is there only under `steady_provisional`, and every label is marked provisional.
+4. Every line is counted as taken or as refused with a reason. Every reading that arrived is listed.
+5. The file holds no date, wall clock, phone ID or Mac ID.
+6. The file can be checked alone. Its list of readings gives the same tags and labels again.
+
+## Ways compared
+
+| Name | What it is |
+|---|---|
+| live | Today's line and the app's own pairing rule at 5ba3b0e |
+| clock only | Timed line version 1, rule 3, and the mean of the readings in a complete window |
+| **gate only** | **Closest alternative.** Today's line and the gate, trusting the Watch's wall clock. No format change at all |
+| old fields | Both halves joined as they are. Timed line version 1, rule 3, then the gate |
+| **contract** | **Candidate.** |
+| perfect clocks | The gate on the same arrived readings with their true times. The ceiling |
+
+With version 1 each device keeps its old ID across restarts half the time, as before.
+
+## Decisive pairs
+
+1. **Is an ID per reading enough?** In one history the sensor makes no reading at second 50. In the other it
+   makes one, the reading is lost, and the app gives its number to the next. With `sample_id` and `number`
+   alone the lines differ only in random IDs, so no receiver can tell. With `previous_sample_id` one can.
+2. **What can no field show?** The app gives a whole stamp twice and does not count on. The lines are those
+   of a quiet sensor again.
+
+## Runs
+
+**The old schedules.** All 2,700 of the restart trial, seeds 0–199 and 0–299, with its windows of 30 s. The
+app now numbers every reading properly, or repeats the number, the ID or both, where the old app gave an ID
+twice. On the first 100 `copies` schedules every eighth reading also repeats the one before. The same is
+scored without `previous_sample_id`, and with `sample_id` alone.
+
+**New sessions.** A new simulator that shares the clock model and nothing that judges. 200 sessions of 15 minutes per
+scenario, seeds 0–199. Windows of 20 s end every second, as in the app. They overlap, so sessions are counted too.
+The Watch averages over one of the five stretches that the pairing trial allows. Errors have Apple's
+published spread for sitting, 2.149 BPM. A changing pulse starts something new every 60–150 s, drawn evenly from the
+gate's own nine: a bout of 40 BPM followed by sitting down, with a time constant of 30, 60 or 120 s, a climb or fall
+of 0.1, 0.3 or 1 BPM/s for a minute, or a step of 5, 10 or 20 BPM. Delays are those of the restart trial.
+Unless noted, 5% of readings are never made, and 5% of radio messages are lost and 5% are 0.1–2 s late.
+
+| Scenario | Pulse | Fault |
+|---|---|---|
+| calm | steady | none, and nothing missing or late |
+| changing | changing | none, and nothing missing or late |
+| restarts | steady | once or twice the Watch, phone and Mac clocks all start again within 3 s, each gone for 0.5–5 s. A quarter bring one or two more within 10 s |
+| lossy | changing | 10% of radio messages lost, and two gaps of 10–40 s |
+| storm | changing | restarts and lossy, 1–3 Watch wall steps of 0.05–300 s, one direction of one hop slower by 0–0.5 s |
+| strap | changing | another sensor takes over once or twice for 30–240 s. Half of them read 5–25 BPM off. Its readings are `excluded` or `unknown` |
+| desk | either | no Watch app. The phone passes on a reading every 30 s, up to a minute late |
+| slow workout | either | a workout with a reading only every 30 s |
+| replays | changing | restarts. 20% of lines arrive again up to a minute later. The phone sends its last minute again to a new Mac run. A relaunched Watch app offers earlier readings as new |
+| everything | changing | storm, strap and replays, without the earlier readings offered as new |
+
+**Broken on purpose,** 100 sessions each, reported and not gated. Bursts of 10–20 BPM for 4–10 s in `lossy`, which the
+gate is already known to miss. Restarts under kept run IDs. Earlier readings offered as new while the Watch
+clock steps. The second decisive pair in every eighth reading.
+
+## Gates
+
+1. **IDs.** No window passes as complete that misses or adds a reading, on the old schedules or in the new sessions, with
+   the proper app or one that repeats a number, an ID or both. Every clock bound holds the true time.
+2. **Labels.** In every scenario at most 0.5% of `steady_provisional` windows are over 2 BPM off, and none over 5.
+3. **Abstention.** No label in desk or slow workout. None where a reading from another or an unknown
+   sensor arrived from the stretch the gate looks at, 25 s before the window to 35 s after.
+4. **Nothing dropped.** Invariants 3, 4 and 6 hold for every file.
+5. **Yield.** In calm at least 85% of windows, and within 1.5 points of 88.45%. In restarts at least 95% of the labels
+   that perfect clocks give, and more than the old fields give.
+6. **Need.** Live, clock only, gate only and old fields each fail gate 1, 2 or 3 somewhere, or give up over 10 points
+   of yield. So does the contract without its run IDs or without `previous_sample_id`. Report any field that proves idle.
+7. **Isolation.** Nothing under `watch_reference`, no app code and no frozen file changes. Old result files
+   come out byte-identical and every old test passes, all without a network.
+
+**Predictions.** Fresh sample IDs alone leave the old defect where it was, and without a number they would hide every lost
+reading. The link removes it. Labels are under 0.1% wrong in calm and 0.1–0.4% while the pulse changes, against 35–50%
+for the live rule and 10–25% for the clock alone. Gate only does as well as the contract wherever the Watch's wall clock is
+right, but it labels strap windows and is wrong in storm. In restarts the contract keeps 98% of what perfect clocks give and
+the old fields 70–85%. `workout_mode` proves idle, because the cadence or the missing clock already stops every desk window.
+Letting bounds reach the gate's own limit of 1 s instead of 100 ms costs no wrong label and more than doubles the labels when
+one direction is slow. A burst hidden by one lost reading is over 5 BPM off.
+
+**Decision.** Fail 1, 2 or 3, do not propose the contract, and name the half that broke. Fail 4, repair it before any
+use. Fail 5, propose it for auditing logs and not for labels. A field that fails 6 is dropped, unless the assignment
+fixed it, and then it is called idle. All pass, propose this format for one signed device bench. Whatever the
+result, every label stays provisional and nothing live changes.
