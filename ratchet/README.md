@@ -44,6 +44,7 @@ negative controls of 1,000 and exact positive controls of 300.
 | v0.8-clean | rejected | 145 / 128 / 11 | 46 | 300 |
 | v0.8-robust | rejected | 107 / 101 / 4 | 38 | 300 |
 | v0.8 | rejected | 140 / 124 / 10 | 42 | 300 |
+| v0.9 | rejected | 124 / 114 / 8 | 52 | 300 |
 
 * v0.4 reproduces its tracked counts in
   [pair-development.json](../pulse/pair-development.json) on every encode
@@ -59,6 +60,27 @@ negative controls of 1,000 and exact positive controls of 300.
   were scored with `adopt` and also fail `run`. Three candidates were
   compared on the same participants. The audit reports and the ledger count
   them as earlier candidates.
+* v0.9 comes from `qxlsz/v09-blood` at fbaf8d7, with its recipe committed
+  at f0125af before training. It is the first trial scored with `run`: the
+  ratchet saw training exit, hashed the five checkpoints before any paired
+  file existed and found them unchanged after scoring. It fails six gates:
+  `audit_checks`, `overall_yield_gain`, `encode_yield`, `encode_coverage`,
+  `over10` and `noise`. Within-5 readings fall on originals, 95 → 85, and
+  on CRF 28, 49 → 26, and rise on CRF 43, 1 → 3. Errors over 10 BPM rise
+  on originals, 1 → 3, and on CRF 43, 2 → 4. On readings both models
+  accept no large error was added, so `matched_regressions` passes. The
+  student accepts 52 of 1,000 negative controls, none of the flat or
+  out-of-band ones and 7 to 10 of each noise kind, including the four
+  kinds it was trained to reject on other seeds.
+* An independent recheck of v0.9 on the private files, outside the ratchet
+  run, re-hashed the five checkpoints and the start checkpoint, re-ran the
+  locked audit to a byte-identical public report, recounted every cell of
+  the scorecard from the paired rows and recomputed all 672 window and
+  1,300 control estimates from the frozen checkpoint files alone, one
+  encode at a time, with no difference. Each checkpoint holds only the
+  student weights and its acceptance minimum. Every participant sits in
+  one fold on all three encodes and no fold model lists a participant it
+  scores. Training seeds and control seeds 0 to 99 do not overlap.
 
 ## Gates
 

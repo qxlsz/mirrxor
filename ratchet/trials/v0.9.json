@@ -1,0 +1,15 @@
+{
+  "schema": "ratchet-trial/1",
+  "id": "v0.9",
+  "version": "v0.9",
+  "kind": "candidate",
+  "parent": "v0.4",
+  "author": "qxlsz/v09-blood",
+  "commit": "fbaf8d7d4b7d3a40af4a1796f29c6a885aba928b",
+  "start_sha256": "507e51df34ccaf23fccc04771a07877370882f52bf1c36e0f45a807b55b1579b",
+  "evidence": [
+    {
+      "path": "ratchet/evidence/v0.9.json"
+    }
+  ]
+}
