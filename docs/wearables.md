@@ -222,11 +222,12 @@ held, except that a step silences interval support for 18 to 46 s and not about 
 
 ## Steady-state Watch pairing gate for comparison traces
 
-**Status: locked before implementation or benchmarks.** Following the Item 381 finding above
-([05e79bd](https://github.com/qxlsz/mirrxor/blob/05e79bd/docs/wearables.md#pairing-watch-readings-with-20-s-webcam-windows)),
-this iteration builds and prospectively evaluates a pure-stdlib offline steady-state classifier
-and pairing gate (`experiments/support/steady_gate.py`) designed to annotate `mac_app` local
-comparison traces (`5ba3b0e`) without touching live clock or production app code.
+**Decision: adopt `conservative_bracket_gate` as the offline steady-state annotator for verified
+5 s workout streams; keep all labels provisional until chest-strap calibration bounds real Watch
+latency.** Locked at `c39ebec` before any implementation or benchmarks, then evaluated in
+`experiments/support/steady_gate.py` and `experiments/support/evaluate_steady_gate.py` (results in
+`experiments/support/steady_gate_results.json`). Live clock code (`experiments/clock/`), `mac_app/`,
+and Watch apps remain untouched.
 
 ### Decision record
 
@@ -327,3 +328,87 @@ within 5 BPM) and `MOVING` (`sigma = 2.950 BPM`, 91% within 5 BPM).
 6. Persistent correlated reading error (`rho = 0.7`), 5 s aliased breathing under instantaneous
    sampling, and 4 s inter-sample bursts will remain unblocked limits and must stay disclosed in
    provisional uncertainty strings.
+
+### Results across the four locked policies
+
+All numbers below come from `experiments/support/steady_gate_results.json` (pure Python 3.9.6
+stdlib, seeded deterministic runs, Apple's published `SITTING` error `sigma = 2.149 BPM` unless
+noted).
+
+| Metric | `naive_point_match` | `raw_interval_support` | `steady_workout_interval` | `conservative_bracket_gate` |
+|---|---:|---:|---:|---:|
+| S1 Steady 5 s interior yield (`SITTING`) | 37.42% | 97.61% | 89.63% | **88.45%** |
+| S1 Steady 5 s wrong >2 BPM (>5 BPM) | 35.84% (2.03%) | 0.71% (0.00%) | 0.71% (0.00%) | **0.03% (0.00%)** |
+| S1 Isolated 5-min steady block yield | 20.06% | 87.44% | 80.66% | **69.04%** |
+| S2 Seated recoveries wrong >2 BPM (>5 BPM) | 50.76% (10.75%) | 4.12% (0.00%) | 3.43% (0.00%) | **0.00% (0.00%)** |
+| S3 Sudden ramps & steps wrong >2 BPM (>5 BPM) | 43.01% (10.30%) | 1.41% (0.00%) | 1.05% (0.00%) | **0.27% (0.00%)** |
+| S4 30 s desk-mode abstention (wrong >2 BPM) | 96.22% (33.22%) | 63.71% (11.36%) | **100.00% (0.00%)** | **100.00% (0.00%)** |
+| Pooled S2–S4 wrong >2 BPM (>5 BPM) | 45.69% (10.26%) | 2.70% (0.00%) | 1.36% (0.00%) | **0.26% (0.00%)** |
+| Worst error across S2–S4 (BPM) | 21.77 | 4.92 | 3.87 | **2.45** |
+| S8 12-hour runtime, 43,200 1 Hz windows (20 s grid) | 0.255 s (0.035 s) | 1.023 s (0.115 s) | 0.740 s (0.076 s) | **0.770 s (0.065 s)** |
+| **Gates A / B / C / D / E** | F / F / F / F / P | F / P / F / F / P | F / P / P / P / P | **P / P / P / P / P** |
+
+- **Why `steady_workout_interval` failed Gate A.** Even with 100% desk-mode abstention and
+  `1.36%` pooled S2–S4 wrong rate, its 45 s slope estimator (`SE ≈ 0.056 BPM/s`) let noisy slow
+  recoveries slip through: `4.87%` wrong >2 BPM at `tau = 60 s` and `10.93%` at `tau = 120 s`
+  (`3.43%` pooled across S2). The two-sided 80 s bracket (`SE ≈ 0.023 BPM/s`) eliminated those
+  false accepts (`0 / 1,297` wrong across S2, `0 / 0` accepted during still-falling `tau = 120 s`).
+- **Look-back duration sensitivity (S5, 5 s to 60 s, `SITTING` error):**
+
+| True Watch support | `naive_point_match` (>2 / >5) | `raw_interval_support` (>2 / >5) | `steady_workout_interval` (>2 / >5) | `conservative_bracket_gate` (>2 / >5) |
+|---|---:|---:|---:|---:|
+| `5 s before` | 51.49% / 14.51% | 0.87% / 0.00% | 0.65% / 0.00% | **0.00% / 0.00%** |
+| `8 s before` | 48.59% / 10.22% | 1.13% / 0.00% | 0.90% / 0.00% | **0.00% / 0.00%** |
+| `15 s before` | 38.35% / 3.19% | 0.49% / 0.00% | 0.28% / 0.00% | **0.00% / 0.00%** |
+| `20 s before` | 34.68% / 1.70% | 1.93% / 0.00% | 1.72% / 0.00% | **0.00% / 0.00%** |
+| `30 s before` | 49.28% / 10.57% | 3.63% / 0.00% | 2.23% / 0.00% | **0.08% / 0.00%** |
+| `45 s before` | 65.25% / 29.21% | 14.41% / 0.12% | 7.90% / 0.00% | **0.00% / 0.00%** |
+| `60 s before` | 76.59% / 48.97% | 27.00% / 1.84% | 16.04% / 1.05% | **0.43% / 0.00%** |
+| *Post-lock stress: `5 s, dated 40 s late` (noiseless)* | 77.93% / 67.27% | 56.28% / 42.42% | 54.19% / 41.19% | **39.25% / 11.78%** |
+| *Post-lock stress: `5 s, dated 60 s late` (noiseless)* | 86.79% / 80.93% | 79.29% / 70.87% | 78.74% / 69.94% | **78.07% / 65.40%** |
+
+- **Reading-error sensitivity (S1/S6):** Under Apple's `MOVING` error (`sigma = 2.950 BPM`, 91%
+  within 5 BPM), `conservative_bracket_gate` fails safe on steady 5 s segments (`0.71%` wrong >2 BPM,
+  `0.00%` >5 BPM) while yield drops from `88.45%` to `54.29%`. Under persistent correlated error
+  (`AR(1)`, `rho = 0.7`, `sigma = 2.149 BPM`), averaging loses power and wrong >2 BPM rises to
+  `9.00%` (`62.02%` yield; `16.59%` for `raw_interval_support`).
+- **Prediction scorecard & post-lock additions.** Predictions 1, 2, 3, 4, and 6 held. Prediction 5
+  was refined by the data: for trailing-average look-backs up to `60 s before`, readings begin
+  drifting immediately at onset so `conservative_bracket_gate` stayed at `0.43%` wrong >2 BPM
+  instead of crossing 2%; however, an added post-lock stress test of *pure publication delay*
+  (`5 s, dated 40 s` and `60 s late`, within Bent 2020's range) broke the 35 s post-bracket at
+  `39.25%` and `78.07%` wrong >2 BPM (worst `12.0` and `29.98 BPM`). No locked threshold or gate
+  was modified after the lock.
+
+### Remaining limits
+
+- **Real chest-strap calibration is still required.** Synthetic tests cannot bound the actual
+  Watch look-back or publication delay on shipped hardware; a pure delay `>= 40 s` defeats the
+  35 s post-bracket. Run one consented chest-strap session (Item 381: 8–12 seated recoveries,
+  25–35 min) before removing provisional labels or relying on Watch pairs during HR changes.
+- **Persistent reading bias (`AR(1)`), 5 s breathing aliasing, and 4 s bursts** still bypass all
+  four policies (`9.00%`, `100%` under instantaneous 5 s sampling, and `18.81%` wrong >2 BPM).
+- **Offline latency & short-segment edge cost.** `conservative_bracket_gate` requires `25 s` of
+  pre-window and `35 s` of post-window workout readings (`~60 s` of edge abstention per isolated
+  steady block, lowering isolated 5-minute block yield from `88.45%` to `69.04%`).
+- **Moving-mode noise lowers yield.** Higher independent error (`MOVING`, `sigma = 2.950 BPM`)
+  reduces steady yield to `54.29%` (safe abstention, not mislabeling).
+
+### Integration contract for `mac_app` comparison traces (`5ba3b0e`)
+
+`experiments/support/steady_gate.py` exposes `annotate_comparison_trace(trace, samples, *, policy="conservative_bracket_gate", source="unverified", clock=None, origin_s=0.0, config=None)`:
+
+- **Input:** A `mac_app/comparison.py` `schema_version == 1` dict plus dated `WatchSample(timestamp_s, bpm, source)` readings (`origin_s` shifts epoch seconds onto the trace's relative `start_s`/`end_s` axis).
+- **Fail-closed defaults:** Calling with default `source="unverified"` or `clock=None` (matching current `mac_app` traces that lack workout-mode provenance and verified clock sync) emits `withheld_unverified_source` or `withheld_stale_clock` on every row rather than silently promoting unverified pairs.
+- **Zero silent drops or relabeling:** Input `trace` is never mutated. Output `windows` has exact 1-to-1 length and ordering with input `windows`; existing `status`, `reasons`, `camera_bpm`, `quality`, and live `watch` fields stay intact.
+- **Per-window sibling payload (`row["watch_steady_gate"]`):** Explicit `status` (`steady_provisional`, `withheld_unverified_source`, `withheld_stale_clock`, `withheld_insufficient_context`, `withheld_sparse_cadence`, or `withheld_transient_hr`), `reasons`, `label_bpm` (`None` unless `steady_provisional`), `interval_low_bpm`, `interval_high_bpm`, `provisional: true`, `uncertainty`, `sample_count`, `max_gap_s`, `median_gap_s`, `slope_bpm_s`, `spread_bpm`, `source`, `clock_status`, `camera_minus_steady_bpm`, and `live_watch_minus_steady_bpm`. Top-level `watch_steady_gate_meta` records policy, config, status counts, `provisional: true`, and `calibration_note`. Output is strictly finite (`json.dumps(..., allow_nan=False)`).
+
+### Reproduce the steady-gate benchmark
+
+Python 3.9+, standard library only:
+
+```sh
+cd experiments/support
+python3 -m unittest discover -v      # 49 tests (27 Item 381 + 22 steady-gate)
+python3 evaluate_steady_gate.py      # writes steady_gate_results.json (~35-45 s)
+```
