@@ -929,3 +929,80 @@ python3 -m unittest discover -s ratchet               # 42 tests
 dry run.** The dry run would be false-rejected by Defect 1 regardless of v0.4's
 accuracy. Use ce8ac16's manifest plus a plain re-run instead, and hold the
 blind harness for a decoded-signal twin and the fixes above before a lock.
+
+## Fix design for the review defects
+
+Response to the 62512ce review of `blind_eval.py`. Only `blind_eval.py`,
+`test_blind_eval_review.py` and this brief change; locked judges, lock
+manifests, the ratchet ledger, training code and private data stay untouched.
+
+### Fix plan, locked before editing code
+
+**Question.** Can `blind_eval.py` close both review defects (compressed-stream
+twin corruption and the `stat()` file-size channel), both nits (`freeze` fit
+rank validation and `score` unknown problem codes) and the `.private/` staging
+caveat without breaking any of the 21 existing scenarios or 10 review guards,
+while staying standard-library-only and single-process?
+
+**Closest rival.** ce8ac16's frozen reference manifest plus a plain re-run,
+which avoids twin false-rejections and sandbox staging altogether at the cost
+of missing lookup-by-content/position, ignored model files and manifest reads.
+
+**Planned changes.**
+
+1. **Defect 1 — decoded-signal twins (`twin_input`, optional `codec`):**
+   Separate raw-byte `dither` (kept intact and length-preserving for direct
+   sample arrays and existing tests) from twin construction in `turns`/`infer`.
+   Add an explicit decoded-signal `codec` hook (`(decode, encode)` or
+   `(decode, perturb, encode)`) so callers with structured or compressed video
+   formats perturb decoded signal payloads rather than compressed bytes. As
+   built-in default for stdlib compressed streams, detect verified RFC-1950
+   `zlib` streams (`eof` and zero `unused_data`), dither decoded binary
+   payloads by at most one step (leaving printable text grammars intact unless
+   a `codec` is supplied), and re-encode with randomized compression level and
+   valid RFC-1951 `Z_SYNC_FLUSH` empty stored blocks so honest compressed
+   candidates decode cleanly with no trailing bytes.
+2. **Defect 2 — close the `stat()` file-size channel:**
+   On twins, apply length-changing framing so twin file sizes are strictly
+   above the maximum frozen input size and drawn independently of the original
+   input's length (via HMAC-derived random padding on raw buffers and
+   RFC-1951 sync-flush blocks on zlib streams; capped for huge size gaps while
+   still avoiding every frozen size). Frozen inputs stay byte-exact for digest
+   binding; a size-keyed lookup table (exact or nearest-size) loses its answers
+   and gain on twins.
+3. **Nit 1 — `freeze` fit-list validation matching locked `v07.py`:**
+   Validate every fold model's `fit_participants` as a `list` of strict `int`
+   values (`type(p) is int`, rejecting strings, booleans and floats) and refuse
+   any reserved holdout rank 57–64 (`li.RESERVED_PARTICIPANTS`).
+4. **Nit 2 — `score` problem-code and row validation:**
+   Validate that `sealed['problems']` is a `dict` whose keys belong to known
+   blocking codes with positive integer counts, reject malformed or duplicate
+   rows, and guard row coverage on known blocking problems so unknown codes
+   raise a clean `Refusal` rather than falling through to an uncaught
+   `KeyError`.
+5. **Privacy caveat — `.private/` staging and sequential execution:**
+   Stage every worker directory under `<repo>/.private/blind_eval_stage/` by
+   default (and refuse any caller-supplied `stage_root` outside `.private/`),
+   with `0700` directory permissions, `0600` file permissions from creation,
+   and automatic per-launch cleanup. Run workers sequentially inside `infer`
+   (no thread pool), honoring the shared-machine single-process resource cap
+   and removing concurrent worker overlap.
+
+**Pass/fail criteria (locked before code edits).**
+
+* **Pass:** All 4 `KnownDefects` tests in `test_blind_eval_review.py` flip from
+  `expectedFailure` to standard passing assertions; all 10 existing review
+  guards/controls and all existing `temporal_audit` and `ratchet` unittest
+  suites pass single-threaded with zero unexpected failures/skips; all 3 lock
+  verifications (`temporal_audit.py lock`, `v07.py lock`, `ratchet.py lock`)
+  pass; new regression tests verify `.private/` staging + `0700`/`0600` +
+  cleanup + non-`.private/` refusal, unknown problem codes with short and full
+  rows, reserved/non-int fit ranks, custom decoded-signal `codec` (headered
+  binary), zlib binary-signal perturbation, and zlib size-lookup rejection.
+* **Fail / stop:** Any existing scenario or guard regresses, any honest
+  compressed or decoded-codec candidate is false-rejected, any size-keyed
+  lookup keeps a passing gain, or sandbox confinement breaks under `.private/`
+  staging.
+* **Bounds:** Passing these checks still does **not** clear a frozen-v0.4 dry
+  run or lock by itself; a separate independent review of this fix and a real
+  decoded-video codec + pinned package setup remain required first.
