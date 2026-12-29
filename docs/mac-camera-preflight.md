@@ -226,15 +226,16 @@ the profile. It is kept in memory and cleared by Reset, hide, minimize, close an
     reading was still on screen.
   - Time before Start is not counted. abc0f53 also counted blocked attempts. That measured
     clicks, not time, so it is gone.
-- **Merging camera-resume (65101e6).** The telemetry only adds lines to `app.py`, so that
-  merge has the same seven conflicts there as before. In a trial merge the telemetry tests
-  failed until two things were added, then all passed.
-  1. Where it starts a new session after a clock change, also call `self.quality.reset()`.
-  2. Name its two new stop reasons, an interrupted camera and an interrupted stream, in
+- **Merging.** While this was tested, `qxlsz/sprint-mac-integration` took in camera-resume.
+  The telemetry only adds lines to `app.py`, so a trial merge with that branch at db59867
+  leaves two small conflicts, both in lists of test commands. The telemetry tests then fail
+  until two things are added, and pass with them unchanged.
+  1. Where Start begins a new session after a clock change, also call `self.quality.reset()`.
+  2. Name the two new stop reasons, an interrupted camera and an interrupted stream, in
      `classify_capture_error`.
-- **Next decision.** Whether to merge camera-resume before the one rebuild proposed
-  [below](#integration-record). Merging first is better. It changes `Camera.swift`, so a
-  build made now would need checking on the Mac twice.
+- **Next decision.** Whether to merge this into `qxlsz/sprint-mac-integration` before the
+  one rebuild proposed [below](#integration-record). Merging first is better. Otherwise the
+  rebuilt app has no coverage, and showing it needs a second build and check on the Mac.
 
 ## Research-value-loop record
 

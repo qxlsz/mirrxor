@@ -30,6 +30,16 @@ from .test_app import _SyntheticProcess
 RANKER = np.tile(np.float32([1, 1, 0, 1, 0]) / 21, 7)
 
 
+class SometimesFace(FixedFace):
+    """Finds the face only when the next item says so."""
+
+    def __init__(self, faces):
+        self.faces = faces
+
+    def detectMultiScale(self, *args, **kwargs):
+        return super().detectMultiScale(*args, **kwargs) if next(self.faces) else ()
+
+
 def decoder(_=None):
     model = PulseDecoder(None, weight_loader=lambda _: RANKER)
     model.detector = FixedFace()
@@ -149,10 +159,6 @@ class WorkerToDashboard(unittest.TestCase):
             def release(self):
                 pass
 
-        class Face(FixedFace):
-            def detectMultiScale(self, *args, **kwargs):
-                return super().detectMultiScale(*args, **kwargs) if next(faces) else ()
-
         class Pipe:
             """The worker's stdout. Each flush reaches the dashboard at once."""
             data = b""
@@ -176,7 +182,7 @@ class WorkerToDashboard(unittest.TestCase):
 
         def factory(path):
             decoder = PulseDecoder(path, weight_loader=load_synthetic_weights)
-            decoder.detector = Face()
+            decoder.detector = SometimesFace(faces)
             return decoder
 
         hints = set()
