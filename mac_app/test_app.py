@@ -4,8 +4,10 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from contextlib import closing
 import csv
+from dataclasses import replace
 import json
 from pathlib import Path
+import random
 import shutil
 import signal
 import sqlite3
@@ -19,7 +21,7 @@ from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
 
 import numpy as np
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QEvent, QRectF, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from calibration.personal import DAY, PersonalCalibration
@@ -28,11 +30,12 @@ from macpulse.decoder import PulseDecoder
 from macpulse.fixtures import load_synthetic_weights, write_synthetic_model_pair
 from macpulse.verify import FixedFace, synthetic_frames
 from macpulse.weights import load_weights
-from . import app as app_mod, capture, native, profile_ui
+from . import app as app_mod, capture, charts, native, profile_ui
 from .app import Dashboard
-from .camera_status import CameraStatusController, make_host_environment, open_error_payload
+from .camera_status import CameraStatusController, make_host_environment, open_error_payload, read_error_message
 from .preflight import PermissionEvent, PermissionStatus
 from .session import TYPED, Session, utc
+from .session_quality import SessionQualityTracker
 
 
 def result(end, bpm=90, index=1):
@@ -773,9 +776,11 @@ class ProfileUI(TestCase):
         self.assertEqual(self.sql("SELECT count(*) FROM observations"), [(2,)])
         self.assertFalse(ui.train.isEnabled())
         ui.pending.append((time.time()-30.5, 92, "Relay"))
+        self.assertEqual(ui.quality_summary().frame_count, 2)
         profile_ui.erase_profile(ui, old)
         self.assertIsNone(ui.proc)
         self.assertFalse(ui.pending or ui.session.windows or ui.active)
+        self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())  # Coverage goes too.
         self.capture(-10)
         ui.tick()
         self.assertEqual(old.observe(0, 20, 88, True), 88)
@@ -878,8 +883,9 @@ class ProfileUI(TestCase):
     def test_pause_creates_nothing_on_a_new_mac(self):
         self.force("Opt in and save")
         self.capture(-30)
+        self.assertEqual(self.ui.quality_summary().frame_count, 1)  # Coverage works, in memory only.
         self.ui.reset()
-        self.assertFalse(self.folder.exists())
+        self.assertEqual(list(Path.home().rglob("*")), [])
         self.assertFalse(_SyntheticProcess.instances)  # No Time Machine request either.
 
 
@@ -1234,3 +1240,486 @@ class LanChoiceUI(TestCase):
         self.assertIsNone(self.win.link_dialog)
         self.assertTrue(self.sockets[-1].closed)
         self._assert_no_secrets_leaked(wiped["before"])
+
+
+class SessionQualityUI(TestCase):
+    """Offscreen Qt regressions for read-only SessionQualityTracker UI wiring."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        _SyntheticProcess.instances.clear()
+        self.clock, self.wall = [1000.0], [1700000000.0]
+        self.bridge_mock = Mock(side_effect=AssertionError("native.bridge must not run"))
+        self.discover_mock = Mock(return_value=[("cam-1", "Synthetic USB Cam")])
+        self.auth_mock = Mock(return_value=native.AUTH_NOT_DETERMINED)
+        self.camera_mock = Mock(side_effect=AssertionError("native.Camera must not run"))
+        self._patches = [
+            patch.object(native, "bridge", self.bridge_mock),
+            patch.object(native, "discover", self.discover_mock),
+            patch.object(native, "auth_status", self.auth_mock),
+            patch.object(native, "Camera", self.camera_mock),
+            patch.object(app_mod, "QProcess", _SyntheticProcess),
+            patch.object(app_mod.time, "monotonic", side_effect=lambda: self.clock[0]),
+            patch.object(app_mod.time, "time", side_effect=lambda: self.wall[0] + self.clock[0]),
+            patch.object(charts.time, "monotonic", side_effect=lambda: self.clock[0]),
+        ]
+        for p in self._patches:
+            p.start()
+        self.win = Dashboard()
+        self.win.camera_status = CameraStatusController(
+            env=make_host_environment(frozen=True)
+        )
+        self.win.show()
+        self.app.processEvents()
+        self.discover_mock.assert_not_called()
+        self.auth_mock.assert_not_called()
+        self.bridge_mock.assert_not_called()
+        self.assertEqual(len(_SyntheticProcess.instances), 0)
+
+    def tearDown(self):
+        self.win.close()
+        self.app.processEvents()
+        for p in reversed(self._patches):
+            p.stop()
+
+    def _feed_frame(self, t, status, *, reading_id=0, bpm=None, window_end=None, late=0):
+        self.clock[0] = max(self.clock[0], t + late)
+        if status == "accepted" and bpm is None:
+            bpm = 74.0
+        if window_end is None and reading_id > 0:
+            window_end = t
+        meta = {
+            "time": t,
+            "w": 2,
+            "h": 2,
+            "result": {
+                "window_start": (window_end - 20.0) if window_end is not None else None,
+                "window_end": window_end,
+                "bpm": bpm,
+                "reading_id": reading_id,
+                "status": status,
+                "progress": 1.0 if status != "collecting" else 0.5,
+                "trace": [0.2, 0.4, 0.6] if status == "accepted" else [],
+                "bpm_axis": [60, 74, 90] if status == "accepted" else [],
+                "scores": [0.1, 0.9, 0.2] if status == "accepted" else [],
+                "rois": [[0, 0, 1, 1]],
+            },
+        }
+        self.win.proc.feed(json.dumps(meta).encode() + b"\n" + bytes(2 * 2 * 3))
+
+    def _render(self):
+        self.app.processEvents()
+        pixmap = self.win.grab()
+        self.assertFalse(pixmap.isNull())
+        return pixmap
+
+    def test_timing_coverage_buckets_accuracy_separation_and_unknown_explicit(self):
+        ui = self.win
+        self.auth_mock.return_value = native.AUTH_NOT_DETERMINED
+        ui.find()
+
+        # Start at t=1000.0 with macOS permission prompt pending for 2.0 s.
+        self.clock[0] = 1000.0
+        ui.toggle()
+        self.assertTrue(ui.camera_status.permission_pending)
+
+        # Warmup: 1002.0 -> 1004.0 (2.0 s irregular steps).
+        self._feed_frame(1002.0, "collecting", reading_id=0)
+        self._feed_frame(1002.3, "collecting", reading_id=0)
+        self._feed_frame(1002.7, "collecting", reading_id=0)
+        self._feed_frame(1003.2, "collecting", reading_id=0)
+        self._feed_frame(1003.5, "collecting", reading_id=0)
+
+        # Fresh readings: 1004.0 -> 1005.5 (1.5 s across reading_id 1 and 2).
+        self._feed_frame(1004.0, "accepted", reading_id=1, bpm=74.0)
+        self._feed_frame(1004.4, "accepted", reading_id=1, bpm=74.0)
+        self._feed_frame(1004.9, "accepted", reading_id=2, bpm=75.0)
+        self._feed_frame(1005.2, "accepted", reading_id=2, bpm=75.0)
+
+        # Capture loss: repeated_frame (0.3 s) + frozen (0.3 s) = 0.6 s.
+        self._feed_frame(1005.5, "repeated_frame", reading_id=2)
+        self._feed_frame(1005.8, "frozen", reading_id=2)
+
+        # Known withheld: face (0.4 s) + weak_peak (0.4 s) = 0.8 s.
+        self._feed_frame(1006.1, "face", reading_id=2)
+        self._feed_frame(1006.5, "weak_peak", reading_id=3)
+
+        # Unknown cause: unrecognized status (0.4 s) must surface explicitly, never echo raw token.
+        self._feed_frame(1006.9, "mystery_vendor_flag", reading_id=4)
+
+        # Clean Pause/Stop at 1007.3 preserves summary in memory without advancing further.
+        self.clock[0] = 1007.3
+        ui.stop()
+        self.clock[0] = 1020.0  # Advancing clock while stopped must not change stopped totals.
+
+        q = ui.quality_summary()
+        self.assertAlmostEqual(q.active_seconds, 7.3, places=6)
+        self.assertAlmostEqual(q.unavailable_seconds, 2.0, places=6)
+        self.assertAlmostEqual(q.warmup_seconds, 2.0, places=6)
+        self.assertAlmostEqual(q.fresh_reading_seconds, 1.5, places=6)
+        self.assertAlmostEqual(q.camera_loss_seconds + q.lost_frame_seconds, 0.6, places=6)
+        self.assertAlmostEqual(q.missed_detection_seconds, 0.4, places=6)
+        self.assertAlmostEqual(q.quality_abstention_seconds, 0.8, places=6)
+        self.assertAlmostEqual(q.quality_abstention_cause_seconds["weak_peak"], 0.4, places=6)
+        self.assertAlmostEqual(q.quality_abstention_cause_seconds["unknown_abstention"], 0.4, places=6)
+
+        parts, causes = charts.capture_time(q)
+        self.assertEqual([name for name, _ in charts.PARTS],
+                         ["Fresh", "Warm-up", "Withheld", "Lost", "Not ready", "Unknown"])
+        for (name, _), seconds, expected in zip(charts.PARTS, parts, (1.5, 2.0, 0.8, 0.6, 2.0, 0.4)):
+            self.assertAlmostEqual(seconds, expected, places=6, msg=name)
+        self.assertEqual(causes, ["permission pending 0:02"])  # Nothing else lasted half a second.
+        drawn = [text for text, _ in self._drawn()]
+        for text in ("Fresh 0:02", "Warm-up 0:02", "Withheld 0:01", "Lost 0:01", "Not ready 0:02", "Unknown <0:01"):
+            self.assertIn(text, drawn)
+
+        # Privacy: no raw unknown token, BPM, device ID, or timestamp leaks into summary or UI view.
+        leaked_surface = repr(q.to_dict()) + "\n" + repr((parts, causes))
+        for canary in ("mystery_vendor_flag", "cam-1", "Synthetic USB Cam", "74.0", "1700000000"):
+            self.assertNotIn(canary, leaked_surface)
+
+        # Read-only guarantee: session windows and Watch stats remain untouched by coverage tracking.
+        self.assertEqual(len(ui.session.windows), 4)  # ids 1, 2, 3, 4
+        self.assertEqual(ui.session.usable, 2)
+        self.assertEqual(ui.session.pair(1700001003.8, 72.0, "CSV"), "Paired")
+        self.assertEqual(ui.session.stats(), (1, 2.0, 2.0))
+
+        # Offscreen Qt paint succeeds cleanly at default and minimum window sizes.
+        self._render()
+        ui.resize(960, 644)
+        self._render()
+
+    def test_reset_hide_minimize_suspend_and_close_clear_quality_summary(self):
+        ui = self.win
+        self.auth_mock.return_value = native.AUTH_AUTHORIZED
+        ui.find()
+
+        def populate_active():
+            self.clock[0] += 10.0
+            t0 = self.clock[0]
+            ui.toggle()
+            self._feed_frame(t0, "collecting", reading_id=0)
+            self._feed_frame(t0 + 0.4, "accepted", reading_id=1)
+            self._feed_frame(t0 + 0.8, "accepted", reading_id=1)
+            q = ui.quality_summary()
+            self.assertGreater(q.active_seconds, 0.7)
+            self.assertGreater(q.fresh_reading_seconds, 0.3)
+
+        def assert_cleared():
+            q = ui.quality_summary()
+            self.assertEqual(q.active_seconds, 0.0)
+            self.assertEqual(q.fresh_reading_seconds, 0.0)
+            self.assertEqual(q.warmup_seconds, 0.0)
+            self.assertEqual(q.camera_loss_seconds, 0.0)
+            self.assertEqual(q.missed_detection_seconds, 0.0)
+            self.assertEqual(q.lost_frame_seconds, 0.0)
+            self.assertEqual(q.quality_abstention_seconds, 0.0)
+            self.assertEqual(q.unavailable_seconds, 0.0)
+            self.assertEqual(q.run_count, 0)
+            self.assertEqual(q.frame_count, 0)
+            self.assertEqual(q.unavailable_events, 0)
+            self.assertEqual(q.unavailable_cause_counts, {})
+            self.assertEqual(len(ui.session.windows), 0)
+
+        # 1. Pause/Stop preserves summary in memory; Reset clears it completely.
+        populate_active()
+        ui.stop()
+        self.assertGreater(ui.quality_summary().fresh_reading_seconds, 0.3)
+        ui.reset()
+        assert_cleared()
+
+        # 2. Reset while permission is DENIED must still leave summary completely zeroed.
+        self.auth_mock.return_value = native.AUTH_DENIED
+        ui.find()
+        assert_cleared()  # Being blocked before Start takes no capture time.
+        ui.reset()
+        assert_cleared()
+        self.assertEqual(ui.status_headline(), "Permission denied")
+
+        # Restore authorized state for hide / minimize / suspend / close checks.
+        ui.apply_camera_event(PermissionEvent.SYSTEM_SETTINGS_ALLOWED)
+        ui.apply_camera_event(PermissionEvent.APP_RELAUNCHED)
+        ui.reset()
+
+        # 3. hide() clears quality summary.
+        populate_active()
+        ui.hide()
+        assert_cleared()
+        ui.show()
+
+        # 4. ApplicationHidden and ApplicationSuspended clear quality summary.
+        for state in (Qt.ApplicationHidden, Qt.ApplicationSuspended):
+            populate_active()
+            ui.state_changed(state)
+            assert_cleared()
+
+        # 5. Minimize clears quality summary.
+        populate_active()
+        with patch.object(ui, "isMinimized", return_value=True):
+            ui.changeEvent(QEvent(QEvent.WindowStateChange))
+        assert_cleared()
+
+        # 6. close() clears quality summary.
+        populate_active()
+        ui.close()
+        assert_cleared()
+
+    def _drawn(self):
+        """Every text drawn, with the space it fills at 1080 x 724."""
+        texts, real = [], charts.label
+
+        def spy(p, x, y, text, size=14, color=charts.INK, bold=False, width=0):
+            real(p, x, y, text, size, color, bold, width)
+            metrics = p.fontMetrics()
+            if width:
+                text = metrics.elidedText(text, Qt.ElideRight, width)
+            texts.append((text, QRectF(x, y - .72*size, metrics.horizontalAdvance(text), .92*size)))
+
+        with patch.object(charts, "label", spy):
+            self.win.grab()
+        return texts
+
+    def test_layout_bounds_no_widget_overlap_and_distinct_coverage_accuracy_labels(self):
+        ui = self.win
+        # Verify zero overlap between interactive widgets and Session/BPM coverage card.
+        for width, height in ((charts.WIDTH, charts.HEIGHT), (960, 644)):
+            ui.resize(width, height)
+            self.app.processEvents()
+            sx, sy = ui.width() / charts.WIDTH, ui.height() / charts.HEIGHT
+            card = QRectF(506*sx, 424*sy, 550*sx, 215*sy).toRect()
+            rects = [w.geometry() for w, _ in ui.items]
+            for i, r1 in enumerate(rects):
+                self.assertFalse(r1.intersects(card), f"Widget {i} overlaps Session/BPM card at {width}x{height}")
+                for j in range(i + 1, len(rects)):
+                    self.assertFalse(r1.intersects(rects[j]), f"Widgets {i} and {j} overlap at {width}x{height}")
+
+        # The longest content: hours in all six parts, long causes, many pairs with large errors.
+        ui.resize(charts.WIDTH, charts.HEIGHT)
+        for i in range(1000):
+            ui.session.append(result(i*20, 60, i), 0)
+            ui.session.pair(i*20 - .5, 188.5, TYPED if i % 2 else "CSV")
+        crowded = replace(
+            ui.quality_summary(), active_seconds=43194.0, fresh_reading_seconds=7199.0, warmup_seconds=7199.0,
+            camera_loss_seconds=7199.0, quality_abstention_seconds=14398.0, unavailable_seconds=7199.0,
+            camera_loss_cause_seconds={"camera_permission_revoked": 7199.0},
+            quality_abstention_cause_seconds={"spatial_correlation": 7199.0, "unknown_abstention": 7199.0},
+            unavailable_cause_seconds={"permission_restricted": 7199.0})
+        with patch.object(ui, "quality_summary", return_value=crowded):
+            texts = [(text, area) for text, area in self._drawn() if area.left() > 506 and 424 < area.top() < 640]
+        words = [text for text, _ in texts]
+        for name, _ in charts.PARTS:
+            self.assertIn(f"{name} 119:59", words)
+        for i, (text, area) in enumerate(texts):
+            self.assertTrue(QRectF(506, 424, 550, 215).contains(area), text)
+            for other, space in texts[:i]:
+                self.assertFalse(area.intersects(space), f"{text!r} runs into {other!r}")
+
+        # Neither row may read as accuracy.
+        self.assertIn("500 provisional pairs (not accuracy)", words)  # The other 500 were typed.
+        self.assertIn("Capture coverage (not accuracy)", words)
+
+    def _start(self, auth=native.AUTH_AUTHORIZED):
+        """Refresh and press Start, as on a Mac with this camera permission."""
+        self.auth_mock.return_value = auth
+        self.win.camera_status = CameraStatusController(env=make_host_environment(frozen=True))
+        self.win.find()
+        self.win.toggle()
+        return self.win.proc
+
+    def _parts(self):
+        """Seconds by the name on screen, checked against the dashboard's own timer."""
+        ui = self.win
+        parts, causes = charts.capture_time(ui.quality_summary())
+        self.assertAlmostEqual(sum(parts), ui.elapsed + (self.clock[0] - ui.started if ui.proc else 0), places=6)
+        return {name: round(seconds, 6) for (name, _), seconds in zip(charts.PARTS, parts)}, causes
+
+    def test_lost_time_is_never_fresh_or_counted_twice(self):
+        """Every way capture can end, in one session. The wall clock jumps by hours along the way."""
+        ui, clock, wall = self.win, self.clock, self.wall
+
+        def wait(seconds):
+            clock[0] += seconds
+            ui.tick()
+
+        def jump(seconds):
+            wall[0] += seconds
+
+        def frame(after):
+            self._feed_frame(clock[0] + after, "accepted", reading_id=2)
+
+        def fail(code):
+            clock[0] += .2
+            ui.proc.feed(json.dumps(dict(error=read_error_message(code))).encode() + b"\n")
+
+        def capture():
+            """1.1 s of warm-up, then 0.9 s of readings. Half a second of frames goes missing within it."""
+            start, proc = clock[0], self._start()
+            before = self._parts()[0]
+            for i in [*range(1, 14), 18, 19, 20]:
+                self._feed_frame(start + i/10, "accepted" if i > 10 else "collecting", reading_id=int(i > 10))
+            return proc, before
+
+        def lost():
+            q = ui.quality_summary()
+            return {**q.camera_loss_cause_seconds, **q.lost_frame_cause_seconds}
+
+        for cause, seconds, end in [
+            ("camera_stalled", .6, lambda: wait(.6)),
+            ("gap", .7, lambda: frame(.7)),
+            ("clock_changed", .1, lambda: (jump(3600), wait(.1))),
+            ("clock_changed", .1, lambda: (jump(-7200), frame(.1))),
+            ("camera_disconnected", .2, lambda: fail(-1)),
+            ("camera_time_jumped", .2, lambda: fail(-2)),
+            ("capture_failed", .3, lambda: (wait(.3), ui.proc.finished.emit())),
+        ]:
+            with self.subTest(cause, wall=wall[0]):
+                (_, before), named = capture(), lost().get(cause, 0)
+                end()
+                self.assertIsNone(ui.proc, ui.note)
+                clock[0] += 40  # Off. This must not count.
+                added = {name: round(total - before[name], 6) for name, total in self._parts()[0].items()}
+                self.assertEqual(added, {"Fresh": .9, "Warm-up": 1.1, "Withheld": 0, "Lost": seconds, "Not ready": 0,
+                                         "Unknown": 0})
+                self.assertAlmostEqual(lost()[cause] - named, seconds)
+
+        # A reset in the middle of a run. The old worker's last message arrives after it.
+        proc, _ = capture()
+        ui.reset()
+        proc.feed(b'{"permission":"pending"}\n')
+        self.assertEqual(set(self._parts()[0].values()), {0})
+        capture()
+        ui.stop()
+        self.assertEqual(self._parts()[0], {"Fresh": .9, "Warm-up": 1.1, "Withheld": 0, "Lost": 0, "Not ready": 0, "Unknown": 0})
+
+    def test_a_start_that_fails_is_not_ready_rather_than_lost(self):
+        env = make_host_environment(frozen=True)
+        errors = [(open_error_payload(code, env=env), cause) for code, cause in [
+            (native.OPEN_UNAVAILABLE, "camera unavailable"), (native.AUTH_DENIED, "permission denied"),
+            (native.AUTH_RESTRICTED, "permission restricted"), (native.AUTH_UNKNOWN, "permission unknown")]]
+        errors.append((dict(error="Model unavailable. Check the local weights and config."), "model unavailable"))
+        for error, cause in errors:
+            with self.subTest(cause):
+                self.win.reset()
+                proc = self._start()
+                self.clock[0] += 2
+                proc.feed(json.dumps(error).encode() + b"\n")
+                self.assertIsNone(self.win.proc)
+                self.assertEqual(self._parts(), ({"Fresh": 0, "Warm-up": 0, "Withheld": 0, "Lost": 0, "Not ready": 2,
+                                                  "Unknown": 0}, [f"{cause} 0:02"]))
+        with self.subTest("macOS asks although the app expected access"):
+            self.win.reset()
+            proc = self._start()
+            self.clock[0] += 1
+            proc.feed(b'{"permission":"pending"}\n')
+            self._feed_frame(self.clock[0] + 3, "collecting")
+            parts, causes = self._parts()
+            self.assertEqual((parts["Not ready"], parts["Warm-up"], causes), (4, 0, ["permission pending 0:04"]))
+        for auth, cause in [(native.AUTH_AUTHORIZED, "startup timeout"), (native.AUTH_NOT_DETERMINED, "permission pending")]:
+            with self.subTest(cause):
+                self.win.reset()
+                self._start(auth)
+                self.clock[0] += 46
+                self.win.tick()
+                self.assertIsNone(self.win.proc)
+                parts, causes = self._parts()
+                self.assertEqual((parts["Not ready"], causes), (46, [f"{cause} 0:46"]))
+
+    def test_random_sessions_match_the_timer_and_the_screen(self):
+        """Fresh time against what the screen showed, and the total against the dashboard's own timer."""
+        ui, clock = self.win, self.clock
+        shown_states = ["accepted"]*6 + ["collecting", "stale", "frozen", "repeated_frame", "face", "weak_peak", "new_flag"]
+        overlaps = 0
+        for seed in range(40):
+            rng, screen = random.Random(seed), 0.0
+            ui.reset()
+            for _ in range(4):
+                clock[0] += rng.uniform(0, 30)
+                proc = self._start(rng.choice([native.AUTH_NOT_DETERMINED, native.AUTH_AUTHORIZED]))
+                screen *= ui.elapsed > 0  # A new session starts both from zero.
+                clock[0] += rng.uniform(.6, 5)
+                t = first = clock[0]
+                if ui.camera_status.permission_pending:
+                    proc.feed(b'{"permission":"pending"}\n')
+                    t = first = clock[0] - rng.choice([0, rng.uniform(0, .5)])  # Handled after the frame was captured.
+                    overlaps += t < clock[0]
+                status, on, reading, made = "collecting", False, 0, 0.0
+                for _ in range(rng.randint(5, 90)):
+                    if t - first >= 1 and rng.random() < .2:  # Every run begins with warm-up.
+                        status = rng.choice(shown_states)
+                    if status == "accepted" and (not on or t - made >= 1):
+                        reading, made = reading + 1, t  # The decoder renews a reading about once a second.
+                    self._feed_frame(t, status, reading_id=reading, late=rng.choice([0, .02, .2]))
+                    self.assertIsNotNone(ui.proc, ui.note)
+                    on, since = ui.result.get("bpm") is not None, t
+                    self._parts()
+                    t += rng.choice([1/30, 1/30, 1/15, .3, .54])
+                    if on:
+                        screen += t - since
+                if on:
+                    screen -= t - since  # The next frame never came.
+                clock[0] = max(clock[0], since)
+                end = rng.choice(["pause", "stall", "jump", "crash", "hide"])
+                if end == "pause":
+                    screen += (clock[0] - since)*on
+                    ui.stop()
+                elif end == "stall":
+                    clock[0] += .6
+                    ui.tick()
+                elif end == "jump":
+                    self.wall[0] += rng.choice([-3600, 3600])
+                    ui.tick()
+                elif end == "crash":
+                    proc.finished.emit()
+                else:
+                    ui.hide()
+                    ui.show()
+                    screen = 0.0
+                self.assertIsNone(ui.proc, end)
+                self.assertAlmostEqual(self._parts()[0]["Fresh"], screen, places=5, msg=(seed, end))
+        self.assertGreater(overlaps, 20)
+
+    def test_coverage_only_watches(self):
+        """Replay one session with the tracker blinded. Nothing else on the dashboard may change."""
+        class Blind(SessionQualityTracker):
+            record_start = record_stop = record_permission_pending = record_decoder_result = lambda *_, **__: None
+
+        ui, seen = self.win, []
+        for tracker in (SessionQualityTracker(), Blind()):
+            ui.reset()
+            self.clock[0], self.wall[0] = 5000.0, 1700000000.0
+            ui.quality, states = tracker, []
+            profile = ui.profile = Mock(**{"observe.return_value": 73.5})
+
+            def note():
+                states.append(repr((ui.note, ui.result, ui.elapsed, ui.personal, ui.image is None, ui.status_headline(),
+                                    ui.guidance(), ui.action.text(), vars(ui.session), ui.session.stats())))
+
+            for run in range(3):
+                proc = self._start(native.AUTH_NOT_DETERMINED if run == 1 else native.AUTH_AUTHORIZED)
+                proc.feed(b'{"permission":"pending"}\n' if run == 1 else b"")
+                note()
+                start = self.clock[0]
+                for i, status in enumerate(["collecting", "accepted", "accepted", "stale", "frozen", "collecting",
+                                            "face", "accepted", "repeated_frame", "weak_peak", "new_flag", "accepted"]):
+                    self._feed_frame(start + 1 + i/2, status, reading_id=i, late=.1)
+                    if status == "accepted":
+                        ui.pending.append((self.wall[0] + start + 1 + i/2 - .2, 70 + i, "Relay"))
+                    ui.tick()
+                    note()
+                if run == 0:
+                    ui.stop()
+                elif run == 1:
+                    self.wall[0] += 3600
+                    ui.tick()
+                else:
+                    proc.feed(json.dumps(dict(error=read_error_message(-1))).encode() + b"\n")
+                note()
+                self.clock[0] += 60
+            seen.append((states, profile.mock_calls))
+            fresh = ui.quality_summary().fresh_reading_seconds
+            self.assertEqual(fresh > 0, not isinstance(tracker, Blind))
+        self.assertTrue(ui.session.pairs)
+        self.assertEqual(*seen)

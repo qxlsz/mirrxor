@@ -34,8 +34,8 @@ Run the offline verification suite and Swift typecheck/compile checks from the
 repository root (no camera access, no prompting, no package rebuild):
 
 ```sh
-python3.13 -m unittest mac_app.test_lan mac_app.test_preflight mac_app.test_camera_status
-QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_lan mac_app.test_app mac_app.test_pairing mac_app.test_comparison mac_app.test_camera_resume mac_app.test_camera_bridge mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_close mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
+python3.13 -m unittest mac_app.test_lan mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_lan mac_app.test_app mac_app.test_pairing mac_app.test_comparison mac_app.test_camera_resume mac_app.test_camera_bridge mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality mac_app.test_loop mac_app.test_close mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
 # Long sessions, memory and timing. Depends on the machine, so run it by itself.
 QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest mac_app.test_soak
 python3.13 -m mac_app.portability --source .
@@ -194,6 +194,82 @@ one of these primary Apple documents:
 | `support_continuity_camera` | [Continuity Camera: Use iPhone as a webcam for Mac](https://support.apple.com/en-us/102546) | Requirements (macOS 13+, iOS 16+, iPhone XR+, same Apple Account with 2FA, Wi-Fi/Bluetooth, proximity, Personal Hotspot / Internet Sharing conflict, locked/mounted rear camera, USB cable + Trust, Video Effects). |
 | `support_allow_accessories` | [Allow accessories to connect to your Mac](https://support.apple.com/en-us/102282) | Apple silicon Mac laptop USB/Thunderbolt accessory approval settings (**Privacy & Security → Security → Allow accessories to connect**). |
 | `support_legacy_camera` | [If you can't use your camera or video output device after updating to macOS Sonoma 14.1](https://support.apple.com/en-us/108387) | Removal of legacy DAL camera plugins in macOS 14.1+ in favor of CoreMediaIO Camera Extensions that preserve the green camera indicator. |
+
+## Session coverage
+
+The Session card shows where capture time went.
+[`session_quality.py`](../mac_app/session_quality.py) works it out from existing capture
+events. It is read-only, so nothing it counts reaches capture, readings, Watch pairs or
+the profile. It is kept in memory and cleared by Reset, hide, minimize, close and Erase.
+
+| Part | Time spent |
+| --- | --- |
+| Fresh | With a reading on screen |
+| Warm-up | Starting, or collecting a 20-second window |
+| Withheld | With frames but no reading: no face, motion, a weak signal or another failed check |
+| Lost | With looped, frozen, repeated or missing frames, or until a failure was noticed |
+| Not ready | Waiting for permission, the camera or the model |
+| Unknown | In a state the app cannot name |
+
+29 December 2026, `qxlsz/sprint-quality-integration`. Adds 12e5ad1 and abc0f53 to 84c4340.
+
+- **Claim and gap.** The parts add up to the session timer, and Fresh matches the screen.
+  The two commits were written without the replay guard and provisional pairs. Ported as
+  they were, all 152 tests passed, yet two things were wrong and one label had to change.
+  - A looped camera counted as Unknown, because the guard's `stale` status was new.
+  - If a busy window handled the permission message late, up to 0.55 seconds counted twice.
+  - "Watch accuracy" headed the error figures. Every pair here is provisional.
+- **Closest alternative.** The card's count of usable windows, or
+  [freeze time in WebRTC](https://www.w3.org/TR/webrtc-stats/#dom-rtcinboundrtpstreamstats-freezecount),
+  which looks only at the time between frames. Each row is 56 synthetic seconds through
+  the real capture loop, six of them with the fault.
+
+  | Fault | Usable windows | WebRTC freeze time | Reading on screen | Coverage |
+  | --- | --- | --- | --- | --- |
+  | None | 37 of 37 | 0 s | 36.0 s | Fresh 36.0 s |
+  | Loop of 20 frames | 11 of 11 | 0 s | 10.5 s | Fresh 10.5 s, Lost 5.5 s |
+  | Still picture | 11 of 11 | 0 s | 10.0 s | Fresh 10.0 s, Lost 6.0 s |
+  | No face | 12 of 12 | 0 s | 10.2 s | Fresh 10.2 s, Withheld 5.9 s |
+  | Two frames a second | 33 of 37 | 4.5 s | 32.0 s | Fresh 32.0 s, Withheld 4.0 s |
+
+  Neither alternative notices the loop, the still picture or the missing face.
+- **Decisive test.** Compare coverage with two things it does not use: the dashboard's own
+  timer and the reading on screen. If they disagreed, coverage would have to be measured
+  from the display instead. `SessionQualityUI.test_random_sessions_match_the_timer_and_the_screen`
+  covers 160 random runs with late messages, stalls, crashes, hides and clock jumps of an
+  hour. `WorkerToDashboard` covers every message of a replay in both synthetic model formats,
+  and of a still picture, a missing face and half-second gaps, through the real decoder.
+- **Result.** They agree. All 159 synthetic tests pass, forwards and backwards. Sixteen
+  faults added on purpose, one at a time, each fail a test. Switching the tracker off
+  changes nothing else on the dashboard. Personalize stays paused, and Erase clears
+  coverage too.
+- **Coverage is not accuracy.**
+  [El-Yaniv and Wiener](https://www.jmlr.org/papers/volume11/el-yaniv10a/el-yaniv10a.pdf)
+  (2010, definitions 1 and 2) define coverage as how often a classifier answers, and risk
+  as its average loss on those answers. This measures only the first. The pair row and the
+  coverage row both say "(not accuracy)".
+- **Limits.**
+  - Synthetic input only. No camera, person or real weights, and the app was not rebuilt.
+  - Fresh does not mean live or correct. Loops of 20 seconds or more, and re-encoded ones,
+    can pass the [replay check](../mac_app/LOOP.md) and count as Fresh. So do the first
+    0.55 seconds of any loop, while the old reading is still on screen.
+  - Gaps of up to 0.55 seconds do not show. The bridge does not use Apple's
+    [dropped-frame callback](https://developer.apple.com/documentation/avfoundation/avcapturevideodataoutputsamplebufferdelegate/captureoutput(_:diddrop:from:)),
+    so the app sees only the time between frames.
+  - When capture fails, the time since the last frame counts as Lost, although the old
+    reading was still on screen.
+  - Time before Start is not counted. abc0f53 also counted blocked attempts. That measured
+    clicks, not time, so it is gone.
+- **Merging.** While this was tested, `qxlsz/sprint-mac-integration` took in camera-resume.
+  The telemetry only adds lines to `app.py`, so a trial merge with that branch at db59867
+  leaves two small conflicts, both in lists of test commands. The telemetry tests then fail
+  until two things are added, and pass with them unchanged.
+  1. Where Start begins a new session after a clock change, also call `self.quality.reset()`.
+  2. Name the two new stop reasons, an interrupted camera and an interrupted stream, in
+     `classify_capture_error`.
+- **Next decision.** Whether to merge this into `qxlsz/sprint-mac-integration` before the
+  one rebuild proposed [below](#integration-record). Merging first is better. Otherwise the
+  rebuilt app has no coverage, and showing it needs a second build and check on the Mac.
 
 ## Research-value-loop record
 

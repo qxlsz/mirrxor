@@ -369,7 +369,9 @@ class Provisional(Pairing):
         with patch.object(charts, "label") as label:
             desk.ui.grab()
         drawn = " | ".join(str(call.args[3]) for call in label.call_args_list)
-        self.assertIn("2 provisional pairs", drawn)
+        self.assertIn("2 provisional pairs (not accuracy)", drawn)
+        self.assertEqual([text for text in drawn.split(" | ") if "accura" in text], [
+            "RESEARCH ONLY   ·   May be inaccurate", "2 provisional pairs (not accuracy)", "Capture coverage (not accuracy)"])
         self.assertIn("1 typed left out", drawn)
         self.assertRegex(drawn, r"History .* Provisional")
         with patch("mac_app.session.open", mock_open(), create=True) as opened:

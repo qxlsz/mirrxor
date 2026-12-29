@@ -1,4 +1,5 @@
 """Qt drawing for the live preview and session dashboard."""
+from collections import Counter
 from datetime import datetime
 import time
 
@@ -7,7 +8,34 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 
 BG, PANEL, LINE = "#0c121a", "#151e2a", "#2a3646"
 INK, SOFT, MINT, BLUE, GOLD = "#f1f6ff", "#a4b5cc", "#58e4bd", "#99adff", "#ffbd82"
+RED, SLATE = "#f45468", "#6b7a90"
 WIDTH, HEIGHT = 1080, 724
+
+# Where capture time goes, in drawing order. Blue stays the Watch's. The empty track stands for a
+# camera that was not ready, and near-white for a state the app cannot name.
+PARTS = (("Fresh", MINT), ("Warm-up", SLATE), ("Withheld", GOLD), ("Lost", RED), ("Not ready", LINE), ("Unknown", INK))
+CAUSES = dict(loop="looped frames", frozen="frozen frames", gap="missing frames", repeated_frame="repeated frames",
+              non_monotonic_timestamp="frames out of order", short="short window", face="no face",
+              multiple_faces="more than one face", compression_or_low_resolution="low resolution")
+
+
+def minutes(seconds):
+    whole = round(seconds)
+    return f"{whole//60}:{whole%60:02d}" if whole or not seconds else "<0:01"
+
+
+def capture_time(q):
+    """Split a coverage summary into seconds for each of PARTS, and the main causes as text."""
+    causes = Counter()
+    for seconds in (q.camera_loss_cause_seconds, q.lost_frame_cause_seconds, q.missed_detection_cause_seconds,
+                    q.quality_abstention_cause_seconds, q.unavailable_cause_seconds):
+        causes.update(seconds)
+    unnamed, unopened = causes.pop("unknown_abstention", 0), causes.pop("unknown_unavailable", 0)
+    parts = (q.fresh_reading_seconds, q.warmup_seconds,
+             q.missed_detection_seconds + q.quality_abstention_seconds - unnamed,
+             q.camera_loss_seconds + q.lost_frame_seconds, q.unavailable_seconds - unopened, unnamed + unopened)
+    return parts, [f"{CAUSES.get(name, name.replace('_', ' '))} {minutes(seconds)}"
+                   for name, seconds in causes.most_common(3) if seconds >= .5]
 
 
 def local(t):
@@ -20,14 +48,19 @@ def box(p, x, y, w, h, color=PANEL, r=15):
     p.drawRoundedRect(QRectF(x, y, w, h), r, r)
 
 
+def font(p, size, bold=False):
+    f = QFont("Helvetica Neue")
+    f.setPixelSize(size)
+    f.setWeight(QFont.DemiBold if bold else QFont.Normal)
+    p.setFont(f)
+    return p.fontMetrics()
+
+
 def label(p, x, y, text, size=14, color=INK, bold=False, width=0):
-    font = QFont("Helvetica Neue")
-    font.setPixelSize(size)
-    font.setWeight(QFont.DemiBold if bold else QFont.Normal)
-    p.setFont(font)
+    metrics = font(p, size, bold)
     p.setPen(QColor(color))
     if width:
-        text = p.fontMetrics().elidedText(text, Qt.ElideRight, width)
+        text = metrics.elidedText(text, Qt.ElideRight, width)
     p.drawText(QPointF(x, y), text)
 
 
@@ -82,41 +115,73 @@ def preview(p, ui, r):
 
 
 def timeline(p, session):
-    box(p, 506, 424, 550, 213)
-    label(p, 527, 454, "Session  /  BPM", 16, bold=True)
+    box(p, 506, 424, 550, 215)
+    label(p, 527, 448, "Session  /  BPM", 16, bold=True)
     for x, c, title in [(830, MINT, "Camera"), (931, BLUE, "Watch")]:
-        dot(p, x, 449, c)
-        label(p, x+10, 454, title, 13, SOFT)
+        dot(p, x, 443, c)
+        label(p, x+10, 448, title, 13, SOFT)
     series = session.windows
     # Cap rendering cost for long desk sessions. Metrics cover the entire session.
     if len(series) > 900:
         series = series[-900:]
-        label(p, 675, 454, "Latest 900", 12, SOFT)
+        label(p, 675, 448, "Latest 900", 12, SOFT)
     values = [v for row in series for v in (row.camera, row.watch) if v is not None]
     if values:
         lo, hi = int(min(values))-3, int(max(values))+4
         for i, v in enumerate((hi, lo)):
-            label(p, 526, 483+72*i, str(v), 12, SOFT)
-            box(p, 560, 478+72*i, 472, 1, LINE, 0)
+            label(p, 526, 466+48*i, str(v), 12, SOFT)
+            box(p, 560, 461+48*i, 472, 1, LINE, 0)
         first, last = series[0].end, series[-1].end
-        label(p, 560, 572, local(first), 12, SOFT)
+        label(p, 560, 524, local(first), 12, SOFT)
         if last > first:
-            label(p, 981, 572, local(last), 12, SOFT)
+            label(p, 981, 524, local(last), 12, SOFT)
         for row in series:
             x = 560 + 472*(row.end-first)/max(1, last-first)
             if row.camera is not None:
-                cy = 550 - 72*(row.camera-lo)/(hi-lo)
+                cy = 509 - 48*(row.camera-lo)/(hi-lo)
                 if row.watch is not None:
-                    wy = 550 - 72*(row.watch-lo)/(hi-lo)
+                    wy = 509 - 48*(row.watch-lo)/(hi-lo)
                     box(p, x-1, min(wy, cy), 2, abs(wy-cy), BLUE, 0)
                     dot(p, x, wy, BLUE, 5)
                 dot(p, x, cy, MINT, 3)
     else:
-        label(p, 527, 519, "Accepted camera estimates will appear here.", 15, SOFT)
+        label(p, 527, 490, "Accepted camera estimates will appear here.", 15, SOFT)
+    box(p, 527, 531, 508, 1, LINE, 0)
     n, mae, bias = session.stats()
-    label(p, 527, 606, f"{n} provisional pair{'s' * (n != 1)}", 16, bold=True)
-    label(p, 712, 606, f"MAE   {mae:.1f} BPM" if n else "MAE   —", 15, SOFT)
-    label(p, 885, 606, f"Bias   {bias:+.1f} BPM" if n else "Bias   —", 15, SOFT)
+    label(p, 527, 548, f"{n} provisional pair{'s' * (n != 1)} (not accuracy)", 14, bold=True)
+    label(p, 795, 548, f"MAE   {mae:.1f} BPM" if n else "MAE   —", 14, SOFT)
+    label(p, 916, 548, f"Bias   {bias:+.1f} BPM" if n else "Bias   —", 14, SOFT)
+
+
+def coverage(p, q):
+    """Capture time, apart from the pairs. A reading can be on screen all session and still be wrong."""
+    seconds, causes = capture_time(q)
+    parts = [(color, s, f"{name} {minutes(s)}") for (name, color), s in zip(PARTS, seconds) if s > 0 or name == "Fresh"]
+    box(p, 527, 572, 508, 1, LINE, 0)
+    label(p, 527, 589, "Capture coverage (not accuracy)", 14, bold=True)
+    label(p, 795, 589, "Fresh   =   a reading was on screen", 12, SOFT)
+    bar = [(color, s) for color, s, _ in parts if s > 0] or [(LINE, 1)]
+    room = 508 - 2*(len(bar)-1)
+    widths = [max(2, room*s/sum(s for _, s in bar)) for _, s in bar]
+    widths[widths.index(max(widths))] -= sum(widths) - room  # Slivers stay visible. The longest part gives way.
+    x = 527
+    for (color, _), w in zip(bar, widths):
+        box(p, x, 596, w, 5, color, min(2, w/2))
+        x += w + 2
+    for size in (12, 11, 10):  # Smaller only when hours in every part would not fit.
+        widths = [12 + font(p, size).horizontalAdvance(text) for *_, text in parts]
+        gap = min(12, (508 - sum(widths))/max(1, len(parts)-1))
+        if gap >= 5:
+            break
+    x = 531
+    for (color, _, text), w in zip(parts, widths):
+        if color == LINE:
+            dot(p, x, 611, SLATE, 4)
+        dot(p, x, 611, color, 3)
+        label(p, x+8, 615, text, size)
+        x += w + gap
+    if causes:
+        label(p, 527, 630, "Main causes   " + "   ·   ".join(causes), 12, SOFT, width=508)
 
 
 def draw(ui):
@@ -175,8 +240,9 @@ def draw(ui):
     s = ui.session
     typed = sum(w.typed for w in s.pairs)
     apart = f"   ·   {typed} typed left out" if 0 < typed < len(s.pairs) else ""
-    label(p, 527, 627, f"{elapsed//60:02d}:{elapsed%60:02d}   ·   {s.usable}/{len(s.windows)} usable windows   ·   "
+    label(p, 527, 565, f"{elapsed//60:02d}:{elapsed%60:02d}   ·   {s.usable}/{len(s.windows)} usable windows   ·   "
           f"{len(s.overlap)} Watch overlaps   ·   {s.usable-len(s.pairs)} unlabeled{apart}", 12, SOFT, width=520)
+    coverage(p, ui.quality_summary())
     if ui.active and ui.personal is not None and bpm is not None:
         label(p, 530, 193, f"Personal   {ui.personal:.1f}", 12, BLUE)
     privacy = "Profile saves numeric summaries" if ui.profile else "Hide or reset clears session"
