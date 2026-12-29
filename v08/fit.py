@@ -106,11 +106,11 @@ def restore(folder, folds):
 
 def predictions(model, x, b):
     if x is None:
-        return dict.fromkeys(('v04', *NAMES))
+        return dict.fromkeys(('v04', *(NAMES if model is None else model[1])))
     old, nets, gates = model
     bpm = v04.estimate(b, old)['bpm']
     result = dict(v04=None if bpm is None else int(bpm))
-    for key in NAMES:
+    for key in nets:
         result[key] = prior.estimate(x, nets[key], gates[key])
     return result
 
