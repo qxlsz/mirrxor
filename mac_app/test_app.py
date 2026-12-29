@@ -1,0 +1,177 @@
+"""Hardware-free checks. Run with python -m unittest mac_app.test_app."""
+import os
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+
+import csv
+from pathlib import Path
+import tempfile
+import threading
+import time
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+import numpy as np
+from PySide6.QtWidgets import QApplication
+
+from calibration.personal import PersonalCalibration
+from macpulse.decoder import PulseDecoder
+from macpulse.verify import FixedFace, synthetic_frames
+from . import capture, native
+from .app import Dashboard
+from .session import Session, utc
+
+
+def result(end, bpm=90, index=1):
+    return dict(window_start=end-20, window_end=end, bpm=bpm, reading_id=index,
+                status="accepted" if bpm else "motion", rois=[])
+
+
+class Pairing(TestCase):
+    def test_boundaries(self):
+        s = Session()
+        for i, value in enumerate([90, None, 91]):
+            s.append(result(100+i, value), 0)
+        self.assertEqual(s.pair(98, 90, "csv"), "Outside timing tolerance")
+        self.assertEqual(s.pair(100, 90, "csv"), "Camera abstained")
+        self.assertEqual(s.pair(102, 90, "csv"), "Pending")
+        self.assertEqual(s.pair(99, 92, "csv"), "Paired")
+        self.assertEqual(s.pair(99, 92, "csv"), "Duplicate Watch timestamp")
+        self.assertEqual(s.pair(99.5, 92, "csv"), "Window already paired")
+        self.assertEqual(s.stats(), (1, 2, -2))
+
+    def test_csv(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)/"watch.csv"
+            out = Path(directory)/"pairs.csv"
+            source.write_text("timestamp_utc,bpm\n" + "".join(
+                f"{utc(t)},{v}\n" for t, v in [(99.125, 88.5), (99.125, 88.5),
+                                             (100.3, 91), (102, 90)]))
+            s = Session()
+            s.append(result(100), 0)
+            s.append(result(101, None), 0)
+            labels = []
+            self.assertEqual(s.load(source, lambda *a: labels.append(a)), (1, 3))
+            self.assertEqual([a[0] for a in labels], [99.125, 100.3, 102])
+            self.assertEqual(s.load(source), (0, 4))
+            s.export(out)
+            with out.open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(float(rows[0]["camera_minus_watch_bpm"]), 1.5)
+            source.write_text("timestamp_utc,bpm\n2026-01-01T00:00:00,80")
+            with self.assertRaises(ValueError):
+                s.load(source)
+
+    def test_decoder_invalidations(self):
+        decoder = PulseDecoder(native.ROOT/"macpulse/model.gguf")
+        decoder.detector = FixedFace()
+        for i, frame in enumerate(synthetic_frames()):
+            r = decoder.push(frame, i/30)
+        self.assertEqual(r["bpm"], 90)
+        self.assertIsNone(decoder.push(frame, 20.6)["bpm"])
+        for faces, reason in [([], "face"), ([[0, 0, 80, 80]]*2, "multiple_faces"),
+                              ([[80, 80, 80, 80]], "motion")]:
+            decoder.reset()
+            decoder.detector = FixedFace()
+            decoder.push(frame, 0)
+            decoder.detector = Mock()
+            decoder.detector.detectMultiScale.return_value = np.array(faces)
+            r = decoder.push(frame, .3)
+            self.assertEqual(r["status"], reason)
+            self.assertIsNone(r["bpm"])
+        decoder.reset()
+        self.assertFalse(decoder.batch)
+
+    def test_disconnect(self):
+        cap, decoder = Mock(code=1), Mock()
+        cap.read.return_value = False, None
+        with patch.object(capture, "send") as send:
+            capture.run("fixture", threading.Event(), lambda: cap, lambda _: decoder)
+            self.assertIn("disconnected", send.call_args.args[0]["error"])
+        cap.release.assert_called_once()
+        decoder.reset.assert_called_once()
+
+
+class UI(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.win = Dashboard()
+        self.win.show()
+        self.app.processEvents()
+        self.win.proc = Mock()
+        self.win.started = time.monotonic()
+        self.win.offset = time.time() - self.win.started
+        self.win.reading_id = 0
+        self.win.last_frame = self.win.started
+
+    def tearDown(self):
+        self.win.close()
+
+    def test_manual_and_stale(self):
+        ui = self.win
+        ui.entry.setText("91")
+        ui.edit_time = time.time()-9
+        ui.submit()
+        self.assertIn("expired", ui.note)
+        ui.entry.setText("89")
+        ui.edit_time = time.time()-.4
+        ui.submit()
+        meta = dict(time=ui.started, w=1, h=1, result=result(ui.started))
+        ui.accept(meta, bytes(3))
+        ui.accept(meta, bytes(3))
+        ui.tick()
+        self.assertEqual(len(ui.session.windows), 1)
+        self.assertEqual(ui.session.stats(), (1, 1, 1))
+        ui.last_frame -= .7
+        ui.tick()
+        self.assertIsNone(ui.image)
+        self.assertIsNone(ui.result.get("bpm"))
+        receiver = ui.receiver = Mock()
+        ui.hide()
+        receiver.close.assert_called_once()
+        self.assertFalse(ui.session.windows)
+        self.assertIsNone(ui.proc)
+
+    def test_multiple_faces_pause(self):
+        ui = self.win
+        r = result(ui.started, None)
+        r["status"] = "multiple_faces"
+        ui.accept(dict(time=ui.started, w=1, h=1, result=r), bytes(3))
+        self.assertIsNone(ui.proc)
+        self.assertIsNone(ui.image)
+        self.assertIn("Multiple faces", ui.note)
+
+    def test_late_relay(self):
+        ui = self.win
+        ui.receiver = Mock(status="connected")
+        ui.receiver.poll.return_value = [(time.time()-16, 90)]
+        ui.tick()
+        self.assertFalse(ui.pending)
+        self.assertIn("skipped", ui.note)
+
+    def test_post_stop_import_and_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ui = self.win
+            profile = ui.profile = PersonalCalibration(directory, "test", opted_in=True)
+            source = Path(directory)/"watch.csv"
+            rows = []
+            for i in range(11):
+                t = ui.started - 25*(10-i)
+                ui.accept(dict(time=ui.started, w=1, h=1,
+                               result=result(t, 90 if i else None, i+1)), bytes(3))
+                rows.append(f"{utc(t+ui.offset-.5)},92")
+            ui.stop()
+            self.assertIsNone(ui.image)
+            self.assertFalse(ui.result)
+            self.assertEqual(profile.report()["train_n"], 0)
+            source.write_text("timestamp_utc,bpm\n" + "\n".join(rows))
+            with patch("mac_app.app.QFileDialog.getOpenFileName", return_value=(source, "")):
+                ui.import_csv()
+            self.assertEqual(len(ui.session.pairs), 10)
+            self.assertEqual(profile.report()["train_n"], 10)
+            self.assertEqual(len(ui.session.overlap), 11)
+            profile.erase()
+            self.assertFalse(list(Path(directory).glob("*.sqlite3")))

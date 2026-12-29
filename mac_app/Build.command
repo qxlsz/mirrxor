@@ -1,0 +1,25 @@
+#!/bin/zsh
+# One-time private build, from Finder or the project root.
+set -eu
+umask 077
+cd "${0:A:h}/.."
+[[ $(uname -m) == arm64 ]] || { echo "Use Apple Silicon with native Python."; exit 1; }
+for model in .private/macpulse/model.{safetensors,gguf}; do
+    [[ -f "$model" ]] || { echo "Missing local $model. See mac_app/README.md"; exit 1; }
+done
+envdir=.private/package
+if [[ ! -x "$envdir/bin/python" ]]; then
+    "${PYTHON:-python3.13}" -m venv "$envdir"
+fi
+py="$envdir/bin/python"
+"$py" -m pip install --disable-pip-version-check -r mac_app/requirements.txt pyinstaller==6.22.3
+"$py" -m unittest mac_app.test_app mac_app.test_receiver calibration.test_personal calibration.test_baseline
+swiftc -O -emit-library -target arm64-apple-macos15.0 -o .private/Camera.dylib mac_app/Camera.swift
+"$py" mac_app/icon.py
+iconutil -c icns .private/Pulse.iconset
+"$py" -m PyInstaller --noconfirm --distpath .private/dist --workpath .private/build313 mac_app/Pulse.spec
+cd .private
+codesign --verify --deep --strict dist/Pulse.app
+dist/Pulse.app/Contents/MacOS/Pulse --check
+ditto -c -k --keepParent --norsrc dist/Pulse.app Pulse-Mac-arm64.zip
+echo "Private build and ZIP are ready. Double-click Launch.command."
