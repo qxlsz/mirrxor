@@ -966,3 +966,88 @@ network access:
   `.private/macpulse/model.{safetensors,gguf}`. Every pre-declared `H1`–`H6` pass criterion
   met, all v3 safety invariants remain intact, and the only remaining gates require real
   weights, signing, and physical Apple Silicon / iPhone hardware.
+
+## Trace privacy audit
+
+29 December 2026, `qxlsz/sprint-trace-privacy-audit`. An independent check of the comparison
+trace from 5ba3b0e, as merged in 24a38e0. This branch changes no app code. It adds a test
+module and this record, so that each defect can be fixed on a branch of its own.
+
+### Threats, criteria and predictions
+
+Written after reading the code and its tests, and committed before running any of it. The
+one thing already looked up is that Git does not ignore `comparison.json` (C4).
+
+- **Claim and gap.** The app says that a trace holds only relative, numeric measurements, that
+  a research copy needs a separate yes, that Reset, hide and close discard the session, and
+  that nothing is sent. The existing tests replace the dialogs with stand-ins, and every save
+  in them works or finds the name taken. None of them tries a save that fails halfway, sleep
+  while the camera is paused, or a session that lost time before its first window or after
+  its last.
+- **Closest alternative.** Rely on `mac_app.test_comparison` and on H1 to H5 of the
+  [integration record](#mac-v4-integration-record). They already cover planted text in worker
+  results, mode 0600, an existing file, the empty research box, and Reset during the preview.
+  This audit is worth its cost only if it finds something they miss.
+- **Value.** The result decides whether Trace goes into the one planned v4 rebuild, and
+  whether anyone may hand over a research copy. A copy that was handed over cannot be
+  called back.
+- **Decisive test.** `mac_app/test_trace_privacy_audit.py` drives the real dialogs, dashboard,
+  capture loop and decoder, and lets the real file system refuse. Each row below is one
+  question. "Must hold" is the pass criterion. Anything else is a finding.
+- **Bounds.** Synthetic frames, readings and clocks, temporary folders, and the
+  [offline sandbox](#offline-test-sandbox). No camera, real weights, participant files or
+  network. Nothing is fixed here.
+
+**What gets into the file**
+
+| | Threat | Must hold | Prediction |
+| --- | --- | --- | --- |
+| A1 | A camera name or ID, account, home folder, network address, link secret, CSV name or other text gets in | Every key and text value comes from a fixed list. Markers planted in every input are missing from both copies | Holds |
+| A2 | Frames, face crops, face positions, model scores or the full-rate trace get in | Only documented numbers appear, and the 10 Hz signal only if its box was ticked | Holds |
+| A3 | The file shows when it was recorded | The same session on another date, after another uptime, gives the same bytes | Holds |
+
+**Consent**
+
+| | Threat | Must hold | Prediction |
+| --- | --- | --- | --- |
+| B1 | Trace is on though nobody chose it | Off at launch and after Reset, hide, minimize, close, Erase and suspension. The next Start asks for no signal | Holds |
+| B2 | The opt-in outlives sleep | After sleep or a clock change, Start begins a new session with Trace off, whether the camera was running or paused | Fails while paused. The clocks are compared only while the camera runs |
+| B3 | The screen says Trace is on when it is not | After "Trace on for this session", the next Start collects it | Fails after a clock change. Start drops the new opt-in without saying so. Nothing extra is collected |
+| B4 | A research copy without a yes | The box is empty every time. Only ticking it makes a research copy, unticking undoes that, and the file is exactly the text shown. Return, Escape and the close button never save | Holds |
+| B5 | Something is saved after the person withdrew | Reset, hide, minimize, close, Erase and suspension leave no file and turn Trace off, whichever of the three dialogs is open | Holds. **Pairs UTC**, next to it, writes a file without rows |
+| B6 | Hidden copies, uploads or helpers | From opt-in to save: no connection, no new process, and no write except to the chosen file | Holds |
+| B7 | Data stays in memory after Reset | The session, the preview and its text are released once the dialog has closed | Unsure. They may wait for Python's garbage collector |
+| B8 | Nobody can review what they agree to | With an hour of signal, the preview opens and the research box reacts, each within five seconds | Unsure |
+
+**The file on disk**
+
+| | Threat | Must hold | Prediction |
+| --- | --- | --- | --- |
+| C1 | A link or an existing file redirects the save or loses data | Links that work or not, files, hard links, pipes, folders and names that differ only in case are refused and left as they were | Holds |
+| C2 | Other accounts can read it | Only the owner can, whatever the umask or the folder | Mode 0600 holds. Fails in a folder that passes its access list on to new files |
+| C3 | A failed save leaves data behind | No file remains, the note says so, and the same name works again | Fails. The write goes straight to the final name, so a full disk leaves part of the trace |
+| C4 | The suggested place gets shared | The dialog does not start in a folder that is published | Fails when run from source. It starts in the current folder, which is then this public repository, and `.gitignore` lists CSV but not this file |
+| C5 | Something remembers where the copy went | No record of the folder remains after Reset and close | Fails. Qt keeps the last folder in its own preferences |
+
+**What a reader can conclude**
+
+| | Threat | Must hold | Prediction |
+| --- | --- | --- | --- |
+| D1 | A withheld window looks accepted | It has no BPM and gives a reason. The list names every reason the decoder can give | Holds |
+| D2 | Looped, frozen or two-face time counts as a reading | No window in the file contains more than 0.55 seconds of it | Holds |
+| D3 | The file hides lost time | A session that lost time never gives the same file as one that did not, and the cause is shown | Fails. Time before the first window and after the last is not recorded, and a gap has no cause |
+| D4 | A Watch sample looks better than it is | Every pair says provisional and gives its source and doubt. Rejected samples never appear as pairs, and the file shows that there were some | The first two hold. The last fails |
+
+**Severity**
+
+- **High.** Identifying data gets out, or something is written or sent without consent.
+- **Medium.** An ordinary situation breaks a promise that the app or its README makes about
+  consent, deletion or what the file shows.
+- **Low.** It needs an unusual setup, or costs convenience but no privacy.
+
+**Ship rule, fixed now**
+
+- Any High holds the rebuild while Trace is in it, and is reported at once.
+- A Medium in A, B or C holds both kinds of copy. A Medium in D holds only the research copy,
+  because a local copy stays with the person who saw the session.
+- With only Low findings, Trace ships and the limits are listed.
