@@ -235,3 +235,107 @@ and gate above is unchanged, and all ways to time a reading get the corrected ch
   in the 29 of 200 sessions where the phone kept an old clock ID, 99.7% to 34.1%. In the 123 where
   every restart got a new ID, both timed 99.5%. The gate stays as it was written.
 - The walk rules did not change, so their runs repeat the first scoring.
+
+# Restart follow-up
+
+Locked before any of its code was committed. Synthetic data and public sources only. Both plans
+above are unchanged, and so is every limit, message and frozen file.
+
+**What was already known.** Gate 3 above failed in restart. On those exposed seeds (200–399), the 132
+sessions where every restart brought a new ID timed 99.5% both ways. The whole gap came from the
+19 sessions where the phone kept its old ID, 43.4% against 99.5% for held echo. A prototype outside
+this repository ran on development seeds 10000–13999 and shaped the rule and the schedules below.
+No locked seed had been run.
+
+**Question.** When a clock starts again under an ID it used before, what is really lost on each hop?
+Can the Mac recover the rest without ever giving a wrong time or window, and does the phone's clock
+then still time fewer readings than held echo?
+
+## Rule 3
+
+It works offline on the same bytes, then hands them to rule 2 unchanged.
+
+1. **Quoted times.** Use one only if the clock it names had run for 15 s and the round trip it implies
+   is not negative. The live app already ends a walk 15 s after its last reply.
+2. **Cuts.** A clock starts again after every moment its last run reached. Between two messages with
+   one ID, cut wherever each later one allows a start after the latest moment an earlier one
+   proves. Each piece gets its own name. An ID with no such place after a proven moment, and no two
+   messages that prove different starts, stays whole.
+3. **Dates.** After a cut inside a walk, refuse a reading whose date an earlier piece may have shown.
+   This is rule 2's check that a date fits one moment, carried across the cut.
+
+An ID given to two readings still gets no content and no time. The rule assumes that no round trip
+takes 15 s, that messages arrive in the order they were sent, that clocks drift by under 500 ppm and
+that an app hands a walk no reading from before the walk began.
+
+## Ways compared
+
+| Name | What it is |
+|---|---|
+| rule 2 | the frozen two-hop rule |
+| **rule 3** | **Candidate.** |
+| **held echo** | **Closest alternative.** The simpler phone, which adds no clock. Rule 2's checks |
+| held echo + 3 | the strongest form of it, with the same recovery |
+| new IDs | the same sessions with a fresh ID for every run. The ceiling |
+
+Held echo is now given its own bytes, holding only what a Watch would have quoted. The earlier
+scoring mixed both runs of a Mac that kept its ID, which cost held echo readings it could have timed.
+
+## Decisive pair
+
+Two histories with the same bytes. A phone starts again after 10 s and keeps its ID, and the Mac
+begins to listen after that. In one the phone answers a new walk at once. In the other its old run's
+answers arrive late, and the readings belong 2 s earlier. Nothing in the bytes says which run was
+quoted, so no rule may time these readings. With a new ID per run, or with held echo, the bytes
+differ.
+
+## Schedules
+
+A new simulator, sharing only the codec and the clock model with the old one. Sessions of 15 minutes.
+A sensor that never stops, every 5 ± 0.5 s with 5% missing. Radio 10–60 ms each way plus jitter of mean
+15 ms, 5% of messages 0.1–2 s late and 5% lost. LAN 1–5 ms plus jitter of mean 3 ms. The phone takes
+1–5 ms per message, and 0.05–1 s more for 5% of them. A clock is gone for 0.5–5 s when it starts again. A quarter of restarts are bursts of 2–3. A relaunched Watch app
+that kept its walk ID goes on counting half the time, and half the time gets the readings it missed.
+These delays are invented.
+
+| Scenario | Fault |
+|---|---|
+| phone, mac, watch | only that clock starts again, once or in one burst, and keeps its ID |
+| every | each clock starts again once or twice. Each keeps its ID half the time |
+| slow side | every, with one direction of one hop slower by 0–0.5 s |
+| copies | every, with 10% of radio messages arriving twice, 30% of readings sent again, and 1–3 IDs given to two readings in a third of walks |
+| jumps | every, with 1–3 Watch wall steps of 0.05–300 s, half of them while its app is down, and one gradual correction |
+| stops | every, with 1–2 walks stopped and another begun 4–23 s later. Phone and Mac start again with it half the time. Half the time each, a crash comes up to 20 s before the stop or up to 25 s after the next start |
+| late | every, with 30% of radio messages 0.1–5 s late and every restart a burst |
+| everything | all of the above |
+
+Seeds 0–199 for the three single clocks, with reused and with new IDs. Seeds 0–299 for the rest, and
+0–99 of those again with new IDs. Then the old simulator's ten scenarios on fresh seeds 400–599.
+
+A window's truth is every reading the sensor measured in it, sent or not. A window is **eligible**
+when all of those reached the Mac and one run of a walk delivered readings on both sides.
+**Usable** is the share of delivered readings timed, and of eligible windows labelled.
+
+## Gates
+
+1. **Safety.** Rule 3 gives no wrong window and no wrong time, in any scenario of either simulator, and
+   labels no window across a stop or restart of the Watch.
+2. **Recovery.** In phone and mac, rule 3 times at least 95% of what new IDs would.
+3. **The failed gate again.** In no scenario does held echo, in its better form, time over 1 point more
+   readings or label over 1 point more eligible windows. Old restart scenario included, with held
+   echo as it was scored there.
+4. **No harm.** With new IDs, and in the old scenarios without restarts, rule 3 loses under 1 point.
+5. **Power.** Removing the 15 s wait, the cuts or the date check gives a wrong answer in a locked session
+   or a hand-written case, or costs over 10 points. Remove any that proves idle.
+6. **Decisive pair.** It exists as described. Rule 2 times both histories. Rule 3 refuses both.
+7. **Isolation.** Nothing under `watch_reference` and no frozen file here changes. Old result files
+   come out byte-identical and every old test passes.
+
+**Predictions.** Rule 3 passes all seven. Plain held echo suffers from reused Watch and Mac IDs as
+much as rule 2 does, and gives a few wrong times in late. A reused walk ID stays costly in both designs,
+because its reading numbers start again too.
+
+**Decision.** Fail 1 or 6, reject rule 3 and keep refusing a reused ID. Fail 3, held echo stays
+preferred. All pass, gate 3 no longer speaks against the phone's clock, and the choice goes back to
+whether the phone may wait for the Mac. Whatever the result, every label stays provisional and
+nothing live changes.

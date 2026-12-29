@@ -315,6 +315,28 @@ would have been 131 ms off. The phone side was a real `WCSessionDelegate`. The r
 3. **Leave the live gate alone until that log exists.** Merge the relay trial's fixes first. They are
    not on this branch.
 
+## When a clock starts again
+
+Follow-up to the failed part of gate 3 above. [Locked plan](PLAN.md#restart-follow-up).
+
+### Decision record
+
+Committed before any of this follow-up's code.
+
+- **Claim and gap.** Held echo beat two-hop only in restart. On the exposed seeds the gap is entirely
+  in sessions where the phone kept its old clock ID. Unknown is what such a reset really destroys on
+  each hop, and whether the rest can be recovered without a wrong window.
+- **Closest alternative.** For the design, held echo, the simpler phone that adds no clock. For the
+  recovery, [pyxdf](https://github.com/xdf-modules/pyxdf/blob/6c7cc1a/src/pyxdf/pyxdf.py#L832), which cuts
+  a stream where its clock goes backwards, or jumps by over 1 s after a gap of over 5 s. It guesses
+  by threshold and never refuses. SNMP avoids the problem at the source with a [count of
+  restarts](https://www.rfc-editor.org/rfc/rfc3414.html#section-2.2.2) beside the time since the last
+  one. No novelty is claimed.
+- **Value.** A pass removes the one reason to prefer held echo on yield. A failure keeps it.
+- **Decisive test.** Two histories with the same bytes in which a quoted time comes from different runs
+  of the phone's clock. Then fresh sessions scored for wrong windows and usable share.
+- **Bounds.** Synthetic inputs and public sources. Offline only. No message, limit or live file changes.
+
 ## Reproduce
 
 Python 3.9 or later on macOS, standard library only. All result files are
