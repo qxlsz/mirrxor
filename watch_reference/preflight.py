@@ -254,10 +254,23 @@ def check_project(root, runner=default_runner, run_swift_parse=True):
             )
 
     # 1. Target membership & resource hygiene
+    def _is_test_or_stub_path(rel_path):
+        norm = str(rel_path or "").replace("\\", "/").lstrip("./")
+        parts = [p for p in norm.split("/") if p]
+        if not parts:
+            return False
+        if parts[0] == "Tests" or "Tests" in parts:
+            return True
+        base = parts[-1]
+        if base in ("HealthKit.swift", "libHealthKit.dylib", "HealthKit.swiftmodule"):
+            return True
+        return False
+
     def inspect_target_phases(name, target, expected_sources):
         source_phases = []
         resource_phases = []
         copy_phases = []
+        framework_phases = []
         for pid in target.get("buildPhases", []):
             phase = objects.get(pid)
             if not phase:
@@ -270,6 +283,8 @@ def check_project(root, runner=default_runner, run_swift_parse=True):
                 resource_phases.append(phase)
             elif isa == "PBXCopyFilesBuildPhase":
                 copy_phases.append(phase)
+            elif isa == "PBXFrameworksBuildPhase":
+                framework_phases.append(phase)
 
         if len(source_phases) != 1:
             issues.append(f"{name}: expected 1 PBXSourcesBuildPhase, found {len(source_phases)}")
@@ -284,6 +299,10 @@ def check_project(root, runner=default_runner, run_swift_parse=True):
                     f"{name}: source membership mismatch (missing={missing}, extra={extra})"
                 )
             for rel in actual_sources:
+                if _is_test_or_stub_path(rel):
+                    issues.append(
+                        f"{name}: synthetic stub or test file {rel} must be excluded from production target"
+                    )
                 if not (root / rel).is_file():
                     issues.append(f"{name}: source file missing on disk: {rel}")
 
@@ -291,6 +310,17 @@ def check_project(root, runner=default_runner, run_swift_parse=True):
             for rel, _, _, _ in _phase_files(objects, rp, issues, f"{name} resources"):
                 if rel.endswith("Info.plist") or rel.endswith(".entitlements"):
                     issues.append(f"{name}: {rel} must not be copied in PBXResourcesBuildPhase")
+                if _is_test_or_stub_path(rel):
+                    issues.append(
+                        f"{name}: synthetic stub or test file {rel} must be excluded from PBXResourcesBuildPhase"
+                    )
+
+        for fp in framework_phases:
+            for rel, _, _, _ in _phase_files(objects, fp, issues, f"{name} frameworks"):
+                if _is_test_or_stub_path(rel):
+                    issues.append(
+                        f"{name}: synthetic stub or test binary {rel} must be excluded from PBXFrameworksBuildPhase"
+                    )
 
         return actual_sources, copy_phases
 
@@ -302,6 +332,14 @@ def check_project(root, runner=default_runner, run_swift_parse=True):
     )
     facts["ios_sources"] = sorted(ios_sources)
     facts["watch_sources"] = sorted(watch_sources)
+
+    for obj_id, obj in objects.items():
+        if obj.get("isa") == "PBXFileReference":
+            ref_path = obj.get("path", "")
+            if _is_test_or_stub_path(ref_path):
+                issues.append(
+                    f"PBXFileReference {obj_id}: synthetic stub or test path {ref_path} must be excluded from production Xcode project"
+                )
 
     # 2. Target dependencies and Embed Watch Content
     ios_deps = []
@@ -392,7 +430,24 @@ def check_project(root, runner=default_runner, run_swift_parse=True):
         if str(p_set.get("SWIFT_VERSION")) != "5.0":
             issues.append(f"Project ({cfg_name}): expected SWIFT_VERSION=5.0, found {p_set.get('SWIFT_VERSION')}")
 
-        # Signing style & no hardcoded team in repo
+        # Signing style & no hardcoded team in repo; exclude synthetic test/stub search paths
+        for name, cfg_set in (("Project", p_set), ("WatchReference", i_set), ("IndoorWalk", w_set)):
+            for setting_key in (
+                "SWIFT_INCLUDE_PATHS",
+                "FRAMEWORK_SEARCH_PATHS",
+                "LIBRARY_SEARCH_PATHS",
+                "HEADER_SEARCH_PATHS",
+                "OTHER_SWIFT_FLAGS",
+                "OTHER_LDFLAGS",
+            ):
+                raw_val = cfg_set.get(setting_key)
+                if raw_val:
+                    joined = " ".join(raw_val) if isinstance(raw_val, list) else str(raw_val)
+                    if any(tok in joined for tok in ("Tests/Desk", "Tests/", "hkmod", "HealthKit.swift", "libHealthKit")):
+                        issues.append(
+                            f"{name} ({cfg_name}): {setting_key} must not reference synthetic HealthKit stubs or Tests ({joined!r})"
+                        )
+
         for name, cfg_set in (("WatchReference", i_set), ("IndoorWalk", w_set)):
             if cfg_set.get("CODE_SIGN_STYLE") != "Automatic":
                 issues.append(f"{name} ({cfg_name}): expected CODE_SIGN_STYLE=Automatic")

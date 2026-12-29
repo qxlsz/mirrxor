@@ -271,6 +271,50 @@ class PreflightProjectMutationTests(unittest.TestCase):
                 "    A00000000000000000000012 = {\n      isa = XCBuildConfiguration;\n      name = Release;\n      buildSettings = {\n        SDKROOT = iphoneos;\n        PHONE_BUNDLE_ID = org.example.WatchReferenceRelease;",
             )
 
+        def mutate_synthetic_hk_stub_in_ios_sources(r):
+            stub = r / "Tests/Desk/HealthKit.swift"
+            stub.parent.mkdir(parents=True, exist_ok=True)
+            stub.write_text("// stub\n", encoding="utf-8")
+            swap_file(
+                r / "WatchReference.xcodeproj/project.pbxproj",
+                "A00000000000000000000050);",
+                "A00000000000000000000050, A00000000000000000000071);",
+            )
+            swap_file(
+                r / "WatchReference.xcodeproj/project.pbxproj",
+                "    A00000000000000000000060 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Watch/IndoorWalk.entitlements; sourceTree = \"<group>\"; };",
+                "    A00000000000000000000060 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Watch/IndoorWalk.entitlements; sourceTree = \"<group>\"; };\n    A00000000000000000000070 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Desk/HealthKit.swift; sourceTree = \"<group>\"; };\n    A00000000000000000000071 = { isa = PBXBuildFile; fileRef = A00000000000000000000070; };",
+            )
+
+        def mutate_synthetic_hk_stub_in_watch_sources(r):
+            stub = r / "Tests/Desk/HealthKit.swift"
+            stub.parent.mkdir(parents=True, exist_ok=True)
+            stub.write_text("// stub\n", encoding="utf-8")
+            swap_file(
+                r / "WatchReference.xcodeproj/project.pbxproj",
+                "A00000000000000000000058, A00000000000000000000059",
+                "A00000000000000000000058, A00000000000000000000059, A00000000000000000000071",
+            )
+            swap_file(
+                r / "WatchReference.xcodeproj/project.pbxproj",
+                "    A00000000000000000000060 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Watch/IndoorWalk.entitlements; sourceTree = \"<group>\"; };",
+                "    A00000000000000000000060 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Watch/IndoorWalk.entitlements; sourceTree = \"<group>\"; };\n    A00000000000000000000070 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Desk/HealthKit.swift; sourceTree = \"<group>\"; };\n    A00000000000000000000071 = { isa = PBXBuildFile; fileRef = A00000000000000000000070; };",
+            )
+
+        def mutate_synthetic_hk_stub_in_resources(r):
+            swap_file(
+                r / "WatchReference.xcodeproj/project.pbxproj",
+                "    A00000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };",
+                "    A00000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000071); runOnlyForDeploymentPostprocessing = 0; };\n    A00000000000000000000070 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/Desk/HealthKit.swift; sourceTree = \"<group>\"; };\n    A00000000000000000000071 = { isa = PBXBuildFile; fileRef = A00000000000000000000070; };",
+            )
+
+        def mutate_synthetic_hk_include_path(r):
+            swap_file(
+                r / "WatchReference.xcodeproj/project.pbxproj",
+                "        CODE_SIGN_ENTITLEMENTS = WatchReference.entitlements;\n        CODE_SIGN_STYLE = Automatic;\n        CURRENT_PROJECT_VERSION = 1;\n        GENERATE_INFOPLIST_FILE = YES;\n        INFOPLIST_KEY_CFBundleDisplayName = \"Watch Reference\";\n        INFOPLIST_KEY_NSHealthShareUsageDescription = \"Read heart rate to preview Watch samples and share selected timestamps and BPM with your Mac.\";\n        INFOPLIST_KEY_NSLocalNetworkUsageDescription = \"Connect to your paired Mac to send Watch readings while you share.\";\n        INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;\n        INFOPLIST_KEY_UILaunchScreen_Generation = YES;\n        MARKETING_VERSION = 1.0;\n        PRODUCT_BUNDLE_IDENTIFIER = \"$(PHONE_BUNDLE_ID)\";\n        PRODUCT_NAME = \"$(TARGET_NAME)\";\n        SUPPORTED_PLATFORMS = \"iphoneos iphonesimulator\";\n        SUPPORTS_MACCATALYST = NO;\n        TARGETED_DEVICE_FAMILY = 1;\n      };\n    };\n    A00000000000000000000012",
+                "        CODE_SIGN_ENTITLEMENTS = WatchReference.entitlements;\n        CODE_SIGN_STYLE = Automatic;\n        CURRENT_PROJECT_VERSION = 1;\n        GENERATE_INFOPLIST_FILE = YES;\n        INFOPLIST_KEY_CFBundleDisplayName = \"Watch Reference\";\n        INFOPLIST_KEY_NSHealthShareUsageDescription = \"Read heart rate to preview Watch samples and share selected timestamps and BPM with your Mac.\";\n        INFOPLIST_KEY_NSLocalNetworkUsageDescription = \"Connect to your paired Mac to send Watch readings while you share.\";\n        INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;\n        INFOPLIST_KEY_UILaunchScreen_Generation = YES;\n        MARKETING_VERSION = 1.0;\n        PRODUCT_BUNDLE_IDENTIFIER = \"$(PHONE_BUNDLE_ID)\";\n        PRODUCT_NAME = \"$(TARGET_NAME)\";\n        SUPPORTED_PLATFORMS = \"iphoneos iphonesimulator\";\n        SUPPORTS_MACCATALYST = NO;\n        SWIFT_INCLUDE_PATHS = \"Tests/Desk\";\n        TARGETED_DEVICE_FAMILY = 1;\n      };\n    };\n    A00000000000000000000012",
+            )
+
         mutations = [
             ("drop iOS source", mutate_drop_ios_source, "source membership mismatch"),
             ("watch source in iOS target", mutate_watch_source_in_ios, "source membership mismatch"),
@@ -300,6 +344,10 @@ class PreflightProjectMutationTests(unittest.TestCase):
             ("missing shared WatchReference scheme", mutate_missing_shared_scheme, "Missing shared scheme"),
             ("mismatched IndoorWalk scheme BlueprintIdentifier", mutate_bad_scheme_blueprint_id, "IndoorWalk.xcscheme"),
             ("Debug/Release PHONE_BUNDLE_ID drift", mutate_debug_release_bundle_drift, "Debug and Release resolved bundle IDs differ"),
+            ("synthetic HealthKit stub in iOS sources", mutate_synthetic_hk_stub_in_ios_sources, "synthetic stub or test file"),
+            ("synthetic HealthKit stub in watchOS sources", mutate_synthetic_hk_stub_in_watch_sources, "synthetic stub or test file"),
+            ("synthetic HealthKit stub in resources", mutate_synthetic_hk_stub_in_resources, "synthetic stub or test file"),
+            ("synthetic HealthKit stub in SWIFT_INCLUDE_PATHS", mutate_synthetic_hk_include_path, "SWIFT_INCLUDE_PATHS"),
         ]
 
         for name, fn, expected_substr in mutations:
