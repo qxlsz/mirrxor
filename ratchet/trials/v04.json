@@ -1,0 +1,22 @@
+{
+  "schema": "ratchet-trial/1",
+  "id": "v0.4",
+  "version": "v0.4",
+  "kind": "baseline",
+  "parent": "v0.4",
+  "author": "qxlsz/pulse-v04",
+  "commit": "db17e90db6819ec5d260274a3fddce498acbf3ac",
+  "start_sha256": null,
+  "evidence": [
+    {
+      "path": "temporal_audit/v07-report.json",
+      "run": "v07-cpu",
+      "sha256": "45d15a68ad19060da66e43402fa771274aca4902111f6f87dd78fafce4eae583"
+    },
+    {
+      "path": "temporal_audit/v07-report.json",
+      "run": "v07-gpu",
+      "sha256": "45d15a68ad19060da66e43402fa771274aca4902111f6f87dd78fafce4eae583"
+    }
+  ]
+}

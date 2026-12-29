@@ -1,0 +1,24 @@
+{
+  "schema": "ratchet-trial/1",
+  "id": "v0.7",
+  "version": "v0.7",
+  "kind": "candidate",
+  "parent": "v0.4",
+  "author": "qxlsz/v07-blood",
+  "commit": "fa03132bdb82044d0058ad7bd925e6b9fd0cb6d3",
+  "start_sha256": null,
+  "evidence": [
+    {
+      "path": "temporal_audit/v07-report.json",
+      "run": "v07-cpu",
+      "sha256": "45d15a68ad19060da66e43402fa771274aca4902111f6f87dd78fafce4eae583",
+      "start_sha256": "507e51df34ccaf23fccc04771a07877370882f52bf1c36e0f45a807b55b1579b"
+    },
+    {
+      "path": "temporal_audit/v07-report.json",
+      "run": "v07-gpu",
+      "sha256": "45d15a68ad19060da66e43402fa771274aca4902111f6f87dd78fafce4eae583",
+      "start_sha256": "cdeb274b8290ac1d95da74e269c82b2540c3c9f68d56bff3168cafc6763f0536"
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+# Ratchet over the v0.7 development audit
+
+A local command that scores versioned trials against the standing baseline,
+single-window Pulse v0.4, and keeps every outcome in an append-only,
+hash-linked ledger. Losses are recorded like wins. Standard library only
+(tested with Python 3.9.6).
+
+**Research only, development only.** The ratchet reads public counts written
+by the [locked v0.7 audit](../temporal_audit/README.md#v07-development) on
+the 28 FIT participants. Those participants have been reused for every
+candidate so far, so an `eligible` trial is not held-out evidence and says
+nothing about accuracy, other people or release. No mode opens replay or the
+holdout, publishes anything or spends anything. The
+[card restrictions](../pulse/README.md) and the release hold stay in place.
+
+## Run it
+
+From the repository root:
+
+```sh
+python3 -m unittest discover -s ratchet
+python3 ratchet/ratchet.py lock
+python3 ratchet/ratchet.py verify
+python3 ratchet/ratchet.py status
+python3 ratchet/ratchet.py score ratchet/trials/v04.json   # exits 0, reproduced
+python3 ratchet/ratchet.py score ratchet/trials/v07.json   # exits 1, rejected
+```
+
+Exit codes are 0 for `reproduced`, `eligible` or a passing `verify`, 1 for
+`rejected` and 2 for a refusal. `score` writes nothing. `record` appends the
+outcome to [ledger.jsonl](ledger.jsonl). Recording the same trial with the
+same evidence again changes nothing, so the commands above can be repeated.
+
+## Recorded outcomes
+
+The baseline is unchanged: **v0.4**. Counts are accepted / within 5 BPM /
+over 10 BPM of 672 scheduled attempts over all three encodes, then accepted
+negative controls of 1,000 and exact positive controls of 300.
+
+| Trial | Outcome | Readings | Negatives accepted | Positives exact |
+|---|---|---:|---:|---:|
+| v0.4 | reproduced | 158 / 145 / 6 | 0 | 300 |
+| v0.7 | rejected | 145 / 128 / 11 | 46 | 300 |
+| v0.8-clean | rejected | 145 / 128 / 11 | 46 | 300 |
+| v0.8-robust | rejected | 107 / 101 / 4 | 38 | 300 |
+| v0.8 | rejected | 140 / 124 / 10 | 42 | 300 |
+
+* v0.4 reproduces its tracked counts in
+  [pair-development.json](../pulse/pair-development.json) on every encode
+  and control kind, in both recorded audit runs.
+* v0.7 fails seven gates: `audit_checks`, `overall_yield_gain`,
+  `encode_yield`, `encode_coverage`, `over10`, `matched_regressions` and
+  `noise`. Its CPU and GPU runs gave the same counts and are one trial.
+* The three v0.8 trials come from `qxlsz/v08-blood` at 441d1b6. Each fails
+  the yield, coverage, matched-regression and noise gates. v0.8-clean has
+  the same counts as v0.7. v0.8-robust lowers large errors, 6 → 4, and loses
+  44 within-5 readings. All 15 checkpoint files matched their declarations.
+* The v0.8 directories were filled before the ratchet saw them, so they
+  were scored with `adopt` and also fail `run`. Three candidates were
+  compared on the same participants. The audit reports and the ledger count
+  them as earlier candidates.
+
+## Gates
+
+A candidate is `eligible` only when all of these pass. The numbers are in
+[ratchet-lock.json](ratchet-lock.json). A missing, malformed or unverified
+piece of evidence counts as a failure of the gate that needs it.
+
+| Gate | Passes when |
+|---|---|
+| `evidence` | each report is a v0.7 development audit report and matches the digest in the manifest, if one is given |
+| `provenance` | report and freeze cite the locked audit, the commit and start digest match the manifest, all five checkpoint files were hashed and are distinct, the comparator is the frozen v0.4 checkpoint |
+| `boundaries` | the report keeps replay and the holdout closed |
+| `identical_attempts` | both models have the same 224 scheduled attempts per encode and fold, the locked structural failures and 100 seeds per control kind, and the counts add up |
+| `grouped_splits` | the audit's split and fold checks pass outright and no fold model lists more participants than its training folds hold |
+| `baseline_reproduced` | the v0.4 column equals the tracked v0.4 counts and control accepts |
+| `audit_checks` | no locked audit check fails or was skipped. Integrity checks may not warn |
+| `overall_yield_gain` | within-5 readings over all encodes are strictly above v0.4 |
+| `encode_yield` | within-5 readings do not fall on originals, CRF 28 or CRF 43 |
+| `encode_coverage` | accepted readings do not fall on any encode |
+| `over10` | errors over 10 BPM do not rise on any encode or overall |
+| `matched_regressions` | on readings both models accept, errors over 10 BPM do not rise, and no v0.4 within-5 reading becomes one |
+| `noise` | no negative control kind is accepted more often than by v0.4, which accepts none |
+| `stable_positives` | every 60, 90 and 120 BPM control is accepted and exact |
+| `consistent_runs` | several runs of one trial give the same counts |
+
+These are stricter than the audit's 90% retention on coverage and yield.
+The audit's `improvement` check, strictly fewer errors over 10 BPM, is
+reported and not gated here. An `eligible` trial whose audit verdict is
+`no_improvement` still may not be proposed for replay. That decision stays
+with the audit.
+
+## Trials
+
+A trial is one manifest in `trials/`, schema `ratchet-trial/1`, with exactly
+these keys:
+
+```json
+{"schema": "ratchet-trial/1", "id": "v0.9", "version": "v0.9", "kind": "candidate", "parent": "v0.4",
+ "author": "qxlsz/v09-blood", "commit": "<40 hex>", "start_sha256": "<64 hex or null>",
+ "evidence": [{"path": "ratchet/evidence/v0.9.json"}]}
+```
+
+One trial id is one attempt. A second attempt, with other outputs or another
+manifest, needs a new id, and both stay in the ledger. Evidence is a public
+audit report tracked in this repository. An item may add `run` to pick one
+run of an audit record, `sha256` to pin the file and `start_sha256` when
+runs started from different checkpoints.
+
+## Adapter contract
+
+`run` drives a local adapter. The adapter is any command that accepts two
+stages:
+
+```sh
+<adapter> train --work W --lock <audit lock id>
+<adapter> eval  --work W --lock <audit lock id>
+```
+
+* `W` is a fresh, empty directory under a `.private/` directory.
+* `train` writes `W/checkpoints/fold0`, `fold1`, `fold2`, `fold3` and
+  `full`, one file each with any extension, and no `pairs.json`.
+* `eval` writes `W/pairs.json` in the locked `v07-pairs/1` schema of the
+  [audit](../temporal_audit/README.md#v07-development), with the candidate
+  estimate in the column named `v07`, `freeze.lock` set to the audit lock id
+  and `freeze.commit` set to the adapter commit. It must not change the
+  checkpoints.
+* Both exit 0. The environment has credentials removed and
+  `HF_HUB_OFFLINE=1`. `RATCHET_WORK`, `RATCHET_AUDIT_LOCK` and
+  `RATCHET_LOCK` are set. This is a precaution and not a sandbox.
+
+```sh
+python3 ratchet/ratchet.py run ratchet/trials/v0.9.json \
+  --work .private/ratchet/v0.9 --source ../v09-blood -- python v09/adapter.py
+```
+
+`--source` must be a clean checkout of the trial commit. The ratchet hashes
+the checkpoints after `train` and again after `eval`, has
+`temporal_audit/v07.py` score the paired file, copies the public counts to
+the evidence path and records the outcome. A failed stage or a checkpoint
+that changed is recorded as `rejected`. Private rows never leave `W`.
+
+[example_adapter.py](example_adapter.py) is a runnable adapter on invented
+numbers. Try the contract in a throwaway root, which keeps the tracked
+ledger clean:
+
+```sh
+ROOT=$(mktemp -d) && mkdir -p "$ROOT/ratchet/trials" "$ROOT/src" && git -C "$ROOT/src" init -q
+git -C "$ROOT/src" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m demo
+cat > "$ROOT/ratchet/trials/demo.json" <<EOF
+{"schema": "ratchet-trial/1", "id": "demo", "version": "demo", "kind": "candidate", "parent": "v0.4",
+ "author": "demo", "commit": "$(git -C "$ROOT/src" rev-parse HEAD)", "start_sha256": null,
+ "evidence": [{"path": "ratchet/evidence/demo.json"}]}
+EOF
+python3 ratchet/ratchet.py --root "$ROOT" run "$ROOT/ratchet/trials/demo.json" --work "$ROOT/.private/demo" \
+  --source "$ROOT/src" -- python3 "$PWD/ratchet/example_adapter.py" --variant better
+```
+
+`adopt` takes the same manifest, `--work` and `--source` for a directory an
+exporter already filled. The ratchet did not see the checkpoints frozen
+before scoring, so such a trial is logged, can lose and is never eligible.
+
+## Ledger
+
+Each line of [ledger.jsonl](ledger.jsonl) is one entry in canonical JSON
+with `seq`, the `prev` entry hash and its own `hash`. Entries hold no
+timestamps, so the same trials and evidence always give the same ledger.
+
+* `genesis` names the baseline, the audit lock and the tracked v0.4 counts.
+* `outcome` holds the trial, the evidence digests, every gate with its
+  detail, the verdict and the scorecard. `run` is present for adapter runs.
+* `review` and `advance` are described below.
+
+The scorecard has counts pooled over the 28 participants, per encode and
+over all encodes, paired transitions and control counts per kind. It has no
+participant, fold, label, estimate or error magnitude.
+
+`verify` checks the chain, recomputes every outcome from its manifest and
+evidence and checks each review and advance. `verify --anchor <rev>` also
+checks that the ledger at a Git revision is a prefix of the current one.
+The chain shows edits inside one file. Git history is what shows a ledger
+that was rewritten whole, so run `--anchor` against a pushed commit.
+
+## Review and advancement
+
+`eligible` moves nothing. The baseline moves only when a review note by
+someone other than the trial author approves an eligible outcome:
+
+```json
+{"schema": "ratchet-review/1", "entry": "<outcome hash>", "reviewer": "<name>", "decision": "approve",
+ "ratchet_lock": "<ratchet lock id>", "checked": ["evidence", "provenance", "..."]}
+```
+
+`python3 ratchet/ratchet.py review note.json` appends the review and, for an
+approval, the `advance`. `checked` must list every gate of the outcome. A
+rejected outcome cannot be approved. After an advance the ratchet refuses
+further trials until a new audit lock and ratchet lock name the new
+baseline, since the locked audit compares against v0.4 only. An advance
+opens neither replay nor the holdout.
+
+## What is locked
+
+`ratchet.sha256` pins [ratchet-lock.json](ratchet-lock.json), `ratchet.py`
+and the audit's `v07.sha256`. Its SHA-256 is the ratchet lock id, printed by
+`lock` and stored in every entry. Every mode refuses to run when a pinned
+file differs. `relock.sh` rewrites the manifest for a new lock commit.
+
+## Limits
+
+* The gates were written after the v0.7 and v0.8 outputs existed. They
+  follow the audit's direction and were not tuned to pass a candidate. No
+  candidate has passed.
+* The author and reviewer names are declarations. The ratchet checks that
+  they differ, not who typed them.
+* Fit lists and the start digest are the exporter's declarations, as in the
+  audit. Hashing shows a file is the declared file, not what it was fitted
+  on.
+* The ratchet trusts the audit report for which rows were scored. It
+  rechecks what counts can show: totals, sums over folds, structural
+  failures, control totals and the tracked baseline.
+* Counts are small and correlated across windows and encodes. A single
+  reading can decide a gate. Every trial is selected on the same 28
+  participants.

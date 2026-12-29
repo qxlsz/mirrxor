@@ -1,0 +1,41 @@
+{
+  "schema": "ratchet-lock/1",
+  "baseline": {
+    "version": "v0.4",
+    "column": "single",
+    "freeze": "db17e90db6819ec5d260274a3fddce498acbf3ac",
+    "checkpoint_sha256": "bb462c2e874836ea2586222c3cbe80c4e6b9f4c6714c86438db1c4b128d1531a"
+  },
+  "audit": {
+    "schema": "v07-audit/1",
+    "lock": "cc0c6f55dfffc853120279a33dfcc814c5a996b256cffe58b3aecda5053abc49",
+    "base_lock": "a059728dd425c3fbd5b34701425f6954ef51daf2d3fc39ccabf318e730cda355"
+  },
+  "codecs": [
+    "avi",
+    "28",
+    "43"
+  ],
+  "attempts_per_encode": 224,
+  "controls_per_kind": 100,
+  "gates": {
+    "overall_within5_gain": 1,
+    "encode_within5_loss": 0,
+    "encode_accepted_loss": 0,
+    "encode_over10_rise": 0,
+    "overall_over10_rise": 0,
+    "matched_over10_rise": 0,
+    "accurate_to_over10": 0,
+    "negative_failures_rise": 0,
+    "positive_failures": 0
+  },
+  "review": {
+    "required": true,
+    "reviewer_differs_from_author": true
+  },
+  "opens": {
+    "replay": false,
+    "holdout": false,
+    "publication": false
+  }
+}
