@@ -160,11 +160,15 @@ export async function createPair({ onState, onReading }) {
   };
 }
 
-export async function joinManual(fragment, onState) {
+export function parseInvite(fragment) {
   const match = /^#v=1&t=([\w-]{43})&k=([\w-]{43})&e=(\d{13})$/.exec(fragment);
   if (!match || match.slice(1, 3).some((s) => encode(decode(s)) !== s))
     throw Error("Invalid code");
-  const [, invite, raw] = match;
+  return match;
+}
+
+export async function joinManual(fragment, onState) {
+  const [, invite, raw] = parseInvite(fragment);
   const key = await keyFor(decode(raw), "encrypt");
   const { sessionId, senderToken } = await request("join", { invite });
   const auth = { sessionId, token: senderToken };

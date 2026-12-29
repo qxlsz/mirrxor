@@ -216,6 +216,44 @@ test("D5 fragment scrub and synchronous disconnect as soon as form becomes visib
   assert.equal(el("[role=status]").textContent, "Disconnected.");
   viewer.close();
 });
+test("a second scan in an existing phone tab scrubs the fragment and enables manual entry", async (t) => {
+  const { patch, events, urls } = await browser(t);
+  const fields = new Map();
+  function field(name) {
+    if (!fields.has(name)) fields.set(name, { disabled: true });
+    return fields.get(name);
+  }
+  patch({
+    document: { querySelector: field },
+    history: {
+      replaceState(_data, _title, path) {
+        assert.equal(path, "/pair");
+        location.hash = "";
+      },
+    },
+  });
+  location.hash = "";
+  await import("./public/manual.js?reused");
+  const join = field("#join");
+  assert.ok(join.disabled);
+  const scanAgain = (hash) => {
+    location.hash = hash;
+    events.dispatchEvent(new Event("hashchange"));
+    assert.equal(location.hash, "");
+  };
+  scanAgain("#v=1&t=incomplete");
+  assert.ok(join.disabled);
+  const valid =
+    "#v=1&t=" + invite + "&k=" + raw.toString("base64url") + "&e=1800000000000";
+  scanAgain("#" + encodeURIComponent(valid.slice(1)));
+  assert.equal(join.disabled, false);
+  events.dispatchEvent(new Event("pagehide"));
+  assert.ok(join.disabled);
+  scanAgain(valid);
+  assert.equal(join.disabled, false);
+  assert.deepEqual(urls, []);
+});
+
 test("public assets avoid remote resources, dynamic code and HTML injection", () => {
   for (const name of [
     "dashboard.js",

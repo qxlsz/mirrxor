@@ -16,6 +16,21 @@
       To share a value by hand, confirm you recognize the dashboard. Connecting
       uses this code once.
     </p>
+    <div id="fallback">
+      <label for="privateLink"
+        >Missing code? On the dashboard choose Copy private link, then paste it
+        here.</label
+      >
+      <input
+        id="privateLink"
+        type="text"
+        inputmode="none"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        placeholder="Paste private link"
+      />
+    </div>
     <button id="join" disabled>Connect for manual entry</button>
     <form hidden autocomplete="off">
       <label for="bpm">Heart rate in beats per minute</label>
@@ -31,6 +46,6 @@
       <button id="send">Send encrypted reading</button>
       <button id="stop" type="button">Disconnect</button>
     </form>
-    <p role="status">Scan a new code from the dashboard to begin.</p>
+    <p role="status">Scan the code or paste a private link to begin.</p>
   </main>
 </html>

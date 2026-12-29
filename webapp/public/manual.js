@@ -1,49 +1,103 @@
-import { joinManual } from "./pair.js";
-let fragment = location.hash;
-history.replaceState(null, "", "/pair");
+import { joinManual, parseInvite } from "./pair.js";
+
 const status = document.querySelector("[role=status]");
 const form = document.querySelector("form");
 const join = document.querySelector("#join");
 const input = document.querySelector("#bpm");
 const send = document.querySelector("#send");
-let pair;
-function state(value) {
-  const connected = value === "connected";
-  join.hidden = true;
-  input.value = "";
-  status.textContent = connected
-    ? "Connected for up to 30 minutes."
-    : value === "closed"
-      ? "Disconnected."
-      : "Pairing unavailable. Scan a fresh code.";
-  form.hidden = !connected;
+const fallback = document.querySelector("#fallback");
+const paste = document.querySelector("#privateLink");
+let pair, fragment, attempt;
+
+function reset(message) {
+  attempt = fragment = undefined;
+  const previous = pair;
+  pair = undefined;
+  previous?.close();
+  form.hidden = true;
+  input.value = paste.value = "";
+  join.hidden = false;
+  join.disabled = true;
+  fallback.hidden = false;
+  status.textContent = message;
 }
-if (fragment) {
-  join.disabled = false;
-  status.textContent = "Ready to connect.";
+
+function prepare(value) {
+  reset("Scan the code or paste a private link to begin.");
+  if (!value) return;
+  try {
+    // Some scanners escape the separators in the fragment.
+    fragment = parseInvite(decodeURIComponent(value))[0];
+    fallback.hidden = true;
+    join.disabled = false;
+    status.textContent = "Ready to connect.";
+  } catch {
+    status.textContent =
+      "Incomplete link. Scan again or paste the full private link.";
+  }
 }
+
+// Navigating to another /pair#... in this tab does not reload the module.
+function capture() {
+  const hash = location.hash;
+  if (!hash) return;
+  history.replaceState(null, "", "/pair");
+  prepare(hash);
+}
+addEventListener("hashchange", capture);
+addEventListener("pageshow", capture);
+addEventListener("pagehide", () => reset("Scan a fresh code to reconnect."));
+capture();
+
+paste.onpaste = (event) => {
+  event.preventDefault();
+  const link = event.clipboardData?.getData("text/plain").trim() || "";
+  const prefix = location.origin + "/pair";
+  if (!link.startsWith(prefix + "#")) {
+    reset("Paste the full private link from this dashboard.");
+    return;
+  }
+  prepare(link.slice(prefix.length));
+};
+
 join.onclick = async () => {
+  if (!fragment || join.disabled) return;
   join.disabled = true;
   status.textContent = "Connecting…";
+  const current = (attempt = {});
+  const code = fragment;
+  fragment = undefined;
+  function ended(state) {
+    if (attempt !== current) return;
+    reset(
+      state === "closed"
+        ? "Disconnected."
+        : "Pairing unavailable. Scan a fresh code.",
+    );
+  }
   try {
-    pair = await joinManual(fragment, state);
-    state("connected");
+    const connection = await joinManual(code, ended);
+    if (attempt !== current) return connection.close();
+    pair = connection;
+    join.hidden = true;
+    status.textContent = "Connected for up to 30 minutes.";
+    form.hidden = false;
   } catch {
-    state("error");
-  } finally {
-    fragment = "";
+    ended("error");
   }
 };
 form.onsubmit = async (event) => {
   event.preventDefault();
   if (!pair || send.disabled) return;
+  const current = pair;
   send.disabled = true;
   try {
-    await pair.send(input.valueAsNumber);
+    await current.send(input.valueAsNumber);
+    if (current !== pair) return;
     input.value = "";
     status.textContent = "Manual reading sent.";
   } catch {
-    pair?.close();
+    current.close();
   } finally {
     setTimeout(() => {
       send.disabled = false;
