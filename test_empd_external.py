@@ -64,3 +64,19 @@ class Transfer(unittest.TestCase):
         self.assertEqual(report['across_encodes']['single'],
                          dict(n=3, mae=dict(source=2, crf28=4)))
         self.assertEqual(report['across_encodes']['pos']['n'], 1)
+
+    def test_partial_tail_outside_window(self):
+        from pathlib import Path
+        import subprocess
+        import tempfile
+        from empd_external import prepare
+        with tempfile.TemporaryDirectory() as work:
+            prefix = Path(work)/'prefix.avi'
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                            'testsrc2=size=160x120:rate=30:duration=25',
+                            '-c:v', 'mjpeg', str(prefix)], check=True)
+            data = prefix.read_bytes()
+            prefix.write_bytes(data[:int(.83*len(data))])
+            self.assertIsNotNone(prepare(prefix))
+            prefix.write_bytes(data[:len(data)//2])
+            self.assertIsNone(prepare(prefix))

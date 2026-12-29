@@ -135,10 +135,18 @@ def clock(path):
 
 
 def prepare(prefix):
+    from itertools import islice
+    import av
+    # A byte-limited prefix can end inside a packet. Never discard damage
+    # in the measurement window or its boundary frame.
+    with av.open(str(prefix), options={'protocol_whitelist': 'file'}) as video:
+        if any(p.is_corrupt for p in islice(video.demux(video=0), 601)):
+            return None
     source = prefix.with_name('source.avi')
     crf = prefix.with_name('crf28.mp4')
     command = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-protocol_whitelist', 'file', '-i']
-    subprocess.run(command + [str(prefix), '-t', '21', '-an', '-c:v', 'copy', str(source)], check=True)
+    subprocess.run(command[:-1] + ['-fflags', '+discardcorrupt', '-i', str(prefix),
+                                  '-t', '21', '-an', '-c:v', 'copy', str(source)], check=True)
     subprocess.run(command + [str(source), '-an', '-c:v', 'libx264', '-preset', 'fast',
                               '-crf', '28', '-fps_mode', 'passthrough', '-enc_time_base',
                               'demux', str(crf)], check=True)

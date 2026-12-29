@@ -54,3 +54,8 @@ the Part 1 EPMD_metadata.csv and frozen single checkpoint directory.
 python -m unittest test_empd_external
 python empd_external.py /private/EPMD_metadata.csv /private/checkpoint
 ```
+
+Before scoring, a prefix test showed FFmpeg can abort on a partial
+trailing packet even beyond 20 s. Require the first 601 packets free
+of corruption, discard corrupt tails during remux and retain all
+three decoded clock checks. The 21 s remux is an upper bound.
