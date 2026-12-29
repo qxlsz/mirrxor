@@ -628,3 +628,41 @@ The fixes for `check` and `export` took 7 lines on a scratch copy. 53 of 55 test
 | Huang 2019 | **Corrected.** The abstract is open. First author confirmed |
 
 </details>
+
+## 12. Contract hardening and branch unification
+
+<details>
+<summary><b>12a. Research-value-loop decision record, locked fix criteria, and predictions (locked before any code edit)</b></summary>
+
+### 12a. Locked contract-fix plan
+
+- **Claim and gap.** The independent audit (`6e99583`, Section 11) confirmed 0/128 attack and 0/20,000 fuzz bypasses of `experiments/voice_acoustic/contract.py`, and the synthetic quiet-breath bench (`21b40f5`, Section 9a) found that `spectral_flux_veto` passes all locked primary synthetic gates (`0.846` bpm MAE, `0.0%` primary decoy FA, `0/282` leaks). However, the two branches were unmerged, and Section 11g left five open contract gaps pinned in `experiments/voice_acoustic/test_contract_audit.py`: (1) `check` accepts uncleared voice profiles (`speech`, `sustained_vowel`), allowing a valid speech payload to encode `"chest pain"`; (2) capacity wording in `README.md`, `verify.py`, `results.json`, and `breath_bench/` still called the 33.5-bit bound "per minute" instead of "per payload", with no window-duration cadence guard; (3) `export` raised `OverflowError` on `±sys.float_info.max` and `10**400`; (4) `export` echoed untrusted unknown task names in `KeyError`; and (5) `check` accepted mismatched null/reason combinations and physically impossible 60 s windows (>86% of `(pause_count, pause_median_s)` pairs and >100% sound).
+- **Closest rival.** Leaving `contract.py` unchanged and expecting callers to filter tasks, clamp huge numbers, rate-limit payloads, and reject impossible windows externally. That rival already failed audit tests A5, A9, and A10.
+- **Value.** Closing all five gaps inside `contract.py` makes the fail-closed boundary self-enforcing before any loudspeaker playback or human recording test, while unifying the audit tests and synthetic breath bench on one verified baseline.
+- **Decisive evidence.** Converting all five pinned gap tests in `test_contract_audit.py` into strict passing security assertions while preserving 0/128 + 0/20,000 + 0/115 rebuilt valid-byte attack rejections (under both default `CLEARED` and opt-in `TASKS`), 0 disagreements in `>= 40,000` structured mutations against an independent second reader, and 100% pass across all 38 `voice_acoustic` + `breath_bench` tests and all audit tests on Python 3.9, 3.12, and 3.15 single-threaded.
+- **Decision and bounds.** Pure-stdlib Python only (`contract.py` imports stay `{"itertools", "json", "math", "re"}`). Preserve the `mirrxor-voice-acoustic/1` wire format for valid payloads. Keep microphone permissions **OFF**, zero real audio, zero network access, and strictly single-threaded / single-process test execution (`OMP_NUM_THREADS=1`, peak RSS `< 500 MB`).
+
+**Prior exposure.** The author read `contract.py`, `test_contract_audit.py`, `test_voice_acoustic.py`, `verify.py`, `README.md`, `docs/voice-acoustic-evidence.md`, and `breath_bench/*` after unifying `6e99583` and `21b40f5` in `b6d2a1d`. No Python code has been edited at this commit.
+
+**Locked fix criteria**
+
+| ID | Gap closed | Pass criterion |
+|---|---|---|
+| **F1** | Uncleared voice profiles accepted by `check` | Define `CLEARED = ("quiet_breathing",)`. Both `check(data, allowed=CLEARED)` and `export(described, task, allowed=CLEARED)` reject `speech` and `sustained_vowel` (including the `"chest pain"` numeric-encoding payload) with `ContractError("task_not_allowed")` unless explicitly opted in via `allowed=TASKS`. |
+| **F2** | Per-payload vs per-minute bit budget and cadence | Correct all capacity wording and JSON keys across `README.md`, `docs/voice-acoustic-evidence.md`, `verify.py`, `results.json`, and `breath_bench/*` to **per payload**. Add a pure-stdlib injectable-clock `WindowGate(allowed=CLEARED, min_interval_s=WINDOW_S)` in `contract.py` that accepts at most one payload per non-overlapping 60 s interval (`ContractError("rate_limited")` otherwise) without adding timing fields to the wire format. |
+| **F3** | `OverflowError` on extreme finite floats / huge ints in `export` | Validate numeric type (`int`, `float`, `bool`) and check `low - step <= value <= high + step` before float conversion or division so `±sys.float_info.max`, `±10**400`, `NaN`, and `±inf` become `null` with `"out_of_range"` and never raise `OverflowError`. |
+| **F4** | Untrusted unknown task echoed in `KeyError` | Reject unknown or non-string task names in `export`, `capacity_bits`, and `allowed` validation with `ContractError("unknown_task")` (no `KeyError`, no echoed task text in exception args, message, or traceback). |
+| **F5** | Mismatched nulls/reasons and impossible 60 s windows | Restrict reasons per task (`voice_present` only for `quiet_breathing`; `no_voicing` and `no_fast_cycle` only for voice profiles). Enforce exact partial-reason null sets (`no_voicing -> {pitch_median_hz, pitch_spread_st}`, `no_slow_cycle -> {slow_cycles_per_min, slow_regularity}`, `no_fast_cycle -> {fast_cycles_hz}`), requiring `"out_of_range"` iff unexplained nulls remain (excluding `pause_median_s` when `pause_count == 0`). Reject impossible 60 s windows with `ContractError("impossible_window")`: (a) `((c - 1) // 2) * 30 + (c // 2 + 1) * max(30, m_cs - 5) <= 6000` for `pause_count > 0` and non-null `pause_median_s`; (b) `uf_pct + vf_pct <= 100` for voice tasks; (c) `max(0, sound_pct * 60 - 150 * n_sound - 8 * c) + min_pause_cs <= 6000` when pauses and sound fractions are both present. |
+
+**Locked prospective predictions**
+
+| ID | Prediction | Confidence |
+|---|---|---:|
+| **K1** | All five pinned gap tests convert into strict passing assertions, all 38 `voice_acoustic` + `breath_bench` tests remain passing, and all 282 `breath_bench` exported payloads pass `contract.check` with 0 leaks and unchanged MAE/FA metrics. | 95% |
+| **K2** | 0/128 attacks, 0/20,000 fuzzed payloads, and 0/115 rebuilt valid-byte attacks pass under both default `CLEARED` and opt-in `TASKS`. | 95% |
+| **K3** | Tightening reasons and rejecting impossible windows lowers exact `quiet_breathing` capacity from 30.7 to `<= 27.0` bits/payload (so 6 letters over 27 symbols no longer fit in one breathing payload) and lowers `capacity_bits("quiet_breathing")` from 33.5 to `<= 32.5` bits/payload. | 95% |
+| **K4** | The independent second reader in `test_contract_audit.py` has 0 disagreements with `contract.check` over `>= 40,000` structured mutations under both default `CLEARED` and opt-in `TASKS`. | 90% |
+| **K5** | Single-threaded test execution passes across Python 3.9, 3.12, and 3.15 with peak RSS `< 500 MB`, zero audio/network/file access in extractor/contract modules, and `python3 -O` unchanged. | 95% |
+| **K6** | Experimental voice harness tests in `test_voice_acoustic.py` and `verify.py` will require explicit `allowed=contract.TASKS`, and `test_grammar_is_exactly_the_grid` will need `0.00` base sound fractions so sweeping either fraction to `1.00` stays within `<= 100%` sound. | 85% |
+
+</details>
