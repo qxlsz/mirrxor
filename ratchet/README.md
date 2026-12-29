@@ -267,11 +267,14 @@ file differs. `relock.sh` rewrites the manifest for a new lock commit.
 A review of the ratchet at 657ffef, lock `9a56a409…`, and of the patch
 proposed on `qxlsz/sprint-freeze` at 2f1915c. Invented rows only. Nothing
 locked or recorded has changed. The complete patch, with everything settled
-below, waits for a separate review in
-[experiments/next-lock](../experiments/next-lock/README.md). It is not applied.
+below, is in [experiments/next-lock](../experiments/next-lock/README.md). It is
+not applied.
 
 **Decision: put the proposed patch into the next lock with the five additions
-below, not as it stands. Until then approve nothing.**
+below, not as it stands. Until then approve nothing.** An [independent
+review](../experiments/next-lock/README.md#independent-review) has since found
+the complete patch not ready either. It needs a fifth part. Of the 20 tests that
+fail there, 17 fail on the active ratchet too.
 
 **The defect.** `audit_stage` (`ratchet.py:704`) looks for the audit's report
 in a directory all trials share, under a name made only of the five
@@ -317,8 +320,9 @@ was tried in a throwaway copy against the 21 tests of
 | The proposed patch, which reads standard output unchecked | 6 | see below |
 | The proposed patch with the five additions | 0 | |
 
-**What the patch gets right.** It applies cleanly to 657ffef, and no trial
-keeps the report of another, overlap included. Legitimate `pass`, `fail` and
+**What the patch gets right.** It applies cleanly to 657ffef, and in these
+tests no trial keeps the report of another, overlap included. The independent
+review found two overlaps in which one still does. Legitimate `pass`, `fail` and
 `no_improvement` reports are kept byte for byte, eligible or not. All seven
 recorded outcomes keep their verdict and failed gates.
 
@@ -365,10 +369,12 @@ every other.
 
 **Still to decide:** the audit lock. The public report does not name the
 paired file it scored. Adding its SHA-256, and another exit code for a crash,
-would tie evidence to its rows however the file is moved.
+would tie evidence to its rows however the file is moved. The ratchet could
+also record that digest itself, without another audit lock.
 
-**Until then**, run one trial at a time. Before relying on an outcome, repeat
-the audit on the trial's own paired file in an empty directory:
+**Until then**, run one trial at a time, each with its own evidence path and work
+directory. Before relying on an outcome, repeat the audit on the trial's own
+paired file in an empty directory:
 
 ```sh
 python3 temporal_audit/v07.py pairs W/pairs.json --out W/recheck \
@@ -377,8 +383,9 @@ python3 temporal_audit/v07.py pairs W/pairs.json --out W/recheck \
 
 The result must equal the evidence except for `earlier_candidates` and the
 `lock` check. Add `--start-sha256` if the manifest names a start. This
-exposed every false `eligible` here and none of the legitimate outcomes. v0.9
-and v0.10 have already had it.
+exposed every false `eligible` here and none of the legitimate outcomes. It does
+not expose two runs that shared a work directory, a source edited during the run
+or changed labels. v0.9 and v0.10 have already had it.
 
 **Limits of this review:**
 
@@ -399,8 +406,9 @@ and v0.10 have already had it.
   counts as hiding the other. This has no test and needs a decision.
 * One Mac. The tests, and the complete patch, pass on Python 3.9.6, 3.12.16,
   3.13.18 and 3.15.3.
-* Not tested: two ledger entries written at the same instant, power loss, and
-  file systems without symbolic links, which addition 4 needs.
+* Not tested: a real power loss, and file systems without symbolic links, which
+  addition 4 needs. Two ledger entries written at the same instant have since
+  been tested, and break the ledger.
 
 ## Limits
 
