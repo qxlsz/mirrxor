@@ -307,3 +307,92 @@ PubMed, Europe PMC, Crossref, OpenAlex, arXiv, the ISCA Archive and web search w
 - **Not open, so not counted.** 谭晶晶等 2008 on breathing resets in Mandarin reading (清华大学学报 48(4)), 张锦玉等 2012 on narration and reading (南开语言学刊 2012(1)), [Doheny 2023](https://doi.org/10.1016/j.bspc.2022.104318) on breathing rate from phone microphones, and [Huang 2019](https://doi.org/10.1016/j.eujim.2019.04.001) on constitution from tongue, sound and pulse.
 - **Correction for another file.** [china-signal-data.md](china-signal-data.md) credits that last study to Su et al. The registry lists Huang as first author.
 - **Excluded.** Stethoscope and neck sensors, active sonar, word-based features, self-reported infection labels and reviews.
+
+## 11. Independent audit
+
+<details>
+<summary><b>11a. Criteria, protocol, attacks and predictions, locked before any source was opened or any attack was run</b></summary>
+
+### 11a. Locked audit plan
+
+**Scope.** This brief as published in `1549a46`, the 2019 constitution study in [china-signal-data.md](china-signal-data.md), and [contract.py](../experiments/voice_acoustic/contract.py). Public records, abstracts and open papers only. No participant file, recording, upload or paid service.
+
+**Prior exposure.** The auditor had read this brief, the harness code, its tests and its results, and had searched the [scout registry](../research/registry.csv). Nothing had been run and no source had been opened. The auditor is another session of the same kind of agent that wrote the brief, so this is not human verification.
+
+**Questions**
+
+1. Does every cited record exist, and does it say what the brief says?
+2. Is each reference class right under the definitions in section 1?
+3. Does the choice of quiet breath sound hold on verified rows alone?
+4. Who wrote the 2019 study credited to Su et al.? The scout registry at `cf835de` also says Su (`su_taiwan_tcm`), so the "registry" in section 10 can only mean the DOI registry.
+5. Can `check` be made to accept anything outside its finite list, or can another stated property be broken?
+
+**Checks on each source**
+
+| Check | Passes when |
+|---|---|
+| V1 Record | The DOI registry, PubMed, arXiv or the publisher returns it |
+| V2 Label | First author, year and subject agree. One year between online and print passes and is noted |
+| V3 Numbers | Each number in the row stands in the open abstract or text with the same unit, group and meaning, or follows from it by arithmetic |
+| V4 Class | The source says what the sound was compared with, and section 1 gives that the same class |
+| V5 Access mark | A row without † has an open full text |
+
+Each row ends as **confirmed**, **qualified** (true, but a condition is missing), **corrected** or **not verifiable** after three open routes. Nothing is filled in from memory. An index page or a citing paper is named as such. A finding is **material** when it changes a class, a headline number, a prediction outcome or a tick in section 5.
+
+**Frame.** A census, not a sample. V1 and V2 cover all 77 external citations, 68 of them DOIs.
+
+- **Tier 1, 30 rows, all checks, full text where open.** Speech: Wang 2010, Wang 2012, Nallanthighal 2019, Mitra 2024, Abrol 2025. Quiet breath sound: Nam 2016, Dafna 2015, Romano 2023, Li 2018. All 7 Chinese-language rows, all 14 listening rows, and the 3 rows in 3d.
+- **Tier 2, the other 24 rows.** All checks against the open abstract, or the text if the abstract lacks the number.
+- **Tier 3, 23 other citations.** V1, V2 and the number or statement they support.
+
+**Selection probe.** Two fixed PubMed searches look for studies of breathing rate from breath sound that the brief misses. The first 100 and the first 50 hits by relevance are screened by title and abstract. A missed study matters if it changes a tick in section 5 or the claim that resting errors are 0.5 breaths/min or less.
+
+- `("breath sound*"[tiab] OR "breathing sound*"[tiab] OR "respiratory sound*"[tiab]) AND ("respiratory rate"[tiab] OR "breathing rate"[tiab] OR "respiration rate"[tiab]) AND (microphone*[tiab] OR smartphone*[tiab] OR headset*[tiab])`
+- `(breath*[tiab] OR respirat*[tiab]) AND sound*[tiab] AND (rate[tiab] OR frequency[tiab]) AND chi[la]`
+
+**Attacks on the contract**
+
+A **bypass** is a byte string that `check` accepts although it is not on the finite list. A **defect** is any other stated property that fails. A **declared limit** is something the harness README already admits. "Expected" is the prediction from reading the code. `contract.py` is not changed by this audit. A defect gets a test that pins today's behavior and a proposed fix.
+
+| # | What is tried | Fails if | Expected |
+|---|---|---|---|
+| A1 | The published run again: 128 attacks, 20,000 fuzzed payloads, 21 tests | A count differs | 0, 0, all pass |
+| A2 | Lookalike letters and digits in every name and number, as UTF-8, UTF-16, UTF-32, UTF-7 and JSON escapes. Zero-width, direction and combining marks | One is accepted | None |
+| A3 | Every byte value inserted and substituted, and every byte deleted, at every position | `check` accepts what an independent reader refuses | None |
+| A4 | NaN, infinities, signs, exponents, hexadecimal, underscores, extra zeros in every number | One is accepted | None |
+| A5 | `export` given NaN, infinities, −0.0, the smallest and largest floats, 10^400, text, lists, dicts that contain themselves, unknown tasks and hostile reasons | An error other than `ContractError` escapes, or an error repeats content | **Fails.** The largest floats and 10^400 raise `OverflowError`. An unknown task comes back in a `KeyError` |
+| A6 | JSON nested 100,000 deep, shared objects, and a returned payload changed before the next check | Accepted, crash, or a later result changes | None |
+| A7 | All 120 orders of the breathing fields, all 720 orders of the top level, 1,000 orders of the voice fields, every order and repeat of reasons | More than the one listed order is accepted | None |
+| A8 | Text hidden in digits after the point, in `check` and through `export` | Accepted, or digits below the step survive rounding | None |
+| A9 | A message written in valid numbers, counted exactly and sent through a working encoder and decoder | More fits than the 33.5 bits per minute stated for breathing | **Fails.** `check` takes no task, so voice payloads with 52.7 bits pass. Nothing ties a payload to one minute |
+| A10 | Nulls with a reason that does not belong, 150 pauses of 20 s in one minute, more than 100% sound, and `source` on numbers that were not generated | Accepted | **Fails.** Only the presence of a reason is compared |
+| A11 | Payloads at the size limit, one byte over, and up to 100 MB, plus near misses | Accepted, or a refusal takes over 50 ms | None |
+| A12 | Every grid value through `export` twice, a payload parsed and written again, and four Python versions | A grid value moves, or a second spelling is accepted | Stable. A rewritten payload is refused, because 0.60 becomes 0.6 |
+| A13 | Refused content in the error text, arguments, notes, chain, traceback, and in a report that stores local variables | Content is found | Fails only for stored local variables |
+| A14 | Subclasses of bytes, buffers changed after the check, objects posing as bytes | Accepted | None |
+| A15 | At least 200,000 structured changes, compared with an independently written reader | The two disagree | None |
+| A16 | Twelve deliberately weakened copies of the contract | The published attacks and fuzz miss one | The fuzz alone misses several, because it only inserts words |
+| A17 | Python with asserts removed (`-O`) | A refusal changes | None |
+
+**Predictions**
+
+| ID | Prediction | Confidence |
+|---|---|---:|
+| Q1 | All 77 citations exist | 80% |
+| Q2 | First author and year are right in at least 75 of 77 | 75% |
+| Q3 | 1,101, 1,106 and 412 stand in the full text of Wang 2012 | 90% |
+| Q4 | Nam 2016, Dafna 2015 and Romano 2023 keep their numbers, but none tested natural, awake breathing in an open room against a chest belt | 75% |
+| Q5 | At least one of the 19 Chinese-language and listening rows changes class | 40% |
+| Q6 | At least one Tier 1 row needs a corrected number or description | 75% |
+| Q7 | Section 5 still selects quiet breath sound | 85% |
+| Q8 | The first author of the 2019 study is not Su | 85% |
+| Q9 | No bypass of `check` is found | 90% |
+
+**Verdict rule**
+
+- **Stands** if section 5 still selects quiet breath sound, the locked direction change still applies, and no headline number is wrong.
+- **Stands with corrections** if the first two hold and any row or headline changes.
+- **Falls** if pause counting is below the 20% limit in the source, or quiet breath sound loses a tick in E1–E4.
+- **0 of 128 and 0 of 20,000 hold** if A1 repeats and A2–A4, A6–A8, A14 and A15 find no bypass. Failures in A5, A9, A10 and A13 are reported beside that result and not folded into it.
+
+</details>
