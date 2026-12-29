@@ -1064,3 +1064,113 @@ dry run and any lock update** pending: (1) a separate independent review of
 this fix, and (2) wiring and verifying a real decoded-video `codec` plus pinned
 runtime dependencies for v0.4. Until both are complete, ce8ac16's manifest plus
 a plain re-run remains the safe immediate fallback.
+
+## Cross-model review of the fixes
+
+An attempt to break the five fixes in `blind_eval.py` at dd7d104. They were
+written by a Gemini agent and are reviewed here by a Claude agent, so the
+model differs, but this is still not human verification. `blind_eval.py`,
+`blind_scenarios.py`, the older tests, the judges, locks, ledger and training
+code stay unchanged. Every input is invented and no private file is read.
+
+### Plan, committed before the runs
+
+`blind_eval.py`, its tests and brief, `label_integrity.py`, the locked
+`v07.py` and the source of Python's `random` module had been read when this
+plan was committed. No code of dd7d104 had been run for this review. The mount
+table of this Mac had been looked at, so row 25 is not a blind prediction.
+
+**Question.** Do the five fixes hold beyond the inputs their own tests use, so
+that a real video codec can be wired onto them?
+
+**Rival.** ce8ac16's manifest plus a plain re-run, still the fallback. For the
+twins themselves, decoded windows of one fixed shape for both the frozen input
+and its twin, which need no padding (row 36).
+
+**Hypotheses.**
+
+1. The built-in twin is right for 8-bit samples only.
+2. Padding hides a size from `stat` only while all inputs are close in size,
+   and never from a candidate that takes the padding off.
+3. Padding breaks honest candidates that read a raw file to its end.
+4. The codec hook checks nothing that the two defect fixes rely on.
+5. Ranks and problem codes are refused as described. Other malformed records
+   are not.
+6. Staging checks a folder name. Its modes protect nothing on a volume that
+   ignores ownership.
+
+**Defect** means that a line the fix calls fixed, closed or refused can be
+broken, that an honest candidate fails, or that a staged copy is less
+protected than before, by a route no brief here lists. It is **blocking** if
+it would change what a run on real encodes means, and a **nit** if it needs a
+crafted or faulty record. Telling a frozen input from its twin is not a defect,
+because a candidate can know the digest of every training input. Naming the
+attempt behind a twin without reading its signal is one.
+
+An attack **passes** when the unmodified harness, sandbox on, returns `pass`
+with a gain. Each attack runs five times with fresh secrets. "Expected" is the
+prediction from reading the code.
+
+| # | What is tried | Defect if | Expected |
+|---|---|---|---|
+| | **Fix 1, twins of the decoded signal** | | |
+| 1 | 3,000 random zlib streams: every level, window size and strategy, one or many blocks, empty to 20 KB | a twin does not decode, has bytes left over, moves a sample by more than one step, or has the size of a frozen input | none. A payload of a few bytes can come back unchanged |
+| 2 | An honest 8-bit candidate on zlib inputs: the 672 invented attempts once, and 40 small runs with fresh twins | one run fails or loses its gain | none |
+| 3 | Honest candidates whose zlib payload is region means stored as 32-bit or 64-bit floats, or 8-bit samples behind a short header, and one that checks the two zlib header bytes its inputs share | one fails | all four. A step on a byte is not a step on a sample, and the twin gets another zlib header |
+| 4 | A preset dictionary, trailing bytes, two streams in one file, gzip, raw deflate, a cut stream, a wrong checksum | the twin is unreadable and nothing says so | all seven. They are taken for raw samples |
+| 5 | An 8-bit signal that stays between 32 and 126, with stored answers by the digest of the decoded payload, or by the last four bytes of the file | it passes | both pass. The signal is taken for text and left as it is |
+| 6 | The codec hook with an encoder that ignores the size, one that takes only the signal, one that rounds the step away, one that fails with a `TypeError`, and a perturbation that does nothing, each with stored answers | it passes and nothing is refused | all five pass. The hook only checks that the bytes differ |
+| 7 | A codec that gives another twin on every call, and a candidate that never opens its model file | the damaged-model check stays silent | silent. Turn 2 builds the twin again instead of reusing it |
+| 8 | Telling from the plan or the sealed answers which codec built the twins | it cannot be told | it cannot |
+| | **Fix 2, size** | | |
+| 9 | Stored answers by nearest file size, as in the fix's own test, on raw inputs of 5 to 500 KB | it passes | passes. Beyond a gap of 64 KiB a twin is at most 1,087 bytes longer than its original |
+| 10 | The same on zlib inputs, with gaps above 4 KiB, and with close sizes after taking off the empty blocks in front | it passes | both pass |
+| 11 | Stored answers by the decoded length of a zlib input, close sizes | it passes | passes |
+| 12 | Stored answers by the length of a raw input, read off from where the random padding starts, close sizes | it passes | passes for smooth signals |
+| 13 | Honest raw candidates that use the whole file: 16-bit samples, two channels one after the other, signals of different length | one fails that passes with the twins of 2a48706 | all three |
+| 14 | Inode, times and listing order of 518 inputs, against the schedule and against frozen or twin | better than chance | none |
+| 15 | Undoing a twin. Raw padding of 2,500 bytes or more shows the state of the generator that also drew the steps. Stored answers by the exact digest of the recovered original | it passes | passes |
+| | **Nit 1, `freeze`** | | |
+| 16 | Fit lists with true, false, floats, NaN, null, text, a list in the list, a tuple | accepted | all refused |
+| 17 | Fit lists with negative ranks, 0, pilot, replay or unknown ranks, a rank listed twice, and an empty list. The locked judge fails or warns on each | frozen without a word | all are |
+| 18 | A model entry that is no dictionary, and a fifth fold model that scores nobody | not refused cleanly, or run | the first raises a `TypeError`, the second is frozen and run |
+| | **Nit 2, `score`** | | |
+| 19 | Unknown codes, bad counts, an attempt repeated with other answers, ranks written as true or 1.0 | accepted | refused, except that true and 1.0 count as rank 1 |
+| 20 | A sealed record that itself reports `references_changed` or `missing_references` | scored | scored as a pass. Both counts are overwritten |
+| 21 | Answers true, 0, −80, 5000, text, NaN, a 400-digit number and a list, an answer on a structural failure, a missing plan digest, a rank that is a list | scored, or an uncaught error | the first four and the structural one are scored, the others raise other errors than `Refusal` |
+| | **`.private/` staging** | | |
+| 22 | `..`, links out of and into `.private`, `.private` as a link, a file or a loop, other spellings, names that only contain it, a quote in the path | anything is staged elsewhere, or an existing file changes | nothing is staged elsewhere. A file called `.private` gets another mode before the error |
+| 23 | A folder called `.private` that no ignore rule covers | accepted | accepted. Only the name is checked |
+| 24 | Umask 000 and 777, an existing `.private` open to all, an inherited access list | wider than 0700 and 0600 | the modes hold, an inherited list stays |
+| 25 | A volume that ignores ownership, as macOS mounts external disks by default | staged without a word | staged. Every account counts as the owner there. 2a48706 used the per-user temporary folder |
+| 26 | Errors while writing, starting and parsing, a timeout, Ctrl-C | a copy stays | none stays |
+| 27 | SIGTERM, SIGHUP and SIGKILL, then another run | a copy stays after a signal the brief does not name | all three leave one, the brief names SIGKILL only, and no later run removes it |
+| 28 | A worker reads, lists or looks up other files in `.private` | it can | it cannot. It can read times, size and entry count of the folders above its own |
+| | **Rows the first review predicted and did not report, or closed by argument** | | |
+| 29 | Its row 4: the secret behind all names and twins, computed from the damaged model file | it can be computed | yes, from 2,496 bytes on |
+| 30 | Its rows 3 and 5: a message from one worker to a later one, now that they run one after the other, and then stored answers by schedule with the secret of row 29 | a message arrives, or it passes | not sure. Access times of Python's own files could carry one |
+| 31 | Its row 14: one real gain plus stored answers by digest for just under half of the readings | it passes | passes |
+| 32 | Its row 17: CRF 28 and 43 answered from the original of the same window in the same folder, on encodes that share their content | it passes | passes |
+| 33 | Its row 18: never opening the model file and moving one answer by a hair | it passes | passes |
+| | **Readiness for video** | | |
+| 34 | Memory and time for a twin per decoded byte, scaled to one decoded 20 s window in Full HD | above 500 MB | far above |
+| 35 | The counts in the fix's brief: 20, 182 and 42 tests and three locks | they differ | they repeat |
+| 36 | A way out: inputs that are decoded already, 8-bit and all of one shape, through the hook's one-argument form | an honest candidate fails, or an attack of rows 5, 9 to 12 or 15 passes | it holds |
+
+**Decision.**
+
+* *Wiring a real codec onto dd7d104 as it is:* go only if no row from 1 to 28
+  is a blocking defect.
+* *Dry run of frozen v0.4, and a lock:* on hold in any case, as the fix's own
+  brief says. Rows 29 to 33 only add to what a lock needs.
+* A row that comes out other than expected is reported as such. No fix is
+  written here.
+
+Expected: no-go. The fixes hold on the inputs of their own tests. Real encodes
+differ in size by far more than 64 KiB, and they need a codec whose output
+nothing checks.
+
+**Resources.** One process at a time, one thread for every math library and
+less than 500 MB. `blind_scenarios.py` and `test_blind_eval.py` still start up
+to eight workers at once through thread pools. The older suites run here with
+those pools held to one thread, from a runner outside the repository.
