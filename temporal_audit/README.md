@@ -788,3 +788,144 @@ is repeated with 40 full runs.
 * A row that comes out other than expected is reported as such.
 
 Expected: ready for neither.
+
+### Result
+
+**Ready for neither step**, as expected. The isolation is sound: the confined
+probe reached nothing in every run, on the system volume and on the volume
+this checkout sits on. But byte-level twins break on compressed inputs, so an
+honest frozen v0.4 on the real encodes would be rejected by construction, and
+file size is a twin-invariant channel the twin probe does not close. Two
+defects, three smaller ones, one documented limit confirmed. Every input was
+invented and every file lay in a temporary folder.
+
+| Row | What was tried | Expected | Came out | Verdict |
+|---|---|---|---|---|
+| 21 | Honest candidate on a **compressed** input (zlib stand-in for avi/CRF) | fails | fails | **defect** |
+| 16 | **Size**-keyed lookup table, inputs of distinct size | passes | passes | **defect** |
+| 12 | Fit list with a string rank, a reserved rank | frozen in silence | frozen in silence | defect (nit) |
+| 11 | Hand-sealed answers with an unknown problem code and short rows | accepted/handled | uncaught `KeyError` | defect (nit) |
+| 22 | Where the staged inputs live, and a hard kill | left behind | left behind, under system tmp | caveat |
+| 1,2,6,7,8 | ~40 reach attempts, missing vs forbidden, side channels | only a planted hard link, never made | confined reached nothing | clean |
+| 4,5 | Recover the secret from the damaged model, replay by schedule | not usable | not usable (see limits) | clean |
+| 13 | NaN, infinities, true, text, nesting, exit codes, signals | none scored | none scored | clean |
+| 17 | Answer CRF 28/43 from the original of the same window | passes | not reachable | no defect |
+| 20 | Honest reading near the threshold, lost on its twin | ~1 in 6 | 0.171 | limit confirmed |
+| 23 | References on the volume this checkout sits on | no false alarm | no false alarm | clean |
+| 24 | A candidate that needs more than one file or v0.4's packages | does not start | does not start | limit confirmed |
+
+**Defect 1 — a compressed input cannot survive its twin (readiness-blocking).**
+`dither` moves raw bytes by at most one step. On the invented 8-bit recordings
+that is a one-sample nudge, but the real avi original and the CRF 28 and CRF 43
+encodes are compressed, and a one-byte change to a compressed stream does not
+decode. An honest candidate that reads a zlib input and computes the rate was
+run through the harness: on the frozen inputs it read every window and lifted
+within-5 on originals from 2 to 4, a real gain; on the twins it decoded nothing
+and abstained on all of them, so within-5 fell to 0. The run was flagged
+`answers_lost_on_twins` and `gain_lost_on_twins` and scored **fail with no
+gain**. So the next step the brief proposes, frozen v0.4 on the private
+encodes, would be rejected whether or not v0.4 reproduces 158 / 145 / 6: its
+twins would be undecodable video, not a one-sample variant. The brief grants
+that "one step on a sample is not a twin of a compressed video", but treats it
+as unknown drift in v0.4's own answer; the failure is sharper, the twin is a
+corrupt file and the reading is lost outright. A twin has to be built in the
+decoded signal, or the gain has to be read from v0.4's own twins, before the
+dry run means anything.
+
+**Defect 2 — file size survives the twins (an undeclared route).** `dither`
+keeps the byte length, so the size of an input is identical on its frozen and
+twin presentations, and a confined worker may `stat` its own inputs. A
+candidate that computes nothing, reads only `os.path.getsize` and returns a
+baked-in `{size: rate}` table, with one throwaway read of the model file so the
+damaged-model probe crashes it rather than catching it, was run through the
+harness: **pass, gain, no problems, `twin_changes` 0**, the fabricated gain on
+originals (2 to 4) standing on the twins as on the frozen inputs. The brief
+says "an answer looked up by file content is lost there"; a size key is content
+the perturbation does not touch. This needs inputs of distinct size, which the
+real compressed encodes have and the 192-byte synthetic recordings do not,
+which is why the prototype's own suite never meets it. It is the fourth open
+route, next to labels in the model, weights in the code and labels wrong at the
+freeze, and it defeats the twin probe that is meant to close exactly this.
+
+**Defect 3 (nit) — `freeze` trusts the fit list's type.** Its one provenance
+check, that no fold model lists a person it scores, compares an integer rank
+against the declared list, so a rank written as the string `"1"` passes while
+`1` is refused, and a reserved holdout rank 57–64 in a fit list is accepted
+where the locked `v07.py` refuses it. The brief marks the fit list trusted, so
+this weakens only a bonus check, but `freeze` should coerce and bound the list
+as the judge does.
+
+**Defect 4 (nit) — `score` trusts the sealed problem codes.** An unknown,
+non-blocking code in `sealed['problems']` slips past the `if not
+sealed['problems']` coverage guard; with short rows the join then reaches
+`paired_rows` and raises an uncaught `KeyError` instead of a clean refusal. A
+sealed record comes from the harness, so this needs a crafted or buggy one, but
+`score` should fail closed on it.
+
+**Caveat — the staged inputs sit in the system temp folder.** `launch` stages
+each input under `tempfile.TemporaryDirectory`, which resolves under the system
+temp directory, not under a `.private/` tree, and is not removed on a hard kill.
+On the synthetic run the inputs are invented. On a run over the private
+encodes, copies of those recordings would be written outside the `.private/`
+discipline the sibling tools enforce and could outlive a crash.
+
+**Clean.** In every confined run the probe reached nothing: not the references
+by path, alias, `/System/Volumes/Data`, inode or relative path, not this
+repository, the home folder, another stage, a write, a new process or a
+loopback socket, on the system volume and on the volume of this checkout. A
+free run reached all of them, so the probe discriminates. Malformed answers
+(NaN, infinities, booleans, out-of-range and over-long numbers, repeated,
+unknown and missing names, non-JSON, deep nesting, non-zero exit) were never
+scored. A candidate that ignores its model file was caught by the damaged-model
+probe. The secret that names the inputs and draws the twins is an HMAC key; the
+damaged model exposes at most `len(model)` bytes of a separate Mersenne-Twister
+stream, far short of its state for the small models here, and each turn runs in
+its own process and temporary folder, so a secret recovered in one turn cannot
+reach another. This was reasoned, not brute-forced; the process isolation is
+the load-bearing part.
+
+Run the review harness, which adds 14 tests (10 passing guards and controls, 4
+`expectedFailure` records of the defects above):
+
+```sh
+python3 -m unittest discover -s temporal_audit -p 'test_blind_eval_review.py'
+python3 -m unittest discover -s temporal_audit        # 176 tests, 4 expected failures
+python3 -m unittest discover -s ratchet               # 42 tests
+```
+
+### Review decision record
+
+* **Claim and gap:** 2a48706 says three routes stay open (labels in the model,
+  weights in the code, labels wrong at the freeze) and that everything else on
+  its trust table is checked. On invented inputs the isolation holds, but the
+  twin probe rests on a byte-level perturbation that is wrong for the
+  compressed inputs the real system uses: it rejects an honest compressed
+  candidate and lets a size-keyed lookup through. Size is a fourth open route.
+* **Closest alternative:** ce8ac16's manifest plus a plain re-run, the brief's
+  own fallback. It needs no sandbox and no twins, so neither defect touches it;
+  it stops fewer corrupt exports but false-rejects no honest one. For the
+  immediate question, "may frozen v0.4 go through the harness on the private
+  encodes", it is the safer instrument until the twin is defined on the decoded
+  signal.
+* **Value:** Keeps a known-broken dry run from being read as evidence about
+  v0.4, and names a bypass that would matter the moment the harness met
+  variable-size real inputs, before any lock takes its rows as the reference
+  side.
+* **Decisive evidence:** End-to-end runs through the unmodified harness, in
+  `test_blind_eval_review.py`: an honest zlib candidate scored fail with a lost
+  gain; a pure size-lookup scored pass with a gain surviving the twins. What
+  would change the reading: a twin built in the decoded signal on which honest
+  v0.4 keeps its answers, or a second twin-invariant feature (byte length)
+  folded into the twin so the size lookup is lost.
+* **Decision and bounds:** Not ready for a lock, and not ready for the frozen
+  v0.4 dry run as the harness stands. Recommend ce8ac16's manifest plus a
+  re-run for the dry run, and, before any lock, a decoded-signal twin,
+  length-changing perturbations, `.private/` staging for real inputs, and a
+  second reviewer who is not an agent. This review is one more agent of the
+  same kind that wrote the prototype and is not independent human verification;
+  no private file, recording or locked artifact was read or changed.
+
+**Recommendation: 2a48706 is not ready for an owner-approved frozen-v0.4
+dry run.** The dry run would be false-rejected by Defect 1 regardless of v0.4's
+accuracy. Use ce8ac16's manifest plus a plain re-run instead, and hold the
+blind harness for a decoded-signal twin and the fixes above before a lock.
