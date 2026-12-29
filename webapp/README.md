@@ -2,11 +2,24 @@
 
 From this directory with Node 22, run `npm ci`, `npm test`, then `npm start`. Open [the dashboard](http://127.0.0.1:8080). Try synthetic demo without granting camera access. Demo disables export and pairing. Stop clears both sources, closes the relay and discards the in-memory history. Previously saved files and copied links can remain on the device.
 
-## Pairing on a trusted host
+## Vercel Hobby and Upstash Free
 
-For a MirrXor.com installation, set the relay’s `PUBLIC_ORIGIN=https://mirrxor.com` and the companion iPhone target’s `WEB_RELAY_HOST=mirrxor.com`. These are configuration examples. The server needs a trusted HTTPS proxy, one machine and one process as described in [pairing](PAIRING.md). Keep the exact host and any non-default port identical, without scheme or path in the iPhone setting. A blank build setting disables release pairing. Loopback on a physical phone refers to the phone.
+Set the Vercel project root to `webapp/`, framework Other, Node 22 or newer. The build copies the pinned QR library into public/. Vercel serves static assets and six Node functions. No persistent process or WebSocket service is required.
 
-Choose **Pair Watch**. In the companion app choose **Destination → Web dashboard**, scan the QR, verify the origin and confirm sharing within two minutes. Keep the app visible. The app shares for up to 15 minutes. A browser on the phone can send manual values for up to 30 minutes. Anyone with the link can claim the invitation and label a value as Watch. Keep it private and clear any clipboard copy.
+Configure server-only environment variables before running `vercel deploy` from this directory.
+
+- `PUBLIC_ORIGIN=https://mirrxor.com` must exactly match the canonical HTTPS host without trailing slash or explicit default port. Use a separate exact origin for a preview.
+- Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for a dedicated Upstash Free database with write and EVAL access. Alternatively set `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Use the HTTPS REST origin and a write token. The Upstash pair takes priority.
+
+Keep the functions behind the Vercel edge, which must overwrite forwarded client address and protocol headers. Do not expose the development listener. Do not enable request body or authorization logging, analytics on pairing pages or third-party scripts. Check the deployed headers, health route and a synthetic manual roundtrip before real use. Health is independent of Redis.
+
+Use free plans with paid upgrades disabled. Check current Hobby eligibility and provider quotas before use. Each active viewer makes about 40 polls per minute, each manual sender about eight, plus sends and setup. Each valid relay operation uses one Redis REST EVAL with multiple internal commands. Idle dashboards do not poll. Quota exhaustion can interrupt sharing. This is suited to limited private experiments.
+
+A network can create four concurrent rooms, with 128 total. Session and join limits are each 30 per minute per IPv4 or IPv6 /64. Send, poll and stop limits are 720, 600 and 120 respectively. The local server binds only 127.0.0.1 and uses an in-memory store without cloud credentials.
+
+## Pairing
+
+Choose **Pair Watch** and scan the private code within two minutes. A phone browser can send manual values. The existing WebSocket companion needs the [HTTPS migration](PAIRING.md) first. Use the same exact host in WEB_RELAY_HOST without scheme or path. A copied link grants the ability to claim the invite and send either source label. Keep it private and clear clipboard copies.
 
 ## Interpreting the display
 
@@ -22,4 +35,4 @@ Install the existing Playwright dependency in `../browser` and its Chromium bina
 
 ## Security audit
 
-See [SECURITY-AUDIT.md](SECURITY-AUDIT.md) for the independent offline security, privacy, and pairing-protocol audit, reproducing test suite (`test/security-audit.test.mjs`), and `mirrxor.com` deployment-gating verdict.
+[The original audit](SECURITY-AUDIT.md) describes the retired WebSocket implementation. Run `npm test` for the current HTTPS regressions. Tests use synthetic inputs and loopback only. The mock REST server executes the in-memory equivalent of the Lua transaction. Live Redis execution, edge routing and Swift integration require separate checks.

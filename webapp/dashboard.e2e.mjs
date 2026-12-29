@@ -5,22 +5,23 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { relay } from "./server.mjs";
-import { WebSocket } from "ws";
+
 import { randomBytes, createCipheriv } from "node:crypto";
 const { chromium } = createRequire(
   new URL("../browser/package.json", import.meta.url),
 )("playwright");
 const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
   args: [
     "--disable-background-networking",
     "--use-fake-device-for-media-stream",
   ],
 });
-const server = relay({ inviteMs: 5000, production: false, origin: null });
+const server = relay({ inviteMs: 5000 });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = "http://127.0.0.1:" + server.address().port;
-let sender;
+
 try {
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -149,11 +150,20 @@ try {
   );
   const params = new URLSearchParams(new URL(await invite()).hash.slice(1));
   const token = params.get("t");
-  sender = new WebSocket(origin.replace("http", "ws") + "/relay", { origin });
-  await once(sender, "open");
-  sender.send(JSON.stringify({ type: "join", token }));
-  await once(sender, "message");
-  function send(seq, bpm, timestampMs) {
+  const headers = { Origin: origin, "Content-Type": "application/json" };
+  async function post(op, body) {
+    const response = await fetch(origin + "/api/" + op, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  const { sessionId, senderToken } = await post("join", { invite: token });
+  headers.Authorization = "Bearer " + senderToken;
+  headers["X-Session-Id"] = sessionId;
+  async function send(seq, bpm, timestampMs) {
     const iv = randomBytes(12);
     const cipher = createCipheriv(
       "aes-256-gcm",
@@ -170,14 +180,16 @@ try {
       cipher.final(),
       cipher.getAuthTag(),
     ]).toString("base64");
-    sender.send(JSON.stringify({ type: "reading", seq, box }));
+    await post("send", { seq, box });
   }
-  send(1, 73, Date.now() - 15000);
-  await waitText("watchTime", "No fresh reading");
-  await waitText("delta", "— bpm");
-  send(2, 75, Date.now() - 6000);
+  await send(1, 73, Date.now() + 4500);
+  await waitText("bpm", "73");
+  assert.match(await page.textContent("#watchTime"), /^Received/);
+  await send(2, 75, Date.now() - 6000);
+  await waitText("bpm", "75");
   await waitText("alignment", "Over 2 s apart");
-  send(3, 89, Date.now());
+  await send(3, 89, Date.now());
+  await waitText("bpm", "89");
   await waitText("alignment", "End times within 2 s");
   assert.equal(
     await page.textContent("#delta"),
@@ -203,7 +215,6 @@ try {
   assert.deepEqual(errors, []);
   console.log("Dashboard synthetic Chromium checks passed");
 } finally {
-  sender?.terminate();
   await browser.close();
   server.close();
 }

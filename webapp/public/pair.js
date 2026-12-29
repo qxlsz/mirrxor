@@ -32,130 +32,173 @@ export async function openReading(key, token, { box, seq }) {
     Object.keys(reading).length !== 3 ||
     !validBpm(bpm) ||
     !Number.isSafeInteger(timestampMs) ||
-    Math.abs(Date.now() - timestampMs) > 60000 ||
     !["watch", "manual"].includes(source)
   )
     throw Error("Invalid reading");
-  return reading;
+  return Math.abs(Date.now() - timestampMs) <= 60000 ? reading : null;
 }
 
-function connect(hello, onState, receive) {
-  return new Promise((resolve, reject) => {
-    const url = new URL("/relay", location.origin);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(url);
-    const timer = setTimeout(() => finish("error"), 10000);
-    let ended = false;
-    const close = () => finish("closed");
-    function finish(state) {
-      if (ended) return;
-      ended = true;
-      clearTimeout(timer);
-      removeEventListener("pagehide", close);
-      ws.close();
-      reject(Error("Pairing unavailable"));
-      onState(state);
-    }
-    addEventListener("pagehide", close);
-    ws.onclose = ({ code }) =>
-      finish(code === 4001 ? "expired" : code === 1000 ? "closed" : "error");
-    ws.onerror = () => finish("error");
-    ws.onopen = () => ws.send(JSON.stringify(hello));
-    let queue = Promise.resolve();
-    ws.onmessage = ({ data }) => {
-      queue = queue
-        .then(async () => {
-          if (ended) return;
-          const msg = JSON.parse(data);
-          await receive(
-            msg,
-            (details) => {
-              clearTimeout(timer);
-              resolve({ ...details, close });
-            },
-            () => !ended && ws.readyState === WebSocket.OPEN,
-            ws,
-          );
-        })
-        .catch(() => finish("error"));
-    };
+async function request(op, data, auth = {}, cursor = 0) {
+  const headers = {};
+  if (auth.token) {
+    headers.Authorization = "Bearer " + auth.token;
+    headers["X-Session-Id"] = auth.sessionId;
+  }
+  if (op === "poll") headers["X-Cursor"] = String(cursor);
+  else headers["Content-Type"] = "application/json";
+  const response = await fetch("/api/" + op, {
+    method: op === "poll" ? "GET" : "POST",
+    headers,
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(6000),
+    keepalive: op === "stop",
+    redirect: "error",
+    cache: "no-store",
+    credentials: "omit",
+    mode: "same-origin",
   });
+  if (!response.ok) throw Error("Pairing unavailable");
+  if (response.status !== 204) return response.json();
+}
+
+function connection(auth, onState, receive, delay) {
+  let ended = false,
+    timer,
+    cursor = 0;
+  function close(state = "closed") {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    removeEventListener("pagehide", leave);
+    removeEventListener("offline", leave);
+    request("stop", {}, auth).catch(() => {});
+    onState(state);
+  }
+  const leave = () => close();
+  async function poll() {
+    try {
+      const msg = await request("poll", undefined, auth, cursor);
+      if (ended) return;
+      if (msg.status === "stopped") return close("closed");
+      if (msg.status === "connected") {
+        receive.connected?.();
+        if (ended) return;
+        const arrived = performance.now();
+        for (const frame of msg.frames) {
+          if (
+            !Number.isSafeInteger(frame.seq) ||
+            frame.seq <= cursor ||
+            frame.seq > msg.seq
+          )
+            throw Error();
+          cursor = frame.seq;
+          const value = await receive.open(frame);
+          if (ended) return;
+          if (value && msg.now - frame.at < 10000)
+            receive.read({ ...value, arrived: arrived - (msg.now - frame.at) });
+        }
+      } else if (msg.status !== "waiting") throw Error();
+      if (!ended) timer = setTimeout(poll, delay);
+    } catch {
+      close("error");
+    }
+  }
+  addEventListener("pagehide", leave);
+  addEventListener("offline", leave);
+  timer = setTimeout(poll, delay);
+  return { close, active: () => !ended };
 }
 
 export async function createPair({ onState, onReading }) {
   const { default: qrcode } = await import("./qr.mjs");
   const secret = crypto.getRandomValues(new Uint8Array(32));
   const key = await keyFor(secret, "decrypt");
-  let token,
-    connected = false,
-    seq = 0;
-  return connect({ type: "create" }, onState, async (msg, ready, active) => {
-    if (!token && msg.type === "waiting") {
-      token = msg.token;
-      const qr = qrcode(0, "M");
-      const link =
-        location.origin +
-        "/pair#v=1&t=" +
-        token +
-        "&k=" +
-        encode(secret) +
-        "&e=" +
-        msg.expiresAt;
-      qr.addData(link);
-      secret.fill(0);
-      qr.make();
-      ready({
-        qrDataUrl: qr.createDataURL(7),
-        expiresAt: msg.expiresAt,
-        async copyLink() {
-          if (!active() || connected || Date.now() >= msg.expiresAt)
-            throw Error("Link unavailable");
-          await navigator.clipboard.writeText(link);
-        },
-      });
-      onState("waiting");
-    } else if (token && !connected && msg.type === "connected") {
-      connected = true;
-      onState("connected");
-    } else if (connected && msg.type === "reading" && msg.seq === ++seq) {
-      const reading = await openReading(key, token, msg);
-      if (active()) onReading(reading);
-    } else throw Error("Unexpected message");
-  });
+  const { invite, sessionId, viewerToken, expiresAt, now } = await request(
+    "session",
+    {},
+  );
+  const deadline = performance.now() + expiresAt - now;
+  const link =
+    location.origin +
+    "/pair#v=1&t=" +
+    invite +
+    "&k=" +
+    encode(secret) +
+    "&e=" +
+    expiresAt;
+  secret.fill(0);
+  const qr = qrcode(0, "M");
+  qr.addData(link);
+  qr.make();
+  let connected = false;
+  const auth = { sessionId, token: viewerToken };
+  const session = connection(
+    auth,
+    (state) => onState(!connected && state === "closed" ? "expired" : state),
+    {
+      open: (frame) => openReading(key, invite, frame),
+      read: onReading,
+      connected() {
+        if (!connected) {
+          connected = true;
+          onState("connected");
+        }
+      },
+    },
+    1500,
+  );
+  onState("waiting");
+  return {
+    close: session.close,
+    deadline,
+    qrDataUrl: qr.createDataURL(7),
+    async copyLink() {
+      if (!session.active() || connected || performance.now() >= deadline)
+        throw Error("Link unavailable");
+      await navigator.clipboard.writeText(link);
+    },
+  };
 }
 
 export async function joinManual(fragment, onState) {
   const match = /^#v=1&t=([\w-]{43})&k=([\w-]{43})&e=(\d{13})$/.exec(fragment);
-  if (!match || Date.now() >= Number(match[3]))
-    throw Error("Invalid or expired code");
-  const [, token, raw] = match;
+  if (!match || match.slice(1, 3).some((s) => encode(decode(s)) !== s))
+    throw Error("Invalid code");
+  const [, invite, raw] = match;
   const key = await keyFor(decode(raw), "encrypt");
-  let seq = 0;
-  return connect({ type: "join", token }, onState, (msg, ready, active, ws) => {
-    if (msg.type !== "connected") throw Error("Unexpected message");
-    ready({
-      async send(bpm) {
-        if (!validBpm(bpm) || !active()) throw Error("Invalid reading");
+  const { sessionId, senderToken } = await request("join", { invite });
+  const auth = { sessionId, token: senderToken };
+  const session = connection(auth, onState, {}, 8000);
+  let seq = 0,
+    busy = false;
+  return {
+    close: session.close,
+    async send(bpm) {
+      if (!validBpm(bpm) || !session.active() || busy)
+        throw Error("Invalid reading");
+      busy = true;
+      try {
         const iv = crypto.getRandomValues(new Uint8Array(12));
-        const payload = utf8.encode(
+        const bytes = utf8.encode(
           JSON.stringify({ bpm, timestampMs: Date.now(), source: "manual" }),
         );
-        const n = ++seq;
         const encrypted = await crypto.subtle.encrypt(
-          parameters(iv, token, n),
+          parameters(iv, invite, ++seq),
           key,
-          payload,
+          bytes,
         );
-        if (!active()) throw Error("Disconnected");
-        ws.send(
-          JSON.stringify({
-            type: "reading",
-            seq: n,
-            box: btoa(String.fromCharCode(...iv, ...new Uint8Array(encrypted))),
-          }),
+        if (!session.active()) throw Error();
+        const box = btoa(
+          String.fromCharCode(...iv, ...new Uint8Array(encrypted)),
         );
-      },
-    });
-    onState("connected");
-  });
+        await request("send", { seq, box }, auth);
+        if (!session.active()) throw Error();
+      } catch {
+        session.close("error");
+        throw Error("Disconnected");
+      } finally {
+        busy = false;
+      }
+    },
+  };
 }

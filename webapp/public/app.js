@@ -144,7 +144,8 @@ function render() {
   const demo = !!demoTimer;
   const streaming = !!camera && cameraState !== "starting";
   const active = sessionStart != null;
-  const age = (r) => now - r.timestampMs;
+  const age = (r) =>
+    r.arrived == null ? now - r.timestampMs : performance.now() - r.arrived;
   const fresh = (r, limit) =>
     r && age(r) >= 0 && age(r) <= limit && Number.isFinite(r.bpm);
   const cam = fresh(cameraReading, 3000) && cameraState === "ready";
@@ -192,7 +193,7 @@ function render() {
     : states[cameraState] || "Signal lost";
   $("source").textContent = manual ? "Manual" : "Watch";
   const watchTime = watch
-    ? (demo ? "Synthetic" : "Provisional") + " · " + timing(watchReading)
+    ? (demo ? "Synthetic" : "Received") + " · " + timing(watchReading)
     : watchReading
       ? "No fresh reading"
       : {
@@ -203,6 +204,10 @@ function render() {
         }[pairState] || "Not paired";
   if ($("watchTime").textContent !== watchTime)
     $("watchTime").textContent = watchTime;
+  $("watchTime").title =
+    watch && !demo
+      ? "Sender timestamp · " + new Date(watchReading.timestampMs).toISOString()
+      : "";
   $("alignment").textContent = manual
     ? "Manual entry excluded"
     : aligned
@@ -279,9 +284,12 @@ function disconnect(state = "closed") {
 function tick() {
   if (pairState === "waiting" && pairing?.connection) {
     const remaining = Math.ceil(
-      (pairing.connection.expiresAt - Date.now()) / 1000,
+      (pairing.connection.deadline - performance.now()) / 1000,
     );
-    if (remaining <= 0) return disconnect("expired");
+    if (remaining <= 0) {
+      hidePair();
+      return;
+    }
     $("expiry").textContent = "Code expires in " + clock(remaining);
   }
   render();
@@ -305,9 +313,11 @@ $("pair").onclick = async () => {
       },
       onReading(r) {
         if (pairing !== current || pairState !== "connected") return;
+        // Decide once. A future-dated value must never appear later as clocks catch up.
+        const sampleAge = Date.now() - r.timestampMs;
+        if (sampleAge < -5000) return;
         record(r.source, r);
-        if (!watchReading || r.timestampMs >= watchReading.timestampMs)
-          watchReading = r;
+        if (sampleAge <= 10000) watchReading = r;
         render();
       },
     });

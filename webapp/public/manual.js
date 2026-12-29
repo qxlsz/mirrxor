@@ -9,7 +9,6 @@ const send = document.querySelector("#send");
 let pair;
 function state(value) {
   const connected = value === "connected";
-  form.hidden = !connected;
   join.hidden = true;
   input.value = "";
   status.textContent = connected
@@ -17,6 +16,7 @@ function state(value) {
     : value === "closed"
       ? "Disconnected."
       : "Pairing unavailable. Scan a fresh code.";
+  form.hidden = !connected;
 }
 if (fragment) {
   join.disabled = false;
@@ -27,6 +27,7 @@ join.onclick = async () => {
   status.textContent = "Connecting…";
   try {
     pair = await joinManual(fragment, state);
+    state("connected");
   } catch {
     state("error");
   } finally {
@@ -35,18 +36,18 @@ join.onclick = async () => {
 };
 form.onsubmit = async (event) => {
   event.preventDefault();
-  if (send.disabled) return;
+  if (!pair || send.disabled) return;
   send.disabled = true;
   try {
     await pair.send(input.valueAsNumber);
     input.value = "";
     status.textContent = "Manual reading sent.";
   } catch {
-    pair.close();
+    pair?.close();
   } finally {
     setTimeout(() => {
       send.disabled = false;
     }, 500);
   }
 };
-document.querySelector("#stop").onclick = () => pair.close();
+document.querySelector("#stop").onclick = () => pair?.close();

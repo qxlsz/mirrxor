@@ -1,5 +1,7 @@
 # MirrXor Web Relay & Dashboard Security, Privacy & Pairing Protocol Audit
 
+> **Historical audit of the WebSocket branch.** The findings and verdict below refer to commit 833cd33. The Vercel version replaces that transport. D1 uses atomic Redis admission and hard TTLs, D2 uses monotonic freshness and one-time sample filtering, D3 uses expiring per-network rate and capacity limits, D4 uses vercel.json response headers and D5 uses canonical fragments and defers form visibility until the sender handle exists. See [PAIRING.md](PAIRING.md) for the required Swift migration. Current offline regressions live in relay.test.mjs and test/security-audit.test.mjs.
+
 - **Audit target:** `origin/qxlsz/web-dashboard` at commit `833cd33` (integrating `8476dec` and `69175ae`)
 - **Swift client cross-check (read-only):** `origin/qxlsz/web-watch` at commit `226a1b3` (`watch_reference/WebRelay.swift`, `Relay.swift`, `WatchReference.swift`, `PhoneInfo.plist`, `Tests/Web/Interop.swift`, `Tests/Web/interop.mjs`, `README.md`)
 - **Mode:** Strictly offline, local loopback (`127.0.0.1`) only; no external network traffic, no Fly deployment, no Docker, no participant data, no physical cameras.
