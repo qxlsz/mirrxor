@@ -1,0 +1,46 @@
+namespace rankcuda
+
+fn read_matrix(file: str, shape: [u64], count: u64) -> bloodtorch.Tensor needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, bloodtorch.TensorError } {
+    let raw = std.sys.Fs.read(file)?
+    if raw.len() != count*4 { fail std.Malformed { at: raw.len() } }
+    let buf = std.bytes.Reader.new(raw.view_of())
+    let data = Vec.with_capacity<f32>(count)
+    for _ in 0..count { data.push(std.f32.from_bits(buf.u32_le() ?? 0)) }
+    bloodtorch.Tensor.from_vec(move data,shape)?
+}
+
+pub fn main() fails { std.Malformed, std.sys.IoError, bloodtorch.CudaError, bloodtorch.TapeError, bloodtorch.TensorError } {
+    provide { std.sys.Host, bloodtorch.Cuda } {
+        let c = bloodtorch.CudaContext.open(0)?
+        let x = read_matrix("x",[8192,55],8192*55)?
+        let neg = read_matrix("negative",[8192,1],8192)?
+        let scale = read_matrix("scale",[],1)?
+        let params = bloodtorch.ParamSet.new()
+        let w = params.add(read_matrix("w",[55,16],55*16)?)?
+        let v = params.add(read_matrix("v",[16,1],16)?)?
+        for i in 0..100 {
+            params.zero_grad()
+            let t = bloodtorch.CudaTape.new()
+            let a = bloodtorch.CudaTape.input(mut c,mut t,x.view())?
+            let b = bloodtorch.CudaTape.input(mut c,mut t,neg.view())?
+            let f = bloodtorch.CudaTape.input(mut c,mut t,scale.view())?
+            let u = bloodtorch.CudaTape.param(mut c,mut t,params,w)?
+            let z = bloodtorch.CudaTape.param(mut c,mut t,params,v)?
+            let h = bloodtorch.CudaTape.matmul(mut c,mut t,a,u)?
+            let act = bloodtorch.CudaTape.binary(mut c,mut t,h,h,.Mul)?
+            let pred = bloodtorch.CudaTape.matmul(mut c,mut t,act,z)?
+            let err = bloodtorch.CudaTape.binary(mut c,mut t,pred,b,.Add)?
+            let sq = bloodtorch.CudaTape.binary(mut c,mut t,err,err,.Mul)?
+            let ss = bloodtorch.CudaTape.reduce(mut c,mut t,sq,[0,1],false,.Sum)?
+            let loss = bloodtorch.CudaTape.binary(mut c,mut t,ss,f,.Mul)?
+            let host = bloodtorch.CudaTape.download(c,t,loss)?
+            bloodtorch.CudaTape.backward(mut c,t,mut params,loss)?
+            bloodtorch.CudaTape.clear(mut c,mut t)?
+            params.step_sgd(0.025)
+            std.sys.Stdio.write_out("loss,${host.at([]).to_bits()}\n")?
+        }
+        for item in params.value(w).values() { std.sys.Stdio.write_out("w,${item.to_bits()}\n")? }
+        for item in params.value(v).values() { std.sys.Stdio.write_out("v,${item.to_bits()}\n")? }
+        bloodtorch.CudaContext.close(move c)?
+    }
+}
