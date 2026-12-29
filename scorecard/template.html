@@ -59,16 +59,16 @@ section p+p{margin-top:5px}
 .dev td:nth-child(4):before{content:"Coverage"}
 .dev td:nth-child(5):before{content:"Errors >10 BPM"}
 .dev td:nth-child(6):before{content:"Locked false / 1,000"}
-.dev td:nth-child(7):before{content:"Fresh false / 1,000"}
+.dev td:nth-child(7):before{content:"Fresh A false / 1,000"}
 .dev td:nth-child(8):before{content:"Locked exact / 300"}
 .detail th:first-child{width:25%}
 }
 </style>
 <main>
 <header>
-<div class="top">Home Chat &nbsp; / &nbsp; Pulse scorecard<b class="status">v0.8 rejected</b></div>
-<h1>All three v0.8 trials fell short of v0.4</h1>
-<p>Across 672 attempts, the midpoint returned 124 readings within 5 BPM versus 145 for v0.4.<br>Large errors rose from 6 to 10. The baseline remains v0.4.</p>
+<div class="top">Home Chat &nbsp; / &nbsp; Pulse scorecard<b class="status">$name $verdict</b></div>
+<h1>$name returned $good readings within 5 BPM</h1>
+<p>Across 672 attempts, $name returned $accepted readings with $bad errors above 10 BPM.<br>Of 158 v0.4 readings, 145 were within 5 BPM and 6 missed by more than 10 BPM.</p>
 <div class="signal">
 <svg class="face" viewBox="-4 -4 108 108" role="img" aria-label="Detected face box with forehead and both cheek sampling rectangles">
 <g fill="none" stroke="#83aabb" stroke-width="1.3"><path d="M0 15V0H15M85 0H100V15M100 85V100H85M15 100H0V85"/>
@@ -88,27 +88,29 @@ Contact PPG
 <section>
 <h2>Development audit · MCD-rPPG</h2>
 <p>28 reused participants × 8 windows × 3 encodes. Yield and coverage include all 672 attempts, even when no reading was possible.</p>
-<table class="dev"><thead><tr><th>Trial</th><th>Decision</th><th>Within 5 BPM</th><th>Coverage</th><th>Errors<br>&gt;10 BPM</th><th>Locked<br>false / 1,000</th><th>Fresh<br>false / 1,000</th><th>Locked<br>exact / 300</th></tr></thead>
+<table class="dev"><thead><tr><th>Trial</th><th>Decision</th><th>Within 5 BPM</th><th>Coverage</th><th>Errors<br>&gt;10 BPM</th><th>Locked<br>false / 1,000</th><th>Fresh A<br>false / 1,000</th><th>Locked<br>exact / 300</th></tr></thead>
 <tbody>$summary</tbody></table>
-<div class="controls"><b>Why the ratchet rejected v0.8</b>
-<div>Clean matched historical v0.7 counts. Robust avoided two large errors but lost 44 within-five readings. The midpoint (v0.8) lost 23 at CRF 28 and added four large errors at CRF 43.</div>
-<div>All three failed yield, coverage, paired error and noise checks. The ratchet reviewed completed runs retrospectively, so none qualified for advancement.</div></div>
-<h3>Two synthetic control sets</h3>
-<p>Locked seeds <b>0–99</b> determined the noise check. Fresh seeds <b>880000–880099</b> were supplemental only. Historical v0.7 has no fresh result (—). Its identical CPU and GPU results count once.</p>
-<p>Each set used 100 seeds per fixture. Negatives were flat, white, smooth, shared, mix30/50/60 and 36/39/186 BPM. All four fresh runs recovered all 300 positives at 60/90/120 BPM exactly.</p>
+<div class="controls"><b>Why v0.9 failed six checks</b>
+<div>Compared with v0.4, v0.9 lost 10 within-five readings on originals and 23 at CRF 28, gaining only two at CRF 43. It failed the audit, overall yield, per-encode yield, coverage, large-error and noise checks.</div>
+<div>The ratchet witnessed training and scoring. Independent verification confirmed the counts. Among 86 readings both models returned, no accurate v0.4 reading became a large error.</div></div>
+<h3>Synthetic controls · false accepts per 1,000 negatives</h3>
+<p>Only locked seeds <b>0–99</b> counted toward rejection. Fresh A used <b>880000–880099</b> for the v0.8 study. A dash means the model was absent from that set.</p>
+<p>Fresh B used <b>990000–990099</b> for the v0.9 study. False accepts were <b>0 for v0.4, 56 for v0.8 and 74 for v0.9</b>. Both supplemental sets recovered all 300 positives at 60/90/120 BPM for every model tested.</p>
+<p>Each set used 100 seeds per negative fixture (flat, white, smooth, shared, mix30/50/60 and 36/39/186 BPM).</p>
 </section>
 <section>
 <h2>Compression breakdown · 224 attempts per encode</h2>
 <p>Readings / within 5 BPM / errors above 10 BPM. Higher CRF means stronger compression of the same windows.</p>
 <table class="detail"><thead><tr><th>Trial</th><th>Original</th><th>CRF 28</th><th>CRF 43</th></tr></thead><tbody>$detail</tbody></table>
+<p>v0.7 counts identical CPU and GPU results once. All three retrospective v0.8 trials were ineligible for advancement. Robust cut large errors by two versus v0.4 but lost 44 within-five readings.</p>
 </section>
 <section>
 <div class="heading"><h2>External check · EMPD</h2><div class="legend"><span>v0.4</span><span>POS</span></div></div>
-<p>Two disjoint batches · one window per eligible person per encode · v0.7 and v0.8 untested here</p>
+<p>Two disjoint batches · one window per eligible person per encode · only v0.4 and POS tested here</p>
 <table><thead><tr><th>Batch · encode</th><th class="bars">Yield · 0–100%</th><th>Within 5 BPM / all</th><th>Coverage · readings / all</th><th>Errors &gt;10 BPM</th></tr></thead>
 <tbody>$external</tbody></table>
 <p>Only one person per batch had readings from both methods at CRF 28. Sparse coverage limits comparison.</p>
 </section>
 <footer><p><b>Research only.</b> Replay and holdout remain closed. Blood pressure, SpO₂, HRV, respiration and stress were unmeasured.</p>
-<p>Sources · Ratchet ledger · v0.8 FIT report b2ed581 · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
+<p>Sources · Ratchet $head · FIT reports b2ed581 and 90a28cd · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
 </main></html>

@@ -9,7 +9,7 @@ from string import Template
 
 HERE = Path(__file__).resolve().parent
 ENCODES = {"avi": "Original", "28": "CRF 28", "43": "CRF 43"}
-SNAPSHOT = "52e1184a9d35b0521b8350d703471741c6de2ab627801bfa856168fde06941d2"
+SNAPSHOT = "903fbffaa5cd05a340fa6c282f74684b35890597b3053d53dcd402fdafbf685c"
 
 
 def count(n):
@@ -86,7 +86,7 @@ def trials(ledger, report):
         digest = entry.pop("hash")
         body = json.dumps(entry, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         if (entry["prev"] != previous or entry["seq"] != seq or entry["schema"] != "ratchet-entry/1"
-                or hashlib.sha256(body).hexdigest() != digest or seq == 5 and digest != SNAPSHOT):
+                or hashlib.sha256(body).hexdigest() != digest or seq == 6 and digest != SNAPSHOT):
             raise ValueError("Unexpected ledger history")
         previous = digest
         if seq == 0:
@@ -128,13 +128,17 @@ def trials(ledger, report):
                        f'<td>{fresh.get(name, "—")}</td><td>{exact}</td></tr>')
         cells = "".join(f"<td>{a} / {g} / {b}</td>" for _, a, g, b in by_encode)
         detail.append(f"<tr><th>{name}</th>{cells}</tr>")
-    if len(summary) < 5:
+    if len(summary) < 6:
         raise ValueError("Incomplete history")
-    return "".join(summary), "".join(detail)
+    return dict(summary="".join(summary), detail="".join(detail), name=name, verdict=verdict,
+                good=good, accepted=accepted, bad=bad, false=false, head=previous[:12])
 
 
-def build(ledger, report, empd):
-    summary, detail = trials(ledger.read_text(), report.read_bytes())
+def build(ledger, report, empd, verified_head):
+    history = ledger.read_text()
+    if json.loads(history.splitlines()[-1])["hash"] != verified_head:
+        raise ValueError("Ledger differs from the independently reviewed head")
+    result = trials(history, report.read_bytes())
     video = Path("pulse/video.py").read_text()
     regions = ast.literal_eval(re.search(r"^REGIONS = (.+)$", video, re.M)[1])
     if regions != [(.28, .13, .72, .30), (.15, .55, .41, .72), (.59, .55, .85, .72)]:
@@ -142,14 +146,15 @@ def build(ledger, report, empd):
     boxes = "".join(f'<rect x="{x*100:g}" y="{y*100:g}" width="{(u-x)*100:g}" height="{(v-y)*100:g}"/>'
                     for x, y, u, v in regions)
     html = Template((HERE / "template.html").read_text()).substitute(
-        boxes=boxes, summary=summary, detail=detail, external=external(empd))
+        boxes=boxes, external=external(empd), **result)
     (HERE / "pulse.html").write_text(html)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ledger", type=Path, default=Path("../ratchet/ratchet/ledger.jsonl"))
+    parser.add_argument("--ledger", type=Path, default=Path("../v09-audit/ratchet/ledger.jsonl"))
     parser.add_argument("--report", type=Path, default=Path("../v08-blood/v08/README.md"))
     parser.add_argument("--empd", type=Path, default=Path("../pulse-external"))
+    parser.add_argument("--verified-head", default=SNAPSHOT, help="Independently verified ledger head hash")
     args = parser.parse_args()
-    build(args.ledger, args.report, args.empd)
+    build(args.ledger, args.report, args.empd, args.verified_head)

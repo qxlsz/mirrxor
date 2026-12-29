@@ -10,10 +10,17 @@ node scorecard/preview.cjs
 
 The builder and tests expect these public aggregate inputs in sibling worktrees. Override the builder paths with the indicated options.
 
-- `--ledger ../ratchet/ratchet/ledger.jsonl` from qxlsz/ratchet at 25d8e3b or a compatible continuation
+- `--ledger ../v09-audit/ratchet/ledger.jsonl` from qxlsz/v09-audit at 96296fe or a compatible continuation
 - `--report ../v08-blood/v08/README.md` from qxlsz/v08-blood at b2ed581
 - `--empd ../pulse-external` containing EMPD-RESULTS.md and empd-batch2-results.json from c5b5d19
 
-Refresh by rerunning the commands after the ratchet records outcomes. The importer checks the hash chain, pins the first six entries and accepts additional versioned outcomes on the same v0.4 baseline with matched counts and compatible gates. It reads the ratchet verdict without rerunning the audit. Review the narrative and importer on a baseline, protocol or supplemental report change.
+The tests also compare the v0.9 counts to `../v09-audit/ratchet/evidence/v0.9.json`. The importer checks the hash chain, pins the first seven entries and accepts additional versioned outcomes on the same v0.4 baseline with matched counts and compatible gates. It reads the ratchet verdict without rerunning the audit. Review the narrative and importer on a baseline, protocol or supplemental report change.
 
-Locked controls come from the ledger. The supplemental results come from the pinned report, whose seed ranges match v08/fit.py. A dash means no supplemental evidence for that version. The preview script checks viewport widths and writes pulse.png locally. Set CHROME to a Chromium executable if needed.
+After independent verification of v0.10, use the reviewed ledger and its independently confirmed final entry hash. The default build rejects a changed head. The hash binds the input to the reviewed snapshot and cannot establish independent verification by itself.
+
+```sh
+python3 scorecard/build.py --ledger ../v10-audit/ratchet/ledger.jsonl --verified-head "$REVIEWED_HEAD"
+node scorecard/preview.cjs
+```
+
+The headline and both development tables follow the latest entry. The v0.9 explanation stays historical. Locked controls come from the ledger. Fresh A comes from the pinned v0.8 report. Fresh B is quoted separately in the template from the aggregate table at qxlsz/v09-blood 90a28cd, v09/README.md. The seed ranges match v08/fit.py and v09/adapter.py respectively. A dash means the version was absent from Fresh A. The preview script checks viewport widths and writes pulse.png locally. Set CHROME to a Chromium executable if needed.
