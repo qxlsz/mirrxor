@@ -1,6 +1,7 @@
 """Synthetic capture regressions. No camera, real weights, saved profile or network."""
+from collections import Counter
 from contextlib import closing
-from itertools import chain, cycle, islice
+from itertools import chain, cycle, islice, repeat
 import os
 from pathlib import Path
 import sqlite3
@@ -123,9 +124,10 @@ class Loop(unittest.TestCase):
 class WorkerToDashboard(unittest.TestCase):
     """The real capture loop drives the real dashboard over its own wire format."""
 
-    def play(self, model, frames, folder):
-        """Answer the first-run prompt. Return what each message left on screen and in the profile."""
-        now, stop, shown = [1000.], threading.Event(), []
+    def play(self, model, frames, folder, gaps=repeat(1/30), faces=repeat(True)):
+        """Answer the first-run prompt. Return what each message left on screen and in the profile.
+        Check coverage against how long each of them stayed on screen."""
+        now, stop, shown, lasted = [1000.], threading.Event(), [], Counter()
         clock = SimpleNamespace(monotonic=lambda: now[0], time=lambda: now[0] + 1e9)
 
         class Source:
@@ -138,12 +140,18 @@ class WorkerToDashboard(unittest.TestCase):
                 frame = next(frames, None)
                 if frame is None:
                     stop.set()
-                now[0] += 1/30
+                gap = next(gaps)
+                lasted[place[shown[-1][0]]] += gap
+                now[0] += gap
                 self.stamp = now[0]
                 return frame is not None, frame
 
             def release(self):
                 pass
+
+        class Face(FixedFace):
+            def detectMultiScale(self, *args, **kwargs):
+                return super().detectMultiScale(*args, **kwargs) if next(faces) else ()
 
         class Pipe:
             """The worker's stdout. Each flush reaches the dashboard at once."""
@@ -168,10 +176,12 @@ class WorkerToDashboard(unittest.TestCase):
 
         def factory(path):
             decoder = PulseDecoder(path, weight_loader=load_synthetic_weights)
-            decoder.detector = FixedFace()
+            decoder.detector = Face()
             return decoder
 
         hints = set()
+        place = {"accepted": "Fresh", "collecting": "Warm-up", "face": "Withheld", "stale": "Lost", "frozen": "Lost",
+                 "repeated_frame": "Lost", "Permission pending": "Not ready"}
         with patch.object(native, "discover", return_value=[("cam-1", "Synthetic")]), \
              patch.object(native, "auth_status", return_value=native.AUTH_NOT_DETERMINED), \
              patch.object(app_mod, "QProcess", _SyntheticProcess), \
@@ -184,7 +194,12 @@ class WorkerToDashboard(unittest.TestCase):
             with patch.object(sys, "stdout", Pipe()):
                 capture.run(model, stop, Source, factory)
             self.assertEqual(ui.camera_status.permission.status, PermissionStatus.AUTHORIZED)
-            self.assertEqual(hints, {"Waiting for fresh frames. Check the camera."})
+            self.assertLessEqual(hints, {"Waiting for fresh frames. Check the camera."})
+            parts, self.causes = charts.capture_time(ui.quality_summary())
+            for (name, _), seconds in zip(charts.PARTS, parts):
+                self.assertAlmostEqual(seconds, lasted[name], places=6, msg=name)
+            # The closest alternative. It finds nothing wrong in any of these sessions.
+            self.assertEqual(ui.session.usable, len(ui.session.windows))
             with closing(sqlite3.connect(ui.profile._path)) as db:
                 return shown, db.execute("SELECT start,end,raw FROM observations ORDER BY end").fetchall()
 
@@ -206,8 +221,31 @@ class WorkerToDashboard(unittest.TestCase):
                 self.assertEqual(shown[-1], ("accepted", 90, True, 2))
                 self.assertEqual([raw for *_, raw in stored], [72, 90])
                 self.assertAlmostEqual(stored[1][0] - stored[0][1], 3, places=3)
+                self.assertEqual(self.causes, ["looped frames 0:02"])
                 runs.append((shown, stored))
         self.assertEqual(*runs)
+        app.processEvents()
+
+    def test_coverage_of_each_way_to_lose_a_reading(self):
+        """A second of readings, then two of one fault, through the real decoder."""
+        app = QApplication.instance() or QApplication([])
+        live = [*synthetic_frames(72), *islice(synthetic_frames(72), 30)]
+        fault = list(islice(synthetic_frames(80), 1, 61))  # Every rate starts with the same image.
+        thirtieth, found = repeat(1/30), {}
+        with tempfile.TemporaryDirectory() as folder:
+            model, _ = write_synthetic_model_pair(folder)
+            for name, frames, options in [
+                ("loop", islice(cycle(live[-20:]), 60), {}),
+                ("still picture", repeat(live[-1], 60), {}),
+                ("no face", fault, dict(faces=chain(repeat(True, 79), repeat(False)))),
+                ("half-second gaps", fault[:4], dict(gaps=chain(repeat(1/30, 630), repeat(.5, 4), thirtieth))),
+            ]:
+                with self.subTest(name):
+                    shown, _ = self.play(model, chain(live, frames), Path(folder)/name.replace(" ", "-"), **options)
+                    found[name] = shown[-1][0], self.causes
+        self.assertEqual(found, {
+            "loop": ("stale", ["looped frames 0:01"]), "no face": ("face", ["no face 0:02"]),
+            "still picture": ("frozen", ["frozen frames 0:01", "repeated frames 0:01"]), "half-second gaps": ("accepted", [])})
         app.processEvents()
 
 
