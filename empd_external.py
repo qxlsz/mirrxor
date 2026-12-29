@@ -213,25 +213,30 @@ def summarize(rows):
     return result
 
 
-def evaluate(sample, folder):
+def evaluate(sample, folder, workers=1):
     from collections import Counter
     if hashlib.sha256(json.dumps(sample).encode()).hexdigest() != LOCK:
         raise ValueError('Sample lock mismatch')
     weights = verify(folder)
     excluded = Counter()
     rows = []
-    for location in sample:
+    def measure(location):
         with tempfile.TemporaryDirectory() as work:
             contact, prefix = download(location, Path(work))
             target = reference(contact)
             if target is None:
-                excluded['reference'] += 1
-                continue
+                return 'reference'
             paths = prepare(prefix)
             if paths is None:
-                excluded['timing'] += 1
-                continue
-            rows.append(tuple(errors(p, weights, target) for p in paths))
+                return 'timing'
+            return tuple(errors(p, weights, target) for p in paths)
+
+    with ThreadPoolExecutor(workers) as pool:
+        for result in pool.map(measure, sample):
+            if isinstance(result, str):
+                excluded[result] += 1
+            else:
+                rows.append(result)
     return dict(selected=len(sample), excluded=excluded, results=summarize(rows))
 
 
