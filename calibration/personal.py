@@ -1,7 +1,7 @@
 """Local, prospective calibration for frozen v0.4. See docs/webcam-learning.md."""
 
 from collections import Counter
-from contextlib import closing
+from contextlib import closing, contextmanager
 from hashlib import sha256
 from pathlib import Path
 import sqlite3
@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS observations (
 );
 CREATE INDEX IF NOT EXISTS paired ON observations(phase, end);
 CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, stamp REAL UNIQUE);
+CREATE TABLE IF NOT EXISTS consent (id BLOB);
+INSERT INTO consent SELECT randomblob(16) WHERE NOT EXISTS (SELECT 1 FROM consent);
 """
 
 
@@ -68,18 +70,36 @@ class PersonalCalibration:
 
     def __init__(self, directory, user_id, *, opted_in=False):
         self._user = _key(user_id)
-        self._path = Path(directory) / ("webcam-v04-" + self._user + ".sqlite3")
-        self._enabled = opted_in is True
+        if user_id != user_id.strip():
+            raise ValueError("profile IDs must not have surrounding whitespace")
+        # Resolved once, so erase() reaches the real file after a chdir or through a link.
+        self._path = (Path(directory) / ("webcam-v04-" + self._user + ".sqlite3")).resolve()
+        self._enabled = False
         self._lock = RLock()
-        if self._enabled:
+        if opted_in is True:
             self._path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             self._path.touch(mode=0o600, exist_ok=True)
-            with closing(self._open()) as db:
+            with self._open() as db:
                 db.executescript(SCHEMA)
+                self._consent = db.execute("SELECT id FROM consent").fetchone()
+            self._enabled = True
 
-    def _open(self, write=True):
-        mode = "rw" if write else "ro"
-        return sqlite3.connect(self._path.absolute().as_uri() + "?mode=" + mode, uri=True)
+    @contextmanager
+    def _open(self):
+        """Yield one transaction. Opening read-write also recovers an interrupted commit."""
+        uri = self._path.as_uri() + "?mode=rw"
+        with self._lock, closing(sqlite3.connect(uri, uri=True)) as db, db:
+            if self._enabled and db.execute("SELECT id FROM consent").fetchone() != self._consent:
+                self._enabled = False
+                raise RuntimeError("profile was erased and recreated elsewhere")
+            yield db
+
+    def _stored(self):
+        """Whether a complete profile exists. A crash during opt-in can leave an empty file."""
+        if not self._path.exists():
+            return False
+        with self._open() as db:
+            return db.execute("SELECT 1 FROM sqlite_master WHERE name='seen'").fetchone() is not None
 
     def _model(self, db, cutoff):
         rows = db.execute("SELECT end,raw,label FROM observations WHERE phase='train'")
@@ -95,7 +115,7 @@ class PersonalCalibration:
             return raw
         if not (_valid(start) and _valid(end) and abs(end - start - 20) < .001):
             raise ValueError("expected a 20-second UTC window")
-        with self._lock, closing(self._open()) as db, db:
+        with self._open() as db:
             last = db.execute("SELECT max(end) FROM observations").fetchone()[0]
             if last is not None and end <= last:
                 raise ValueError("observation times must increase")
@@ -114,7 +134,11 @@ class PersonalCalibration:
             raise ValueError("expected an independent manual or Watch reference")
         if not _valid(timestamp) or not _valid(bpm, 30, 240):
             return False
-        with self._lock, closing(self._open()) as db, db:
+        with self._open() as db:
+            # Collection starts with the first window. Keep no trace of earlier readings.
+            first = db.execute("SELECT min(end) FROM observations").fetchone()[0]
+            if first is None or timestamp + 1.6 < first:
+                return False
             # Burn unmatched references too. Never retry a known label on new data.
             if not db.execute("INSERT OR IGNORE INTO seen VALUES(?,?)",
                               (_key(reference_id), timestamp)).rowcount:
@@ -182,8 +206,8 @@ class PersonalCalibration:
     def report(self):
         mode, train, rows, model, eligible = "off", 0, [], None, False
         with self._lock:
-            if self._path.exists():
-                with closing(self._open(False)) as db:
+            if self._stored():
+                with self._open() as db:
                     cutoff, decision, active = db.execute("SELECT * FROM state").fetchone()
                     train = self._train_n(db)
                     rows = self._test(db)
@@ -202,17 +226,19 @@ class PersonalCalibration:
     def activate(self):
         if not self._enabled:
             return False
-        with self._lock, closing(self._open()) as db, db:
+        with self._open() as db:
             return bool(db.execute("UPDATE state SET active=1 WHERE decision='eligible'").rowcount)
 
     def rollback(self):
         with self._lock:
-            if self._path.exists():
-                with closing(self._open()) as db, db:
+            if self._stored():
+                with self._open() as db:
                     db.execute("UPDATE state SET active=0,decision='rollback'")
 
     def erase(self):
+        """Delete this profile's files and pause. Logical deletion, not forensic erasure."""
         with self._lock:
             self._enabled = False
-            for suffix in ("", "-journal", "-wal", "-shm"):
+            # The main file goes last, so an unfinished erase never looks complete.
+            for suffix in ("-journal", "-wal", "-shm", ""):
                 Path(str(self._path) + suffix).unlink(missing_ok=True)
