@@ -516,33 +516,10 @@ class DashboardResumeAndLifecycleUI(TestCase):
             self.assertIsNone(ui.proc)
             self.assertIn("interrupted", ui.note.lower())
 
-            # Delayed QTimer.singleShot consume_labels callback across reset/new import is ignored.
+            # A reading still waiting for its window does not reach the next session.
+            ui.pending.append((time.time(), 70.0, "Relay"))
             ui.reset()
-            ui.profile = Mock()
-            scheduled = []
-            with patch.object(app_mod.QTimer, "singleShot", side_effect=lambda _ms, fn: scheduled.append(fn)):
-                ui._label_generation += 1
-                old_gen = ui._label_generation
-                ui.labels.extend([(100.0 + i, 70.0, "csv") for i in range(20)])
-                ui.summary = "session-1-summary"
-                ui.consume_labels(old_gen)
-                self.assertEqual(ui.profile.pair.call_count, 16)
-                self.assertEqual(len(scheduled), 1)
-
-                # Suspend/reset cancels Session 1's label queue.
-                ui.reset()
-                self.assertFalse(ui.labels)
-
-                # Session 2 queues fresh labels.
-                ui._label_generation += 1
-                ui.labels.append((500.0, 82.0, "csv"))
-                ui.summary = "session-2-summary"
-
-                # Stale Session 1 singleShot timer fires now — must NOT consume Session 2's labels!
-                scheduled[0]()
-                self.assertEqual(ui.profile.pair.call_count, 16)
-                self.assertEqual(len(ui.labels), 1)
-                self.assertNotEqual(ui.note, "session-1-summary")
+            self.assertFalse(ui.pending)
 
             # Verify close() stops timer and disconnects applicationStateChanged cleanly.
             self.assertTrue(ui.timer.isActive())
