@@ -4,12 +4,13 @@ import ast
 import hashlib
 import json
 import re
+import subprocess
 from pathlib import Path
 from string import Template
 
 HERE = Path(__file__).resolve().parent
 ENCODES = {"avi": "Original", "28": "CRF 28", "43": "CRF 43"}
-SNAPSHOT = "903fbffaa5cd05a340fa6c282f74684b35890597b3053d53dcd402fdafbf685c"
+SNAPSHOT = "07a43b15551ef5375a662adaf671ce1ab42619180dbfa8607ef91d26ef6227ee"
 
 
 def count(n):
@@ -40,8 +41,14 @@ def comparison(label, pair):
 
 
 def external(folder):
-    first = (folder / "EMPD-RESULTS.md").read_text()
-    second = json.loads((folder / "empd-batch2-results.json").read_text())["results"]
+    def read(name):
+        if folder is not None:
+            return (folder / name).read_text()
+        revision = "c5b5d191d6813c1028f5279fe022b9dc68c7e676"
+        return subprocess.check_output(["git", "show", f"{revision}:{name}"], text=True)
+
+    first = read("EMPD-RESULTS.md")
+    second = json.loads(read("empd-batch2-results.json"))["results"]
     if ("| CRF 28, single vs POS | 1 |" not in first
             or second["crf28"]["paired"]["n"] != 1):
         raise ValueError("Update the compressed overlap note")
@@ -86,7 +93,7 @@ def trials(ledger, report):
         digest = entry.pop("hash")
         body = json.dumps(entry, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         if (entry["prev"] != previous or entry["seq"] != seq or entry["schema"] != "ratchet-entry/1"
-                or hashlib.sha256(body).hexdigest() != digest or seq == 6 and digest != SNAPSHOT):
+                or hashlib.sha256(body).hexdigest() != digest or seq == 7 and digest != SNAPSHOT):
             raise ValueError("Unexpected ledger history")
         previous = digest
         if seq == 0:
@@ -128,7 +135,7 @@ def trials(ledger, report):
                        f'<td>{fresh.get(name, "—")}</td><td>{exact}</td></tr>')
         cells = "".join(f"<td>{a} / {g} / {b}</td>" for _, a, g, b in by_encode)
         detail.append(f"<tr><th>{name}</th>{cells}</tr>")
-    if len(summary) < 6:
+    if len(summary) < 7:
         raise ValueError("Incomplete history")
     return dict(summary="".join(summary), detail="".join(detail), name=name, verdict=verdict,
                 good=good, accepted=accepted, bad=bad, false=false, head=previous[:12])
@@ -152,9 +159,9 @@ def build(ledger, report, empd, verified_head):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ledger", type=Path, default=Path("../v09-audit/ratchet/ledger.jsonl"))
+    parser.add_argument("--ledger", type=Path, default=Path("../v10-audit/ratchet/ledger.jsonl"))
     parser.add_argument("--report", type=Path, default=Path("../v08-blood/v08/README.md"))
-    parser.add_argument("--empd", type=Path, default=Path("../pulse-external"))
+    parser.add_argument("--empd", type=Path, help="Override the pinned EMPD aggregate files")
     parser.add_argument("--verified-head", default=SNAPSHOT, help="Independently verified ledger head hash")
     args = parser.parse_args()
     build(args.ledger, args.report, args.empd, args.verified_head)
