@@ -33,7 +33,8 @@ repository root (no camera access, no prompting, no package rebuild):
 
 ```sh
 python3.13 -m unittest mac_app.test_preflight mac_app.test_camera_status
-QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status calibration.test_baseline calibration.test_personal
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_app mac_app.test_pairing mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_loop mac_app.test_portability calibration.test_baseline calibration.test_personal calibration.test_consent
+python3.13 -m mac_app.portability --source .
 python3.13 -m compileall -q macpulse mac_app calibration
 swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift
 swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift
@@ -99,7 +100,9 @@ Key transition invariants verified by `mac_app/test_preflight.py`:
      monotonicity / `0.55` s discontinuity detection and `pulse_read` `-2`
      return code, `capture.py` `"Camera time jumped. Restart for a fresh
      window."`, `app.py` `frozen` / `repeated_frame` / `gap` frame invalidation,
-     and the `0.55` s post-first-frame watchdog remain untouched.
+     and the `0.55` s post-first-frame watchdog remain untouched. The
+     [exact replay guard](../mac_app/LOOP.md) adds a `stale` status, which
+     clears the display and shows the same guidance as a freeze.
 
 ## Hardware, OS, and bundle compatibility gates
 
@@ -247,3 +250,50 @@ one of these primary Apple documents:
   - Cannot verify live macOS TCC prompt timing, ad hoc code-signing TCC
     identity persistence across rebuilds, physical USB/Continuity frame
     stability, or rPPG accuracy on people.
+
+## Integration record
+
+29 December 2026, `qxlsz/sprint-mac-integration`. Added to 4a3c5fd: the exact replay
+guard (78abd65), the portability gate (bcde81c, 59c9df0), the consent fixes (86fce4b,
+6489be3) and provisional Watch pairs (11621e8). Personalize is then
+[paused](webcam-learning.md#mac-matching-review). Test counts in the record above are
+from before this work.
+
+- **Claim and gap.** Each part passed on its own branch. None had run with the others,
+  and Git only reports text that overlaps.
+- **Closest alternative.** Merge the text, then run each branch's own tests. Five
+  plausible wrong merges show where that falls short. In the two it missed, the
+  wording had moved to `camera_status.py` after the other branch split off.
+
+  | Wrong merge | Branches' own tests | With the tests added here |
+  | --- | --- | --- |
+  | Replay guidance lost | Missed | Caught |
+  | Note that pairs are provisional lost | Missed | Caught |
+  | Camera permission no longer gates Start | Caught | Caught |
+  | `@rpath` install name lost | Caught | Caught |
+  | Guard tests patch a loader this branch no longer looks up | Caught | Caught |
+
+- **Decisive test.** `mac_app.test_loop.WorkerToDashboard` runs the real capture loop
+  into the real offscreen dashboard, on Metal, with each synthetic model format. It
+  starts at the first camera prompt and uses a temporary profile. A replay has to clear
+  the screen within 0.55 seconds and store nothing, and the next reading may use only
+  new frames. Removing the guard, its status, its guidance, the prompt handling or the
+  decoder reset makes it fail.
+- **Result.** All 132 synthetic tests pass, forwards and backwards. That includes the
+  two decoder tests that used to need private weights. The 21 replay streams in
+  [LOOP.md](../mac_app/LOOP.md) pass, and all 21 fail without the guard. The source gate
+  reports no errors or warnings, and the Swift bridge compiles. `Pulse --check` passes
+  from source with synthetic weights in a temporary copy. The three real-model parity
+  tests stay separate and skip without private weights.
+- **Limits.**
+  - Synthetic input and cached packages only. The tests ran in a sandbox that denied
+    the camera, microphone, outside network and private folders.
+  - The app was not rebuilt or signed. Existing copies have none of these changes.
+  - The gate reads a fixed list of seven files, chosen on a branch without
+    `camera_status.py` and `preflight.py`. A separate scan of all 17 bundled modules found
+    no host paths.
+  - `Build.command` does not run `mac_app.test_loop`.
+- **Next decision.** Whether to rebuild once on the owner's Mac with the real weights.
+  That runs the relocated gate and `Pulse --check` on the real bundle, and allows the
+  real-model parity check. Decide at the same time whether the build should run
+  `mac_app.test_loop`.
