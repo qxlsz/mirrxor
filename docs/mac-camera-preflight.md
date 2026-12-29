@@ -791,3 +791,82 @@ LAN choice dialog ([`mac_app/lan_ui.py`](../mac_app/lan_ui.py),
   (confirming real `ifconfig`/`networksetup` output, macOS Local Network prompt, and
   explicit selection of the iPhone's subnet), then decide whether to mirror the updated
   receiver contract into `watch_reference/watch_relay.py` when integrating branches.
+
+## Mac v4 integration record
+
+29 December 2026, `qxlsz/sprint-mac-v4-merge`. Combines three independently verified Mac
+deliverables onto `origin/qxlsz/sprint-mac-v3` (`b017d59`):
+
+- `origin/qxlsz/mac-trace-kit` (`5ba3b0e`): per-session Trace opt-in, post-session
+  Preview, separate local vs. research-handback consent, 10 Hz centered green AC export,
+  and `mac_app.test_comparison`.
+- `origin/qxlsz/sprint-lan-choice` (`63ec546`): pure-stdlib `mac_app/lan.py`, explicit
+  multi-LAN selection modal `mac_app/lan_ui.py`, multi-LAN-safe `mac_app/watch_relay.py`,
+  and `mac_app.test_lan`.
+- `origin/qxlsz/sprint-quality-integration` (`0fd1d26..bff312a`): read-only in-memory
+  session coverage (`mac_app/session_quality.py`, `charts.coverage`) with looped-frame
+  (`stale`) and late-permission double-count fixes, and `mac_app.test_session_quality`.
+
+### Pre-test risks, hypotheses, and pass/fail criteria
+
+- **Claim and gap.** Each branch passed in isolation on its own base (`db59867`, `a74f1be`,
+  `84c4340`), but none ran together on `b017d59`. Merging them creates six cross-feature
+  surfaces where stale state, silent regressions, or broken v3 safety invariants can slip
+  past branch-local unit tests:
+  1. **Trace + Coverage + Loop detection (`H1`):** Arming Trace (`include_signal=True`),
+     streaming synthetic frames through replay/loop (`stale`), frozen, and repeated-frame
+     faults, and recovering must (a) forward `include_signal=True` to the worker, (b) record
+     fault time under `Lost` without `Unknown` buckets or double-counting, (c) exclude
+     looped/frozen frames from `Session.windows` and Trace JSON, (d) keep Trace JSON
+     allowlisted with relative times and `provisional: true` Watch matches, and (e) render
+     both `Capture coverage (not accuracy)` and `Trace in memory · Reset clears` cleanly.
+  2. **Multi-LAN switch + Watch Relay + Trace + Coverage (`H2`):** On a multi-LAN host,
+     **Link iPhone** must perform discovery only on demand, default to Cancel with **Open
+     listener** disabled until explicit interface selection, bind only the selected RFC1918
+     interface, propagate relay `received` timestamps into Trace `age_at_receipt_s`, allow
+     switching interfaces (End link -> Link iPhone -> second interface, or cancelling)
+     without mutating `Session.windows`, Trace opt-in/signal state, or `SessionQualityTracker`
+     coverage, and keep `watchref://`, TLS pins, and tokens out of `ui.note`,
+     `Receiver.diagnostics()`, `quality_summary()`, and Trace JSON.
+  3. **Clock discontinuity / sleep restart + Trace + Coverage (`H3`):** Restarting via
+     **Start** after a wall-clock jump or sleep (`_clock_discontinuity=True`) must clear
+     `Session` (including Trace opt-in and 10 Hz signal collection so the next worker gets
+     `include_signal=False`), reject any open `trace_dialog`, and call `quality.reset()` so
+     `elapsed` and `quality_summary().active_seconds` both restart from `0`.
+  4. **Erase profile + paused Personalize + Trace + Coverage + Multi-LAN (`H4`):**
+     `profile_ui.PAUSED` stays `True` (no opt-in, no writes, no saved correction).
+     Confirming **Erase profile** while Trace is armed/populated, Coverage is non-zero, and
+     a multi-LAN relay listener is open must delete profile files, close the relay listener
+     and wipe link secrets, reject open dialogs, clear `Session` (windows, provisional
+     pairs, `camera_category`, `include_signal`), and reset Coverage to zero.
+  5. **Window-close finality + Trace + Coverage + Multi-LAN (`H5`):** Calling `close()`
+     during active capture with Trace armed, Coverage non-zero, and a multi-LAN relay open
+     must stop the worker, close the relay and wipe link text, reject open dialogs, reset
+     `Session` and Coverage, ignore all subsequent `find()`, `toggle()`, `link()`,
+     `comparison()`, `accept()`, `tick()`, and `applicationStateChanged` calls, and allow
+     `Dashboard` garbage collection with zero `RuntimeWarning`s.
+  6. **Build gates, sandbox, portability, and v3 invariants (`H6`):** `mac_app/Build.command`
+     must stop at the first failed step, include all v4 synthetic suites and the mandatory
+     `MIRRXOR_REQUIRE_REAL_MODELS=1` parity gate while keeping `mac_app.test_soak` out of
+     the build, preserve `mac_app/Pulse.spec` CI-inventory omission (`b017d59`), pass
+     `mac_app.portability --source .` with 0 errors and 0 warnings, pass `compileall` and
+     `swiftc` (`-typecheck` and `-emit-object`), and pass full forward and reverse runs
+     inside `mac_app/offline.sb` plus unsandboxed `mac_app.test_offline`.
+- **Closest rival.** Resolving textual merge conflicts and running only the three
+  branches' existing tests without cross-feature interaction tests (`H1`–`H5`), or
+  performing three separate owner-local app rebuilds instead of one integrated v4 rebuild.
+- **Pass/fail criteria (fixed prior to testing):**
+  - *Pass (ready for single owner-local Pulse v4 rebuild):* All existing suites plus
+    `mac_app.test_v4_interactions` pass 100% forward and reverse under `mac_app/offline.sb`
+    (`0` failures, `0` errors, `0` unexpected skips), unsandboxed `mac_app.test_offline`
+    passes `2/2`, `mac_app.test_soak` passes cleanly, `mac_app.test_real_model_parity`
+    skips cleanly without `.private/macpulse` and fails when `MIRRXOR_REQUIRE_REAL_MODELS=1`,
+    `Build.command` dry step-failure checks pass, `mac_app.portability --source .` reports
+    `0` errors and `0` warnings, `compileall` and `swiftc` succeed, and every commit on
+    `qxlsz/sprint-mac-v4-merge` carries `qxlsz <qxlsz@users.noreply.github.com>` as both
+    author and committer.
+  - *Fail (hold rebuild):* Any failure in `H1`–`H6`, any cross-feature state leakage or
+    secret exposure, any broken v3 invariant, or any build/portability regression.
+- **Status:** Recorded before adding `mac_app/test_v4_interactions.py` or executing the
+  combined offline suite. Results, conflict resolutions, limits, and rebuild decision follow
+  verification below.
