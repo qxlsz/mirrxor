@@ -1,0 +1,108 @@
+namespace pulsefit
+
+const D: u64 = 35
+const BINS: u64 = 139
+const RIDGE: f64 = 0.4
+
+priv fn zeros(n: u64) -> Vec<f64> { Vec.filled(n,0.0) }
+
+// Factor the lower triangle in place. Ridge makes the matrix positive definite.
+priv fn cholesky(mut a: Vec<f64>) fails { std.Malformed } {
+    for i in 0..D {
+        for j in 0..=i {
+            let s = a[i*D+j]
+            for k in 0..j { s -= a[i*D+k]*a[j*D+k] }
+            if i == j {
+                if s <= 0.0 { fail std.Malformed { at: i } }
+                a[i*D+j] = s.sqrt()
+            } else {
+                a[i*D+j] = s/a[j*D+j]
+            }
+        }
+    }
+}
+
+priv fn solve(a: [f64], mut b: Vec<f64>) {
+    for i in 0..D {
+        for j in 0..i { b[i] -= a[i*D+j]*b[j] }
+        b[i] /= a[i*D+i]
+    }
+    for k in 0..D {
+        let i = D-1-k
+        for j in i+1..D { b[i] -= a[j*D+i]*b[j] }
+        b[i] /= a[i*D+i]
+    }
+}
+
+// Each window is a little-endian u64 label and 139 x 35 row-major doubles.
+priv fn fit(bytes: [u8]) -> Vec<f64> fails { std.Malformed, bloodtorch.TensorError } {
+    let stride = 8*(1+BINS*D)
+    if bytes.len() == 0 || bytes.len()%stride != 0 { fail std.Malformed { at: 0 } }
+    let r = std.bytes.Reader.new(bytes)
+    let n = bytes.len()/stride
+    let x = zeros(n*BINS*D)
+    let y = zeros(n*BINS)
+    let a = zeros(D*D)
+    let w = zeros(D)
+    for i in 0..D { a[i*D+i] = RIDGE }
+    for window in 0..n {
+        let label = r.u64_le() ?? 0
+        if label < 42 || label > 180 { fail std.Malformed { at: r.pos() } }
+        let block: Vec<f32> = []
+        let targets: Vec<f32> = []
+        for bin in 0..BINS {
+            let row = window*BINS+bin
+            let z = ((bin+42).to_f64()-label.to_f64())/2.0
+            y[row] = std.f64.exp(-0.5*z*z)
+            targets.push(y[row].to_f32())
+            for j in 0..D {
+                let v = std.f64.from_bits(r.u64_le() ?? 0)
+                if !v.is_finite() || v < 0.0 || v > 1e6 { fail std.Malformed { at: r.pos() } }
+                x[row*D+j] = v
+                block.push(v.to_f32())
+            }
+        }
+        let design = bloodtorch.Tensor.from_vec(move block,[BINS,D])?
+        let response = bloodtorch.Tensor.from_vec(move targets,[BINS,1])?
+        let xt = design.view().transpose(0,1)?
+        let gram = xt.matmul(design.view())?
+        let rhs = xt.matmul(response.view())?
+        for j in 0..D*D { a[j] += gram.values()[j].to_f64() }
+        for j in 0..D { w[j] += rhs.values()[j].to_f64() }
+    }
+    cholesky(mut a)?
+    solve(a,mut w)
+    // Reuse the BloodTorch Gram factor for mixed-precision iterative refinement.
+    for _ in 0..5 {
+        let delta = zeros(D)
+        for j in 0..D { delta[j] = -RIDGE*w[j] }
+        for i in 0..n*BINS {
+            let e = y[i]
+            for j in 0..D { e -= x[i*D+j]*w[j] }
+            for j in 0..D { delta[j] += x[i*D+j]*e }
+        }
+        let largest: f64 = 0.0
+        for v in delta { largest = largest.max(v.abs()) }
+        if largest < 1e-10 { return move w }
+        solve(a,mut delta)
+        for j in 0..D { w[j] += delta[j] }
+    }
+    fail std.Malformed { at: r.pos() }
+}
+
+pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, bloodtorch.TensorError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 1 || args[0] != "--consent" { return 2 }
+        let data = std.sys.Stdio.read_all_bytes(32*1024*1024)?
+        let weights = fit(data)?
+        for j in 0..D {
+            let v = weights[j].to_f32()
+            if !v.is_finite() { return 2 }
+            if j > 0 { std.sys.Stdio.write_out(",")? }
+            std.sys.Stdio.write_out("$v")?
+        }
+        std.sys.Stdio.write_out("\n")?
+        0
+    }
+}
