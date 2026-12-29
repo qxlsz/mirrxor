@@ -1,0 +1,917 @@
+{
+  "benchmark": "mirrxor_cn_motion_synthetic_decisive_test_v1",
+  "codec": "libx264 (yuv420p, preset=fast)",
+  "resolution": "160x120",
+  "fps": 30,
+  "window_s": 20,
+  "summary": {
+    "mirrxor_pos_baseline": {
+      "positive_raw_to_crf35_total": 12,
+      "positive_raw_to_crf35_accepted": 11,
+      "positive_raw_to_crf35_mae_bpm": 13.818,
+      "crf28_35_total": 6,
+      "crf28_35_accepted": 5,
+      "crf28_35_mae_bpm": 18.4,
+      "crf43_accepted": 3,
+      "negative_control_total": 10,
+      "negative_control_false_accepts": 6
+    },
+    "cn_tracked_tnm_pos": {
+      "positive_raw_to_crf35_total": 12,
+      "positive_raw_to_crf35_accepted": 11,
+      "positive_raw_to_crf35_mae_bpm": 13.273,
+      "crf28_35_total": 6,
+      "crf28_35_accepted": 5,
+      "crf28_35_mae_bpm": 17.2,
+      "crf43_accepted": 3,
+      "negative_control_total": 10,
+      "negative_control_false_accepts": 6
+    },
+    "cn_multi_roi_tnm_consensus": {
+      "positive_raw_to_crf35_total": 12,
+      "positive_raw_to_crf35_accepted": 11,
+      "positive_raw_to_crf35_mae_bpm": 10.818,
+      "crf28_35_total": 6,
+      "crf28_35_accepted": 5,
+      "crf28_35_mae_bpm": 17.8,
+      "crf43_accepted": 2,
+      "negative_control_total": 10,
+      "negative_control_false_accepts": 0
+    }
+  },
+  "cases": [
+    {
+      "scenario": "stationary_clean",
+      "crf": "raw",
+      "gt_bpm": 72.0,
+      "telemetry": {
+        "bppf": null,
+        "max_blockiness": 0.0,
+        "rgb_diff_p95": 0.7
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 72,
+        "quality": 0.9212,
+        "amplitude": 0.004431,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 72,
+        "quality": 0.9212,
+        "amplitude": 0.004431,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 72,
+        "quality": 0.9193,
+        "amplitude": 0.004459,
+        "agreeing_rois": 6,
+        "max_peer_coherence": 1.0,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      }
+    },
+    {
+      "scenario": "stationary_clean",
+      "crf": 23,
+      "gt_bpm": 72.0,
+      "telemetry": {
+        "bppf": 0.019907,
+        "max_blockiness": 0.2993,
+        "rgb_diff_p95": 1.3759
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 72,
+        "quality": 0.5743,
+        "amplitude": 0.006747,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 72,
+        "quality": 0.5743,
+        "amplitude": 0.006747,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 72,
+        "quality": 0.5361,
+        "amplitude": 0.007932,
+        "agreeing_rois": 6,
+        "max_peer_coherence": 0.992,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      }
+    },
+    {
+      "scenario": "stationary_clean",
+      "crf": 28,
+      "gt_bpm": 72.0,
+      "telemetry": {
+        "bppf": 0.014156,
+        "max_blockiness": 0.1547,
+        "rgb_diff_p95": 0.3835
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 72,
+        "quality": 0.3601,
+        "amplitude": 0.004376,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 72,
+        "quality": 0.3614,
+        "amplitude": 0.004376,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 72,
+        "quality": 0.2667,
+        "amplitude": 0.003965,
+        "agreeing_rois": 5,
+        "max_peer_coherence": 0.8716,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      }
+    },
+    {
+      "scenario": "stationary_clean",
+      "crf": 35,
+      "gt_bpm": 72.0,
+      "telemetry": {
+        "bppf": 0.012182,
+        "max_blockiness": 0.2447,
+        "rgb_diff_p95": 0.0
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": null,
+        "quality": 0.0812,
+        "amplitude": 2.6e-05,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": null,
+        "quality": 0.2785,
+        "amplitude": 4.2e-05,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.1865,
+        "amplitude": 6e-05,
+        "agreeing_rois": 1,
+        "max_peer_coherence": 0.9129,
+        "reasons": [
+          "frozen_or_static_gop"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "stationary_clean",
+      "crf": 43,
+      "gt_bpm": 72.0,
+      "telemetry": {
+        "bppf": 0.011646,
+        "max_blockiness": 0.6859,
+        "rgb_diff_p95": 0.0
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": null,
+        "quality": 0.1204,
+        "amplitude": 1e-06,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": null,
+        "quality": 0.2722,
+        "amplitude": 9.4e-05,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.2029,
+        "amplitude": 0.003352,
+        "agreeing_rois": 5,
+        "max_peer_coherence": 0.9983,
+        "reasons": [
+          "frozen_or_static_gop"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "head_motion_drift",
+      "crf": "raw",
+      "gt_bpm": 78.0,
+      "telemetry": {
+        "bppf": null,
+        "max_blockiness": 0.267,
+        "rgb_diff_p95": 1.1958
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 78,
+        "quality": 0.9041,
+        "amplitude": 0.003936,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 78,
+        "quality": 0.9125,
+        "amplitude": 0.003931,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 78,
+        "quality": 0.9127,
+        "amplitude": 0.003972,
+        "agreeing_rois": 6,
+        "max_peer_coherence": 1.0,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      }
+    },
+    {
+      "scenario": "head_motion_drift",
+      "crf": 23,
+      "gt_bpm": 78.0,
+      "telemetry": {
+        "bppf": 0.038113,
+        "max_blockiness": 0.2649,
+        "rgb_diff_p95": 1.6291
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 78,
+        "quality": 0.6005,
+        "amplitude": 0.006807,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 78,
+        "quality": 0.6385,
+        "amplitude": 0.006839,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 78,
+        "quality": 0.5811,
+        "amplitude": 0.007941,
+        "agreeing_rois": 6,
+        "max_peer_coherence": 0.9866,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      }
+    },
+    {
+      "scenario": "head_motion_drift",
+      "crf": 28,
+      "gt_bpm": 78.0,
+      "telemetry": {
+        "bppf": 0.026875,
+        "max_blockiness": 0.2473,
+        "rgb_diff_p95": 1.243
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 79,
+        "quality": 0.321,
+        "amplitude": 0.004361,
+        "reasons": [],
+        "abs_error_bpm": 1.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 78,
+        "quality": 0.3191,
+        "amplitude": 0.003824,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 78,
+        "quality": 0.3198,
+        "amplitude": 0.005661,
+        "agreeing_rois": 5,
+        "max_peer_coherence": 0.8444,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      }
+    },
+    {
+      "scenario": "head_motion_drift",
+      "crf": 35,
+      "gt_bpm": 78.0,
+      "telemetry": {
+        "bppf": 0.019658,
+        "max_blockiness": 0.406,
+        "rgb_diff_p95": 1.0778
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 47,
+        "quality": 0.3067,
+        "amplitude": 0.002733,
+        "reasons": [],
+        "abs_error_bpm": 31.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 52,
+        "quality": 0.3277,
+        "amplitude": 0.002363,
+        "reasons": [],
+        "abs_error_bpm": 26.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 49,
+        "quality": 0.2212,
+        "amplitude": 0.005048,
+        "agreeing_rois": 3,
+        "max_peer_coherence": 0.6903,
+        "reasons": [],
+        "abs_error_bpm": 29.0
+      }
+    },
+    {
+      "scenario": "head_motion_drift",
+      "crf": 43,
+      "gt_bpm": 78.0,
+      "telemetry": {
+        "bppf": 0.015494,
+        "max_blockiness": 0.7284,
+        "rgb_diff_p95": 0.9117
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 47,
+        "quality": 0.32,
+        "amplitude": 0.005956,
+        "reasons": [],
+        "abs_error_bpm": 31.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 47,
+        "quality": 0.1861,
+        "amplitude": 0.005824,
+        "reasons": [],
+        "abs_error_bpm": 31.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 51,
+        "quality": 0.2044,
+        "amplitude": 0.00862,
+        "agreeing_rois": 3,
+        "max_peer_coherence": 0.7593,
+        "reasons": [],
+        "abs_error_bpm": 27.0
+      }
+    },
+    {
+      "scenario": "motion_glare_localized",
+      "crf": "raw",
+      "gt_bpm": 84.0,
+      "telemetry": {
+        "bppf": null,
+        "max_blockiness": 0.2348,
+        "rgb_diff_p95": 2.0939
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 114,
+        "quality": 0.9191,
+        "amplitude": 0.026133,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 114,
+        "quality": 0.9508,
+        "amplitude": 0.025769,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 84,
+        "quality": 0.493,
+        "amplitude": 0.009682,
+        "agreeing_rois": 3,
+        "max_peer_coherence": 0.7072,
+        "reasons": [],
+        "abs_error_bpm": 0.0
+      }
+    },
+    {
+      "scenario": "motion_glare_localized",
+      "crf": 23,
+      "gt_bpm": 84.0,
+      "telemetry": {
+        "bppf": 0.043447,
+        "max_blockiness": 0.3915,
+        "rgb_diff_p95": 2.0319
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 114,
+        "quality": 0.9178,
+        "amplitude": 0.027461,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 114,
+        "quality": 0.9368,
+        "amplitude": 0.027449,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 114,
+        "quality": 0.775,
+        "amplitude": 0.015163,
+        "agreeing_rois": 4,
+        "max_peer_coherence": 0.9788,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      }
+    },
+    {
+      "scenario": "motion_glare_localized",
+      "crf": 28,
+      "gt_bpm": 84.0,
+      "telemetry": {
+        "bppf": 0.030231,
+        "max_blockiness": 0.297,
+        "rgb_diff_p95": 1.9074
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 114,
+        "quality": 0.9278,
+        "amplitude": 0.025855,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 114,
+        "quality": 0.9429,
+        "amplitude": 0.026212,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 114,
+        "quality": 0.8362,
+        "amplitude": 0.014704,
+        "agreeing_rois": 4,
+        "max_peer_coherence": 0.9905,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      }
+    },
+    {
+      "scenario": "motion_glare_localized",
+      "crf": 35,
+      "gt_bpm": 84.0,
+      "telemetry": {
+        "bppf": 0.020883,
+        "max_blockiness": 0.4142,
+        "rgb_diff_p95": 1.8214
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 114,
+        "quality": 0.8687,
+        "amplitude": 0.022722,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 114,
+        "quality": 0.8814,
+        "amplitude": 0.022533,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 114,
+        "quality": 0.7782,
+        "amplitude": 0.016437,
+        "agreeing_rois": 5,
+        "max_peer_coherence": 0.9801,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      }
+    },
+    {
+      "scenario": "motion_glare_localized",
+      "crf": 43,
+      "gt_bpm": 84.0,
+      "telemetry": {
+        "bppf": 0.015787,
+        "max_blockiness": 0.8176,
+        "rgb_diff_p95": 1.2365
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 114,
+        "quality": 0.7809,
+        "amplitude": 0.015154,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 114,
+        "quality": 0.7945,
+        "amplitude": 0.015065,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": 114,
+        "quality": 0.6584,
+        "amplitude": 0.012475,
+        "agreeing_rois": 3,
+        "max_peer_coherence": 0.7361,
+        "reasons": [],
+        "abs_error_bpm": 30.0
+      }
+    },
+    {
+      "scenario": "periodic_motion_decoy",
+      "crf": "raw",
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": null,
+        "max_blockiness": 0.2136,
+        "rgb_diff_p95": 3.0897
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 105,
+        "quality": 0.9475,
+        "amplitude": 0.002744,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 105,
+        "quality": 0.9412,
+        "amplitude": 0.002728,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.9352,
+        "amplitude": 0.002756,
+        "agreeing_rois": 6,
+        "max_peer_coherence": 0.9999,
+        "reasons": [
+          "periodic_motion_confound"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "periodic_motion_decoy",
+      "crf": 23,
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": 0.067473,
+        "max_blockiness": 0.418,
+        "rgb_diff_p95": 3.6039
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 105,
+        "quality": 0.748,
+        "amplitude": 0.00612,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 105,
+        "quality": 0.7482,
+        "amplitude": 0.006219,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.6529,
+        "amplitude": 0.007205,
+        "agreeing_rois": 6,
+        "max_peer_coherence": 0.9928,
+        "reasons": [
+          "periodic_motion_confound"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "periodic_motion_decoy",
+      "crf": 28,
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": 0.047403,
+        "max_blockiness": 0.346,
+        "rgb_diff_p95": 3.2794
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 105,
+        "quality": 0.2155,
+        "amplitude": 0.004775,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 105,
+        "quality": 0.1865,
+        "amplitude": 0.004856,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.3001,
+        "amplitude": 0.007079,
+        "agreeing_rois": 6,
+        "max_peer_coherence": 0.8838,
+        "reasons": [
+          "periodic_motion_confound"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "periodic_motion_decoy",
+      "crf": 35,
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": 0.030728,
+        "max_blockiness": 0.6226,
+        "rgb_diff_p95": 3.286
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 105,
+        "quality": 0.2071,
+        "amplitude": 0.007936,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 105,
+        "quality": 0.2821,
+        "amplitude": 0.008098,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.2508,
+        "amplitude": 0.009978,
+        "agreeing_rois": 6,
+        "max_peer_coherence": 0.8808,
+        "reasons": [
+          "periodic_motion_confound"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "periodic_motion_decoy",
+      "crf": 43,
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": 0.020824,
+        "max_blockiness": 0.8127,
+        "rgb_diff_p95": 2.0561
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 47,
+        "quality": 0.2015,
+        "amplitude": 0.006032,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 47,
+        "quality": 0.182,
+        "amplitude": 0.006308,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.2091,
+        "amplitude": 0.009715,
+        "agreeing_rois": 4,
+        "max_peer_coherence": 0.8101,
+        "reasons": [
+          "periodic_motion_confound"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "frozen_static",
+      "crf": "raw",
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": null,
+        "max_blockiness": 0.0,
+        "rgb_diff_p95": 0.0
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": null,
+        "quality": 0.0,
+        "amplitude": 0.0,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": null,
+        "quality": 0.0,
+        "amplitude": 0.0,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.0,
+        "amplitude": 0.0,
+        "agreeing_rois": 0,
+        "max_peer_coherence": 0.0,
+        "reasons": [
+          "frozen_or_static_gop"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "frozen_static",
+      "crf": 23,
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": 0.014735,
+        "max_blockiness": 0.3257,
+        "rgb_diff_p95": 0.0
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": null,
+        "quality": 0.1852,
+        "amplitude": 4.1e-05,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": null,
+        "quality": 0.1852,
+        "amplitude": 4.1e-05,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.0,
+        "amplitude": 0.0,
+        "agreeing_rois": 0,
+        "max_peer_coherence": 0.3439,
+        "reasons": [
+          "frozen_or_static_gop"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "frozen_static",
+      "crf": 28,
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": 0.013402,
+        "max_blockiness": 0.1445,
+        "rgb_diff_p95": 0.0
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": 42,
+        "quality": 0.1852,
+        "amplitude": 0.000115,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": 42,
+        "quality": 0.1852,
+        "amplitude": 0.000115,
+        "reasons": [],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.1852,
+        "amplitude": 2.7e-05,
+        "agreeing_rois": 1,
+        "max_peer_coherence": 0.9435,
+        "reasons": [
+          "frozen_or_static_gop"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "frozen_static",
+      "crf": 35,
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": 0.012462,
+        "max_blockiness": 0.2166,
+        "rgb_diff_p95": 0.0
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": null,
+        "quality": 0.0667,
+        "amplitude": 1e-06,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": null,
+        "quality": 0.0694,
+        "amplitude": 1e-06,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.1852,
+        "amplitude": 0.00023,
+        "agreeing_rois": 3,
+        "max_peer_coherence": 0.895,
+        "reasons": [
+          "frozen_or_static_gop"
+        ],
+        "abs_error_bpm": null
+      }
+    },
+    {
+      "scenario": "frozen_static",
+      "crf": 43,
+      "gt_bpm": null,
+      "telemetry": {
+        "bppf": 0.011905,
+        "max_blockiness": 0.6649,
+        "rgb_diff_p95": 0.0
+      },
+      "mirrxor_pos_baseline": {
+        "bpm": null,
+        "quality": 0.0,
+        "amplitude": 0.0,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_tracked_tnm_pos": {
+        "bpm": null,
+        "quality": 0.0,
+        "amplitude": 0.0,
+        "reasons": [
+          "insufficient_signal"
+        ],
+        "abs_error_bpm": null
+      },
+      "cn_multi_roi_tnm_consensus": {
+        "bpm": null,
+        "quality": 0.1852,
+        "amplitude": 0.00101,
+        "agreeing_rois": 4,
+        "max_peer_coherence": 1.0,
+        "reasons": [
+          "frozen_or_static_gop"
+        ],
+        "abs_error_bpm": null
+      }
+    }
+  ]
+}
