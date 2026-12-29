@@ -114,3 +114,43 @@ A candidate smoothed AWB guard **PASSES** for future `mac_app` / `macpulse` inte
 5. **Latency Budget:** GC-isolated preprocessing CPU latency `p50 < 1.0 ms` and `p95 < 2.0 ms` per window.
 
 Among passing candidates, preference goes to the candidate that also minimizes `sigma = 1.50` (`D05`) false-abstention rate, preserves the highest clean/mild-step coverage, and achieves the lowest CPU latency and simplest pure-NumPy implementation for `macpulse/features.py`.
+
+---
+
+## Pre-Registered Iteration 2 Refinement (Locked Prior to V2 Execution)
+
+### Iteration 1 Diagnostic Summary (from `awb_results.json`)
+
+Iteration 1 evaluated all 7 locked pipelines prospectively across 20 scenarios (`1,200` windows/pipeline). None of the 6 non-baseline pipelines passed all 5 gates simultaneously, and the failures cleanly separated every design factor:
+1. **`awb_proto_1sample` (Item 394 comparator):** Closed hunting FAR (`0/240`), but failed noisy clean false abstention catastrophically (`171/180 = 95.0%` on `σ = 0.65–1.00`, `100.0%` on `σ = 1.50`) and fast ambient ramps (`60/60 = 100%`).
+2. **Fixed-threshold smoothed guards (`awb_median_short`, `awb_trimmed_ramp`, `awb_dual_scale_box`):** Closed hunting FAR (`0/240`), improved `σ = 0.65–1.00` drastically (`1.7%`, `0.0%`, `0.6%`), **but** all three broke down under extreme dim-room noise `σ = 1.50` (`91.7%`, `83.3%`, `88.3%` false abstention). `awb_trimmed_ramp` hit `0.0%` false abstention on `σ = 0.65–1.00` and `0.0%` on flushing ramps, but exceeded the `< 1.0 ms` CPU p50 budget (`1.296 ms`) due to sliding window sorts.
+3. **VFR-safe MAD noise-adaptive multi-ROI coherent guard (`awb_multi_roi_coherent`):** Achieved **`0/240` (`0.0%`) hunting FAR**, **`0/180` (`0.0%`) `σ = 0.65–1.00` false abstention**, **`0/60` (`0.0%`) `σ = 1.50` false abstention**, **`0/60` (`0.0%`) `low_snr_vfr_clean`**, **`0/60` (`0.0%`) `single_roi_glitch_clean`**, and **`0/60` (`0.0%`) `single_awb_nopulse_3_20` FAR**, failing only two isolated, diagnosed engineering points:
+   - **Scale width on short smooth ramps:** All `9/60` triggers on `flush_fast_ambient_ramp` (`1.8–3.5 s` raised-cosine) came exclusively from `W_med = 18` (`0.60 s`, total flanking span `2.4 s` exceeding the `1.8 s` ramp duration), while `W_short = 6` (`0.20 s`) had **`0/60`** triggers.
+   - **Unvectorized CPU overhead (`1.939 ms` p50):** Calling `np.sort` twice per channel/scale/tier (`44` sorts per window) and `np.median` separately per channel dominated runtime.
+4. **Tiered hunting-only guard (`awb_hunting_tiered`):** Tolerating mild single steps allowed `1/60` (`1.7%`) FAR on `single_awb_nopulse_3_20` (where `mac_linear` had `3.3%`), and `W_med = 18`'s broad plateau caused `44/60` double-peak triggers on single mild steps (`min_sep = 8`), showing single coherent multi-ROI AWB steps should be rejected directly rather than tiered by peak count.
+
+### Locked Iteration 2 Candidates & Held-Out Out-of-Sample Validation
+
+Two vectorized refinements of `awb_multi_roi_coherent` are locked prior to implementation and execution, using a single stacked `(600, 4, 3)` `np.cumsum`, stacked `max(lag1, lag2)` MAD, and zero `np.sort` calls:
+
+1. **`awb_coherent_v2_dual`** (Vectorized dual-scale multi-ROI coherent + MAD + ramp cancellation):
+   - Replaces `W_med = 18` (`2.4 s` flanking span) with **`W_med = 10`** (`0.333 s`, `1.33 s` flanking span `< 1.8 s` ramp; analytical peak residual on `1.8 s` 10% raised-cosine `0.0092 << 0.032`).
+   - Exact locked scales & thresholds (`z_3roi >= 3.8` OR `z_2roi >= 4.6`):
+     - `W_short = 6` (`0.20 s`): `rg_bg = 0.022`, `rb = 0.035`, `luma = 0.035`.
+     - `W_med = 10` (`0.333 s`): `rg_bg = 0.020`, `rb = 0.032`, `luma = 0.030`.
+     - `W_edge = 3` (`[3..6]` and `[594..597]`): `rg_bg = 0.040`, `rb = 0.065`.
+2. **`awb_coherent_v2_single`** (Simpler single-scale ablation):
+   - Identical vectorized multi-ROI coherent + MAD + ramp-cancellation core, using **only** `W = 7` (`0.233 s`, `rg_bg = 0.022`, `rb = 0.035`, `luma = 0.035`) + `W_edge = 3` (`rg_bg = 0.040`, `rb = 0.065`), `z_3roi >= 3.8` OR `z_2roi >= 4.6`.
+
+### Prospective Validation & Falsifiable Predictions (V2)
+
+Both V2 candidates are evaluated against `mac_linear` on:
+1. The exact locked 20-scenario Iteration 1 dataset (`seeds 0..9`, `1,200` windows/pipeline),
+2. A **brand-new held-out out-of-sample split** (`seeds 100..119`, `120` windows/scenario = `2,400` unseen windows/pipeline across all 20 scenarios, including `480` unseen periodic AWB hunting windows and `360` unseen `σ = 0.65–1.00` noisy clean windows), and
+3. Item 394's exact `b1_low_snr_vfr_18_30` and `b4_neg_awb_hunting_roi_drift` generators (`60` windows each, directly reproducing `mac_linear`'s `13.3%` FAR and `awb_guard_linear`'s `3/60` false abstentions).
+
+**Pre-registered V2 Predictions:**
+- **V2-P1:** Both `awb_coherent_v2_dual` and `awb_coherent_v2_single` pass **all 5** pre-registered pass/fail gates on BOTH the primary split (`seeds 0..9`) and the held-out unseen split (`seeds 100..119`), with `0.0%` FAR on all periodic hunting (`0/240` primary, `0/480` held-out, `0/60` Item 394 `b4`) and `<= 1.0%` false abstention on `σ = 0.65–1.00`, `σ = 1.50`, `low_snr_vfr_clean` (`b1`), and `flush_fast_ambient_ramp`.
+- **V2-P2:** Stacked vectorization + branchless quorum reduces preprocessing CPU p50 from `1.939 ms` to `< 0.55 ms` (`p95 < 0.85 ms`) for `awb_coherent_v2_dual` and `< 0.45 ms` (`p95 < 0.70 ms`) for `awb_coherent_v2_single` (at most `+0.35 ms` over `mac_linear`).
+- **V2-P3:** Comparing `awb_coherent_v2_dual` vs `awb_coherent_v2_single` reveals whether single-scale `W = 7` sacrifices any detection rate on ramped/wideband hunting or 5–8 frame single steps (`single_awb_mild_3_8_pulse`, `single_awb_severe_10_20_pulse`) relative to dual-scale `W = 6, 10`.
+
