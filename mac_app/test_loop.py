@@ -20,8 +20,7 @@ RANKER = np.tile(np.float32([1, 1, 0, 1, 0]) / 21, 7)
 
 
 def decoder(_=None):
-    with patch("macpulse.decoder.load_weights", return_value=RANKER):
-        model = PulseDecoder(None)
+    model = PulseDecoder(None, weight_loader=lambda _: RANKER)
     model.detector = FixedFace()
     return model
 

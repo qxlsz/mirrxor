@@ -317,7 +317,7 @@ class CameraStatusControllerTransitionTests(TestCase):
 
 @contextmanager
 def _capture_module():
-    """Import mac_app.capture with lightweight stubs when cv2/macpulse are absent."""
+    """Import mac_app.capture with lightweight stubs when cv2/macpulse/numpy are absent."""
     injected: dict[str, types.ModuleType] = {}
     if "cv2" not in sys.modules:
         try:
@@ -338,6 +338,12 @@ def _capture_module():
             if "macpulse" not in sys.modules:
                 sys.modules["macpulse"] = injected["macpulse"] = pkg
             sys.modules["macpulse.decoder"] = injected["macpulse.decoder"] = dec
+    if "numpy" not in sys.modules:
+        try:
+            importlib.import_module("numpy")
+        except ImportError:
+            # Only the repeat guard uses numpy, and these tests never deliver a frame.
+            sys.modules["numpy"] = injected["numpy"] = types.ModuleType("numpy")
     try:
         mod = importlib.import_module("mac_app.capture")
         yield mod

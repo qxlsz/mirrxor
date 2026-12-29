@@ -1,6 +1,6 @@
 """Run with the synthetic fixtures from 41641f7 on PYTHONPATH. See LOOP.md."""
 from concurrent.futures import ProcessPoolExecutor
-from unittest.mock import patch
+from functools import partial
 
 import cv2
 
@@ -19,8 +19,7 @@ def check(seed):
     else:
         frames = (image for _, image, _, _ in stream("loop", seed))
         start = int(ONSET * 30)
-    with patch("macpulse.decoder.load_weights", return_value=RANKER):
-        rows = capture_rows(frames, PulseDecoder)
+    rows = capture_rows(frames, partial(PulseDecoder, weight_loader=lambda _: RANKER))
     if not any(r["bpm"] for r in rows[start-30:start]):
         raise AssertionError((seed, "missing positive control"))
     late = rows[start+17:]
