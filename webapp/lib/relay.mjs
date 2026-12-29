@@ -86,8 +86,11 @@ export function endpoint(
     try {
       const h = req.headers,
         get = op === "poll" || op === "healthz";
+      // A fresh deployment can answer a liveness probe before any setup.
+      // All relay operations still require the configured origin.
+      const bootstrapProbe = op === "healthz" && !origin && origin !== null;
       if (
-        !trusted(req, origin) ||
+        (!bootstrapProbe && !trusted(req, origin)) ||
         ((h.origin !== undefined || !get) &&
           h.origin !== (origin ?? "http://" + h.host)) ||
         (h["sec-fetch-site"] &&
@@ -96,7 +99,17 @@ export function endpoint(
         return reply(403);
       if (req.method !== (get ? "GET" : "POST")) return reply(405);
       if (req.url.includes("?")) return reply(400);
-      if (op === "healthz") return reply(200, { ok: true });
+      if (op === "healthz") {
+        // Validate configuration locally. Liveness must never query Redis.
+        let configured = false;
+        try {
+          redis(process.env);
+          configured = !bootstrapProbe;
+        } catch {
+          // Missing or malformed credentials leave the static dashboard usable.
+        }
+        return reply(200, { ok: true, relay_configured: configured });
+      }
       // Only on Vercel, with edge-overwritten headers. Never trust a leftmost client-supplied hop.
       const forwarded = h["x-vercel-forwarded-for"] ?? h["x-forwarded-for"];
       const ip = network(

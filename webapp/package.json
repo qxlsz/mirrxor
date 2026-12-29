@@ -5,7 +5,7 @@
   "name": "webapp",
   "type": "module",
   "scripts": {
-    "start": "node server.mjs",
+    "start": "node loopback.mjs",
     "test": "node --test",
     "build": "node -e \"require('fs').copyFileSync('node_modules/qrcode-generator/dist/qrcode.mjs','public/qr.mjs')\"",
     "pretest": "npm run build",

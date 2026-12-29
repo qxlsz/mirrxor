@@ -1,4 +1,4 @@
-// Loopback-only development server. Vercel uses api/*.js directly.
+// Loopback-only development server. Vercel uses api/*.mjs directly.
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";

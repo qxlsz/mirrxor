@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { relay } from "./server.mjs";
+import { relay } from "./loopback.mjs";
 
 import { randomBytes, createCipheriv } from "node:crypto";
 const { chromium } = createRequire(

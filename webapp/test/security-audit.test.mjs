@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { createServer, request } from "node:http";
 import { once } from "node:events";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { relay } from "../server.mjs";
+import { readFileSync, readdirSync } from "node:fs";
+import { relay } from "../loopback.mjs";
 import { memory, redis } from "../lib/store.mjs";
 
 const origin = "https://mirrxor.com";
@@ -281,7 +281,7 @@ test("D4 strict host, origin, TLS, methods, query and private files", async (t) 
   for (const method of ["OPTIONS", "GET", "DELETE"])
     assert.equal((await call("session", {}, {}, method)).code, 405);
   for (const path of [
-    "/server.mjs",
+    "/loopback.mjs",
     "/lib/store.mjs",
     "/package.json",
     "/.env",
@@ -294,6 +294,7 @@ test("D4 config structure, static and API headers, health and production depende
   assert.deepEqual(Object.keys(config).sort(), [
     "$schema",
     "buildCommand",
+    "framework",
     "headers",
     "outputDirectory",
     "rewrites",
@@ -312,11 +313,14 @@ test("D4 config structure, static and API headers, health and production depende
     "/qr.mjs",
     "/healthz",
     "healthz",
-    "/app.js",
+    "/dashboard.js",
   ]) {
     const { code, headers: h, data } = await call(path, {}, {}, "GET");
     assert.equal(code, 200);
-    if (path.endsWith("healthz")) assert.deepEqual(data, { ok: true });
+    if (path.endsWith("healthz")) {
+      assert.equal(data.ok, true);
+      assert.equal(typeof data.relay_configured, "boolean");
+    }
     assert.match(
       h["content-security-policy"],
       /connect-src 'self'; script-src 'self';.*frame-ancestors 'none'/,
@@ -392,7 +396,7 @@ test("isolated server process emits zero stdout and stderr during sharing and in
       "--input-type=module",
       "-e",
       `
-    import {relay} from './server.mjs';
+    import {relay} from './loopback.mjs';
     const app=relay().listen(0,'127.0.0.1',()=>process.send(app.address().port));
     process.on('message',()=>{app.close();app.closeAllConnections();process.disconnect()});
   `,
@@ -443,7 +447,7 @@ test("all six Vercel handlers accept platform-parsed requests using shared REST 
     return Response.json({ result: db(JSON.parse(init.body)) });
   });
   async function invoke(op, body, role, expected = 200) {
-    const { default: handler } = await import("../api/" + op + ".js");
+    const { default: handler } = await import("../api/" + op + ".mjs");
     const req = {
       method: body === undefined ? "GET" : "POST",
       headers: { ...h, ...(role ? auth(role) : {}) },
@@ -458,11 +462,64 @@ test("all six Vercel handlers accept platform-parsed requests using shared REST 
     assert.equal(status, expected);
     return response;
   }
-  assert.deepEqual(await invoke("healthz"), { ok: true });
+  assert.deepEqual(await invoke("healthz"), { ok: true, relay_configured: true });
   const v = await invoke("session", {});
   const s = await invoke("join", { invite: v.invite });
   await invoke("send", { seq: 1, box }, s);
   assert.equal((await invoke("poll", undefined, v)).frames[0].box, box);
   await invoke("stop", {}, s, 204);
   assert.equal(db.rooms.size, 0);
+});
+
+test("Vercel static root and browser module are separate from all six functions", async (t) => {
+  const config = JSON.parse(readFileSync("vercel.json"));
+  assert.equal(config.framework, null);
+  assert.deepEqual(readdirSync("api").sort(), [
+    "healthz.mjs", "join.mjs", "poll.mjs", "send.mjs", "session.mjs", "stop.mjs",
+  ]);
+  assert.ok(!readdirSync("public").includes("app.js"));
+  const { call } = await fixture(t);
+  const root = await call("/", {}, {}, "GET");
+  assert.match(root.headers["content-type"], /^text\/html/);
+  assert.match(root.raw, /type="module" src="dashboard.js"/);
+  const script = await call("/dashboard.js", {}, {}, "GET");
+  assert.match(script.headers["content-type"], /javascript/);
+  assert.equal(script.raw, readFileSync("public/dashboard.js", "utf8"));
+});
+
+test("health routes stay live with absent, incomplete or malformed Redis configuration", async (t) => {
+  const vars = ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN",
+    "KV_REST_API_URL", "KV_REST_API_TOKEN"];
+  for (const name of vars) {
+    const saved = process.env[name];
+    delete process.env[name];
+    t.after(() => {
+      if (saved === undefined) delete process.env[name];
+      else process.env[name] = saved;
+    });
+  }
+  const { call, commands } = await fixture(t);
+  const check = async (configured) => {
+    for (const path of ["/healthz", "/api/healthz"]) {
+      const result = await call(path, {}, {}, "GET");
+      assert.equal(result.code, 200);
+      assert.deepEqual(result.data, { ok: true, relay_configured: configured });
+    }
+  };
+  await check(false);
+  process.env.KV_REST_API_TOKEN = "secret";
+  await check(false);
+  process.env.KV_REST_API_URL = "bad URL";
+  await check(false);
+  process.env.KV_REST_API_URL = "https://mock.invalid";
+  await check(true);
+  assert.equal(commands.length, 0);
+});
+
+test("a fresh deployment exposes only liveness before PUBLIC_ORIGIN is set", async (t) => {
+  const { call } = await fixture(t, { origin: "" });
+  const probe = await call("healthz", {}, { origin: undefined });
+  assert.equal(probe.code, 200);
+  assert.deepEqual(probe.data, { ok: true, relay_configured: false });
+  assert.equal((await call("session")).code, 403);
 });

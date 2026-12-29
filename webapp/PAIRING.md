@@ -21,7 +21,7 @@ All successful JSON replies except stopped and health contain `status` (waiting 
 | POST /api/send | Sender headers and `{"seq":1,"box":"BASE64"}` | 200 with accepted seq. Serialize sends and check acknowledgement before advancing. |
 | GET /api/poll | Role headers and optional `X-Cursor` decimal, initially 0 | 200 with `frames` in ascending order after the cursor. Each has seq, box and server arrival time `at` in ms. Sender receives an empty array. A missing, expired or revoked room yields `{"status":"stopped","frames":[]}` for well-formed credentials. |
 | POST /api/stop | Either role and `{}` | 204 empty after deletion. |
-| GET /api/healthz | No auth | 200 `{"ok":true}` for process liveness only. |
+| GET /api/healthz | No auth | 200 `{"ok":true,"relay_configured":false}` without Redis configuration. The flag becomes true for valid configuration syntax, independent of connectivity. |
 
 HTTP 400 indicates invalid input, 403 origin or proxy rejection, 405 wrong method, 409 sequence conflict, 410 unavailable credentials or room, 429 quota and 503 backend failure. Error bodies contain only a generic error. Stop on errors, ambiguous send acknowledgements or stopped status. Discard pending callbacks and credentials, then require fresh pairing. Do not retry a join or reuse a sequence number.
 

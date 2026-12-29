@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { createCipheriv, randomBytes } from "node:crypto";
 import jsQR from "jsqr";
 import gif from "omggif";
-import { relay } from "./server.mjs";
+import { relay } from "./loopback.mjs";
 import { openReading } from "./public/pair.js";
 import { createPair, joinManual } from "./public/pair.js";
 import { readFileSync } from "node:fs";
@@ -218,7 +218,7 @@ test("D5 fragment scrub and synchronous disconnect as soon as form becomes visib
 });
 test("public assets avoid remote resources, dynamic code and HTML injection", () => {
   for (const name of [
-    "app.js",
+    "dashboard.js",
     "camera.js",
     "pair.js",
     "manual.js",
@@ -323,7 +323,7 @@ test("D2 live dashboard ages by monotonic receipt, never resurrects, clears on d
   let offset = 0;
   t.mock.method(Date, "now", () => real() + offset);
   t.mock.method(performance, "now", () => monotonic);
-  await import("./public/app.js");
+  await import("./public/dashboard.js");
   await ids.get("pair").onclick();
   const sender = await joinManual(
     scan({ qrDataUrl: ids.get("qr").src }).hash,
