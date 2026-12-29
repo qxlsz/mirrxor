@@ -198,7 +198,8 @@ def draw(ui):
     label(p, 43, 450, "Optical trace", 16, bold=True)
     label(p, 251, 449, "Mean green intensity  ·  valid frames", 12, SOFT)
     plot(p, 44, 470, 426, 60, r.get("trace", []), MINT)
-    label(p, 43, 570, "Model ranking scores", 16, bold=True)
+    title = "Experimental POS spectrum" if getattr(ui, "public", False) else "Model ranking scores"
+    label(p, 43, 570, title, 16, bold=True)
     axis, scores = r.get("bpm_axis", []), r.get("scores", [])
     bpm = r.get("bpm") if r.get("status") == "accepted" else None
     peak = axis.index(bpm) if bpm in axis else None

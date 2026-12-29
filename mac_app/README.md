@@ -2,7 +2,31 @@
 
 **Research only.** The camera estimate can be wrong even when the window passes every check. Do not use it for health decisions, monitoring, or identifying anyone. Only run alone with informed consent. Face detection can miss a bystander. Stop before anyone enters the frame.
 
-## Start on this Mac
+## Public v4 DMG for Apple Silicon
+
+The public build runs experimental local POS (plane-orthogonal-to-skin).
+The spectrum shows normalized POS power. It shares camera quality checks
+with the private build and ships the OpenCV face cascade, with no trained
+pulse weights, MLX ranker or weight loader. Personalize stays paused.
+The UI applies a loopback-only network sandbox inherited by camera capture.
+There is no LAN relay or automatic upload. Use Pair or Import CSV for
+provisional Apple Watch comparisons. Trace requires explicit opt-in.
+See [first run](README-First-Run.txt) for installation and Gatekeeper.
+
+Use a native Python 3.13 environment with the pinned NumPy, OpenCV and
+PySide6 Essentials versions in requirements.txt and PyInstaller 6.22.3
+already installed. With Apple developer command line tools installed, run
+`PYTHON=/absolute/path/to/python mac_app/Build-Public-DMG.command` offline.
+The separate public spec uses temporary build assets. The script verifies
+the staged and read-only mounted copies, including ad hoc signatures,
+weight and build path checks, the Python module inventory, and an offscreen
+synthetic 90 BPM check. It prints the size and SHA-256 of
+`.private/public-dmg/MirrXor-Pulse-Public-arm64.dmg` after ejecting.
+Publish only that verified image and checksum. It is unnotarized.
+Run `QT_QPA_PLATFORM=offscreen python -m unittest mac_app.test_public`
+in the full development environment for additional synthetic regressions.
+
+## Start on this Mac (private build)
 
 Quit and delete every older copy first, since old builds do not notice that a profile was erased. Double-click **Launch.command** in this folder to open the private local build, or open **Pulse.app** directly from `.private/v2/dist`. The build targets Apple Silicon with macOS 15 or newer. It includes Python, Qt, the native camera bridge and both pinned model files. No account, network or iPhone app is required for camera measurement, manual Watch entry or local CSV comparison.
 

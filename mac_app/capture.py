@@ -11,7 +11,6 @@ import zlib
 import cv2
 import numpy as np
 
-from macpulse.decoder import PulseDecoder
 from .camera_status import (
     BRIDGE_READ_DISCONTINUITY,
     CLOCK_CHANGED_NOTE,
@@ -84,9 +83,11 @@ def send(meta, pixels=b""):
     stream.flush()
 
 
-def run(path, stop, source, factory=PulseDecoder, env=None, *,
+def run(path, stop, source, factory=None, env=None, *,
         wall_clock=time.time, mono_clock=time.monotonic):
     try:
+        if factory is None:
+            from macpulse.decoder import PulseDecoder as factory
         decoder = factory(path)
         guard = RepeatGuard(decoder)
     except Exception:
@@ -141,7 +142,7 @@ def run(path, stop, source, factory=PulseDecoder, env=None, *,
         decoder.reset()
 
 
-def main():
+def main(*, public=False):
     from .native import AUTH_NOT_DETERMINED, Camera, ROOT, auth_status
     selection = json.loads(sys.stdin.buffer.readline())
     stop = threading.Event()
@@ -156,6 +157,15 @@ def main():
         if auth_status() == AUTH_NOT_DETERMINED:
             send(dict(permission="pending"))
         return Camera(selection["uid"], stop)
+
+    if public:
+        from macpulse.pos_decoder import POSDecoder
+        if selection["model"] != "pos":
+            raise ValueError("Only experimental POS is available")
+        return run(None, stop, open_camera, lambda _: POSDecoder(
+            include_signal=selection.get("include_signal") is True))
+
+    from macpulse.decoder import PulseDecoder
 
     def decoder(path):
         return PulseDecoder(path, include_signal=selection.get("include_signal") is True)

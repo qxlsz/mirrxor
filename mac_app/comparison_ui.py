@@ -51,8 +51,10 @@ def comparison(ui):
         save = add(QPushButton())
         save.setAutoDefault(False)
 
+        public = getattr(ui, "public", False)
+
         def refresh():
-            preview.setPlainText(snapshot(session, research=consent.isChecked()))
+            preview.setPlainText(snapshot(session, research=consent.isChecked(), public=public))
             save.setText("Save research copy locally" if consent.isChecked() else "Save local copy")
 
         try:

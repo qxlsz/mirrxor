@@ -19,7 +19,7 @@ def number(value, limit):
     return round(value, 6)
 
 
-def snapshot(session, *, research=False):
+def snapshot(session, *, research=False, public=False):
     if session.camera_category not in CAMERAS or not session.windows:
         raise ValueError("No opted-in windows")
     origin = session.windows[0].start
@@ -46,7 +46,7 @@ def snapshot(session, *, research=False):
                                 uncertainty="typing time, possible repeat" if w.typed
                                 else "unknown Watch clock offset and measurement interval")
         rows.append(row)
-    return json.dumps(dict(schema_version=1, decoder="Pulse v0.4",
+    return json.dumps(dict(schema_version=1, decoder="Experimental POS" if public else "Pulse v0.4",
                            purpose="research handback" if research else "local only",
                            camera_category=session.camera_category, max_lag_s=MAX_LAG,
                            windows=rows), allow_nan=False, indent=2) + "\n"

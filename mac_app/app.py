@@ -20,9 +20,12 @@ from .session_quality import SessionQualityTracker
 
 
 class Dashboard(QWidget):
-    def __init__(self):
+    def __init__(self, *, public=False):
         super().__init__()
         self.setWindowTitle("MirrXor Pulse  ·  Research only")
+        self.public = public
+        if public:
+            self.setWindowTitle("MirrXor Pulse v4  ·  Experimental local POS  ·  Research only")
         self.setMinimumSize(960, 644)
         self.resize(charts.WIDTH, charts.HEIGHT)
         self.items = []
@@ -64,8 +67,12 @@ class Dashboard(QWidget):
         self.refresh = self.button("Refresh", self.find, 820, 19, 79)
         self.action = self.button("", self.toggle, 906, 19, 150)
         self.model = self.place(QComboBox(self), 740, 86, 102, 29)
-        self.model.addItem("MLX", "model.safetensors")
-        self.model.addItem("GGUF", "model.gguf")
+        if public:
+            self.model.addItem("POS", "pos")
+            self.model.setToolTip("Experimental local POS spectrum · no trained pulse model")
+        else:
+            self.model.addItem("MLX", "model.safetensors")
+            self.model.addItem("GGUF", "model.gguf")
         self.entry = self.place(QLineEdit(self), 699, 245, 112)
         self.entry.setMaxLength(6)
         self.entry.setPlaceholderText("BPM now")
@@ -183,7 +190,15 @@ class Dashboard(QWidget):
         self.trace.setText("Preview…" if preview else "Trace on" if collecting else "Trace…")
         self.trace.setEnabled(not live and (preview or (not collecting and not self.session.windows)))
         self.save.setEnabled(not live and bool(self.session.pairs))
-        self.train.setText("Profile on" if self.profile else "Personalize")
+        if self.public:
+            self.train.setEnabled(False)
+            self.train.setText("Paused")
+            self.train.setToolTip("Personalize is paused")
+            self.relay.setEnabled(False)
+            self.relay.setText("Local only")
+            self.relay.setToolTip("Provisional Watch comparison via Pair or Import CSV")
+        else:
+            self.train.setText("Profile on" if self.profile else "Personalize")
         self.update()
 
     def find(self):
@@ -301,7 +316,7 @@ class Dashboard(QWidget):
         proc.readyReadStandardOutput.connect(lambda: me.receive(proc))
         proc.finished.connect(lambda: me.failed(proc))
         proc.errorOccurred.connect(lambda: me.failed(proc))
-        args = [] if getattr(sys, "frozen", False) else ["-m", "mac_app"]
+        args = [] if getattr(sys, "frozen", False) else ["-m", "mac_app.public_main" if self.public else "mac_app"]
         proc.start(sys.executable, args + ["--fixture" if getattr(self, "synthetic", False) else "--capture"])
         proc.write(json.dumps(dict(model=self.model.currentData(),
                                    uid=selected_uid, include_signal=self.session.include_signal)).encode() + b"\n")
@@ -309,7 +324,8 @@ class Dashboard(QWidget):
 
     def failed(self, proc):
         if proc is self.proc:
-            self.stop("Capture failed. Check camera access and local models, then refresh.")
+            self.stop("Capture failed. Check camera access and refresh." if self.public else
+                      "Capture failed. Check camera access and local models, then refresh.")
 
     def stop(self, reason="Paused. Import Watch CSV, export pairs, or resume with a fresh window."):
         self.unlink()
@@ -630,6 +646,8 @@ class Dashboard(QWidget):
         return discover_lan_inventory()
 
     def link(self):
+        if self.public:
+            return
         if self.receiver:
             self.unlink()
             return
@@ -692,6 +710,8 @@ class Dashboard(QWidget):
                 self.link_dialog = None
 
     def personalize(self):
+        if self.public:
+            return
         from .profile_ui import settings
         settings(self)
         if self.profile is None:
@@ -699,10 +719,10 @@ class Dashboard(QWidget):
         self.controls()
 
 
-def main():
+def main(*, public=False):
     app = QApplication(sys.argv)
     app.setApplicationName("MirrXor Pulse")
-    win = Dashboard()
+    win = Dashboard(public=public)
     app.aboutToQuit.connect(win.reset)
     win.show()
     return app.exec()

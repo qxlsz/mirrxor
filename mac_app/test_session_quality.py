@@ -51,6 +51,7 @@ from mac_app.session_quality import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SESSION_QUALITY_PATH = REPO_ROOT / "mac_app" / "session_quality.py"
 DECODER_PATH = REPO_ROOT / "macpulse" / "decoder.py"
+STREAM_PATH = REPO_ROOT / "macpulse" / "stream.py"
 FEATURES_PATH = REPO_ROOT / "macpulse" / "features.py"
 APP_PATH = REPO_ROOT / "mac_app" / "app.py"
 CAPTURE_PATH = REPO_ROOT / "mac_app" / "capture.py"
@@ -195,7 +196,7 @@ class PurityAndExistingAppContractTests(TestCase):
         self.assertEqual(MAX_FRESH_AGE_SECONDS, 1.6)
         self.assertEqual(NOMINAL_FPS, 30.0)
         self.assertIn("0.55", CAMERA_SWIFT_PATH.read_text(encoding="utf-8"))
-        self.assertIn(".55", DECODER_PATH.read_text(encoding="utf-8"))
+        self.assertIn(".55", STREAM_PATH.read_text(encoding="utf-8"))
         self.assertIn(".55", APP_PATH.read_text(encoding="utf-8"))
         self.assertIn("MAX_LAG = 1.6", SESSION_PATH.read_text(encoding="utf-8"))
 
@@ -236,7 +237,7 @@ class PurityAndExistingAppContractTests(TestCase):
         # Read them from the source, so a new status cannot slip into "unknown" unseen.
         emitted = set().union(*(
             _written(path, calls=("add", "_invalidate", "_blank", "_block"), names=("status", "reason", "reasons"))
-            for path in (CAPTURE_PATH, DECODER_PATH, FEATURES_PATH)
+            for path in (CAPTURE_PATH, DECODER_PATH, STREAM_PATH, FEATURES_PATH)
         ))
         self.assertEqual({word for word in emitted if word.isidentifier()}, set(expected_map))
         for token, expected in expected_map.items():
