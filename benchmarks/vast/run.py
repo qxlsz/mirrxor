@@ -102,9 +102,15 @@ def measured(cmd, folder, gpu):
 
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--cpu-test", action="store_true")
+    mode.add_argument("--only", choices=("torch", "blood"))
+    args = parser.parse_args()
     x, y, w, _ = task.generate()
     ref = task.descend(x, y, w)
-    if sys.argv[1:] == ["--cpu-test"]:
+    if args.cpu_test:
         print(json.dumps(check(torch_worker("cpu"), ref)))
         return
     import pynvml as nv
@@ -121,6 +127,8 @@ def main():
             ("torch", [sys.executable, os.path.abspath(__file__), "--torch"], json.loads),
             ("blood", [str(Path("rankcuda").resolve())], blood_result),
         ]:
+            if args.only and args.only != name:
+                continue
             output, peak, baseline = measured(cmd, tmp, gpu)
             print(json.dumps(dict(check(parse(output), ref), framework=name,
                                   sampled_peak_bytes=peak, baseline_bytes=baseline)), flush=True)

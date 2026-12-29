@@ -1,10 +1,30 @@
 """Run against the clean stage with PYTHONPATH set to its directory."""
 import unittest
+from unittest.mock import patch
+import sys
 import numpy as np
 import run
 
 
 class TestRank(unittest.TestCase):
+    def test_independent_backend(self):
+        for backend in ("torch", "blood"):
+            with self.subTest(backend=backend), \
+                    patch.object(sys, "argv", ["run.py", "--only", backend]), \
+                    patch.dict(sys.modules, {"pynvml": unittest.mock.MagicMock()}), \
+                    patch.object(run.task, "descend"), \
+                    patch.object(run, "measured", side_effect=TimeoutError) as measure, \
+                    patch("builtins.print"):
+                sys.modules["pynvml"].nvmlDeviceGetCount.return_value = 1
+                sys.modules["pynvml"].nvmlDeviceGetName.return_value = "test"
+                sys.modules["pynvml"].nvmlSystemGetDriverVersion.return_value = "test"
+                with self.assertRaises(TimeoutError):
+                    run.main()
+                self.assertEqual(measure.call_count, 1)
+                cmd = measure.call_args.args[0]
+                self.assertEqual("--torch" in cmd, backend == "torch")
+                self.assertEqual(cmd[0].endswith("/rankcuda"), backend == "blood")
+
     def test_bits(self):
         r = run.blood_result("step,42,1065353216\ngrad,3204448256\nweight,0")
         self.assertEqual(r, dict(times=[42], losses=[1.], grad=[-.5], weight=[0.]))
