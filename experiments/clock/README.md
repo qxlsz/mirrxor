@@ -135,6 +135,30 @@ windows with none wrong. A reading line takes 147 bytes, inside the receiver's 2
 4. **Promote to live labels only if the shortest round trip stays below 0.5 s.** Treat
    any label made from the current line as provisional and record its rule.
 
+## Two hops through the iPhone
+
+Follow-up to this trial, using the same rules and [locked plan](PLAN.md#two-hop-follow-up).
+**Status: locked, not yet run.**
+
+- **Claim and gap.** The timed line above assumed one link. [Ordinary watchOS apps cannot
+  open one](https://developer.apple.com/documentation/technotes/tn3135-low-level-networking-on-watchos),
+  so a reading crosses Watch Connectivity to the iPhone, then pinned TLS to the Mac. That adds
+  a third clock and an unmeasured wait inside the phone. Untested is whether the Mac can still
+  time a reading to the 100 ms [already set for calibration](../../docs/experiment-sequence.json),
+  and whether a Watch clock 100 ms ahead or an overtaken start breaks it.
+- **Closest alternative.** A phone that adds no clock and answers the Watch only after the
+  Mac has answered it. For the estimate itself, NTP's [root
+  distance](https://www.rfc-editor.org/rfc/rfc5905.html#section-11.2.3) already adds half the
+  round trip per hop as the largest error, and PTP [transparent
+  clocks](https://www.rfc-editor.org/rfc/rfc9760.html#section-3) already measure time spent
+  inside a relay. No novelty is claimed.
+- **Value.** A pass gives one device session a format that measures each hop and each clock
+  offset. A failure means no Watch reading may be used for calibration over this path.
+- **Decisive test.** Two pairs of histories with identical bytes and different truth, then
+  simulated sessions scored for wrong times, safe refusals and lost availability.
+- **Bounds.** Synthetic inputs and public sources. Live sessions, pairing and their
+  tolerances are not touched. Every label stays provisional.
+
 ## Reproduce
 
 Python 3.9 or later on macOS, standard library only. Both result files are

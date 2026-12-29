@@ -74,3 +74,110 @@ in it eventually arrived, and one app run delivered readings on both sides of it
 reference. Gate 1 fails, reject the design. Only gate 2 fails, keep it as an offline
 audit. Gate 4 fails, keep the current line and the wall baseline. Report every gate,
 any bug found by the sweep, and any change made after this lock.
+
+# Two-hop follow-up
+
+Locked before any two-hop code was written. Synthetic data and public sources only. The
+plan above is unchanged.
+
+**Question.** A Watch line now crosses Watch Connectivity to the iPhone, then pinned TLS
+to the Mac. Can the Mac still say when each reading was measured to within 100 ms, the
+limit [already set for calibration](../../docs/experiment-sequence.json), and refuse when
+it cannot? Does a Watch clock 100 ms ahead, or a stop that overtakes its start, break it?
+
+## Decisive pairs
+
+1. **Is the phone's clock needed?** Two histories give the Mac the same bytes at the same
+   times when the phone adds no clock and answers at once, as it does today. In one the
+   phone sat on the Mac's last time for 2 s. In the other the radio was 2 s slower. If a
+   reading then belongs at times over 100 ms apart, the phone's clock is needed.
+2. **Is refusing overcautious?** Two histories give the same bytes with the phone's clock
+   included, but opposite directions are slow. If the reading differs by the sum of both
+   round trips, no decoder could do better than refuse.
+
+## Ways to time a reading
+
+| Name | Phone adds a clock | Rule |
+|---|---|---|
+| today | no | Watch UTC against the Mac wall clock at arrival, lag −1 to 60 s |
+| prompt echo | no | Phone answers at once with the last Mac time it has |
+| **held echo** | no | **Closest alternative.** Phone answers the Watch once the Mac has answered it |
+| midpoint | yes | NTP offset at the best exchange on each hop. Never refuses |
+| root distance | yes | Midpoint, refusing when half of both round trips plus ageing passes 100 ms |
+| **two-hop** | yes | **Candidate.** The bounds above, applied to each hop in turn, refusing when half the total passes 100 ms |
+
+All but today get the same clock-step check and clock IDs, so only the timing differs.
+Score each refusal against the midpoint guess. It is **safe** when that guess was over
+100 ms off, and **lost availability** when the guess was right or there was none.
+
+## Timing runs
+
+200 sessions of 15 minutes per scenario. A reading every 5 ± 0.5 s with 5% missing, handed
+over after 0.5–4 s and sent at once. A Watch check and a phone ping every 5 s. Each session
+draws a radio delay of 10–60 ms per direction plus jitter of mean 15 ms, and a LAN delay of
+1–5 ms plus jitter of mean 3 ms. The phone takes 1–5 ms per message. Oscillators are off by
+up to 50 ppm. Wall clocks start within 50 ms of UTC. These delays are invented.
+
+| Scenario | Added fault |
+|---|---|
+| steady | none |
+| ahead | the steady seeds with the Watch wall clock 100 ms further ahead |
+| watch_jump | 1–3 Watch wall steps of 0.05–300 s, and one gradual correction of 20–100 ms |
+| other_jump | the same on the phone and Mac wall clocks |
+| restart | every clock starts again once under a new ID. In a third of sessions one keeps its old ID |
+| one_sided | one direction of one hop slower by 0–0.5 s |
+| stall | phone sits on 30% of messages for 0.05–1 s, and 10% of radio messages are 0.1–2 s late |
+| loss | 20% of radio messages and of replies lost, and two radio gaps of 20–90 s |
+| combined | all of the above |
+
+Then 50 steady sessions at each fixed radio delay from 10 to 150 ms each way, to find how
+much delay the 100 ms limit can take.
+
+## Walk runs
+
+The [relay trial](https://github.com/qxlsz/mirrxor/blob/68f110b/watch_reference/README.md#lifecycle-stress-record)
+found that the live rule, which compares the Watch's wall clock with the phone's, let only
+21% of walks finish with the Watch 100 ms ahead. It also admitted finished walks whose stop
+had overtaken their start and arrived outside the current pairing.
+
+Compare it with a candidate that reads only the phone's clock. The Watch first says hello.
+Every later message repeats the last phone time it heard. The phone takes a start or check
+only if that time came from this pairing's clock at most 15 s ago. The 15 s limit and the
+rule that a walk starts after pairing stay as they are.
+
+- **Undisturbed.** That trial's delays of 20–300 ms and walks of 3–50 s, with the Watch
+  clock at −5, −1, −0.1, 0, 0.02, 0.05, 0.1, 1 and 5 s. 4,000 walks each. The modelled live
+  rule must reproduce its 100%, 54% and 21% at 20, 50 and 100 ms or the model is wrong.
+- **Disordered.** Random pairings and quick stops, 3% loss, delays to 40 s, overtaking, and
+  the Watch clock anywhere within 5 s. 50,000 schedules of four walks.
+
+A refused start or check is **safe** when it really was stale, finished or from before the
+pairing, and **lost availability** otherwise.
+
+## Gates
+
+1. **Safety.** No provisional time falls outside its own bounds or over 100 ms off. No
+   window is wrong when the same lines feed the unchanged matcher above. The candidate rule
+   admits no finished walk.
+2. **Never looser.** Everything the candidate rule admits was truly made after the pairing
+   and at most 15 s earlier.
+3. **Need.** The first decisive pair exists. If held echo times over 1 point more readings
+   than two-hop in any scenario, prefer held echo.
+4. **Availability.** Two-hop times ≥90% of delivered readings in steady, exactly the same
+   ones in ahead, and ≥80% in other_jump, stall and loss. The candidate rule finishes ≥99%
+   of undisturbed walks at every clock offset.
+5. **Agreement.** Swift and Python write the same bytes and give the same verdict on 20,000
+   generated messages, half of them damaged.
+6. **Power.** Removing any check breaks gate 1, or for clock IDs loses at least 10 points.
+   The disordered runs contain at least 100 stops that overtook their start and arrived
+   outside the pairing. Remove any check that proves idle.
+7. **Isolation.** Nothing under `watch_reference` changes, its tests pass, and each side
+   refuses the other's messages.
+
+**Predictions.** The live rule finishes about 21% at 100 ms and the candidate all of them.
+Held echo is as safe as two-hop and gives up less than 10 ms of radio delay, so the case for
+the phone's clock is the prompt reply and not the yield. Most one_sided refusals are safe.
+
+**Decision.** Fail 1, 2 or 5, reject the design. Fail 3, drop the phone's clock. Fail 4, use
+it for 30 s windows only. All pass, propose one device bench. Whatever the result, every
+label stays provisional and no live tolerance changes because of a simulation.
