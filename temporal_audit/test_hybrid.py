@@ -271,3 +271,42 @@ class Hybrid(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Recorded(unittest.TestCase):
+    """The tracked counts of the two scored candidates. No private file is read."""
+    def setUp(self):
+        self.text = (hybrid.HERE/'hybrid-report.json').read_text()
+        self.report = json.loads(self.text)
+
+    def test_recorded_under_this_lock_and_closed(self):
+        self.assertEqual((self.report['lock'], self.report['base_lock']), (LOCK['id'], BASE['id']))
+        self.assertEqual(self.report['decision'], 'stop')
+        self.assertIs(self.report['holdout_eligible'], False)
+        self.assertIs(self.report['replay_opened'], False)
+        for word in ('"participant"', '"label"', '"bpm"', '"people"', '"fold0":{"avi"'):
+            self.assertNotIn(word, self.text)
+
+    def test_both_candidates_fail_and_the_second_is_flagged(self):
+        first, second = self.report['candidates']
+        self.assertEqual([c['verdict'] for c in (first, second)], ['fail', 'fail'])
+        self.assertEqual((first['earlier_candidates'], second['earlier_candidates']), (0, 1))
+        self.assertEqual(second['checks']['lock']['status'], 'warn')
+        for c in (first, second):
+            self.assertEqual(c['freeze']['lock'], LOCK['id'])
+            for check in ('fixed_coverage', 'fold_exclusion', 'noise', 'baseline_replay'):
+                self.assertEqual(c['checks'][check]['status'], 'pass')
+            self.assertEqual(c['checks']['improvement']['status'], 'fail')
+            self.assertEqual(c['checks']['paired_regressions']['status'], 'fail')
+
+    def test_recorded_counts_obey_the_locked_gates(self):
+        frozen = development.published()
+        for c in self.report['candidates']:
+            before = after = 0
+            for codec, cell in c['combined'].items():
+                self.assertEqual(cell['single'], frozen['groups'][codec])
+                self.assertEqual(cell['candidate']['accepted'], cell['single']['accepted'])
+                before += cell['single']['over10']
+                after += cell['candidate']['over10']
+            self.assertGreaterEqual(after, before)
+            self.assertEqual(hybrid.audit.check_noise(c['controls'], development.config(BASE)), [])

@@ -222,6 +222,37 @@ participants. A pass sets `decision` to `may_propose_replay`. Replay and
 the holdout stay closed either way. The fit lists and checkpoint digests
 are declarations. This audit cannot verify them against weights or data.
 
+### Recorded hybrid result
+
+Two candidates from `qxlsz/hybrid-v05` were scored under hybrid lock
+`45b5b56b…`, committed at 51a8fec before either file existed. Both
+**fail**. The decision is **stop**. Replay and the holdout stay closed.
+Counts are in [hybrid-report.json](hybrid-report.json), accepted / within
+5 / over 10 BPM of 224 attempts per encode.
+
+| Encode | v0.4 | `hybrid-v05-both` (ff72436) | `hybrid-v05-concentration` (bcde146) |
+|---|---:|---:|---:|
+| Original | 101 / 95 / 1 | 101 / 95 / 1 | 101 / 94 / 2 |
+| CRF 28 | 53 / 49 / 3 | 53 / 49 / 3 | 53 / 49 / 3 |
+| CRF 43 | 4 / 1 / 2 | 4 / 1 / 2 | 4 / 1 / 2 |
+
+* Both kept the v0.4 acceptance mask on all 672 attempts, reproduced the
+  tracked v0.4 counts, declared clean rank-modulo fold exclusion, rejected
+  all 1,000 negative controls of 10 kinds and recovered 300 of 300
+  positives exactly.
+* `hybrid-v05-both` changed 20 accepted readings. On originals it
+  corrected one large v0.4 miss and turned one reading v0.4 had within 5
+  BPM into an error over 10. Large errors stay 6 → 6, so `improvement` and
+  `paired_regressions` fail. No encode lost yield or gained large errors.
+* `hybrid-v05-concentration` was scored second on the same participants
+  and carries the `lock` warning. It changed 7 readings, corrected nothing
+  and added one large error on originals from an accurate v0.4 reading,
+  6 → 7. `over10`, `improvement`, `paired_regressions`, `encode_yield` and
+  `encode_over10` fail.
+* All large v0.4 misses on CRF 28 and CRF 43 persisted in both.
+* These are single readings on 28 participants. Neither result says
+  anything about replay, other people or release.
+
 ## Gaps
 
 * No candidate exporter exists. The temporal branch must write its rows in
