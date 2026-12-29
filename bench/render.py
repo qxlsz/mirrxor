@@ -40,12 +40,15 @@ def scored(report):
             for arm, s in entry["arms"].items():
                 v = entry["versus_baseline"].get(arm)
                 rows.append([condition, arm, "%d/%d" % (s["n"], s["scheduled"]),
-                             pct(s["coverage"]), num(s["mae"]), num(s["bias"]),
+                             pct(s["coverage"]), num(s["mae"]),
+                             pct(s.get("within_5_rate")), pct(s.get("over_10_rate")),
+                             num(s["bias"]),
                              "–" if v is None else v["shared_windows"],
                              "–" if v is None else num(v["delta_mae"]),
                              "–" if v is None else ci(v["delta_mae_ci95"]),
                              num(s["latency"]["median_s"], 3)])
-        out.append(table(["Condition", "Arm", "Accepted", "Coverage", "MAE", "Bias",
+        out.append(table(["Condition", "Arm", "Accepted", "Coverage", "MAE",
+                          "Within 5", ">10 BPM", "Bias",
                           "Shared", "Δ MAE shared", "95% interval", "Median s"], rows))
         rows = [[condition, arm, s["matched_windows"], num(s["delta_mae"]),
                  entry["versus_baseline"].get(arm, {}).get("jointly_matched_windows", "–"),
@@ -56,16 +59,47 @@ def scored(report):
         if rows:
             out += ["", "Compression, change from the baseline condition on matched windows.", "",
                     table(["Condition", "Arm", "Arm matched", "Arm Δ MAE", "Joint matched", "Joint Δ versus baseline"], rows)]
-        for key, entry in split["subgroups"].items():
-            rows = []
-            for group, g in entry["groups"].items():
-                if g.get("suppressed"):
-                    rows.append([group, "suppressed", "", "", ""])
-                    continue
-                for arm, s in g["arms"].items():
-                    rows.append([group, arm, g["people"], pct(s["coverage"]), num(s["mae"])])
-            out += ["", "Subgroup `%s`." % key, "",
-                    table(["Group", "Arm", "People", "Coverage", "MAE"], rows)]
+        has_cond_subgroups = any("subgroups" in entry for entry in split["conditions"].values())
+        cond_subgroups = (
+            [(c, entry.get("subgroups", {})) for c, entry in split["conditions"].items()]
+            if has_cond_subgroups
+            else [(report["baseline_condition"], split.get("subgroups", {}))]
+        )
+        for condition, subgroups in cond_subgroups:
+            for key, entry in subgroups.items():
+                rows = []
+                for group, g in entry["groups"].items():
+                    if g.get("suppressed"):
+                        rows.append([group, "suppressed", "", "", "", "", ""])
+                        continue
+                    for arm, s in g["arms"].items():
+                        rows.append([group, arm, g["people"], pct(s["coverage"]),
+                                     num(s["mae"]), pct(s.get("within_5_rate")),
+                                     pct(s.get("over_10_rate"))])
+                out += ["", "Subgroup `%s` (`%s`)." % (key, condition), "",
+                        table(["Group", "Arm", "People", "Coverage", "MAE",
+                               "Within 5", ">10 BPM"], rows)]
+                gap_arms = sorted(
+                    set(entry.get("mae_gap", {}))
+                    | set(entry.get("coverage_gap", {}))
+                    | set(entry.get("within_5_rate_gap", {}))
+                    | set(entry.get("over_10_rate_gap", {})))
+                if gap_arms:
+                    gap_rows = []
+                    for arm in gap_arms:
+                        mg = entry.get("mae_gap", {}).get(arm)
+                        cg = entry.get("coverage_gap", {}).get(arm)
+                        wg = entry.get("within_5_rate_gap", {}).get(arm)
+                        og = entry.get("over_10_rate_gap", {}).get(arm)
+                        gap_rows.append([
+                            arm,
+                            "undefined" if mg is None else "%s (%s)" % (num(mg["gap"]), mg["worst_group"]),
+                            "undefined" if cg is None else "%s (%s)" % (pct(cg["gap"]), cg["worst_group"]),
+                            "undefined" if wg is None else "%s (%s)" % (pct(wg["gap"]), wg["worst_group"]),
+                            "undefined" if og is None else "%s (%s)" % (pct(og["gap"]), og["worst_group"]),
+                        ])
+                    out += ["", table(["Arm", "MAE gap", "Coverage gap",
+                                       "Within 5 gap", ">10 BPM gap"], gap_rows)]
     for method, entry in report["calibration"].items():
         rows = [[num(b["calibration_s"], 0), pct(b["coverage"]), num(b["common_mae"]),
                  num(b["delta_mae_versus_baseline"]), ci(b["delta_mae_ci95"]),

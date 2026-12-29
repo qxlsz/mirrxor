@@ -378,6 +378,252 @@ class SubgroupChecks(unittest.TestCase):
         entry = run(rows)["splits"]["held_out_people"]["subgroups"]["tone"]
         self.assertEqual(entry["unlabelled_windows"], 1)
 
+    def test_within_5_and_over_10_boundaries(self):
+        # Errors: 0, +5 (inclusive within 5), -5 (inclusive within 5), +5.1 (not within 5),
+        # +10 (not over 10), -10.1 (over 10).
+        rows = [
+            row("p1", "w1", [est("pos", 80.0), est("dead", None)]),
+            row("p2", "w2", [est("pos", 85.0), est("dead", None)]),
+            row("p3", "w3", [est("pos", 75.0), est("dead", None)]),
+            row("p4", "w4", [est("pos", 85.1), est("dead", None)]),
+            row("p5", "w5", [est("pos", 90.0), est("dead", None)]),
+            row("p6", "w6", [est("pos", 69.9), est("dead", None)]),
+        ]
+        report = run(rows)
+        self.assertEqual(report["settings"]["within_bpm"], 5)
+        self.assertEqual(report["settings"]["over_bpm"], 10)
+        pos = original(report)["arms"]["pos"]
+        self.assertEqual(pos["within_5"], 3)
+        self.assertAlmostEqual(pos["within_5_rate"], 0.5, places=6)
+        self.assertEqual(pos["over_10"], 1)
+        self.assertAlmostEqual(pos["over_10_rate"], 1 / 6, places=6)
+        dead = original(report)["arms"]["dead"]
+        self.assertEqual((dead["within_5"], dead["over_10"]), (0, 0))
+        self.assertIsNone(dead["within_5_rate"])
+        self.assertIsNone(dead["over_10_rate"])
+
+    def test_subgroups_across_stress_conditions_and_backward_compatibility(self):
+        # Identical 0-gap performance at baseline; severe tone_b collapse under stress.
+        rows = []
+        for group in ("tone_a", "tone_b"):
+            for i in range(5):
+                wid = "%s-w%d" % (group, i)
+                pid = "%s-%d" % (group, i)
+                rows.append(row(pid, wid, [est("pos", 81), est("model", 81)],
+                                condition="original", subgroups=dict(tone=group)))
+                if group == "tone_a":
+                    stress_est = [est("pos", 82), est("model", 82)]
+                else:
+                    # 2 accepted with +15 BPM error, 3 abstained -> 40% coverage, 0% within 5, 100% >10.
+                    stress_est = ([est("pos", 95), est("model", 95)] if i < 2
+                                  else [est("pos", None, reasons=["illumination_modulation"]),
+                                        est("model", None, reasons=["illumination_modulation"])])
+                rows.append(row(pid, wid, stress_est, condition="mixed_flicker",
+                                subgroups=dict(tone=group)))
+        report = run(rows)
+        held = report["splits"]["held_out_people"]
+        # Backward compatibility: split["subgroups"] aliases baseline condition subgroups.
+        self.assertEqual(held["subgroups"], held["conditions"]["original"]["subgroups"])
+        self.assertEqual(held["subgroups"]["tone"]["mae_gap"]["pos"]["gap"], 0)
+        self.assertEqual(held["subgroups"]["tone"]["coverage_gap"]["pos"]["gap"], 0)
+        stress = held["conditions"]["mixed_flicker"]["subgroups"]["tone"]
+        self.assertEqual(stress["suppressed_groups"], 0)
+        tb = stress["groups"]["tone_b"]["arms"]["pos"]
+        self.assertEqual((tb["n"], tb["scheduled"], tb["abstentions"], tb["people_without_estimates"]),
+                         (2, 5, 3, 3))
+        self.assertAlmostEqual(tb["coverage"], 0.4, places=6)
+        self.assertEqual(tb["mae"], 15)
+        self.assertEqual((tb["within_5"], tb["within_5_rate"]), (0, 0))
+        self.assertEqual((tb["over_10"], tb["over_10_rate"]), (2, 1))
+        self.assertEqual(stress["mae_gap"]["pos"], dict(worst_group="tone_b", gap=13))
+        self.assertEqual(stress["coverage_gap"]["pos"],
+                         dict(worst_group="tone_b", best_group="tone_a", gap=0.6))
+        self.assertEqual(stress["within_5_rate_gap"]["pos"],
+                         dict(worst_group="tone_b", best_group="tone_a", gap=1.0))
+        self.assertEqual(stress["over_10_rate_gap"]["pos"],
+                         dict(worst_group="tone_b", best_group="tone_a", gap=1.0))
+
+    def test_simpson_reversal_exposed_by_stress_subgroups(self):
+        # Classic Simpson reversal driven by differential stress abstention across subgroups:
+        # Both arms accept 25/40 (62.5%) windows overall in stress condition "low_lux".
+        # g_easy (5 people x 4 windows = 20):
+        #   pos accepts 5 (err +2 -> MAE 2, within_5 100%, over_10 0%)
+        #   model accepts 20 (err +3 -> MAE 3, within_5 100%, over_10 0%)
+        # g_hard (5 people x 4 windows = 20):
+        #   pos accepts 20 (err +12 -> MAE 12, within_5 0%, over_10 100%)
+        #   model accepts 5 (err +14 -> MAE 14, within_5 0%, over_10 100%)
+        # Aggregate (unmatched): pos MAE = (5*2 + 20*12)/25 = 10.0, within_5 = 20%, over_10 = 80%;
+        #   model MAE = (20*3 + 5*14)/25 = 5.2, within_5 = 80%, over_10 = 20%.
+        # Model looks dramatically better overall, yet is strictly WORSE inside EVERY subgroup
+        # and on shared windows (delta_mae = +1 in g_easy, +2 in g_hard, +1.5 overall).
+        rows = []
+        for group in ("g_easy", "g_hard"):
+            for p in range(5):
+                pid = "%s-p%d" % (group, p)
+                for s in range(4):
+                    wid = "%s-w%d" % (pid, s)
+                    # Clean baseline record for every window.
+                    rows.append(row(pid, wid, [est("pos", 80), est("model", 80)],
+                                    start=20 * s, condition="original", subgroups=dict(tone=group)))
+                    if group == "g_easy":
+                        pos_e = est("pos", 82) if s == 0 else est("pos", None, reasons=["glare"])
+                        mod_e = est("model", 83)
+                    else:
+                        pos_e = est("pos", 92)
+                        mod_e = est("model", 94) if s == 0 else est("model", None, reasons=["low_snr"])
+                    rows.append(row(pid, wid, [pos_e, mod_e],
+                                    start=20 * s, condition="low_lux", subgroups=dict(tone=group)))
+        report = run(rows)
+        low_lux = report["splits"]["held_out_people"]["conditions"]["low_lux"]
+        # Aggregate unmatched metrics show the Simpson illusion favoring model.
+        agg_pos, agg_mod = low_lux["arms"]["pos"], low_lux["arms"]["model"]
+        self.assertEqual((agg_pos["coverage"], agg_mod["coverage"]), (0.625, 0.625))
+        self.assertEqual((agg_pos["mae"], agg_mod["mae"]), (10.0, 5.2))
+        self.assertEqual((agg_pos["within_5_rate"], agg_mod["within_5_rate"]), (0.2, 0.8))
+        self.assertEqual((agg_pos["over_10_rate"], agg_mod["over_10_rate"]), (0.8, 0.2))
+        # Shared-window aggregate and EVERY subgroup reverse the sign: model is strictly worse.
+        self.assertEqual(low_lux["versus_baseline"]["model"]["delta_mae"], 1.5)
+        sg = low_lux["subgroups"]["tone"]
+        self.assertGreater(sg["groups"]["g_easy"]["arms"]["model"]["mae"],
+                           sg["groups"]["g_easy"]["arms"]["pos"]["mae"])
+        self.assertGreater(sg["groups"]["g_hard"]["arms"]["model"]["mae"],
+                           sg["groups"]["g_hard"]["arms"]["pos"]["mae"])
+        self.assertEqual(sg["groups"]["g_easy"]["versus_baseline"]["model"]["delta_mae"], 1.0)
+        self.assertEqual(sg["groups"]["g_hard"]["versus_baseline"]["model"]["delta_mae"], 2.0)
+        # Opposite 75 pp coverage gaps reveal the differential abstention mechanism.
+        self.assertEqual(sg["coverage_gap"]["pos"],
+                         dict(worst_group="g_easy", best_group="g_hard", gap=0.75))
+        self.assertEqual(sg["coverage_gap"]["model"],
+                         dict(worst_group="g_hard", best_group="g_easy", gap=0.75))
+
+    def test_all_abstain_stress_condition_and_single_group_collapse(self):
+        rows = []
+        for group in ("g_intact", "g_collapse"):
+            for i in range(5):
+                pid = "%s-%d" % (group, i)
+                wid = "%s-w%d" % (group, i)
+                rows.append(row(pid, wid, [est("pos", 81), est("model", 81)],
+                                condition="original", subgroups=dict(tone=group)))
+                # Total all-abstain condition (e.g. crf43).
+                rows.append(row(pid, wid, [est("pos", None, reasons=["compression"]),
+                                           est("model", None, reasons=["compression"])],
+                                condition="crf43", subgroups=dict(tone=group)))
+                # Single-subgroup all-abstain condition (only g_collapse abstains completely).
+                if group == "g_intact":
+                    one_est = [est("pos", 82), est("model", 81)]
+                else:
+                    one_est = [est("pos", None, reasons=["underexposed_roi"]),
+                               est("model", None, reasons=["underexposed_roi"])]
+                rows.append(row(pid, wid, one_est, condition="dim_stress",
+                                subgroups=dict(tone=group)))
+        report = run(rows)
+        held = report["splits"]["held_out_people"]
+
+        # 1. Total all-abstain condition.
+        crf43_sg = held["conditions"]["crf43"]["subgroups"]["tone"]
+        self.assertEqual(crf43_sg["suppressed_groups"], 0)
+        for group in ("g_intact", "g_collapse"):
+            arm = crf43_sg["groups"][group]["arms"]["pos"]
+            self.assertEqual((arm["n"], arm["scheduled"], arm["abstentions"], arm["coverage"],
+                              arm["people_without_estimates"], arm["within_5"], arm["over_10"]),
+                             (0, 5, 5, 0.0, 5, 0, 0))
+            for undef in ("mae", "rmse", "bias", "person_macro_mae", "within_5_rate", "over_10_rate"):
+                self.assertIsNone(arm[undef])
+            self.assertEqual(crf43_sg["groups"][group]["versus_baseline"]["model"],
+                             dict(shared_windows=0, delta_mae=None))
+        self.assertEqual(crf43_sg["mae_gap"], {})
+        self.assertEqual(crf43_sg["within_5_rate_gap"], {})
+        self.assertEqual(crf43_sg["over_10_rate_gap"], {})
+        self.assertEqual(crf43_sg["coverage_gap"]["pos"]["gap"], 0.0)
+
+        # 2. Single-subgroup all-abstain condition: error gaps undefined, coverage_gap = 1.0!
+        dim_sg = held["conditions"]["dim_stress"]["subgroups"]["tone"]
+        self.assertEqual(dim_sg["mae_gap"], {})
+        self.assertEqual(dim_sg["within_5_rate_gap"], {})
+        self.assertEqual(dim_sg["over_10_rate_gap"], {})
+        self.assertEqual(dim_sg["coverage_gap"]["pos"],
+                         dict(worst_group="g_collapse", best_group="g_intact", gap=1.0))
+        self.assertEqual(dim_sg["groups"]["g_collapse"]["arms"]["pos"]["people_without_estimates"], 5)
+
+        # Strict JSON (no NaN/Inf) and clean Markdown rendering.
+        json.dumps(report, allow_nan=False)
+        md = render.scored(report)
+        self.assertIn("Subgroup `tone` (`crf43`).", md)
+        self.assertIn("Subgroup `tone` (`dim_stress`).", md)
+        self.assertIn("100.0% (g_collapse)", md)
+
+    def test_small_cell_suppression_per_stress_condition(self):
+        # All three groups meet min_group_people=5 in baseline ("original"),
+        # but under stress ("crf28") group c drops to 2 people -> c and companion b
+        # must be suppressed in crf28 while remaining visible in original.
+        rows = []
+        for group, total_n, stress_n in (("a", 7, 7), ("b", 5, 5), ("c", 5, 2)):
+            for i in range(total_n):
+                pid = "person-%s-%d" % (group, i)
+                wid = "win-%s-%d" % (group, i)
+                rows.append(row(pid, wid, [est("pos", 82), est("model", 81)],
+                                condition="original", subgroups=dict(tone=group)))
+                if i < stress_n:
+                    rows.append(row(pid, wid, [est("pos", 90), est("model", 84)],
+                                    condition="crf28", subgroups=dict(tone=group)))
+                # Small all-abstain cell under crf43 (only 2 people in c).
+                if i < stress_n:
+                    rows.append(row(pid, wid, [est("pos", None, reasons=["compression"]),
+                                               est("model", None, reasons=["compression"])],
+                                    condition="crf43", subgroups=dict(tone=group)))
+        report = run(rows)
+        held = report["splits"]["held_out_people"]
+        orig_sg = held["conditions"]["original"]["subgroups"]["tone"]
+        self.assertEqual(orig_sg["suppressed_groups"], 0)
+        self.assertEqual(orig_sg["groups"]["c"]["people"], 5)
+
+        for cond in ("crf28", "crf43"):
+            sg = held["conditions"][cond]["subgroups"]["tone"]
+            self.assertEqual(sg["suppressed_groups"], 2)
+            self.assertEqual(sg["groups"]["c"], dict(suppressed=True))
+            self.assertEqual(sg["groups"]["b"], dict(suppressed=True))
+            self.assertEqual(sg["groups"]["a"]["people"], 7)
+            self.assertEqual(sg["mae_gap"], {})
+            self.assertEqual(sg["coverage_gap"], {})
+            self.assertEqual(sg["within_5_rate_gap"], {})
+            self.assertEqual(sg["over_10_rate_gap"], {})
+
+        # Reference-validity drop: 5 people in group c, but only 2 have valid references.
+        ref_rows = []
+        for group in ("a", "b", "c"):
+            for i in range(5):
+                valid_ref = 80 if (group != "c" or i < 2) else None
+                ref_rows.append(row("r-%s-%d" % (group, i), "rw-%s-%d" % (group, i),
+                                    [est("pos", 82), est("model", 81)],
+                                    ref=valid_ref, condition="original", subgroups=dict(tone=group)))
+        ref_sg = run(ref_rows)["splits"]["held_out_people"]["conditions"]["original"]["subgroups"]["tone"]
+        self.assertEqual(ref_sg["suppressed_groups"], 2)
+        self.assertEqual(ref_sg["groups"]["c"], dict(suppressed=True))
+
+        # No person_id or window_id leakage in JSON or Markdown.
+        blob = json.dumps(report) + render.scored(report)
+        self.assertNotIn("person-c-0", blob)
+        self.assertNotIn("win-c-0", blob)
+
+    def test_render_backward_compatible_with_legacy_report(self):
+        # Simulate a legacy mirrxor-bench/1 report without within_5_rate, over_10_rate,
+        # or per-condition subgroups.
+        report = run(self.rows(dict(a=(5, 82, 81), b=(5, 90, 80))))
+        held = report["splits"]["held_out_people"]
+        del held["conditions"]["original"]["subgroups"]
+        for arm in held["conditions"]["original"]["arms"].values():
+            arm.pop("within_5_rate", None)
+            arm.pop("over_10_rate", None)
+        for group in held["subgroups"]["tone"]["groups"].values():
+            for arm in group["arms"].values():
+                arm.pop("within_5_rate", None)
+                arm.pop("over_10_rate", None)
+        for gap_key in ("coverage_gap", "within_5_rate_gap", "over_10_rate_gap"):
+            held["subgroups"]["tone"].pop(gap_key, None)
+        md = render.scored(report)
+        self.assertIn("Subgroup `tone` (`original`).", md)
+        self.assertIn("MAE gap", md)
+
 
 class LatencyChecks(unittest.TestCase):
     def test_summary_includes_abstentions(self):
@@ -554,7 +800,9 @@ class CommandChecks(unittest.TestCase):
             self.assertEqual((code, out), (0, ""))
             text = target.read_text()
         for heading in ("## Held out people", "## Future days", "## Calibration duration",
-                        "Compression", "Subgroup `tone`", "suppressed"):
+                        "Compression", "Subgroup `tone` (`original`).",
+                        "Subgroup `tone` (`crf28`).", "Subgroup `tone` (`crf43`).",
+                        "Within 5", ">10 BPM", "suppressed"):
             self.assertIn(heading, text)
 
     def test_errors_exit_with_usage_status(self):

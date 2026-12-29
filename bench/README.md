@@ -106,16 +106,27 @@ rejects, and subharmonic errors.
 
 [`fixtures/synthetic_report.json`](fixtures/synthetic_report.json) pins the
 full report. The tests also work small cases by hand, covering zero
-coverage, disjoint acceptance, leak refusal, suppression and malformed input.
+coverage, disjoint acceptance, leak refusal, Simpson reversals under
+differential stress abstention, all-abstain stress conditions, per-condition
+small-cell suppression and malformed input. **All synthetic fixtures and
+simulations test scoring and reporting behavior only; they are not human
+findings and cannot establish human accuracy.**
 
 ## Limits
 
 - Rates are compared as given. The bench cannot check reference quality,
   synchronisation or whether a declared split is honest.
-- Errors cover accepted windows only, so read every MAE beside its coverage.
+- Errors (`mae`, `within_5_rate`, `over_10_rate`) cover accepted windows only
+  and are `null` when zero windows are accepted, so read every error metric
+  beside its `coverage` and `coverage_gap`.
+- `within_5` (`|error| <= 5` BPM) and `over_10` (`|error| > 10` BPM) are
+  engineering reporting bands, not clinical accuracy clearance.
 - Intervals resample people and ignore dependence between a person's days.
-- Subgroup labels are trusted as supplied. Suppression limits small-group
-  disclosure and does not make a comparison adequately powered.
+- Subgroup labels are trusted as supplied and evaluated per condition
+  (`splits.*.conditions.*.subgroups`, with `splits.*.subgroups` preserved as a
+  backward-compatible alias for the baseline condition). Per-condition
+  suppression limits small-cell subtraction disclosure and does not make a
+  comparison adequately powered.
 - Tracking of pulse change between paired blocks, described in
   [the calibration pilot](../docs/calibration-pilot.md), is not scored.
 - The v0.1 count of two held-out people comes from the model card. It is

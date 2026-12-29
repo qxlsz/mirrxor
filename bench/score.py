@@ -7,6 +7,7 @@ import statistics
 from . import SCHEMA
 from .schema import ValidationError, arm_name
 
+WITHIN_BPM = 5
 OVER_BPM = 10
 MIN_PEOPLE_FOR_INTERVAL = 5
 CONSTANT = "personal_constant"
@@ -20,11 +21,17 @@ def stats(errors):
     """Error summary for a list of estimate minus reference values in BPM."""
     errors = list(errors)
     if not errors:
-        return dict(n=0, mae=None, rmse=None, bias=None, over_10=0)
-    return dict(n=len(errors), mae=math.fsum(abs(e) for e in errors) / len(errors),
-                rmse=math.sqrt(math.fsum(e * e for e in errors) / len(errors)),
-                bias=math.fsum(errors) / len(errors),
-                over_10=sum(abs(e) > OVER_BPM for e in errors))
+        return dict(n=0, mae=None, rmse=None, bias=None,
+                    within_5=0, within_5_rate=None,
+                    over_10=0, over_10_rate=None)
+    n = len(errors)
+    within_5 = sum(abs(e) <= WITHIN_BPM for e in errors)
+    over_10 = sum(abs(e) > OVER_BPM for e in errors)
+    return dict(n=n, mae=math.fsum(abs(e) for e in errors) / n,
+                rmse=math.sqrt(math.fsum(e * e for e in errors) / n),
+                bias=math.fsum(errors) / n,
+                within_5=within_5, within_5_rate=within_5 / n,
+                over_10=over_10, over_10_rate=over_10 / n)
 
 
 def interval(first, second, person_of, seed, resamples):
@@ -199,7 +206,8 @@ class Bench:
             windows_with_condition=sum(condition in self.rows[w] for w in windows),
             arms={a: self.arm_stats(windows, condition, a) for a in arms},
             versus_baseline={a: self.versus(windows, condition, a)
-                             for a in arms if a != self.baseline})
+                             for a in arms if a != self.baseline},
+            subgroups=self.subgroups(windows, arms, condition=condition))
 
     def compression(self, windows, condition, arms):
         out = dict(arms={}, versus_baseline={})
@@ -227,34 +235,46 @@ class Bench:
                 difference=change[a] - change[self.baseline] if joint else None)
         return out
 
-    def subgroups(self, windows, arms):
-        keys = sorted({k for w in windows for k in self.meta[w]["subgroups"]})
+    def subgroups(self, windows, arms, condition=None):
+        condition = self.base if condition is None else condition
+        cond_windows = [w for w in windows if condition in self.rows[w]]
+        keys = sorted({k for w in cond_windows for k in self.meta[w]["subgroups"]})
         out = {}
         for key in keys:
             groups = defaultdict(list)
-            for w in windows:
+            for w in cond_windows:
                 if key in self.meta[w]["subgroups"]:
                     groups[self.meta[w]["subgroups"][key]].append(w)
             people = {g: len({self.person_of[w] for w in ws}) for g, ws in groups.items()}
-            hidden = {g for g in groups if people[g] < self.min_group}
+            valid_people = {
+                g: len({self.person_of[w] for w in ws if self.meta[w]["reference_bpm"] is not None})
+                for g, ws in groups.items()}
+            hidden = {g for g in groups
+                      if people[g] < self.min_group or (0 < valid_people[g] < self.min_group)}
             if len(hidden) == 1 and len(groups) > 1:
-                # A lone suppressed group could be recovered from the split totals.
+                # A lone suppressed group could be recovered from the condition totals.
                 rest = sorted((g for g in groups if g not in hidden), key=lambda g: (people[g], g))
                 hidden.add(rest[0])
-            entry = dict(groups={}, unlabelled_windows=len(windows) - sum(map(len, groups.values())),
-                         suppressed_groups=len(hidden), mae_gap={})
+            entry = dict(groups={},
+                         unlabelled_windows=len(cond_windows) - sum(map(len, groups.values())),
+                         suppressed_groups=len(hidden),
+                         mae_gap={}, coverage_gap={}, within_5_rate_gap={}, over_10_rate_gap={})
             for g in sorted(groups):
                 if g in hidden:
                     entry["groups"][g] = dict(suppressed=True)
                     continue
                 stat = {}
                 for a in arms:
-                    s = self.arm_stats(groups[g], self.base, a)
-                    stat[a] = {k: s[k] for k in ("n", "scheduled", "coverage", "mae", "bias", "over_10")}
+                    s = self.arm_stats(groups[g], condition, a)
+                    stat[a] = {k: s[k] for k in (
+                        "n", "scheduled", "coverage", "abstentions",
+                        "people_without_estimates", "mae", "rmse", "bias",
+                        "person_macro_mae", "within_5", "within_5_rate",
+                        "over_10", "over_10_rate")}
                 entry["groups"][g] = dict(
                     people=people[g], windows=len(groups[g]), arms=stat,
                     versus_baseline={
-                        a: {k: v for k, v in self.versus(groups[g], self.base, a).items()
+                        a: {k: v for k, v in self.versus(groups[g], condition, a).items()
                             if k in ("shared_windows", "delta_mae")}
                         for a in arms if a != self.baseline})
             for a in arms:
@@ -264,20 +284,42 @@ class Bench:
                     worst = max(sorted(maes), key=maes.get)
                     entry["mae_gap"][a] = dict(worst_group=worst,
                                                gap=maes[worst] - min(maes.values()))
+                covs = {g: e["arms"][a]["coverage"] for g, e in entry["groups"].items()
+                        if "arms" in e and e["arms"][a]["coverage"] is not None}
+                if len(covs) > 1:
+                    worst = min(sorted(covs), key=covs.get)
+                    best = max(sorted(covs), key=covs.get)
+                    entry["coverage_gap"][a] = dict(worst_group=worst, best_group=best,
+                                                    gap=covs[best] - covs[worst])
+                w5s = {g: e["arms"][a]["within_5_rate"] for g, e in entry["groups"].items()
+                       if "arms" in e and e["arms"][a]["within_5_rate"] is not None}
+                if len(w5s) > 1:
+                    worst = min(sorted(w5s), key=w5s.get)
+                    best = max(sorted(w5s), key=w5s.get)
+                    entry["within_5_rate_gap"][a] = dict(worst_group=worst, best_group=best,
+                                                         gap=w5s[best] - w5s[worst])
+                o10s = {g: e["arms"][a]["over_10_rate"] for g, e in entry["groups"].items()
+                        if "arms" in e and e["arms"][a]["over_10_rate"] is not None}
+                if len(o10s) > 1:
+                    worst = max(sorted(o10s), key=o10s.get)
+                    best = min(sorted(o10s), key=o10s.get)
+                    entry["over_10_rate_gap"][a] = dict(worst_group=worst, best_group=best,
+                                                        gap=o10s[worst] - o10s[best])
             out[key] = entry
         return out
 
     def split(self, windows, arms):
         if not windows:
             return None
+        conditions = {c: self.condition(windows, c, arms) for c in self.conditions}
         return dict(
             people=len({self.person_of[w] for w in windows}), windows=len(windows),
             reference_valid=sum(self.meta[w]["reference_bpm"] is not None for w in windows),
             arms=list(arms),
-            conditions={c: self.condition(windows, c, arms) for c in self.conditions},
+            conditions=conditions,
             compression={c: self.compression(windows, c, arms)
                          for c in self.conditions if c != self.base},
-            subgroups=self.subgroups(windows, arms))
+            subgroups=conditions[self.base]["subgroups"])
 
     def constant(self, person, seconds):
         refs, used = [], 0
@@ -342,7 +384,8 @@ class Bench:
             missing["compression"] = "only one condition supplied"
         if not calibration:
             missing["calibration_duration"] = "no estimates with calibration_s above 0"
-        if not any(s and s["subgroups"] for s in splits.values()):
+        if not any(s and (s["subgroups"] or any(c["subgroups"] for c in s["conditions"].values()))
+                   for s in splits.values()):
             missing["subgroup_error"] = "no subgroup labels on scored windows"
         if not any(a["latency"]["n"] for s in splits.values() if s
                    for c in s["conditions"].values() for a in c["arms"].values()):
@@ -350,7 +393,8 @@ class Bench:
         result = dict(
             schema=SCHEMA, baseline_method=self.baseline, baseline_condition=self.base,
             settings=dict(min_group_people=self.min_group, seed=self.seed,
-                          resamples=self.resamples, over_bpm=OVER_BPM,
+                          resamples=self.resamples, within_bpm=WITHIN_BPM,
+                          over_bpm=OVER_BPM,
                           min_people_for_interval=MIN_PEOPLE_FOR_INTERVAL),
             inputs=dict(
                 records=len(self.records), people=len(set(self.person_of.values())),

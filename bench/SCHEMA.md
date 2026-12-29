@@ -96,16 +96,18 @@ window with no entry for the arm counts as an abstention with reason
 | Future days | `splits.future_days` | As above for later days. |
 | Compression | `splits.*.compression` | Per arm, change in MAE from the baseline condition on windows it accepted in both. `versus_baseline.difference` holds both methods to windows both accepted in both conditions. |
 | Calibration duration | `calibration` | Future days, baseline condition. All budgets of a method and the baseline share one set of common windows. Adds a personal constant, the median reference over the first labelled seconds in day and start order. |
-| Coverage | `splits.*.conditions.*.arms.*` | Accepted over scheduled, abstention reasons, and people with no accepted window. |
-| Subgroup error | `splits.*.subgroups` | Per label value at the baseline condition, with the MAE gap between the worst and best group. |
+| Coverage | `splits.*.conditions.*.arms.*` | Accepted over scheduled, abstention reasons, people with no accepted window, and accepted-set error rates (`within_5` / `within_5_rate` for `|error| <= 5` BPM; `over_10` / `over_10_rate` for `|error| > 10` BPM, null when `n = 0`). |
+| Subgroup error | `splits.*.conditions.*.subgroups` (and baseline alias `splits.*.subgroups`) | Per label value for every condition (baseline and stress conditions). Reports `coverage`, `abstentions`, `people_without_estimates`, `mae`, `rmse`, `bias`, `person_macro_mae`, `within_5`, `within_5_rate`, `over_10`, `over_10_rate`, paired `versus_baseline`, and worst-vs-best `mae_gap`, `coverage_gap`, `within_5_rate_gap` and `over_10_rate_gap`. |
 | Latency | `splits.*.conditions.*.arms.*.latency` | Mean, median, nearest-rank 95th percentile and mean latency over duration. Includes abstentions, which often return early. |
 
 `delta_mae_ci95` is a percentile interval from resampling whole people with
 replacement (2,000 draws, seed 42). It is descriptive, and null below five
-people. Groups with fewer than five people are suppressed, adjustable with
+people. Subgroup suppression runs independently per condition: groups with
+fewer than five people (or fewer than five people with a valid reference when
+any valid reference is present) are suppressed, adjustable with
 `--min-group-people`. When exactly one group falls short, the next smallest
-is suppressed too. `not_evaluated` names every dimension the input could
-not support.
+is suppressed too so the hidden cell cannot be recovered from condition totals.
+`not_evaluated` names every dimension the input could not support.
 
 Reports contain counts and aggregates. They never contain `person_id` or
 `window_id` values.

@@ -129,12 +129,68 @@ class ArtifactAndBenchTests(unittest.TestCase):
 
         # Guarded POS must eliminate silent >10 BPM errors under flicker/screen/glare.
         audit = fresh["condition_by_tone_audit"]
+        cond_subgroups = fresh["bench_summary"]["held_out_condition_subgroups"]
+        # Native bench per-condition subgroups must agree with the independent audit across
+        # every condition, tone band, and arm (including all-abstain guarded stress cells).
+        self.assertEqual(
+            fresh["bench_summary"]["held_out_baseline_subgroups"],
+            cond_subgroups["diffuse_300lux"],
+        )
+        for cond_key in sim.CONDITIONS:
+            bench_tone = cond_subgroups[cond_key]["tone"]
+            self.assertEqual(bench_tone["suppressed_groups"], 0)
+            for method in ("pos", "chrom", "pos_linear_guarded"):
+                audit_m = audit[cond_key]["methods"][method]
+                for tone_key in ("mst_1_3", "mst_4_7", "mst_8_10"):
+                    got = bench_tone["groups"][tone_key]["arms"][method]
+                    want = audit_m["by_tone"][tone_key]
+                    self.assertEqual(got["scheduled"], want["scheduled"])
+                    self.assertEqual(got["n"], want["accepted"])
+                    self.assertAlmostEqual(got["coverage"], want["coverage"], places=4)
+                    self.assertEqual(got["over_10"], want["over_10_count"])
+                    if want["mae_bpm"] is None:
+                        self.assertIsNone(got["mae"])
+                        self.assertIsNone(got["within_5_rate"])
+                        self.assertIsNone(got["over_10_rate"])
+                    else:
+                        self.assertAlmostEqual(got["mae"], want["mae_bpm"], places=3)
+                        self.assertAlmostEqual(
+                            got["over_10_rate"], want["confident_failure_rate"], places=4
+                        )
+                        self.assertGreaterEqual(got["within_5_rate"], 0.0)
+                        self.assertLessEqual(got["within_5_rate"], 1.0)
+                if audit_m["coverage_gap"] is None:
+                    self.assertNotIn(method, bench_tone["coverage_gap"])
+                else:
+                    self.assertAlmostEqual(
+                        bench_tone["coverage_gap"][method]["gap"],
+                        audit_m["coverage_gap"],
+                        delta=0.0002,
+                    )
+                if audit_m["mae_gap_bpm"] is None:
+                    self.assertNotIn(method, bench_tone["mae_gap"])
+                    self.assertNotIn(method, bench_tone["within_5_rate_gap"])
+                    self.assertNotIn(method, bench_tone["over_10_rate_gap"])
+                else:
+                    self.assertAlmostEqual(
+                        bench_tone["mae_gap"][method]["gap"],
+                        audit_m["mae_gap_bpm"],
+                        delta=0.002,
+                    )
+
         for stress in ("mixed_flicker", "screen_ae_pump", "specular_glare"):
             pos_fail = audit[stress]["methods"]["pos"]["total_confident_failures"]
             guard_fail = audit[stress]["methods"]["pos_linear_guarded"]["total_confident_failures"]
             self.assertGreater(pos_fail, 0)
             self.assertEqual(guard_fail, 0)
             self.assertLess(guard_fail, pos_fail)
+            # Native bench exposes the exact mixed_flicker/screen/glare POS disparities
+            # while keeping all-abstain guarded error gaps undefined.
+            stress_tone = cond_subgroups[stress]["tone"]
+            self.assertGreater(stress_tone["mae_gap"]["pos"]["gap"], 5.0)
+            self.assertGreater(stress_tone["coverage_gap"]["pos"]["gap"], 0.4)
+            self.assertNotIn("pos_linear_guarded", stress_tone["mae_gap"])
+            self.assertEqual(stress_tone["coverage_gap"]["pos_linear_guarded"]["gap"], 0.0)
 
 
 if __name__ == "__main__":

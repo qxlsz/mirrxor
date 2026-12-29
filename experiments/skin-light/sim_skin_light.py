@@ -656,12 +656,17 @@ def run_all() -> dict:
             "schema": bench_report["schema"],
             "inputs": bench_report["inputs"],
             "held_out_baseline_subgroups": bench_report["splits"]["held_out_people"]["subgroups"],
+            "held_out_condition_subgroups": {
+                c: block["subgroups"]
+                for c, block in bench_report["splits"]["held_out_people"]["conditions"].items()
+            },
             "held_out_conditions": {
                 c: {
                     arm: {
                         k: v
                         for k, v in stats.items()
-                        if k in ("scheduled", "n", "coverage", "mae", "over_10", "reasons")
+                        if k in ("scheduled", "n", "coverage", "mae", "within_5",
+                                 "within_5_rate", "over_10", "over_10_rate", "reasons")
                     }
                     for arm, stats in block["arms"].items()
                 }
