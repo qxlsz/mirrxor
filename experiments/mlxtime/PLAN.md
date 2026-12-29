@@ -145,3 +145,114 @@ structural limits of fixed-integer lag matching and are reported separately:
 - `loop_long_cbr`: 75-120 frame (`2.5-4.0 s`) CBR loop beyond `MAX_LAG = 60`.
 - `still_cbr` (`51000..51007`): re-encoded still image (relies on `77ecb4a`'s
   ROI freeze check rather than loop lag matching).
+
+---
+
+# Bounded multi-scale fingerprint trial plan (long loops and drop bursts)
+
+Sprint 01 follow-up to `a0e532b` (`near.py`, `results_near.json`). Locked before
+running any `51000+` retrospective comparator or `61000+` prospective seed with
+[multiscale.py](multiscale.py).
+
+**Question.** In `a0e532b`, `NearRepeatGuard` (`near.py`) caught `48/48` short
+re-encoded loops (`11-60` frames), but missed **`0/8`** long loops beyond `60`
+frames (`loop_long_cbr`, `75-120` frames, `8/8` failed with `8.00 s` fabricated
+`new_s`) and degraded on lag-warping frame drops (`loop_drop10_cbr`, `2/8` >
+`2.0 s`, max `4.73 s`). Can a bounded multi-scale fingerprint detector covering
+`11-600` frames (`0.37-20.0 s`) and drop bursts close those failures at equal
+false-stop constraints (`< 1%` false stops on fresh live controls) with smaller
+or comparable memory and sub-millisecond latency?
+
+Compare three arms on identical synthetic frames, all loaded unmodified from
+git with no production or app edits:
+1. `78abd65`: exact CRC32 `RepeatGuard` wrapping `77ecb4a` `PulseDecoder`.
+2. `78abd65+near`: `NearRepeatGuard` ([near.py](near.py), closest prior
+   prototype from `a0e532b`) wrapping `78abd65`.
+3. `78abd65+mscale`: `MultiScaleRepeatGuard` ([multiscale.py](multiscale.py))
+   wrapping `78abd65`.
+
+## Predeclared parameters and thresholds
+
+Locked in [multiscale.py](multiscale.py) after inspecting development seeds
+`2000..2025` only:
+
+- Downsample & spatial filter: `64x48` BGR (`cv2.INTER_AREA`), `5x5` box
+  spatial high-pass `hp = small - boxFilter(small, (5, 5))`.
+- Drop/VFR-invariant temporal residual: `r = hp - hp_ema` with per-channel
+  spatial mean removed, where `hp_ema` adapts causally with time constant
+  `HP_EMA_TAU = 0.65 s` (`alpha = clip(1 - exp(-dt/0.65), 0.02, 0.35)`).
+- Dual static + moving edge downweighting:
+  `w = 1 / (1 + 0.25 * max(|grad(ema)|^2, |grad(small)|^2))`.
+- Compact fingerprint: deterministic balanced orthogonal CountSketch
+  (`SKETCH_SEED = 20261229`, `9216 -> 512`, 18 disjoint inputs per bucket with
+  Rademacher `+/-1` signs), L2-normalized (`<= 1e-6` zeroed), stored in a
+  single bounded ring of `602 x 512` float32 vectors + timestamps (`~1.9 MB`
+  total including rolling accumulators, smaller than `near.py`'s `~2.35 MB`).
+- Three temporal scales fed by one `(602, 512) @ (512,)` dot product per frame
+  (cosine clip `+/-0.18`):
+  - **Scale 1 (Frame-index, lags `11..600`):** `W_FAST = 24` (`THRESH = 0.066`)
+    and `W_SLOW = 54` (`THRESH = 0.048`), sharpness
+    `S(L) = R(L) - max(0, R(L-1), R(L+1))`.
+  - **Scale 2 (Fine 30 Hz time-lag, `0.37..20.0 s`):** `W_FAST = 24`
+    (`MIN_ACT = 16`, `THRESH = 0.066`) and `W_SLOW = 54` (`MIN_ACT = 20`,
+    `THRESH = 0.048`), neighbor-gated unweighted-mean sharpness scaled by
+    `sqrt(count / W)` AFTER subtracting immediate neighbors.
+  - **Scale 3 (Coarse 2-slot / `66.7 ms` overlapping time-lag mean):**
+    `W_COARSE = 75` (`MIN_ACT = 24`, `THRESH = 0.038`), neighbor-gated at
+    `+/-2` slots (`+/-66.7 ms`) with zero order-statistic bias.
+
+## Decisive test
+
+Two strictly separated evaluation sets:
+- **Retrospective comparator set (`51000..51007`):** reproduces `a0e532b`'s
+  `loop_long_75_120_cbr` (`0/8` failure), `loop_drop10_cbr`, and
+  `loop_short_cbr` on the exact prior seeds (reported separately from fresh
+  prospective seeds).
+- **Prospective fresh set (`61000..61007`):** never-before-run seeds, run once
+  with no replacements. Reserved Pulse protocol seeds `9000..12099` remain
+  blocked.
+
+Pass rules for recommending `MultiScaleRepeatGuard` over `NearRepeatGuard`
+(all six must hold on the prospective `61000+` set):
+
+1. **Long-loop & drop-burst gap confirmed on `near`:** across prospective
+   long-loop (`loop_long_75_120_cbr`, `loop_long_121_300_cbr`,
+   `loop_long_301_540_cbr`, `loop_long_combo`, `loop_burst_long_cbr`,
+   `loop_burst_jitter_cbr`, `loop_vfr_long_cbr`), `78abd65+near` triggers on
+   `<= 10%` of eligible streams and emits nonzero fabricated `new_s`.
+2. **Long loops & drop bursts stopped without fabricated windows:** across all
+   9 core prospective long-loop and drop-burst scenarios (`72` streams:
+   `loop_long_75_120_cbr`, `loop_long_121_300_cbr`, `loop_long_301_540_cbr`,
+   `loop_long_combo`, `loop_drop10_cbr`, `loop_burst_short_cbr`,
+   `loop_burst_long_cbr`, `loop_burst_jitter_cbr`, `loop_vfr_long_cbr`),
+   `78abd65+mscale` triggers on `100%` of eligible streams, emits **`0.0 s`**
+   of fabricated `new_s`, and cuts stale display time by `>= 75%` vs
+   `78abd65+near` (report `0.55 s`, `2.0 s`, `3.0 s`, median and max stale
+   time).
+3. **Short loops, frame-locked VFR, and recovery preserved:** across
+   `loop_short_cbr`, `loop_short_combo`, and `loop_vfr_framelock_cbr`,
+   `78abd65+mscale` triggers on `100%` of eligible streams with `0.0 s`
+   fabricated `new_s`; on `loop5_cbr`, emits `0.0 s` `new_s` and recovers
+   within 5 BPM of truth in at least `75%` of eligible streams.
+4. **Equal false-stop constraint on fresh live controls:** across all `136`
+   prospective live control streams (`17` scenarios x `8` seeds covering
+   periodic live pulse, slow/fast motion, temporal+spatial jitter, low texture,
+   VFR, drops, drop bursts, and hiccups), `78abd65+mscale` has at most `1/136`
+   false-stop streams (`< 1%`, matching `near`'s equal-constraint bar) and
+   reduces mean `right_share` vs `78abd65` by at most `0.01` in every control
+   scenario.
+5. **Memory bounded:** fixed `MultiScaleFingerprintDetector` buffer memory is
+   strictly smaller than `NearRepeatDetector` (`< 2,354 KB`).
+6. **Latency budget:** standalone `MultiScaleFingerprintDetector` overhead on
+   `640x480` frames has median `<= 1.0 ms` and p95 `<= 2.0 ms`.
+
+## Boundary probes (reported whatever the outcome)
+
+Three prospective boundary probes (`61000..61007`, 8 streams each) test
+non-30-Hz clocks, weak texture, and the hard 20-second horizon limit:
+
+- `loop_25fps_burst_cbr`: 25 fps long loop (`3-8 s`) with `0.35 s` drop bursts.
+- `loop_lowtex_cbr`: 75-180 frame CBR loop with weak texture (`grain * 0.25`,
+  `region_noise = 0.0`).
+- `loop_beyond20s_cbr`: 620-650 frame (`> 20 s`) CBR loop beyond `MAX_LAG = 600`
+  (expected structural limit: `0/8` triggered).
