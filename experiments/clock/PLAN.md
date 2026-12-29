@@ -205,3 +205,18 @@ the locked seeds had been scored.
   show what the candidate's hello costs by itself.
 - **Gate 4, ahead.** "Exactly the same" means the same readings with times within 10 µs, because
   another wall clock rounds each date differently.
+
+## First scoring failed
+
+Commit 6fc0f8b, seeds 0–199. `bridge/results.json` in the commit that adds this section is that
+run, unedited. **By the rules above, the design frozen there is rejected.**
+
+- **Gate 1 failed.** One provisional time in 263,676 was wrong, by 3.4 s, in watch_jump session
+  140. The Watch clock stepped back 3.4 s between two checks, so it showed the reading's date
+  twice, once when it was measured and again before it was sent. The clock-step check compared
+  only the last pairs, which agreed. Every other way that shares the check failed on the same
+  reading. Trial 7's matcher searches the whole walk and labelled no window wrongly.
+- **Gate 3 failed in part.** The decisive pair exists, but held echo timed 85.9% of readings in
+  restart and two-hop 79.3%. When the phone wrongly keeps an old clock ID, two-hop refuses the
+  session. Held echo never reads that clock.
+- Gates 2, 4, 6 and 8 passed.
