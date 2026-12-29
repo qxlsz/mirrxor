@@ -180,8 +180,10 @@ def draw(ui):
     if ui.active and ui.personal is not None and bpm is not None:
         label(p, 530, 193, f"Personal   {ui.personal:.1f}", 12, BLUE)
     privacy = "Profile saves numeric summaries" if ui.profile else "Hide or reset clears session"
+    if ui.session.camera_category:
+        privacy = "Trace in memory · Reset clears"
     mode = "Private relay on" if ui.receiver else "On device"
-    label(p, 508, 705, f"Camera only   ·   {mode}   ·   No recording   ·   {privacy}", 13, SOFT)
+    label(p, 508, 705, f"Camera only   ·   {mode}   ·   No video saved   ·   {privacy}", 13, SOFT)
     if getattr(ui, "synthetic", False):
         box(p, 47, 130, 147, 26, "#233145", 6)
         label(p, 57, 148, "SYNTHETIC TEST", 13, GOLD, True)
