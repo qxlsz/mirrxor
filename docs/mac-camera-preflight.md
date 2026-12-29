@@ -35,7 +35,7 @@ repository root (no camera access, no prompting, no package rebuild):
 
 ```sh
 python3.13 -m unittest mac_app.test_lan mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality
-QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_lan mac_app.test_app mac_app.test_pairing mac_app.test_comparison mac_app.test_camera_resume mac_app.test_camera_bridge mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality mac_app.test_loop mac_app.test_close mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
+QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest macpulse.test_fixtures mac_app.test_lan mac_app.test_app mac_app.test_pairing mac_app.test_comparison mac_app.test_camera_resume mac_app.test_camera_bridge mac_app.test_receiver mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality mac_app.test_v4_interactions mac_app.test_loop mac_app.test_close mac_app.test_portability mac_app.test_offline calibration.test_baseline calibration.test_personal calibration.test_consent
 # Long sessions, memory and timing. Depends on the machine, so run it by itself.
 QT_QPA_PLATFORM=offscreen <venv>/bin/python -m unittest mac_app.test_soak
 python3.13 -m mac_app.portability --source .
@@ -867,6 +867,102 @@ deliverables onto `origin/qxlsz/sprint-mac-v3` (`b017d59`):
     author and committer.
   - *Fail (hold rebuild):* Any failure in `H1`–`H6`, any cross-feature state leakage or
     secret exposure, any broken v3 invariant, or any build/portability regression.
-- **Status:** Recorded before adding `mac_app/test_v4_interactions.py` or executing the
-  combined offline suite. Results, conflict resolutions, limits, and rebuild decision follow
-  verification below.
+- **Status:** Pre-test hypotheses and pass/fail criteria were committed at `cebda7b` before
+  adding `mac_app/test_v4_interactions.py` or executing the combined offline suite.
+
+### Conflict resolutions and integration adjustments
+
+1. **Merge of `origin/qxlsz/mac-trace-kit` (`5ba3b0e`):** Clean merge onto `b017d59`.
+   Pure-stdlib verification (`python3.13 -m unittest mac_app.test_camera_status`) caught
+   two Qt-free compatibility regressions introduced by `5ba3b0e`: top-level
+   `from .comparison_ui import comparison` in `mac_app/app.py` imported extra
+   `PySide6.QtWidgets` classes outside the Qt-free stub set (moved to a lazy import inside
+   `Dashboard.comparison()`, matching `personalize()` and `link()`), and `_FakeWidget` in
+   `mac_app/test_camera_status.py` needed a `setToolTip` stub for `self.save.setToolTip(...)`.
+2. **Merge of `origin/qxlsz/sprint-lan-choice` (`63ec546`):** Resolved 4 textual conflicts:
+   - `mac_app/app.py`: kept all v3 camera-resume/close-finality fields alongside
+     `lan_choice_dialog`, `lan_inventory_provider`, and `receiver_factory`, and extended
+     close finality (`self._closed`) to `link()`, `accept()`, and `tick()`.
+   - `mac_app/Build.command`, `mac_app/README.md`, `docs/mac-camera-preflight.md`: combined
+     all v3 and v4 offline test lists and preserved both `Closing the window` / soak records
+     and `Private LAN interface selection`.
+3. **Merge of `origin/qxlsz/sprint-quality-integration` (`0fd1d26..bff312a`):** Resolved
+   3 textual conflicts (`mac_app/test_app.py` keeping both `LanChoiceUI` and
+   `SessionQualityUI`, plus test-command lists in `mac_app/README.md` and
+   `docs/mac-camera-preflight.md`) and applied the two integration fixes noted at `bff312a`
+   plus trace hygiene:
+   - `mac_app/app.py`: inside `Dashboard.toggle()` on `self._clock_discontinuity`, added
+     `self.quality.reset()` and defensive `self.trace_dialog.reject()` alongside
+     `self.session = Session()` and `self.elapsed = 0`.
+   - `mac_app/session_quality.py`: added `"camera interrupted"` (`camera_interrupted`) and
+     `"capture stream interrupted"` (`capture_stream_interrupted`) under
+     `QualityCategory.CAMERA_LOSS` in `classify_capture_error`.
+   - `mac_app/Build.command`: added `mac_app.test_comparison`, `mac_app.test_lan`,
+     `mac_app.test_session_quality`, and `mac_app.test_v4_interactions` to the required
+     pre-packaging test line while preserving the mandatory real-weight parity step
+     (`MIRRXOR_REQUIRE_REAL_MODELS=1 MIRRXOR_REAL_MODEL_DIR=.private/macpulse`) and keeping
+     `mac_app.test_soak` out of the build.
+
+### Verification results
+
+Executed offline in an isolated temporary Python 3.13.18 venv populated strictly from local
+cached pip wheels (`--no-index`, pinned `mac_app/requirements.txt`, removed after testing),
+with `QT_QPA_PLATFORM=offscreen`, zero cameras, zero private weights, and zero external
+network access:
+
+- **Cross-feature v4 interactions (`mac_app.test_v4_interactions`, under `mac_app/offline.sb`):**
+  **6/6 passed** (`H1` Trace + Coverage + loop/frozen/repeated recovery + charts render;
+  `H2` Multi-LAN choice/switch + Watch relay receipt ages + Coverage isolation + secret
+  hygiene; `H3` Sleep/clock-discontinuity restart clearing Trace + Coverage +
+  interruption classification; `H4` Erase + paused Personalize clearing profile, Trace,
+  Coverage, and active multi-LAN relay; `H5` Window-close finality + weakref GC with zero
+  `RuntimeWarning`s; `H6` `Build.command` & `Pulse.spec` v3/v4 gates).
+- **Combined sandboxed synthetic suite (`mac_app/offline.sb`, 18 modules):**
+  - **Forward order:** **208 run** (**207 passed**, **1 skipped** for optional `gguf`
+    package not in `mac_app/requirements.txt`, `0` failures, `0` errors) in 38.6 s.
+  - **Reverse order:** **208 run** (**207 passed**, **1 skipped** for optional `gguf`,
+    `0` failures, `0` errors) in 38.6 s.
+  - Per-module counts: `macpulse.test_fixtures` (10: 9 passed, 1 skipped optional `gguf`),
+    `mac_app.test_lan` (10), `mac_app.test_app` (37), `mac_app.test_pairing` (12),
+    `mac_app.test_comparison` (6), `mac_app.test_camera_resume` (10),
+    `mac_app.test_camera_bridge` (6), `mac_app.test_receiver` (7),
+    `mac_app.test_preflight` (18), `mac_app.test_camera_status` (13),
+    `mac_app.test_session_quality` (19), `mac_app.test_v4_interactions` (6),
+    `mac_app.test_loop` (6), `mac_app.test_close` (2), `mac_app.test_portability` (16),
+    `calibration.test_baseline` (6), `calibration.test_personal` (10),
+    `calibration.test_consent` (14).
+- **Unsandboxed sandbox-verification suite (`mac_app.test_offline`):** **2/2 passed**.
+- **Bounded offline soak & MLX timing suite (`mac_app.test_soak`, under `mac_app/offline.sb`):**
+  **5/5 passed** (9.8 s).
+- **Pure-stdlib suite (no Qt/MLX/numpy, `python3.13`):** **106/106 passed** across
+  `mac_app.test_lan` (10), `mac_app.test_preflight` (18), `mac_app.test_camera_status` (13),
+  `mac_app.test_session_quality` (19), `mac_app.test_portability` (16),
+  `calibration.test_baseline` (6), `calibration.test_personal` (10), and
+  `calibration.test_consent` (14).
+- **Real-weight parity gate (`mac_app.test_real_model_parity`, under `mac_app/offline.sb`):**
+  skips cleanly (**3/3 skipped**) when `.private/macpulse` is absent and fails loudly
+  (**3/3 errors**) when `MIRRXOR_REQUIRE_REAL_MODELS=1`.
+- **`Build.command` dry step-failure & wiring checks (`BuildCommandWiringTests`):**
+  **4/4 passed** (`zsh -n`, all 11 step-failure cutoffs, `swiftc` `@rpath/Camera.dylib`
+  metadata, and relocation gate pass/fail before `ditto`).
+- **Portability, compilation, and Swift checks:** `mac_app.portability --source .`
+  passed with **0 errors, 0 warnings**; full scan of all non-test source files in
+  `mac_app/`, `macpulse/`, and `calibration/` found **0** host/CI path leaks;
+  `compileall -q macpulse mac_app calibration`,
+  `swiftc -typecheck -target arm64-apple-macos15.0 mac_app/Camera.swift`, and
+  `swiftc -O -parse-as-library -emit-object -target arm64-apple-macos15.0 -o /dev/null mac_app/Camera.swift`
+  all exited `0`.
+
+### Limits and rebuild-readiness decision
+
+- **Limits:** All tests above used synthetic fixtures, injected clocks/inventories, mocked
+  sockets for RFC1918 LAN interfaces (real TLS only on `127.0.0.1` loopback), and offscreen
+  Qt. No real frozen Pulse v0.4 weights, real-weight parity execution, physical camera
+  capture, macOS sleep/wake or Continuity Camera transitions, physical USB-C Ethernet
+  multi-LAN pairing with iPhone WatchReference, PyInstaller `.app` rebuild, code signing,
+  or second-Mac Gatekeeper verification ran here.
+- **Decision (ready for single owner-local Pulse v4 rebuild):** **Go for one owner-local
+  Pulse v4 rebuild** on the owner's Mac using `mac_app/Build.command` with authorized
+  `.private/macpulse/model.{safetensors,gguf}`. Every pre-declared `H1`–`H6` pass criterion
+  met, all v3 safety invariants remain intact, and the only remaining gates require real
+  weights, signing, and physical Apple Silicon / iPhone hardware.

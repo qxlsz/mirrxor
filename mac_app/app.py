@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QLineEdit,
 from . import charts, native
 from .camera_status import (CAMERA_CHANGED_NOTE, CLOCK_CHANGED_NOTE, CameraStatusController,
                             make_host_environment)
-from .comparison_ui import comparison
 from .preflight import PermissionStatus
 from .session import TYPED, Session
 from .session_quality import SessionQualityTracker
@@ -337,6 +336,7 @@ class Dashboard(QWidget):
         self.controls()
 
     def comparison(self):
+        from .comparison_ui import comparison
         comparison(self)
 
     def reset(self):

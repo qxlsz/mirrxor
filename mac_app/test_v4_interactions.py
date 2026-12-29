@@ -1,0 +1,583 @@
+"""Cross-feature synthetic interaction tests for Mac v4 integration.
+
+Verifies Trace + Coverage + Multi-LAN selection + Watch pairing + Loop detection +
+Clock-discontinuity restart + Close finality + Erase + paused Personalize working
+together without interference, stale state, or secret leaks.
+
+Uses synthetic fixtures, mocked sockets/QProcess/camera/clock, and offscreen Qt only.
+Never accesses real cameras, private weights, or external networks.
+"""
+from __future__ import annotations
+
+import gc
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+import warnings
+import weakref
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+from PySide6.QtCore import QCoreApplication, QEvent, Qt, QTimer
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QMessageBox,
+)
+
+from calibration.personal import PersonalCalibration
+from . import app as app_mod, charts, lan_ui, native, profile_ui
+from .app import Dashboard
+from .camera_status import (
+    BRIDGE_READ_INTERRUPTED,
+    CLOCK_CHANGED_NOTE,
+    CameraStatusController,
+    make_host_environment,
+    read_error_message,
+)
+from .comparison import CAMERAS, snapshot
+from .lan import InterfaceRecord, evaluate_inventory
+from .session_quality import QualityCategory, SessionQualityTracker, classify_capture_error
+from .test_app import _MockLanSocket, _SyntheticProcess
+from .watch_relay import Receiver
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _frame_payload(
+    t: float,
+    status: str,
+    *,
+    reading_id: int = 0,
+    bpm: float | None = None,
+    window_end: float | None = None,
+    quality: float | None = 0.25,
+    include_signal: bool = False,
+) -> bytes:
+    if status == "accepted" and bpm is None:
+        bpm = 74.0
+    if window_end is None and reading_id > 0:
+        window_end = t
+    result = {
+        "window_start": (window_end - 20.0) if window_end is not None else None,
+        "window_end": window_end,
+        "bpm": bpm,
+        "reading_id": reading_id,
+        "status": status,
+        "progress": 1.0 if status != "collecting" else 0.5,
+        "trace": [0.2, 0.4, 0.6] if status == "accepted" else [],
+        "bpm_axis": [60, 74, 90] if status == "accepted" else [],
+        "scores": [0.1, 0.9, 0.2] if status == "accepted" else [],
+        "rois": [[0, 0, 1, 1]],
+        "quality": quality,
+    }
+    if include_signal:
+        result["green_ac"] = [-0.5, 0.5] * 100
+    meta = {"time": t, "w": 2, "h": 2, "result": result}
+    return json.dumps(meta).encode() + b"\n" + bytes(2 * 2 * 3)
+
+
+class MacV4InteractionTests(unittest.TestCase):
+    """Cross-feature offscreen tests for the Mac v4 merge candidate."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self) -> None:
+        _SyntheticProcess.instances.clear()
+        self.clock = [1000.0]
+        self.wall_offset = [1700000000.0]
+        self.provider_calls = 0
+        self.sockets: list[_MockLanSocket] = []
+        self.discover_mock = Mock(return_value=[("cam-1", "Synthetic USB Cam")])
+        self.auth_mock = Mock(return_value=native.AUTH_AUTHORIZED)
+        self.multi_lan_inventory = evaluate_inventory(
+            [
+                InterfaceRecord("en0", ("192.168.1.40/24",), hardware_port="Wi-Fi"),
+                InterfaceRecord("en5", ("10.0.20.15/24",), hardware_port="USB 10/100/1000 LAN"),
+                InterfaceRecord("utun3", ("10.8.0.2",), is_point_to_point=True),
+                InterfaceRecord("en8", ("172.20.10.2/28",), hardware_port="iPhone USB"),
+            ]
+        )
+        self._patches = [
+            patch.object(native, "bridge", side_effect=AssertionError("native.bridge forbidden")),
+            patch.object(native, "discover", self.discover_mock),
+            patch.object(native, "auth_status", self.auth_mock),
+            patch.object(native, "Camera", side_effect=AssertionError("native.Camera forbidden")),
+            patch.object(app_mod, "QProcess", _SyntheticProcess),
+            patch.object(profile_ui, "QProcess", _SyntheticProcess),
+            patch("mac_app.lan.subprocess.run", side_effect=AssertionError("live LAN discovery forbidden")),
+            patch.object(app_mod.time, "monotonic", side_effect=lambda: self.clock[0]),
+            patch.object(app_mod.time, "time", side_effect=lambda: self.wall_offset[0] + self.clock[0]),
+            patch.object(charts.time, "monotonic", side_effect=lambda: self.clock[0]),
+        ]
+        for p in self._patches:
+            p.start()
+
+    def tearDown(self) -> None:
+        self.app.processEvents()
+        for p in reversed(self._patches):
+            p.stop()
+
+    def _new_dashboard(self) -> Dashboard:
+        ui = Dashboard()
+        ui.camera_status = CameraStatusController(env=make_host_environment(frozen=True))
+        ui.lan_inventory_provider = self._provide_inventory
+        ui.receiver_factory = self._make_receiver
+        ui.show()
+        self.app.processEvents()
+        return ui
+
+    def _provide_inventory(self):
+        self.provider_calls += 1
+        return self.multi_lan_inventory
+
+    def _make_receiver(self, candidate, inventory):
+        def sock_factory():
+            sock = _MockLanSocket(port=55100 + len(self.sockets))
+            self.sockets.append(sock)
+            return sock
+
+        return Receiver(
+            host=candidate.address,
+            interface=candidate.interface,
+            inventory=inventory,
+            socket_factory=sock_factory,
+        )
+
+    def _arm_trace(self, ui: Dashboard, *, category_index: int = 1, include_signal: bool = True) -> None:
+        def accept_trace(dialog):
+            dialog.findChild(QComboBox).setCurrentIndex(category_index)
+            dialog.findChild(QCheckBox).setChecked(include_signal)
+            return int(QDialog.Accepted)
+
+        with patch.object(QDialog, "exec", accept_trace):
+            ui.trace.click()
+
+    def _select_lan_and_open(self, ui: Dashboard, interface_name: str) -> str:
+        captured = {}
+
+        def drive_dialogs():
+            box = QApplication.activeModalWidget()
+            if isinstance(box, lan_ui.LanChoiceDialog):
+                self.assertTrue(box.cancel_button.isDefault())
+                self.assertFalse(box.open_button.isEnabled())
+                items = [box.selector.itemText(i) for i in range(box.selector.count())]
+                self.assertFalse(any("utun3" in item or "iPhone USB" in item for item in items))
+                for idx in range(box.selector.count()):
+                    cand = box.selector.itemData(idx)
+                    if cand is not None and cand.interface == interface_name:
+                        box.selector.setCurrentIndex(idx)
+                        break
+                self.assertTrue(box.open_button.isEnabled())
+                box.open_button.click()
+            elif isinstance(box, QMessageBox):
+                captured["url"] = box.informativeText()
+                box.done(0)
+
+        timer = QTimer(interval=0)
+        timer.timeout.connect(drive_dialogs)
+        timer.start()
+        ui.relay.click()
+        timer.stop()
+        self.app.processEvents()
+        self.assertIn("url", captured)
+        return captured["url"]
+
+    def _assert_no_secrets_in_text(self, url: str, texts: list[str]) -> None:
+        pin, token = url.split("/")[-2:]
+        for text in texts:
+            self.assertNotIn("watchref://", text)
+            self.assertNotIn(pin, text)
+            self.assertNotIn(token, text)
+
+    def test_trace_coverage_loop_and_recovery_end_to_end(self) -> None:
+        """H1: Trace + Coverage + Loop detection (stale/frozen/repeated_frame) + charts render."""
+        ui = self._new_dashboard()
+        self.addCleanup(ui.close)
+        ui.find()
+        self._arm_trace(ui, category_index=1, include_signal=True)
+        self.assertEqual(ui.session.camera_category, CAMERAS[1])
+        self.assertTrue(ui.session.include_signal)
+
+        ui.toggle()
+        worker = ui.proc
+        self.assertIsNotNone(worker)
+        start_cfg = json.loads(b"".join(worker.written).decode())
+        self.assertTrue(start_cfg["include_signal"])
+
+        # Collecting -> accepted -> stale (loop) -> frozen -> repeated_frame -> collecting -> accepted
+        stream = [
+            (1000.0, "collecting", 0, None, False),
+            (1000.5, "accepted", 1, 72.0, True),
+            (1001.0, "accepted", 1, 72.0, True),
+            (1001.5, "stale", 1, None, False),
+            (1002.0, "stale", 1, None, False),
+            (1002.5, "frozen", 1, None, False),
+            (1003.0, "repeated_frame", 1, None, False),
+            (1003.5, "collecting", 1, None, False),
+            (1004.0, "accepted", 2, 76.0, True),
+            (1004.5, "accepted", 2, 76.0, True),
+        ]
+        for t, status, rid, bpm, sig in stream:
+            self.clock[0] = t
+            worker.feed(_frame_payload(t, status, reading_id=rid, bpm=bpm, include_signal=sig))
+
+        # Render live with coverage + trace privacy notice.
+        with patch.object(charts, "label", wraps=charts.label) as label_spy:
+            pixmap = ui.grab()
+            self.assertFalse(pixmap.isNull())
+        drawn = " | ".join(str(call.args[3]) for call in label_spy.call_args_list)
+        self.assertIn("Capture coverage (not accuracy)", drawn)
+        self.assertIn("Trace in memory · Reset clears", drawn)
+        self.assertIn("No video saved", drawn)
+
+        self.clock[0] = 1005.0
+        ui.stop()
+
+        q = ui.quality_summary()
+        self.assertAlmostEqual(q.active_seconds, 5.0, places=6)
+        self.assertAlmostEqual(q.warmup_seconds, 1.0, places=6)
+        self.assertAlmostEqual(q.fresh_reading_seconds, 2.0, places=6)
+        self.assertAlmostEqual(q.camera_loss_seconds + q.lost_frame_seconds, 2.0, places=6)
+        self.assertEqual(q.quality_abstention_cause_counts.get("unknown_abstention", 0), 0)
+        self.assertEqual(q.unavailable_cause_counts.get("unknown_unavailable", 0), 0)
+        _, causes = charts.capture_time(q)
+        self.assertTrue(any("looped frames" in c for c in causes), causes)
+
+        # Looped/frozen/repeated frames must never enter Session.windows or Trace JSON.
+        self.assertEqual(len(ui.session.windows), 2)
+        self.assertEqual([w.camera for w in ui.session.windows], [72.0, 76.0])
+        for research in (False, True):
+            raw = snapshot(ui.session, research=research)
+            parsed = json.loads(raw)
+            self.assertEqual(parsed["camera_category"], CAMERAS[1])
+            self.assertEqual(parsed["purpose"], "research handback" if research else "local only")
+            self.assertEqual(len(parsed["windows"]), 2)
+            self.assertEqual(len(parsed["windows"][0]["green_ac_10hz"]), 200)
+            self.assertEqual([w["camera_bpm"] for w in parsed["windows"]], [72.0, 76.0])
+            self.assertNotIn("cam-1", raw)
+            self.assertNotIn("170000", raw)
+
+    def test_multi_lan_switch_watch_relay_trace_and_coverage_isolation(self) -> None:
+        """H2: Multi-LAN choice + interface switch + Watch relay receipt ages + Coverage isolation."""
+        ui = self._new_dashboard()
+        self.addCleanup(ui.close)
+        ui.find()
+        self._arm_trace(ui, category_index=0, include_signal=True)
+        ui.toggle()
+        worker = ui.proc
+        self.assertEqual(self.provider_calls, 0)
+
+        # Feed accepted window 1.
+        self.clock[0] = 1000.0
+        worker.feed(_frame_payload(1000.0, "accepted", reading_id=1, bpm=72.0, window_end=1000.0, include_signal=True))
+
+        # 1. Link on Wi-Fi en0 and deliver Watch sample 1.
+        url_wifi = self._select_lan_and_open(ui, "en0")
+        self.assertTrue(url_wifi.startswith("watchref://192.168.1.40:"))
+        self.assertEqual(self.sockets[-1].bound, ("192.168.1.40", 55100)[:1] + (0,))
+        self.assertEqual(ui.receiver.interface, "en0")
+
+        now_wall = self.wall_offset[0] + self.clock[0]
+        ui.receiver._queue.append((now_wall - 0.5, 70.0))
+        self.clock[0] = 1000.25
+        ui.tick()
+        self.assertEqual(len(ui.session.pairs), 1)
+        cov_before_switch = ui.quality_summary()
+
+        # 2. End link -> cancel re-link -> re-link on USB Ethernet en5.
+        ui.relay.click()
+        self.assertIsNone(ui.receiver)
+        self.assertTrue(self.sockets[-1].closed)
+        self.assertEqual(len(ui.session.windows), 1)
+        self.assertEqual(ui.session.camera_category, CAMERAS[0])
+        self.assertTrue(ui.session.include_signal)
+        self.assertEqual(ui.quality_summary(), cov_before_switch)
+
+        # Cancel multi-LAN dialog mid-switch -> no socket created, state intact.
+        sock_count = len(self.sockets)
+
+        def cancel_lan():
+            dlg = ui.lan_choice_dialog
+            if dlg is not None and dlg.isVisible():
+                dlg.cancel_button.click()
+
+        timer = QTimer(interval=0)
+        timer.timeout.connect(cancel_lan)
+        timer.start()
+        ui.relay.click()
+        timer.stop()
+        self.assertEqual(len(self.sockets), sock_count)
+        self.assertIsNone(ui.receiver)
+
+        # Now switch to USB Ethernet en5.
+        url_usb = self._select_lan_and_open(ui, "en5")
+        self.assertTrue(url_usb.startswith("watchref://10.0.20.15:"))
+        self.assertEqual(self.sockets[-1].bound, ("10.0.20.15", 0))
+        self.assertEqual(ui.receiver.interface, "en5")
+
+        # Feed accepted window 2 (within 0.55 s frame-gap bound) and relay Watch sample 2 over en5.
+        self.clock[0] = 1000.45
+        worker.feed(_frame_payload(1000.45, "accepted", reading_id=2, bpm=75.0, window_end=1000.45, include_signal=True))
+        now_wall2 = self.wall_offset[0] + self.clock[0]
+        ui.receiver._queue.append((now_wall2 - 0.3, 74.0))
+        self.clock[0] = 1000.70
+        ui.tick()
+        diag_text = repr(ui.receiver) + " " + json.dumps(ui.receiver.diagnostics())
+
+        ui.stop()
+        self.assertTrue(self.sockets[-1].closed)
+
+        trace_json = snapshot(ui.session)
+        data = json.loads(trace_json)
+        self.assertEqual(len(data["windows"]), 2)
+        self.assertTrue(all(w["watch"]["source"] == "relay" for w in data["windows"]))
+        self.assertTrue(all(w["watch"]["provisional"] is True for w in data["windows"]))
+        self.assertAlmostEqual(data["windows"][0]["watch"]["age_at_receipt_s"], 0.75, places=3)
+        self.assertAlmostEqual(data["windows"][1]["watch"]["age_at_receipt_s"], 0.55, places=3)
+
+        # Coverage must match elapsed active time (0.7 s), unaffected by LAN switching.
+        q = ui.quality_summary()
+        self.assertAlmostEqual(q.active_seconds, 0.70, places=6)
+        self.assertAlmostEqual(q.fresh_reading_seconds, 0.70, places=6)
+
+        # Pairing secrets never leak into notes, diagnostics, quality summary, or Trace JSON.
+        surface = [ui.note, ui.watch_status(), diag_text, json.dumps(q.to_dict()), trace_json]
+        self._assert_no_secrets_in_text(url_wifi, surface)
+        self._assert_no_secrets_in_text(url_usb, surface)
+
+    def test_clock_discontinuity_restart_clears_trace_and_coverage(self) -> None:
+        """H3: Sleep/clock jump stops cleanly; next Start resets Session, Trace opt-in, and Coverage."""
+        ui = self._new_dashboard()
+        self.addCleanup(ui.close)
+        ui.find()
+        self._arm_trace(ui, category_index=2, include_signal=True)
+        ui.toggle()
+        worker1 = ui.proc
+        self.clock[0] = 1000.0
+        worker1.feed(_frame_payload(1000.0, "accepted", reading_id=1, bpm=71.0, window_end=1000.0, include_signal=True))
+        self.clock[0] = 1000.4
+        worker1.feed(_frame_payload(1000.4, "accepted", reading_id=1, bpm=71.0, window_end=1000.0, include_signal=True))
+
+        # Simulate macOS sleep / 1-hour wall-clock jump.
+        self.wall_offset[0] += 3600.0
+        self.clock[0] = 1000.5
+        ui.tick()
+        self.assertIsNone(ui.proc)
+        self.assertEqual(ui.note, CLOCK_CHANGED_NOTE)
+        self.assertTrue(ui._clock_discontinuity)
+        q_before = ui.quality_summary()
+        self.assertGreater(q_before.fresh_reading_seconds, 0.0)
+        self.assertEqual(q_before.camera_loss_cause_counts.get("clock_changed"), 1)
+        # Pre-sleep Trace/windows remain available for export before Start.
+        self.assertEqual(len(ui.session.windows), 1)
+        self.assertTrue(ui.session.include_signal)
+
+        # Pressing Start after sleep/clock jump resets Session, Trace opt-in, elapsed, and Coverage.
+        self.clock[0] = 1010.0
+        ui.toggle()
+        worker2 = ui.proc
+        self.assertIsNotNone(worker2)
+        self.assertFalse(ui._clock_discontinuity)
+        self.assertEqual(ui.session.windows, [])
+        self.assertIsNone(ui.session.camera_category)
+        self.assertFalse(ui.session.include_signal)
+        self.assertEqual(ui.elapsed, 0)
+        self.assertFalse(json.loads(b"".join(worker2.written).decode())["include_signal"])
+        q_after = ui.quality_summary()
+        self.assertAlmostEqual(q_after.fresh_reading_seconds, 0.0, places=9)
+        self.assertAlmostEqual(q_after.camera_loss_seconds, 0.0, places=9)
+        self.assertAlmostEqual(q_after.active_seconds, 0.0, places=9)
+
+        # Camera interruption & stream interruption stop reasons classify as CAMERA_LOSS.
+        self.assertEqual(
+            classify_capture_error(read_error_message(BRIDGE_READ_INTERRUPTED)),
+            (QualityCategory.CAMERA_LOSS, "camera_interrupted"),
+        )
+        self.assertEqual(
+            classify_capture_error("Capture stream interrupted. Restart for a fresh window."),
+            (QualityCategory.CAMERA_LOSS, "capture_stream_interrupted"),
+        )
+
+    def test_erase_profile_and_paused_personalize_clear_trace_coverage_and_lan(self) -> None:
+        """H4: Personalize stays paused; Erase deletes profile and resets Trace, Coverage, and LAN."""
+        self.assertTrue(profile_ui.PAUSED)
+        with tempfile.TemporaryDirectory() as home_tmp:
+            home = Path(home_tmp)
+            profile_dir = home / "Library/Application Support/MirrXor Pulse"
+            old_profile = PersonalCalibration(profile_dir, "local-owner", opted_in=True)
+            old_profile.observe(0.0, 20.0, 72.0, True)
+            self.assertTrue(list(profile_dir.iterdir()))
+
+            with patch.object(Path, "home", return_value=home):
+                ui = self._new_dashboard()
+                self.addCleanup(ui.close)
+                ui.find()
+                self._arm_trace(ui, category_index=0, include_signal=True)
+                ui.toggle()
+                worker = ui.proc
+
+                self.clock[0] = 1000.0
+                worker.feed(_frame_payload(1000.0, "accepted", reading_id=1, bpm=73.0, window_end=1000.0, include_signal=True))
+                url = self._select_lan_and_open(ui, "en5")
+                now_wall = self.wall_offset[0] + self.clock[0]
+                ui.receiver._queue.append((now_wall - 0.2, 72.0))
+                self.clock[0] = 1000.3
+                ui.tick()
+                self.assertEqual(len(ui.session.pairs), 1)
+                self.assertGreater(ui.quality_summary().fresh_reading_seconds, 0.0)
+                self.assertIsNotNone(ui.receiver)
+
+                # Direct erase while live with Trace + Coverage + active multi-LAN relay.
+                profile_ui.erase_profile(ui, old_profile)
+
+                self.assertIsNone(ui.proc)
+                self.assertIsNone(ui.profile)
+                self.assertFalse(ui.active)
+                self.assertIsNone(ui.receiver)
+                self.assertTrue(self.sockets[-1].closed)
+                self.assertEqual(ui.session.windows, [])
+                self.assertEqual(ui.session.pairs, [])
+                self.assertIsNone(ui.session.camera_category)
+                self.assertFalse(ui.session.include_signal)
+                self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())
+                self.assertEqual(ui.trace.text(), "Trace…")
+                self.assertFalse(ui.save.isEnabled())
+                self.assertEqual(list(profile_dir.iterdir()), [])
+                self._assert_no_secrets_in_text(url, [ui.note, ui.watch_status()])
+
+                # Re-opening Personalize still cannot opt in while PAUSED.
+                def click_opt_in(box):
+                    for btn in box.buttons():
+                        if btn.text() == "Opt in and save":
+                            self.assertFalse(btn.isEnabled())
+                            box._clicked = btn
+                    return 0
+
+                with patch.object(QMessageBox, "exec", click_opt_in), \
+                     patch.object(QMessageBox, "clickedButton", lambda b: getattr(b, "_clicked", None)):
+                    ui.personalize()
+                self.assertIsNone(ui.profile)
+                self.assertFalse(ui.active)
+                self.assertEqual(list(profile_dir.iterdir()), [])
+
+    def test_close_finality_with_trace_coverage_and_multi_lan_releases_dashboard(self) -> None:
+        """H5: Window close stops worker & multi-LAN relay, clears Trace & Coverage, blocks reuse, and collects."""
+        refs = []
+        with warnings.catch_warnings(record=True) as warned:
+            warnings.simplefilter("always")
+            for _ in range(2):
+                ui = self._new_dashboard()
+                ui.find()
+                self._arm_trace(ui, category_index=1, include_signal=True)
+                ui.toggle()
+                worker = ui.proc
+                self.clock[0] += 0.25
+                worker.feed(_frame_payload(self.clock[0], "accepted", reading_id=1, bpm=74.0, include_signal=True))
+                url = self._select_lan_and_open(ui, "en5")
+                lan_sock = self.sockets[-1]
+                self.clock[0] += 0.25
+                worker.feed(_frame_payload(self.clock[0], "accepted", reading_id=1, bpm=74.0, include_signal=True))
+                self.assertGreater(ui.quality_summary().fresh_reading_seconds, 0.0)
+
+                discover_before = self.discover_mock.call_count
+                lan_before = self.provider_calls
+                procs_before = len(_SyntheticProcess.instances)
+
+                ui.close()
+
+                self.assertTrue(ui._closed)
+                self.assertFalse(ui.timer.isActive())
+                self.assertIsNone(ui.proc)
+                self.assertIsNone(ui.receiver)
+                self.assertTrue(lan_sock.closed)
+                self.assertEqual(ui.session.windows, [])
+                self.assertIsNone(ui.session.camera_category)
+                self.assertFalse(ui.session.include_signal)
+                self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())
+                self._assert_no_secrets_in_text(url, [ui.note, ui.watch_status()])
+
+                # Post-close calls must all be strict no-ops.
+                with patch.object(QDialog, "exec", side_effect=AssertionError("dialog after close")), \
+                     patch.object(lan_ui, "choose_lan", side_effect=AssertionError("lan dialog after close")):
+                    ui.find()
+                    ui.toggle()
+                    ui.link()
+                    ui.comparison()
+                    ui.tick()
+                    ui.accept(
+                        {
+                            "time": self.clock[0],
+                            "w": 2,
+                            "h": 2,
+                            "result": {
+                                "status": "accepted",
+                                "bpm": 74.0,
+                                "reading_id": 2,
+                                "window_start": self.clock[0] - 20.0,
+                                "window_end": self.clock[0],
+                                "progress": 1.0,
+                                "trace": [1.0],
+                                "bpm_axis": [74.0],
+                                "scores": [1.0],
+                                "rois": [],
+                            },
+                        },
+                        bytes(2 * 2 * 3),
+                    )
+                    self.app.applicationStateChanged.emit(Qt.ApplicationSuspended)
+
+                self.assertEqual(self.discover_mock.call_count, discover_before)
+                self.assertEqual(self.provider_calls, lan_before)
+                self.assertEqual(len(_SyntheticProcess.instances), procs_before)
+                self.assertEqual(ui.quality_summary(), SessionQualityTracker().summary())
+
+                refs.append(weakref.ref(ui))
+                del ui
+
+            _SyntheticProcess.instances.clear()
+            for _ in range(3):
+                QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+                self.app.processEvents()
+                gc.collect()
+
+            self.assertEqual([r() for r in refs], [None, None])
+            self.assertEqual([str(w.message) for w in warned if w.category is RuntimeWarning], [])
+
+    def test_build_command_and_spec_preserve_v3_and_v4_gates(self) -> None:
+        """H6: Build.command gates all v4 suites + real-weight parity; Pulse.spec omits CI inventory."""
+        build_text = (REPO_ROOT / "mac_app" / "Build.command").read_text(encoding="utf-8")
+        for mod in (
+            "macpulse.test_fixtures",
+            "mac_app.test_app",
+            "mac_app.test_pairing",
+            "mac_app.test_comparison",
+            "mac_app.test_camera_resume",
+            "mac_app.test_camera_bridge",
+            "mac_app.test_receiver",
+            "mac_app.test_lan",
+            "mac_app.test_preflight",
+            "mac_app.test_camera_status",
+            "mac_app.test_session_quality",
+            "mac_app.test_v4_interactions",
+            "mac_app.test_loop",
+            "mac_app.test_close",
+        ):
+            self.assertIn(mod, build_text)
+        self.assertIn("MIRRXOR_REQUIRE_REAL_MODELS=1 MIRRXOR_REAL_MODEL_DIR=.private/macpulse", build_text)
+        self.assertIn("mac_app.test_real_model_parity", build_text)
+        self.assertNotIn("mac_app.test_soak", build_text)
+
+        spec_text = (REPO_ROOT / "mac_app" / "Pulse.spec").read_text(encoding="utf-8")
+        self.assertIn("cryptography-51.0.1.dist-info/sboms/cryptography-rust.cyclonedx.json", spec_text)
+
+
+if __name__ == "__main__":
+    unittest.main()

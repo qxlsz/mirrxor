@@ -505,6 +505,9 @@ class _FakeWidget:
     def setPlaceholderText(self, *_a) -> None:
         pass
 
+    def setToolTip(self, *_a) -> None:
+        pass
+
     def isMinimized(self) -> bool:
         return False
 
