@@ -45,15 +45,111 @@ class Window:
                 else "Watch clock not checked against this Mac")
 
 
+class ExactSum:
+    """Shewchuk adaptive exact floating-point accumulator supporting signed add and sub.
+
+    Maintains non-overlapping IEEE-754 float64 partials (typically 1-3 floats) so
+    additions and cancellations lose zero bits regardless of arrival or conflict order.
+    """
+
+    __slots__ = ("_partials", "_cached", "_dirty")
+
+    def __init__(self):
+        self._partials = []
+        self._cached = 0.0
+        self._dirty = False
+
+    def add(self, x):
+        if x == 0.0:
+            return
+        partials = self._partials
+        i = 0
+        for y in partials:
+            if abs(x) < abs(y):
+                x, y = y, x
+            hi = x + y
+            lo = y - (hi - x)
+            if lo:
+                partials[i] = lo
+                i += 1
+            x = hi
+        if x:
+            partials[i:] = [x]
+        else:
+            del partials[i:]
+        self._dirty = True
+
+    def sub(self, x):
+        self.add(-x)
+
+    def value(self):
+        if self._dirty:
+            self._cached = math.fsum(self._partials) if self._partials else 0.0
+            self._dirty = False
+        return self._cached
+
+    def reset(self):
+        self._partials.clear()
+        self._cached = 0.0
+        self._dirty = False
+
+
+class _ExactBucket:
+    __slots__ = ("count", "sum_delta", "sum_abs_delta")
+
+    def __init__(self):
+        self.count = 0
+        self.sum_delta = ExactSum()
+        self.sum_abs_delta = ExactSum()
+
+    def add(self, delta):
+        self.count += 1
+        self.sum_delta.add(delta)
+        self.sum_abs_delta.add(abs(delta))
+
+    def remove(self, delta):
+        self.count -= 1
+        if self.count == 0:
+            self.sum_delta.reset()
+            self.sum_abs_delta.reset()
+        else:
+            self.sum_delta.sub(delta)
+            self.sum_abs_delta.sub(abs(delta))
+
+    def stats(self):
+        n = self.count
+        return (n, self.sum_abs_delta.value() / n, self.sum_delta.value() / n)
+
+    def reset(self):
+        self.count = 0
+        self.sum_delta.reset()
+        self.sum_abs_delta.reset()
+
+
 class Session:
+    """Ephemeral comparison ledger with O(1) incremental exact statistics.
+
+    Pair mutations must go through pair(), load(), or reset() so incremental Watch/typed
+    buckets and latest_pair() stay synchronized with pairs.
+    """
+
     def __init__(self, camera_category=None, include_signal=False):
+        self.reset()
         self.camera_category = camera_category
         self.include_signal = bool(camera_category and include_signal)
+
+    def reset(self):
+        self.camera_category = None
+        self.include_signal = False
         self.windows = []
         self.pairs = []
         self.disputed = set()
         self.overlap = set()
         self.usable = self.imports = 0
+        self._watch = _ExactBucket()
+        self._typed = _ExactBucket()
+        self._latest_pair = None
+        self._latest_dirty = False
 
     def append(self, result, offset):
         start, end = result.get("window_start"), result.get("window_end")
@@ -101,10 +197,16 @@ class Session:
             if w.watch == bpm:
                 return "Duplicate Watch timestamp"
             # One sample, two values. Keep neither, whichever arrived first.
+            old_delta = w.delta
+            old_typed = w.typed
             self.disputed.add(stamp)
             self.pairs.remove(w)
+            if w is self._latest_pair:
+                self._latest_pair = None
+                self._latest_dirty = True
             w.watch = w.observed = w.received = None
             w.source = w.delivery = ""
+            (self._typed if old_typed else self._watch).remove(old_delta)
             return "Conflicting Watch BPM"
         # An export can cut times to whole seconds, which may move a copy one window over.
         if not typed and any(v.watch is not None and not v.typed and v.delivery != delivery
@@ -114,16 +216,36 @@ class Session:
         if w.watch is not None and (typed or not w.typed):
             return "Window already paired"
         if w.watch is None:
+            w.watch, w.observed, w.source, w.delivery = bpm, stamp, source, delivery
             self.pairs.append(w)
-        w.watch, w.observed, w.source, w.delivery = bpm, stamp, source, delivery
+            if not self._latest_dirty and (self._latest_pair is None or w.end > self._latest_pair.end):
+                self._latest_pair = w
+            (self._typed if typed else self._watch).add(w.delta)
+        else:
+            # Watch sample replaces an earlier typed reading on the same window.
+            self._typed.remove(w.delta)
+            w.watch, w.observed, w.source, w.delivery = bpm, stamp, source, delivery
+            self._watch.add(w.delta)
         if self.camera_category:
             w.received = received
         return "Paired"
 
     def stats(self):
         # A typed reading may copy a Watch sample at another time, so never pool the two.
-        d = [p.delta for p in self.pairs if not p.typed] or [p.delta for p in self.pairs]
-        return (len(d), sum(map(abs, d)) / len(d), sum(d) / len(d)) if d else (0, None, None)
+        if self._watch.count:
+            return self._watch.stats()
+        if self._typed.count:
+            return self._typed.stats()
+        return (0, None, None)
+
+    def typed_count(self):
+        return self._typed.count
+
+    def latest_pair(self):
+        if self._latest_dirty:
+            self._latest_pair = max(self.pairs, key=lambda w: w.end, default=None)
+            self._latest_dirty = False
+        return self._latest_pair
 
     def load(self, filename, *, received=None):
         path = Path(filename)

@@ -967,6 +967,128 @@ network access:
   met, all v3 safety invariants remain intact, and the only remaining gates require real
   weights, signing, and physical Apple Silicon / iPhone hardware.
 
+## Incremental provisional stats integration and sandboxed soak build gate
+
+29 December 2026, `qxlsz/sprint-mac-perf-gate` (based on `origin/qxlsz/sprint-mac-v3`
+`b017d59`). Integrates `ExactIncrementalSession` (from `origin/qxlsz/sprint-stats-latency`
+`e361063`) directly into [`mac_app/session.py`](../mac_app/session.py) and
+[`mac_app/charts.py`](../mac_app/charts.py), and wires `mac_app.test_soak` (from
+`origin/qxlsz/sprint-mlx-soak` / `db59867`) into
+[`mac_app/Build.command`](../mac_app/Build.command) under
+[`mac_app/offline.sb`](../mac_app/offline.sb). Real-model weights, consent flows, Erase
+behavior, paused Personalize (`PAUSED = True`), and provisional pairing labels are
+untouched.
+
+- **Claim and gap.** On `b017d59`, every Qt paint runs three O(N) scans over
+  `Session.pairs` (`Session.stats()`, `max(ui.session.pairs, key=lambda w: w.end)`, and
+  `sum(w.typed for w in s.pairs)`), adding linear per-paint overhead on dense multi-hour
+  Watch sessions, while `mac_app/Build.command` did not run `mac_app.test_soak` under
+  `mac_app/offline.sb`, leaving multi-hour memory/paint/stall/MLX-timing regressions
+  ungated before packaging.
+- **Closest alternatives (rivals evaluated before editing):**
+  1. *Unmodified `b017d59` baseline*: zero integration risk, but keeps O(N) per-paint
+     scans (`3.39 ms` p50 / `4.52 ms` p99 summary scan; `9.65 ms` p50 / `13.45 ms` p99
+     offscreen Qt paint at 12 h dense load) and leaves `test_soak` outside `Build.command`.
+  2. *Lazy dirty-flag cache over linear recomputation* (`DirtyCacheSession` from
+     `e361063`): preserves exact baseline arithmetic, but fails the 30 Hz paint + 1 Hz
+     arrival p99 tail-latency gate (`1.0×` p99 speedup, every Watch arrival triggers a
+     full O(N) scan). Rejected.
+  3. *Naive float64 running sums* (`NaiveFloatIncrementalSession` from `e361063`): O(1)
+     read/write and O(1) memory, but drifts under subtraction/cancellation (`>1e-12` to
+     `2.5e-10` under catastrophic 2,000-pair conflict cancellation). Rejected.
+  4. *O(N)-indexed exact incremental* (`IndexedExactIncrementalSession` from `e361063`):
+     adds O(1) conflict removal and O(log N) cancel-of-latest recovery, but adds `+50.6%`
+     (`+6.16 MiB`) heap overhead at 12 h, failing the `≤5%` memory-overhead cap. Rejected.
+  5. *Wire `test_soak` unsandboxed, or pass `-D PRIVATE="$(pwd -P)/.private"` to
+     `offline.sb`*: unsandboxed drops camera/network/weight isolation during soak;
+     denying all of `.private` blocks executing `.private/package/bin/python` itself inside
+     `Build.command`. Passing `-D PRIVATE="$(pwd -P)/.private/macpulse"` denies real model
+     weights while letting `.private/package/bin/python` and Metal GPU run cleanly under
+     unmodified `mac_app/offline.sb`.
+- **Locked hypotheses, predictions, and pass/fail criteria (fixed prior to editing/testing):**
+  - *H1 (Bit-exact parity)*: `ExactSum` (Shewchuk adaptive exact floating-point expansion)
+    Watch/typed buckets, O(1) `typed_count()`, and lazy `_latest_pair` invalidation match
+    a `math.fsum` linear scan with `0` mismatches across delayed arrivals, duplicates,
+    whole-second cross-source cancellation, typed→Watch overwrites, typed/Watch conflicts,
+    Watch-to-typed fallback, cancel-of-latest + insert-while-dirty, 2,000-pair
+    catastrophic cancellation, CSV import/export, resets, 50-seed fuzzing (>50k ops), and
+    12-hour dense load.
+  - *H2 (12-hour latency & memory)*: `≥10×` speedup (predicted `≥100×`) on BOTH p50 and
+    p99 for 30 Hz paint summary + 1 Hz Watch arrivals at 12 h (`43,200` windows, `~32.9k`
+    pairs); measurable drop in offscreen `Dashboard.grab()` paint latency well inside the
+    `33.3 ms` 30 fps budget; normal `pair()` write p50 `<20 µs`; 12 h heap delta `≤+5%`
+    (predicted `<+64 KiB`) with `>95%` reclamation on `reset()`.
+  - *H3 (Sandboxed soak build gate)*: `mac_app.test_soak` passes under `mac_app/offline.sb`
+    within the 768 MiB RSS / 90 s caps, and a simulated soak failure stops
+    `mac_app/Build.command` cleanly before `test_real_model_parity`, `swiftc`, `PyInstaller`,
+    and `ditto`.
+  - *Integration gate*: Keep only if H1, H2, H3, and 100% of forward/reverse sandboxed
+    synthetic tests + unsandboxed `test_offline`/`test_portability` + portability source
+    audit + `compileall` + `swiftc -typecheck` pass with zero safety/privacy regressions.
+- **Measured BEFORE vs AFTER integration (12-hour dense load: `43,200` windows, `32,854`
+  pairs, `34,560` usable, `41,324` overlap, `205` disputed, `36` typed; Python 3.13.18,
+  MLX 0.29.3, PySide6 6.8.3, `arm64` macOS, latency timed with `tracemalloc` off under
+  `mac_app/offline.sb`):**
+
+  | Metric | BEFORE (`b017d59` linear scan) | AFTER (`Session` Shewchuk incremental + `charts.py`) | Delta / Speedup |
+  | --- | ---: | ---: | ---: |
+  | 12 h `stats()` exact value | `(32818, 4.897612590651472, 1.6264565177646415)` | `(32818, 4.897612590651472, 1.6264565177646415)` | **Bit-exact (`0` err)** |
+  | 30 Hz + 1 Hz summary p50 / p99 | `3.3865 ms` / `4.5223 ms` | `0.000208 ms` / `0.000375 ms` | **`16,281×` / `12,059×`** |
+  | 30 Hz + 1 Hz summary max / 20 s CPU | `5.5667 ms` / `2,143.83 ms` | `0.002042 ms` / `0.1367 ms` | **`2,726×` / `15,683×`** |
+  | Qt offscreen `Dashboard.grab()` p50 / p99 | `9.6520 ms` / `13.4530 ms` | `5.2167 ms` / `7.2955 ms` | **`-46.0%` (`1.85×`) / `-45.8%` (`1.84×`)** |
+  | Qt offscreen `Dashboard.grab()` max / 5 s CPU | `13.7275 ms` / `1,517.33 ms` | `7.4599 ms` / `801.40 ms` | **`-45.7%` / `-47.2%`** |
+  | Post-stop 5,000-row CSV load / first read | `58.697 ms` / `3.4239 ms` | `59.270 ms` / `0.006208 ms` | `+1.0%` / **`552×`** |
+  | 12 h Watch insert / typed→Watch overwrite p50 | `0.958 µs` / `1.000 µs` | `1.458 µs` / `1.875 µs` | `+0.50 µs` / `+0.88 µs` (`<20 µs`) |
+  | 12 h conflict mid / cancel-latest + summary p50 | `400.83 µs` / `4,638.79 µs` | `401.67 µs` / `1,974.17 µs` | `+0.2%` / **`2.35×` faster** |
+  | 12 h `Session` Python heap (`tracemalloc`) | `12,749,304 B` (`12.1587 MiB`) | `12,750,192 B` (`12.1595 MiB`) | **`+888 B` (`+0.87 KiB`, `+0.0070%`)** |
+  | `reset()` heap reclamation | `99.99%` | `99.99%` | Unchanged |
+
+- **Decisive tests and verification counts:**
+  - `mac_app/test_pairing.py` (`IncrementalStatsParity`): verifies `ExactSum` extreme-scale
+    cancellation (`1e-9` surviving 5,000 adds/subs of ~250), 2,000-pair catastrophic
+    cancellation (where naive float64 drifts `>1e-12` while `Session` matches linear
+    `math.fsum` exactly), delayed/overwrite/typed-conflict/Watch-to-typed-fallback/
+    dirty-latest-insert edge cases, `charts.draw()` rendered label parity, `reset()`
+    boundaries, and 50-seed randomized differential fuzzing (`>50,000` operations).
+  - `mac_app/test_soak.py` (`test_12h_dense_watch_pairing_30hz_paint_parity_and_latency`):
+    verifies 12-hour dense parity, `>50×` p50 and `>20×` p99 summary speedup, `<33.3 ms`
+    median offscreen `Dashboard.grab()` paint, `<16 MiB` heap, and clean `reset()`.
+  - `mac_app/test_portability.py` (`BuildCommandWiringTests`): verifies all 12 steps in
+    `mac_app/Build.command` stop cleanly on first failure (including `mac_app.test_soak`
+    at step 3 before `test_real_model_parity`, `swiftc`, `PyInstaller`, and `ditto`), plus
+    `test_build_command_soak_line_runs_under_real_offline_sandbox_and_halts_on_failure`
+    executing the real `sandbox-exec -D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb`
+    line against a staged `.private/package/bin/python` to prove `.private/macpulse` is
+    denied and a simulated soak failure stops the build before downstream commands.
+  - Full verification run (all 0 failures, 0 errors):
+    - Forward 15-module synthetic suite under `mac_app/offline.sb`: **163 tests** (`161 passed, 2 skipped` — optional `gguf` reader test and nested-sandbox test).
+    - Reverse 15-module synthetic suite under `mac_app/offline.sb`: **163 tests** (`161 passed, 2 skipped`).
+    - Standalone `mac_app.test_soak` under `mac_app/offline.sb`: **6/6 passed** (`8.8 s`).
+    - `mac_app.test_real_model_parity` under `mac_app/offline.sb`: **3/3 skipped cleanly** (real weights inaccessible).
+    - Unsandboxed `mac_app.test_offline` + `mac_app.test_portability`: **19/19 passed** (`2` offline sandbox rules + `17` portability/wiring checks including the real `sandbox-exec` soak-gate test, `0` skipped).
+    - `mac_app.portability --source .`: **PASS (0 errors, 0 warnings)**; `compileall` (`mac_app`, `macpulse`, `calibration`): pass; `swiftc -typecheck mac_app/Camera.swift`: pass.
+- **Limits.**
+  - All benchmarks and soak runs used synthetic windows, synthetic 35-float MLX fixtures,
+    mocked camera/permissions, and offscreen Qt (`QT_QPA_PLATFORM=offscreen`); live macOS
+    WindowServer compositing, physical camera cadence, and real trained weights were not
+    exercised.
+  - Incremental `Session` invariants require pair mutations to pass through `pair()`,
+    `load()`, or `reset()`; external direct mutation of `Session.pairs` or `Window.watch`
+    would desynchronize the accumulators (unused by production code, documented on
+    `Session`).
+  - Keeping O(1) memory preserves O(N) `list.remove(w)` (`~402 µs`) on mid-session
+    conflicts and a single lazy `max(self.pairs)` (`~1.97 ms`) only when a conflict
+    cancels the highest-`end` pair.
+  - Because `mac_app.test_soak` includes wall-clock real-`QProcess` stall assertions
+    (`sub_250` must not exceed the 550 ms watchdog), severe concurrent CPU contention on
+    the build host can still cause a transient soak failure during `Build.command` (an
+    intentional fail-closed tradeoff; rerun `Build.command` on an idle Mac if triggered by
+    host load).
+- **Integration decision.** **Integrate and keep.** All pre-locked parity, latency, heap,
+  sandboxed soak-gate, and non-regression gates passed with wide margin. Next step is one
+  owner-local private `Build.command` run with authorized `.private/macpulse/` weights and
+  the second-Mac relocation/camera checklist.
+
 ## Mac v4 + incremental stats & sandboxed soak gate integration (`research-value-loop`)
 
 29 December 2026, `qxlsz/sprint-mac-v4-perf`. Integrates
@@ -1061,4 +1183,3 @@ Multi-LAN Watch relay selection + Session coverage).
     any portability/compile/Swift failure.
 - **Status:** Pre-test risks, rivals, hypotheses, and pass/fail criteria locked before
   merging `f74916d` or running any verification suite.
-

@@ -1,7 +1,7 @@
 """Closing the dashboard must end everything it started and release it.
 
-These checks give the same answer on any Mac, so the build runs them. Checks of timing, memory and
-long sessions depend on the machine and are in test_soak.py.
+These checks give the same answer on any Mac, so the build runs them in the main unit suite.
+Long-session, stall, and MLX timing checks live in test_soak.py and run in Build.command under offline.sb.
 """
 import gc
 import json

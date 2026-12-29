@@ -494,6 +494,7 @@ class BuildCommandWiringTests(unittest.TestCase):
         steps = [
             "-m pip install",
             "mac_app.test_loop",
+            "sandbox-exec -D PRIVATE=",
             # The caller's settings below try to make this optional and point it elsewhere.
             "mac_app.test_real_model_parity [1 .private/macpulse]",
             "swiftc", "mac_app/icon.py", "iconutil", "-m PyInstaller", "-m mac_app.portability",
@@ -512,14 +513,16 @@ case "$call" in *"$FAIL"*) exit 1;; esac
         def build(fail="no step", weights=True):
             with tempfile.TemporaryDirectory(prefix="pulse_build_") as tmp:
                 root = Path(tmp)
-                for tool in ("tools/uname", "tools/swiftc", "tools/iconutil", "tools/codesign", "tools/ditto",
-                             ".private/package/bin/python", ".private/v2/dist/Pulse.app/Contents/MacOS/Pulse"):
+                for tool in ("tools/uname", "tools/sandbox-exec", "tools/swiftc", "tools/iconutil",
+                             "tools/codesign", "tools/ditto", ".private/package/bin/python",
+                             ".private/v2/dist/Pulse.app/Contents/MacOS/Pulse"):
                     path = root / tool
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(stand_in, encoding="utf-8")
                     path.chmod(0o755)
                 (root / "mac_app").mkdir()
                 shutil.copy2(REPO_ROOT / "mac_app" / "Build.command", root / "mac_app")
+                shutil.copy2(REPO_ROOT / "mac_app" / "offline.sb", root / "mac_app")
                 (root / ".private" / "macpulse").mkdir()
                 for name in ("model.safetensors", "model.gguf") if weights else ():
                     (root / ".private" / "macpulse" / name).touch()
@@ -531,12 +534,18 @@ case "$call" in *"$FAIL"*) exit 1;; esac
                     env=dict(PATH=str(root / "tools"), HOME=tmp, CALLS=str(calls), FAIL=fail,
                              MIRRXOR_REQUIRE_REAL_MODELS="0", MIRRXOR_REAL_MODEL_DIR="/elsewhere"),
                 )
-                return proc.returncode, calls.read_text(encoding="utf-8").splitlines(), proc.stderr
+                root_real = str(root.resolve())
+                recorded = [line.replace(root_real, "<ROOT>") for line in calls.read_text(encoding="utf-8").splitlines()]
+                return proc.returncode, recorded, proc.stderr
 
         code, calls, err = build()
         self.assertEqual((code, err, len(calls)), (0, "", len(steps)), calls)
         for step, call in zip(steps, calls):
             self.assertIn(step, call)
+        soak_call = calls[2]
+        self.assertIn("-f mac_app/offline.sb", soak_call)
+        self.assertIn(".private/macpulse", soak_call)
+        self.assertIn("-m unittest mac_app.test_soak", soak_call)
         for i, step in enumerate(steps):
             with self.subTest(failed=step):
                 code, stopped, _ = build(fail=step)
@@ -545,7 +554,64 @@ case "$call" in *"$FAIL"*) exit 1;; esac
         self.assertEqual(build(weights=False)[:2], (1, []))
         for module in ("mac_app.test_loop", "mac_app.test_close"):  # Both required, on the same line.
             self.assertEqual(build(fail=module)[1], calls[:2])
-        self.assertNotIn("mac_app.test_soak", " ".join(calls))  # Depends on the machine.
+        # Simulated failure in mac_app.test_soak stops the build cleanly before parity, swiftc, PyInstaller, and ditto.
+        soak_code, soak_stopped, _ = build(fail="mac_app.test_soak")
+        self.assertNotEqual(soak_code, 0)
+        self.assertEqual(soak_stopped, calls[:3])
+
+    @unittest.skipUnless(shutil.which("zsh") and shutil.which("sandbox-exec"), "Requires zsh and sandbox-exec")
+    def test_build_command_soak_line_runs_under_real_offline_sandbox_and_halts_on_failure(self):
+        """Execute the exact sandbox-exec soak line from Build.command against a staged .private/package python."""
+        import ctypes
+        if ctypes.CDLL(None).sandbox_check(os.getpid(), None, 0):
+            self.skipTest("already in a sandbox, which cannot start another")
+        soak_line = next(l.strip() for l in self._build_lines() if "mac_app.test_soak" in l)
+        self.assertIn("sandbox-exec", soak_line)
+        self.assertIn("mac_app/offline.sb", soak_line)
+
+        def run_soak_gate(should_fail: bool) -> tuple[int, bool, str]:
+            with tempfile.TemporaryDirectory(prefix="pulse_soak_gate_") as tmp:
+                root = Path(tmp).resolve()
+                (root / ".private" / "macpulse").mkdir(parents=True)
+                (root / ".private" / "macpulse" / "model.gguf").write_bytes(b"SECRET")
+                pkg_bin = root / ".private" / "package" / "bin"
+                pkg_bin.mkdir(parents=True)
+                py_wrap = pkg_bin / "python"
+                py_wrap.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} \"$@\"\n", encoding="utf-8")
+                py_wrap.chmod(0o755)
+                (root / "mac_app").mkdir()
+                shutil.copy2(REPO_ROOT / "mac_app" / "offline.sb", root / "mac_app")
+                (root / "mac_app" / "__init__.py").write_text("", encoding="utf-8")
+                # Synthetic mac_app.test_soak verifying .private/macpulse is denied under offline.sb.
+                body = (
+                    "import unittest\n"
+                    "class SyntheticSoak(unittest.TestCase):\n"
+                    "    def test_private_weights_denied_under_offline_sb(self):\n"
+                    "        with self.assertRaises(PermissionError):\n"
+                    "            open('.private/macpulse/model.gguf', 'rb').read()\n"
+                    + ("        self.fail('simulated soak failure')\n" if should_fail else "")
+                )
+                (root / "mac_app" / "test_soak.py").write_text(body, encoding="utf-8")
+                marker = root / "after_soak_ran"
+                script = "\n".join([
+                    "set -eu",
+                    'py=".private/package/bin/python"',
+                    soak_line,
+                    f"touch {shlex.quote(str(marker))}",
+                ])
+                proc = subprocess.run(
+                    [shutil.which("zsh"), "-f", "-c", script],
+                    cwd=root, capture_output=True, text=True,
+                )
+                return proc.returncode, marker.exists(), proc.stderr
+
+        pass_code, pass_after, pass_err = run_soak_gate(should_fail=False)
+        self.assertEqual(pass_code, 0, pass_err)
+        self.assertTrue(pass_after)
+
+        fail_code, fail_after, _ = run_soak_gate(should_fail=True)
+        self.assertNotEqual(fail_code, 0)
+        self.assertFalse(fail_after)
 
     @unittest.skipUnless(shutil.which("swiftc") and shutil.which("otool") and shutil.which("lipo"),
                          "Requires swiftc, otool, and lipo")

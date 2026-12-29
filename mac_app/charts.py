@@ -225,7 +225,7 @@ def draw(ui):
     label(p, 527, 289, ui.watch_status(), 13, BLUE, True, 506)
     label(p, 527, 306, ui.note, 12, SOFT, width=506)
     box(p, 527, 310, 508, 1, LINE)
-    pair = max(ui.session.pairs, key=lambda w: w.end, default=None)
+    pair = ui.session.latest_pair()
     detail = (f"History   {local(pair.start)} – {local(pair.end)}    /    Watch {local(pair.observed)}"
               f"   ·   {pair.source}   ·   Provisional") if pair else "History   /   No matched reference"
     label(p, 527, 334, detail, 13, SOFT)
@@ -238,7 +238,7 @@ def draw(ui):
     timeline(p, ui.session)
     elapsed = int(ui.elapsed + (time.monotonic() - ui.started if ui.proc else 0))
     s = ui.session
-    typed = sum(w.typed for w in s.pairs)
+    typed = s.typed_count()
     apart = f"   ·   {typed} typed left out" if 0 < typed < len(s.pairs) else ""
     label(p, 527, 565, f"{elapsed//60:02d}:{elapsed%60:02d}   ·   {s.usable}/{len(s.windows)} usable windows   ·   "
           f"{len(s.overlap)} Watch overlaps   ·   {s.usable-len(s.pairs)} unlabeled{apart}", 12, SOFT, width=520)
