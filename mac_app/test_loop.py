@@ -1,8 +1,14 @@
-"""Synthetic capture regressions. No camera, weights, profile or network."""
+"""Synthetic capture regressions. No camera, real weights, saved profile or network."""
+from contextlib import closing
 from itertools import chain, cycle, islice
 import os
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
 import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -10,10 +16,14 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 import numpy as np
 from PySide6.QtWidgets import QApplication
 
+from calibration.personal import PersonalCalibration
 from macpulse.decoder import PulseDecoder
+from macpulse.fixtures import load_synthetic_weights, write_synthetic_model_pair
 from macpulse.verify import FixedFace, synthetic_frames
-from . import capture
+from . import app as app_mod, capture, charts, native
 from .app import Dashboard
+from .preflight import PermissionStatus
+from .test_app import _SyntheticProcess
 
 # Same amplitude-only stand-in as experiments/mlxtime at 41641f7.
 RANKER = np.tile(np.float32([1, 1, 0, 1, 0]) / 21, 7)
@@ -107,6 +117,97 @@ class Loop(unittest.TestCase):
         ui.profile.observe.assert_not_called()
         ui.profile.pair.assert_not_called()
         ui.close()
+        app.processEvents()
+
+
+class WorkerToDashboard(unittest.TestCase):
+    """The real capture loop drives the real dashboard over its own wire format."""
+
+    def play(self, model, frames, folder):
+        """Answer the first-run prompt. Return what each message left on screen and in the profile."""
+        now, stop, shown = [1000.], threading.Event(), []
+        clock = SimpleNamespace(monotonic=lambda: now[0], time=lambda: now[0] + 1e9)
+
+        class Source:
+            code = 1
+
+            def __init__(self):
+                capture.send(dict(permission="pending"))  # As capture.main does before macOS asks.
+
+            def read(self):
+                frame = next(frames, None)
+                if frame is None:
+                    stop.set()
+                now[0] += 1/30
+                self.stamp = now[0]
+                return frame is not None, frame
+
+            def release(self):
+                pass
+
+        class Pipe:
+            """The worker's stdout. Each flush reaches the dashboard at once."""
+            data = b""
+
+            @property
+            def buffer(self):
+                return self
+
+            def write(self, data):
+                self.data += data
+
+            def flush(self):
+                data, self.data = self.data, b""
+                ui.proc.feed(data)
+                row = (ui.status_headline(), ui.result.get("bpm"), ui.image is not None, len(ui.session.windows))
+                if not shown or row[0] != shown[-1][0]:
+                    ui.grab()  # Paint every state once.
+                shown.append(row)
+                if row[0] == "stale":
+                    hints.add(ui.guidance())
+
+        def factory(path):
+            decoder = PulseDecoder(path, weight_loader=load_synthetic_weights)
+            decoder.detector = FixedFace()
+            return decoder
+
+        hints = set()
+        with patch.object(native, "discover", return_value=[("cam-1", "Synthetic")]), \
+             patch.object(native, "auth_status", return_value=native.AUTH_NOT_DETERMINED), \
+             patch.object(app_mod, "QProcess", _SyntheticProcess), \
+             patch.object(app_mod, "time", clock), patch.object(charts, "time", clock):
+            ui = Dashboard()
+            self.addCleanup(ui.close)
+            ui.profile = PersonalCalibration(folder, "synthetic", opted_in=True)
+            ui.find()
+            ui.toggle()
+            with patch.object(sys, "stdout", Pipe()):
+                capture.run(model, stop, Source, factory)
+            self.assertEqual(ui.camera_status.permission.status, PermissionStatus.AUTHORIZED)
+            self.assertEqual(hints, {"Waiting for fresh frames. Check the camera."})
+            with closing(sqlite3.connect(ui.profile._path)) as db:
+                return shown, db.execute("SELECT start,end,raw FROM observations ORDER BY end").fetchall()
+
+    def test_prompt_replay_and_recovery_match_in_both_formats(self):
+        app = QApplication.instance() or QApplication([])
+        live = list(synthetic_frames(72))
+        runs = []
+        with tempfile.TemporaryDirectory() as folder:
+            for model in write_synthetic_model_pair(folder):
+                replay = islice(cycle(live[-20:]), 90)
+                (prompt, *shown), stored = self.play(model, chain(live, replay, synthetic_frames(90)),
+                                                     Path(folder)/model.suffix)
+                self.assertEqual(prompt, ("Permission pending", None, False, 0))
+                self.assertEqual(shown[0], ("collecting", None, True, 0))
+                self.assertEqual(shown[599], ("accepted", 72, True, 1))
+                # Within 0.55 seconds the replay clears the screen, and nothing from it is kept.
+                self.assertEqual(set(shown[617:690]), {("stale", None, False, 1)})
+                self.assertFalse(any(bpm for _, bpm, *_ in shown[690:-1]))
+                self.assertEqual(shown[-1], ("accepted", 90, True, 2))
+                self.assertEqual([raw for *_, raw in stored], [72, 90])
+                self.assertAlmostEqual(stored[1][0] - stored[0][1], 3, places=3)
+                runs.append((shown, stored))
+        self.assertEqual(*runs)
         app.processEvents()
 
 

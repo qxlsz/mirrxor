@@ -294,6 +294,10 @@ class CameraStatusControllerTransitionTests(TestCase):
             "Waiting for fresh frames. Check the camera.",
         )
         self.assertEqual(
+            ctrl.guidance(live=True, result={"status": "stale"}),
+            "Waiting for fresh frames. Check the camera.",
+        )
+        self.assertEqual(
             ctrl.guidance(live=True, result={"status": "gap"}),
             "Check camera connection and frame rate.",
         )
