@@ -1936,3 +1936,93 @@ access:
   private `Build.command` rebuild with `.private/macpulse/` weights, verify real-weight
   parity (`test_real_model_parity` + `macpulse.verify`), and run short uncontrolled-lighting
   real MacBook/USB/Continuity camera checks.
+
+## macpulse MLX temporal_conv1d Lock
+
+29 December 2026, `qxlsz/sprint-macpulse-mlx-conv1d` (based on `origin/main` `462a672`,
+porting the verified Apple Silicon NAX-TF32-safe float32 runner from
+`origin/qxlsz/sprint-mlx-conv1d-parity` `028db10`).
+
+### Preregistered Scope & Invariants (Locked Prior to Code Edits)
+
+- **Opt-in scope only:** Add `macpulse/mlx_conv1d.py` and `macpulse/test_mlx_conv1d.py`
+  only (leaving `macpulse/decoder.py`, `macpulse/weights.py`, `macpulse/features.py`,
+  `webapp/`, `bench/`, `PulseDecoder` v0.4, and default `mac_app` runtime behavior
+  completely untouched; `mac_app/portability.py` and `mac_app/Build.command` remain
+  untouched unless required to keep `mac_app.portability --source .` at `0` errors / `0`
+  warnings).
+- **Hardware hazard mitigated:** On Apple M5 Max (`applegpu_g17s`) with `mlx 0.33.0`,
+  raw `mx.conv1d(..., stream=mx.gpu)` silently dispatches non-8-aligned `temporal_conv1d`
+  layers to Metal implicit-GEMM Neural Accelerator (NAX) kernels that truncate float32
+  operands to ~10-bit TF32 (`2.72e-4` error on synthetic `temporal_conv1d`, `2.41e-2` on
+  clean-room `mirrxor-browser-v1`). `macpulse/mlx_conv1d.py` executes dilated 1D
+  convolutions via exact IEEE-754 float32 Metal elementwise multiply-reduce
+  (`mx.sum(hp_tap * w_tap, axis=-1)` in `mx.float32`), eliminating NAX TF32 truncation
+  while keeping sub-2 ms Apple Silicon inference.
+
+### Locked API (`macpulse/mlx_conv1d.py`)
+
+Matches `webapp/public/model_runtime.mjs` `mirrxor-browser-weights-v1` (`manifest.json` +
+`weights.bin`) schema so `mac_app` can opt into upcoming `mirrxor-browser-v2` weights
+natively on Apple Silicon with exact browser parity:
+
+- **Schema constants & runtime probe:** `FORMAT_ID = "mirrxor-browser-weights-v1"`,
+  `ARCH_ID = "temporal_conv1d"`, `WINDOW_SAMPLES = 600`, `NUM_ROIS = 3`,
+  `NUM_RGB_CHANNELS = 3`, `INPUT_CHANNELS = 9`, `FFT_SIZE = 1800`, `BPM_MIN = 42`,
+  `BPM_MAX = 180`, `MAX_BUNDLE_BYTES = 16 * 1024 * 1024`, `LAYER_SPECS`,
+  `EXPECTED_TENSOR_SHAPES`, `EXPECTED_TOTAL_PARAMS = 1832`,
+  `EXPECTED_WEIGHTS_BYTES = 7328`, `MLX_AVAILABLE`, `MLX_VERSION`, `NUMPY_AVAILABLE`,
+  and `get_runtime_metadata()`.
+- **Validated bundle loader & serializer:** `WeightBundle`,
+  `parse_weight_bundle(manifest, binary_bytes=None, *, strict_architecture_shapes=False)`,
+  `load_weight_bundle(manifest_path, *, strict_architecture_shapes=False)`,
+  `serialize_weight_bundle(...)`, and `build_synthetic_weight_bundle(...)`. Enforces
+  16 MiB size cap, `weights_sha256` verification, strict `float32`-only dtype lock
+  (rejecting `float16`, `bfloat16`, `float64`, `int8`), aligned/in-bounds slices,
+  finite non-overflow non-subnormal non-all-zero weights, layer channel/bias consistency,
+  and required `freq_head` (with `strict_architecture_shapes=True` additionally pinning
+  the canonical v1 7-layer 1,832-param tensor table).
+- **Float32-locked runners & transparent fallback:**
+  - `MLXTemporalConv1DRunner(bundle, *, device="auto", dtype="float32")`: NAX-TF32-safe
+    `mx.float32` Metal execution (`conv1d` with optional bias/stride/padding/dilation,
+    `gelu`, `relu`, `silu`, `tanh`, `freq_head` waveform mode), automatic fail-closed
+    `mx.gpu -> mx.cpu` fallback on Metal errors or non-finite output, `forward_waveform`,
+    `estimate(..., dtype="float32")`, `info()`, `clear_cache()`, and
+    `forward_raw_mx_conv1d_diagnostic`.
+  - `PurePythonConv1DRunner(bundle, *, dtype="float32")`: zero-dependency pure-Python
+    float32 (`array("f")`, 1800-pt mixed-radix FFT, exact AWB step guard) runner for
+    stock Python 3.9.6 and environments without `mlx` or `numpy`.
+  - `create_runner(bundle, *, backend="auto", dtype="float32")`: selects MLX when
+    installed and falls back gracefully to `PurePythonConv1DRunner` when `mlx` is absent.
+- **Fail-closed input/output guardrails:** Enforces exact `(600, 3, 3)` shape
+  (`invalid_shape`), non-bool numeric types (`invalid_input_type`), finite values
+  (`non_finite_input` on `NaN`/`±Inf`), explicit `0..255` RGB bounds
+  (`out_of_bounds_input`), float32 subnormal rejection (`subnormal_input` for
+  `0 < |v| < 2^-126`), all-zero input rejection (`all_zero_input`), exact AWB step guard
+  (`awb_step`), and strict float32 dtype locks rejecting `float16`/`bfloat16` at
+  manifest, constructor, and `estimate()` boundaries.
+
+### Locked Verification Gates (Pass/Fail Criteria)
+
+1. **Stock Python 3.9.6 zero-dependency fallback:** `/usr/bin/python3 -m unittest macpulse.test_mlx_conv1d`
+   passes with `0` failures and `0` errors (`mlx_available=False`,
+   `backend="pure_python_float32"`), `<= 1e-5` waveform parity vs Node
+   `webapp/public/model_runtime.mjs`, and `30/30` fail-closed attacks with `0.0` canary
+   drift.
+2. **Apple Silicon `mlx 0.33.0` NAX-TF32-safe parity & guardrails:**
+   `macpulse.test_mlx_conv1d` passes both unsandboxed and under `mac_app/offline.sb` with
+   `0` failures and `0` errors, achieving `<= 1e-5` max abs diff across MLX Metal GPU vs
+   MLX CPU vs pure-Python vs Node `webapp/public/model_runtime.mjs` (`120/120` identical
+   accept/reject decisions on the deterministic corpus), `30/30` fail-closed attacks with
+   `0.0` canary drift, `0.0` repeated-window drift, and verified Metal-to-CPU fallback.
+3. **Zero regression & portability:** `mac_app.portability --source .` reports `0` errors
+   and `0` warnings; `macpulse.test_fixtures` passes unchanged; all sandboxed `mac_app`
+   tests under `mac_app/offline.sb` plus unsandboxed `mac_app.test_offline` and
+   `mac_app.test_portability` pass with `0` failures and `0` errors; `compileall -q macpulse mac_app calibration`
+   exits `0`.
+4. **Hygiene & attribution:** `$TMPDIR` (`/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/macpulse-mlx-conv1d`)
+   and any temporary artifacts deleted on exit; both Git author and committer verified as
+   `qxlsz <qxlsz@users.noreply.github.com>` on every commit.
+
+- **Status:** Phase 1 preregistration locked before implementing `macpulse/mlx_conv1d.py`
+  and `macpulse/test_mlx_conv1d.py`.
