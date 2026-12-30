@@ -1,6 +1,6 @@
 # Compression 0.015 bppf Floor & MediaRecorder / AVAssetWriter Guard Prototype
 
-**Status:** `PREREGISTRATION LOCK` (committed and pushed prior to implementation)  
+**Status:** `COMPLETED & VERIFIED` (Preregistration locked at commit `34dd0e9` prior to implementation)  
 **Date:** 2026-12-29  
 **Branch:** `qxlsz/sprint-bppf-guard-proto` (based cleanly on `origin/main` @ `adadbb6`)  
 **Evidence Basis:** `origin/qxlsz/sprint-rppg-compression-evidence` (`1bf2fce`, `docs/rppg-compression-evidence.md`) and `origin/qxlsz/sprint-mrxr-roi-codec` (`8502662`, `experiments/mrxr_codec/README.md`)  
@@ -201,4 +201,15 @@ Every vector below will be frozen in `test_vectors.json` and executed identicall
 
 ## 9. Verification Results (Populated Post-Implementation)
 
-*Pending implementation and test execution.*
+Executed serially / single-threaded on 2026-12-29 with `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1` and all temporary/cache paths routed under `/Volumes/bujji1/delete_me_qxlsz/mirrxor`:
+
+| Suite | Runtime | Result | Peak RSS / Memory Footprint | Cross-Language Parity |
+|---|---|---|---|---|
+| **Python 3.9.6 (`unittest`, pure stdlib)** | `0.081 s` | **16 / 16 passed** (covering all 30 locked vectors V01–V30 + boundary/fail-closed/helper/parity tests) | `46.0 MiB` RSS (`14.4 MiB` peak footprint) — `< 100 MB` | **30 / 30 vectors exact match** (`1e-12` float tol, exact verdict/band/tier/warnings/rejections/info) |
+| **Node v26.13.0 (`node:test --test-concurrency=1`, zero deps)** | `0.109 s` | **38 / 38 passed** (all 30 locked vectors V01–V30 + formula/boundary/camelCase/helper/RSS tests) | `55.4 MiB` RSS (`17.4 MiB` peak footprint) — `< 100 MB` | Verified via `--dump-vectors` against Python `evaluate_vector` |
+
+### Summary of Verified Capabilities
+- **0.015 bppf Hard-Reject Floor:** Cleanly rejects Nowara 2021 H.264 CRF 24 (`0.0113 bppf`) and CRF 30 (`0.0090 bppf`, `11.9–12.8 BPM` MAE) that slipped past MirrXor's `0.005 bppf` gate, and catches MirrXor CRF 28 double-compressed collapses (`22.7–28.0 BPM` MAE) via both `double_compression_collapse_risk` and `crf_hard_reject`.
+- **Codec-Tier Coverage:** Full support and alias normalization for `h264`, `h265`, `vp9`, `av1`, `prores` (All-Intra 4:2:2 mezzanine with `0.500 bppf` corrupt-stream floor), and `mrxr_v1` (lossless RGB24 Profile A/B ROI exempt from lossy compression penalties, fail-closed on non-sRGB/bad profile).
+- **Audio-Proxy & Inter-Frame Protections:** Prevents container bytes with unsubtracted audio from passing (`audio_inflated_bitrate_proxy`), supports audio-bitrate subtraction with fail-closed non-positive rejection, and flags B-frames, long GOP (`> 30`), low-bitrate inter-frame GOP, cardiac-band keyframe aliasing (`0.65–3.0 Hz`), WebRTC CBR, generic CBR, and quantized 4:2:0 chroma.
+- **Capture Validators & Helpers:** Browser `MediaRecorder` validator rejects Chromium/Firefox `2.5 Mbps` default at `1080p30` (`0.0402 bppf`), warns at `720p30` (`0.0904 bppf < 6 Mbps`), detects silent browser bitrate clamping and post-capture realized blob collapse, forbids audio/WebRTC, and provides `selectMediaRecorderConfig` / `select_mediarecorder_config`. macOS `AVAssetWriter` validator enforces explicit `AVVideoAllowFrameReorderingKey = false` for H.264/HEVC, validates bitrate floors (`>= 8 Mbps` H.264 / `>= 6 Mbps` HEVC at 720p30) and ProRes 422 LT exemption, and provides `recommendedAVAssetWriterSettings` / `recommended_avassetwriter_settings`.

@@ -1,0 +1,619 @@
+{
+  "schema_version": 1,
+  "preregistration_commit": "34dd0e9",
+  "vectors": [
+    {
+      "id": "V01",
+      "kind": "stream",
+      "description": "Nowara 2021 H.264 CRF 12 still (1.5 BPM MAE, 0.0916 bppf)",
+      "input": {
+        "codec": "h264",
+        "width": 658,
+        "height": 492,
+        "fps": 30,
+        "video_bitrate_bps": 890000
+      },
+      "expected": {
+        "verdict": "pass",
+        "codec": "h264",
+        "band": "safe_stationary",
+        "required_warnings": [],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V02",
+      "kind": "stream",
+      "description": "Nowara 2021 H.264 CRF 18 still (1.9 BPM POS, 4.3 BPM DeepPhys, 0.0550 bppf)",
+      "input": {
+        "codec": "h264",
+        "width": 658,
+        "height": 492,
+        "fps": 30,
+        "video_bitrate_bps": 534000
+      },
+      "expected": {
+        "verdict": "warn",
+        "codec": "h264",
+        "band": "marginal",
+        "required_warnings": ["marginal_compression"],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V03",
+      "kind": "stream",
+      "description": "Nowara 2021 H.264 CRF 24 (0.0113 bppf, below 0.015 hard floor)",
+      "input": {
+        "codec": "h264",
+        "width": 658,
+        "height": 492,
+        "fps": 30,
+        "video_bitrate_bps": 110000
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h264",
+        "band": "hard_reject",
+        "required_warnings": [],
+        "required_rejections": ["heavy_compression"]
+      }
+    },
+    {
+      "id": "V04",
+      "kind": "stream",
+      "description": "Nowara 2021 H.264 CRF 30 collapse (11.9-12.8 BPM MAE, 0.0090 bppf; missed by old 0.005 gate)",
+      "input": {
+        "codec": "h264",
+        "width": 658,
+        "height": 492,
+        "fps": 30,
+        "video_bitrate_bps": 87000
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h264",
+        "band": "hard_reject",
+        "required_warnings": [],
+        "required_rejections": ["heavy_compression"]
+      }
+    },
+    {
+      "id": "V05",
+      "kind": "stream",
+      "description": "MirrXor CRF 28 double-compressed MCD/EMPD (22.7-28.0 BPM MAE)",
+      "input": {
+        "codec": "libx264",
+        "width": 640,
+        "height": 480,
+        "fps": 30,
+        "video_bitrate_bps": 250000,
+        "is_reencoded": true,
+        "crf": 28
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h264",
+        "band": "elevated_risk",
+        "required_warnings": ["moderate_compression", "double_compression_risk"],
+        "required_rejections": ["crf_hard_reject", "double_compression_collapse_risk"]
+      }
+    },
+    {
+      "id": "V06",
+      "kind": "stream",
+      "description": "Exact boundary below 0.015 bppf (0.0149989 bppf)",
+      "input": {
+        "codec": "h264",
+        "width": 640,
+        "height": 480,
+        "fps": 30,
+        "video_bitrate_bps": 138230
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h264",
+        "band": "hard_reject",
+        "required_warnings": [],
+        "required_rejections": ["heavy_compression"]
+      }
+    },
+    {
+      "id": "V07",
+      "kind": "stream",
+      "description": "Exact boundary at 0.0150000 bppf (elevated risk band)",
+      "input": {
+        "codec": "h264",
+        "width": 640,
+        "height": 480,
+        "fps": 30,
+        "video_bitrate_bps": 138240
+      },
+      "expected": {
+        "verdict": "warn",
+        "codec": "h264",
+        "band": "elevated_risk",
+        "required_warnings": ["moderate_compression"],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V08",
+      "kind": "stream",
+      "description": "Comas 2024 H.264 CRF 20 cross-dataset collapse (12.82 BPM MAE, 0.0488 bppf)",
+      "input": {
+        "codec": "h264",
+        "width": 640,
+        "height": 480,
+        "fps": 30,
+        "video_bitrate_bps": 450000
+      },
+      "expected": {
+        "verdict": "warn",
+        "codec": "h264",
+        "band": "elevated_risk",
+        "required_warnings": ["moderate_compression"],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V09",
+      "kind": "stream",
+      "description": "Safe stationary (0.0904 bppf) escalated under motion/low-SNR context",
+      "input": {
+        "codec": "h264",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "video_bitrate_bps": 2500000,
+        "high_motion": true
+      },
+      "expected": {
+        "verdict": "warn",
+        "codec": "h264",
+        "band": "safe_stationary",
+        "required_warnings": ["motion_or_low_snr_bitrate_margin"],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V10",
+      "kind": "stream",
+      "description": "Robust high-bitrate 720p30 All-Intra H.264 (6 Mbps, 0.217 bppf)",
+      "input": {
+        "codec": "avc1.640028",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "video_bitrate_bps": 6000000,
+        "has_b_frames": false,
+        "gop_size": 1
+      },
+      "expected": {
+        "verdict": "pass",
+        "codec": "h264",
+        "band": "safe_robust",
+        "required_warnings": [],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V11",
+      "kind": "stream",
+      "description": "Ben Ahmed 2026 H.265 GOP 15 + B-frames + 4:2:0 at low bitrate (0.0326 bppf)",
+      "input": {
+        "codec": "hevc",
+        "width": 640,
+        "height": 480,
+        "fps": 30,
+        "video_bitrate_bps": 300000,
+        "has_b_frames": true,
+        "gop_size": 15,
+        "chroma_subsampling": "4:2:0"
+      },
+      "expected": {
+        "verdict": "warn",
+        "codec": "h265",
+        "band": "elevated_risk",
+        "required_warnings": [
+          "moderate_compression",
+          "b_frames_enabled",
+          "b_frames_low_bitrate_compound_risk",
+          "inter_frame_gop_at_low_bitrate",
+          "gop_cardiac_band_aliasing",
+          "chroma_420_quantization_risk"
+        ],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V12",
+      "kind": "stream",
+      "description": "H.265 CRF 26 hard-reject even when bitrate metadata missing",
+      "input": {
+        "codec": "h265",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "crf": 26
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h265",
+        "band": "unknown",
+        "required_warnings": ["missing_bitrate_metadata"],
+        "required_rejections": ["crf_hard_reject"]
+      }
+    },
+    {
+      "id": "V13",
+      "kind": "stream",
+      "description": "VP9 CRF 38 hard-reject (Sporrer 2024 >37 failure cliff)",
+      "input": {
+        "codec": "vp9",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "video_bitrate_bps": 2500000,
+        "crf": 38
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "vp9",
+        "band": "safe_stationary",
+        "required_warnings": [],
+        "required_rejections": ["crf_hard_reject"]
+      }
+    },
+    {
+      "id": "V14",
+      "kind": "stream",
+      "description": "VP9 safe 720p30 (6 Mbps, CRF 24, bf=0, GOP 15)",
+      "input": {
+        "codec": "libvpx-vp9",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "video_bitrate_bps": 6000000,
+        "crf": 24,
+        "has_b_frames": false,
+        "gop_size": 15
+      },
+      "expected": {
+        "verdict": "pass",
+        "codec": "vp9",
+        "band": "safe_robust",
+        "required_warnings": [],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V15",
+      "kind": "stream",
+      "description": "Apple ProRes 422 LT 720p30 (42 Mbps, 1.519 bppf, All-Intra 4:2:2)",
+      "input": {
+        "codec": "proRes422LT",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "video_bitrate_bps": 42000000,
+        "chroma_subsampling": "4:2:2"
+      },
+      "expected": {
+        "verdict": "pass",
+        "codec": "prores",
+        "band": "safe_robust",
+        "required_warnings": [],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V16",
+      "kind": "stream",
+      "description": "Corrupt/mislabelled ProRes below 0.500 bppf sanity floor (0.199 bppf)",
+      "input": {
+        "codec": "proRes422LT",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "video_bitrate_bps": 5500000
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "prores",
+        "band": "hard_reject",
+        "required_warnings": [],
+        "required_rejections": ["heavy_compression"]
+      }
+    },
+    {
+      "id": "V17",
+      "kind": "stream",
+      "description": "Valid MRXR v1 Profile A lossless ROI stream (60 s, 6.5 MiB)",
+      "input": {
+        "codec": "mrxr_v1",
+        "mrxr_profile": "A",
+        "color_space": "sRGB",
+        "fps": 30,
+        "frame_count": 1800,
+        "video_bytes": 6815744
+      },
+      "expected": {
+        "verdict": "pass",
+        "codec": "mrxr_v1",
+        "band": "lossless",
+        "required_warnings": [],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V18",
+      "kind": "stream",
+      "description": "Invalid MRXR v1 non-sRGB color space (fail closed)",
+      "input": {
+        "codec": "application/vnd.mirrxor.roi+deflate",
+        "mrxr_profile": "A",
+        "color_space": "yuv420p",
+        "fps": 30
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "mrxr_v1",
+        "band": "invalid",
+        "required_warnings": [],
+        "required_rejections": ["mrxr_invalid_colorspace"]
+      }
+    },
+    {
+      "id": "V19",
+      "kind": "stream",
+      "description": "Container bytes with unsubtracted audio track cannot pass blindly",
+      "input": {
+        "codec": "h264",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "container_bytes": 15000000,
+        "duration_sec": 20,
+        "has_audio": true
+      },
+      "expected": {
+        "verdict": "warn",
+        "codec": "h264",
+        "band": "safe_robust",
+        "required_warnings": ["audio_inflated_bitrate_proxy"],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V20",
+      "kind": "stream",
+      "description": "Frame rate below 15 fps and >=200 ms frame gap",
+      "input": {
+        "codec": "h264",
+        "width": 1280,
+        "height": 720,
+        "fps": 12,
+        "video_bitrate_bps": 6000000,
+        "max_frame_gap_ms": 250
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h264",
+        "band": "safe_robust",
+        "required_warnings": [],
+        "required_rejections": ["fps_below_minimum", "frame_gap_exceeded"]
+      }
+    },
+    {
+      "id": "V21",
+      "kind": "mediarecorder",
+      "description": "Recommended MirrXor 720p30 H.264 High (6 Mbps, audio=false)",
+      "input": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "mime_type": "video/mp4;codecs=avc1.640028",
+        "requested_video_bps": 6000000,
+        "actual_video_bps": 6000000,
+        "audio_enabled": false
+      },
+      "expected": {
+        "verdict": "pass",
+        "codec": "h264",
+        "required_warnings": [],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V22",
+      "kind": "mediarecorder",
+      "description": "Chromium default 2.5 Mbps at 1080p30 (0.0402 bppf - unsafe)",
+      "input": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 30,
+        "mime_type": "video/webm;codecs=vp9",
+        "browser": "chromium",
+        "audio_enabled": false
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "vp9",
+        "required_warnings": ["implicit_browser_default_bitrate"],
+        "required_rejections": ["mediarecorder_below_safe_capture_floor"]
+      }
+    },
+    {
+      "id": "V23",
+      "kind": "mediarecorder",
+      "description": "Chromium default 2.5 Mbps at 720p30 (0.0904 bppf - borderline)",
+      "input": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "mime_type": "video/webm;codecs=vp9",
+        "browser": "chromium",
+        "audio_enabled": false
+      },
+      "expected": {
+        "verdict": "warn",
+        "codec": "vp9",
+        "required_warnings": [
+          "implicit_browser_default_bitrate",
+          "mediarecorder_below_recommended_floor"
+        ],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V24",
+      "kind": "mediarecorder",
+      "description": "Browser silently clamps requested 6 Mbps down to 1.2 Mbps (0.0434 bppf)",
+      "input": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "mime_type": "video/mp4;codecs=avc1.640028",
+        "requested_video_bps": 6000000,
+        "actual_video_bps": 1200000,
+        "audio_enabled": false
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h264",
+        "required_warnings": ["browser_clamped_bitrate"],
+        "required_rejections": ["mediarecorder_below_safe_capture_floor"]
+      }
+    },
+    {
+      "id": "V25",
+      "kind": "mediarecorder",
+      "description": "Audio enabled and WebRTC transport (both hard-rejected)",
+      "input": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "mime_type": "video/mp4;codecs=avc1.640028",
+        "requested_video_bps": 6000000,
+        "audio_enabled": true,
+        "transport": "webrtc"
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h264",
+        "required_warnings": [],
+        "required_rejections": ["audio_track_must_be_disabled", "webrtc_transport_forbidden"]
+      }
+    },
+    {
+      "id": "V26",
+      "kind": "mediarecorder",
+      "description": "Post-capture realized blob drops to 0.012 bppf despite 6 Mbps config",
+      "input": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "mime_type": "video/mp4;codecs=avc1.640028",
+        "requested_video_bps": 6000000,
+        "actual_video_bps": 6000000,
+        "audio_enabled": false,
+        "blob_bytes": 830000,
+        "frame_count": 600
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h264",
+        "required_warnings": [],
+        "required_rejections": ["realized_heavy_compression"]
+      }
+    },
+    {
+      "id": "V27",
+      "kind": "avassetwriter",
+      "description": "Tier 1 ProRes 422 LT 720p30 ephemeral local replay",
+      "input": {
+        "AVVideoCodecKey": "proRes422LT",
+        "AVVideoWidthKey": 1280,
+        "AVVideoHeightKey": 720,
+        "fps": 30,
+        "audio_enabled": false
+      },
+      "expected": {
+        "verdict": "pass",
+        "codec": "prores",
+        "tier": "prores_all_intra",
+        "required_warnings": [],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V28",
+      "kind": "avassetwriter",
+      "description": "Tier 2 H.264 720p30 B-frames disabled, GOP 15, 8 Mbps",
+      "input": {
+        "AVVideoCodecKey": "h264",
+        "AVVideoWidthKey": 1280,
+        "AVVideoHeightKey": 720,
+        "fps": 30,
+        "AVVideoCompressionPropertiesKey": {
+          "AVVideoAllowFrameReorderingKey": false,
+          "AVVideoMaxKeyFrameIntervalKey": 15,
+          "AVVideoAverageBitRateKey": 8000000
+        }
+      },
+      "expected": {
+        "verdict": "pass",
+        "codec": "h264",
+        "tier": "h264_short_gop",
+        "required_warnings": [],
+        "required_rejections": []
+      }
+    },
+    {
+      "id": "V29",
+      "kind": "avassetwriter",
+      "description": "H.264 with AVVideoAllowFrameReorderingKey omitted (defaults to B-frames)",
+      "input": {
+        "AVVideoCodecKey": "h264",
+        "AVVideoWidthKey": 1280,
+        "AVVideoHeightKey": 720,
+        "fps": 30,
+        "AVVideoCompressionPropertiesKey": {
+          "AVVideoMaxKeyFrameIntervalKey": 15,
+          "AVVideoAverageBitRateKey": 8000000
+        }
+      },
+      "expected": {
+        "verdict": "reject",
+        "codec": "h264",
+        "tier": "h264_short_gop",
+        "required_warnings": [],
+        "required_rejections": ["frame_reordering_unspecified_defaults_enabled"]
+      }
+    },
+    {
+      "id": "V30",
+      "kind": "avassetwriter",
+      "description": "Tier 3 HEVC 720p30 B-frames disabled, GOP 15, 6 Mbps (0.217 bppf)",
+      "input": {
+        "AVVideoCodecKey": "hevc",
+        "AVVideoWidthKey": 1280,
+        "AVVideoHeightKey": 720,
+        "fps": 30,
+        "AVVideoCompressionPropertiesKey": {
+          "AVVideoAllowFrameReorderingKey": false,
+          "AVVideoMaxKeyFrameIntervalKey": 15,
+          "AVVideoAverageBitRateKey": 6000000
+        }
+      },
+      "expected": {
+        "verdict": "pass",
+        "codec": "h265",
+        "tier": "hevc_short_gop",
+        "required_warnings": [],
+        "required_rejections": []
+      }
+    }
+  ]
+}
