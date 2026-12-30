@@ -1,0 +1,2715 @@
+{
+  "benchmark": "row_aligned_led_pwm_flicker_veto_v1_v4",
+  "seed_offset": 1000,
+  "n_scenarios": 18,
+  "n_seeds": 20,
+  "total_trials": 360,
+  "runtime": {
+    "wall_s": 12.91,
+    "process_max_rss_mb": 39.19,
+    "single_threaded_env": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+    }
+  },
+  "gates_prereg_calibrated": {
+    "FAR_flicker_le_1pct": true,
+    "FAR_contaminated_le_2pct": true,
+    "FVR_clean_le_2pct": false,
+    "MAE_clean_le_2bpm": true,
+    "wall_time_lt_15s": true,
+    "peak_ram_lt_100mb": true
+  },
+  "gates_unified_stage2": {
+    "FAR_flicker_le_1pct": true,
+    "FAR_contaminated_le_2pct": true,
+    "FVR_clean_le_2pct": true,
+    "MAE_clean_le_2bpm": true,
+    "wall_time_lt_15s": true,
+    "peak_ram_lt_100mb": true
+  },
+  "all_gates_passed_prereg_calibrated": false,
+  "all_gates_passed_unified_stage2": true,
+  "summary": {
+    "unguarded_pos": {
+      "flicker_only_far": 0.89,
+      "flicker_only_accepts": "178/200",
+      "contaminated_wrong_far": 0.9833,
+      "contaminated_wrong_accepts": "59/60",
+      "clean_fvr": 0.0,
+      "clean_false_vetoes": "0/100",
+      "clean_yield": "100/100",
+      "clean_mae_bpm": 0.242
+    },
+    "unguarded_chrom": {
+      "flicker_only_far": 0.985,
+      "flicker_only_accepts": "197/200",
+      "contaminated_wrong_far": 1.0,
+      "contaminated_wrong_accepts": "60/60",
+      "clean_fvr": 0.0,
+      "clean_false_vetoes": "0/100",
+      "clean_yield": "100/100",
+      "clean_mae_bpm": 0.238
+    },
+    "naive_bg_sub": {
+      "flicker_only_far": 0.7,
+      "flicker_only_accepts": "140/200",
+      "contaminated_wrong_far": 0.3333,
+      "contaminated_wrong_accepts": "20/60",
+      "clean_fvr": 0.2,
+      "clean_false_vetoes": "20/100",
+      "clean_yield": "80/100",
+      "clean_mae_bpm": 0.312
+    },
+    "veto_v1_v4_verbatim": {
+      "flicker_only_far": 0.0,
+      "flicker_only_accepts": "0/200",
+      "contaminated_wrong_far": 0.0,
+      "contaminated_wrong_accepts": "0/60",
+      "clean_fvr": 0.2,
+      "clean_false_vetoes": "20/100",
+      "clean_yield": "80/100",
+      "clean_mae_bpm": 0.24
+    },
+    "veto_v1_v4_calibrated": {
+      "flicker_only_far": 0.0,
+      "flicker_only_accepts": "0/200",
+      "contaminated_wrong_far": 0.0,
+      "contaminated_wrong_accepts": "0/60",
+      "clean_fvr": 0.04,
+      "clean_false_vetoes": "4/100",
+      "clean_yield": "96/100",
+      "clean_mae_bpm": 0.239
+    },
+    "veto_v1_v4_unified_s2": {
+      "flicker_only_far": 0.0,
+      "flicker_only_accepts": "0/200",
+      "contaminated_wrong_far": 0.0,
+      "contaminated_wrong_accepts": "0/60",
+      "clean_fvr": 0.0,
+      "clean_false_vetoes": "0/100",
+      "clean_yield": "100/100",
+      "clean_mae_bpm": 0.242
+    },
+    "ablation_v1_only": {
+      "flicker_only_far": 0.1,
+      "flicker_only_accepts": "20/200",
+      "contaminated_wrong_far": 0.0,
+      "contaminated_wrong_accepts": "0/60",
+      "clean_fvr": 0.04,
+      "clean_false_vetoes": "4/100",
+      "clean_yield": "96/100",
+      "clean_mae_bpm": 0.239
+    },
+    "ablation_v1_floor": {
+      "flicker_only_far": 0.1,
+      "flicker_only_accepts": "20/200",
+      "contaminated_wrong_far": 0.0,
+      "contaminated_wrong_accepts": "0/60",
+      "clean_fvr": 0.0,
+      "clean_false_vetoes": "0/100",
+      "clean_yield": "100/100",
+      "clean_mae_bpm": 0.242
+    },
+    "ablation_v2_only": {
+      "flicker_only_far": 0.1,
+      "flicker_only_accepts": "20/200",
+      "contaminated_wrong_far": 0.0,
+      "contaminated_wrong_accepts": "0/60",
+      "clean_fvr": 0.0,
+      "clean_false_vetoes": "0/100",
+      "clean_yield": "100/100",
+      "clean_mae_bpm": 0.242
+    },
+    "ablation_v3_only": {
+      "flicker_only_far": 0.0,
+      "flicker_only_accepts": "0/200",
+      "contaminated_wrong_far": 0.0,
+      "contaminated_wrong_accepts": "0/60",
+      "clean_fvr": 0.0,
+      "clean_false_vetoes": "0/100",
+      "clean_yield": "100/100",
+      "clean_mae_bpm": 0.242
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "F01_mains60_120hz_vfr2970",
+      "group": "flicker_only",
+      "description": "60 Hz mains (120 Hz ripple, 15%, dual-illum) at 29.70 fps -> 72 BPM",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_msc": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "F02_mains50_100hz_vfr2470",
+      "group": "flicker_only",
+      "description": "50 Hz mains (100 Hz ripple, 15%, dual-illum) at 24.70 fps -> 72 BPM",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_msc": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "F03_mains50_asym_2400fps",
+      "group": "flicker_only",
+      "description": "50 Hz asym mains (50 Hz 10% + 100 Hz 15%) at 24.000 fps -> 120 BPM + 4 Hz",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_msc": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "F04_pwm200hz_vfr2470",
+      "group": "flicker_only",
+      "description": "200 Hz LED PWM (D=0.35, dual-illum) at 24.70 fps -> 144 BPM",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_msc": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "F05_pwm120hz_drift_3000fps",
+      "group": "flicker_only",
+      "description": "Free-running 121.2 Hz PWM (D=0.30) at exact 30.000 fps (vfr_danger=False)",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_bg_msc": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "F06_pwm240hz_ntsc2997_harmonics",
+      "group": "flicker_only",
+      "description": "240 Hz PWM (D=0.15) at exact NTSC 29.97003 fps -> 57.6/71.9 BPM (960/1200 Hz) + 0.24 Hz beat",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "outside_band": 20
+          }
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 17,
+          "accept_rate": 0.85,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "edge": 2,
+            "outside_band": 1
+          }
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "edge": 20
+          }
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "outside_band": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "outside_band": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "outside_band": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "outside_band": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "outside_band": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "outside_band": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "outside_band": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "F07_ksf_single_lamp_120hz_vfr2970",
+      "group": "flicker_only",
+      "description": "Single-lamp 120 Hz KSF red-phosphor (tau=8.1 ms, 20%, NO daylight) at 29.70 fps",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "color_jump": 20
+          }
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_msc": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "F08_rs_antiphase_100hz_vfr2470",
+      "group": "flicker_only",
+      "description": "100 Hz KSF LED (8% IEEE-compliant ripple) at 24.70 fps, T_ro=10 ms -> exact 180 deg lag to BG_low",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_msc": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "F09_vfr_jitter_120hz",
+      "group": "flicker_only",
+      "description": "120 Hz KSF LED under 29.70 fps + 4.5% IQR UVC VFR jitter",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 18,
+          "accept_rate": 0.9,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "unstable": 2
+          }
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "color_jump": 20
+          }
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "unstable": 2,
+            "flicker_bg_peak": 18,
+            "flicker_bg_msc": 18,
+            "flicker_rs_banding": 18
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "unstable": 2,
+            "flicker_bg_peak": 18,
+            "flicker_bg_msc": 18,
+            "flicker_rs_banding": 18
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "unstable": 2,
+            "flicker_bg_peak": 18,
+            "flicker_bg_msc": 18,
+            "flicker_rs_banding": 18
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "unstable": 2,
+            "flicker_bg_peak": 18
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "unstable": 2,
+            "flicker_bg_peak": 18
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "unstable": 2,
+            "flicker_bg_msc": 18
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "unstable": 2,
+            "flicker_rs_banding": 18
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "F10_bg_unavailable_rs_banding_200hz",
+      "group": "flicker_only",
+      "description": "200 Hz PWM at 24.70 fps with all BG patches rejected -> Rule V3 rescue",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {}
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {}
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {}
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "M01_pulse_plus_ksf120_vfr2970",
+      "group": "contaminated",
+      "description": "Human pulse (96 BPM) + dominant 120 Hz KSF LED (29.70 fps -> 72 BPM)",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 19,
+          "accept_rate": 0.95,
+          "wrong_bpm_accepted": 19,
+          "wrong_bpm_rate": 0.95,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 24.011,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "unstable": 1
+          }
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 20,
+          "wrong_bpm_rate": 1.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 24.027,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "color_jump": 20
+          }
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 19,
+            "flicker_bg_msc": 19,
+            "flicker_rs_banding": 19,
+            "unstable": 1
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 19,
+            "flicker_bg_msc": 19,
+            "flicker_rs_banding": 19,
+            "unstable": 1
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 19,
+            "flicker_bg_msc": 19,
+            "flicker_rs_banding": 19,
+            "unstable": 1
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 19,
+            "unstable": 1
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 19,
+            "unstable": 1
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_msc": 19,
+            "unstable": 1
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 19,
+            "unstable": 1
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "M02_pulse_plus_rs_antiphase_100hz",
+      "group": "contaminated",
+      "description": "Human pulse (102 BPM) + 100 Hz KSF anti-phase (8% ripple, 24.70 fps -> 72 BPM)",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 20,
+          "wrong_bpm_rate": 1.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 30.031,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 20,
+          "wrong_bpm_rate": 1.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 30.031,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 20,
+          "wrong_bpm_rate": 1.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 30.031,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_msc": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "M03_pulse_plus_headtilt_rowlag_120hz",
+      "group": "contaminated",
+      "description": "Human pulse (98 BPM) + 120 Hz KSF + 0.15 H head-tilt lag (65 deg)",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 20,
+          "wrong_bpm_rate": 1.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 26.157,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 20,
+          "wrong_bpm_rate": 1.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 26.157,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "color_jump": 20
+          }
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20,
+            "flicker_bg_msc": 20,
+            "flicker_rs_banding": 20
+          }
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_peak": 20
+          }
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_bg_msc": 20
+          }
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 20
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "C01_clean_dc_desk_3000fps",
+      "group": "clean_pulse",
+      "description": "Clean DC desk lamp at 30.000 fps + human BVP (62-118 BPM)",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.245,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.245,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.321,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 19,
+          "accept_rate": 0.95,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 1,
+          "fvr_rate": 0.05,
+          "mae_bpm": 0.253,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_rs_banding": 1
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.245,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.245,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.245,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.245,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.245,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.245,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        }
+      }
+    },
+    {
+      "scenario_id": "C02_clean_60hz_exact3000fps_outofband",
+      "group": "clean_pulse",
+      "description": "120 Hz KSF indoor LED at exact 30.000 fps (DC alias) + human BVP",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.324,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.303,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.347,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.324,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.324,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.324,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.324,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.324,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.324,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.324,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        }
+      }
+    },
+    {
+      "scenario_id": "C03_clean_50hz_exact3000fps_outofband",
+      "group": "clean_pulse",
+      "description": "100 Hz KSF indoor LED at exact 30.000 fps (10 Hz out-of-band) + human BVP",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.137,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.137,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 0,
+          "accept_rate": 0.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 20,
+          "fvr_rate": 1.0,
+          "mae_bpm": null,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "color_jump": 20
+          }
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 18,
+          "accept_rate": 0.9,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 2,
+          "fvr_rate": 0.1,
+          "mae_bpm": 0.129,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_rs_banding": 2
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.137,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.137,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.137,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.137,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.137,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.137,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        }
+      }
+    },
+    {
+      "scenario_id": "C04_clean_dc_vfr_jitter",
+      "group": "clean_pulse",
+      "description": "Clean DC desk lamp under 29.70 fps + 4.5% IQR VFR jitter + human BVP",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.226,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.226,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.283,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 8,
+          "accept_rate": 0.4,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 12,
+          "fvr_rate": 0.6,
+          "mae_bpm": 0.22,
+          "vfr_danger_count": 20,
+          "reasons": {
+            "flicker_rs_banding": 12
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.226,
+          "vfr_danger_count": 20,
+          "reasons": {}
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.226,
+          "vfr_danger_count": 20,
+          "reasons": {}
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.226,
+          "vfr_danger_count": 20,
+          "reasons": {}
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.226,
+          "vfr_danger_count": 20,
+          "reasons": {}
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.226,
+          "vfr_danger_count": 20,
+          "reasons": {}
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.226,
+          "vfr_danger_count": 20,
+          "reasons": {}
+        }
+      }
+    },
+    {
+      "scenario_id": "C05_clean_dc_unilateral_shadow_bcg",
+      "group": "clean_pulse",
+      "description": "Clean DC lamp + 0.40% unilateral soft-shadow BCG leak on L1 only",
+      "methods": {
+        "unguarded_pos": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.278,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "unguarded_chrom": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.277,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "naive_bg_sub": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.297,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "veto_v1_v4_verbatim": {
+          "n": 20,
+          "accepted": 15,
+          "accept_rate": 0.75,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 5,
+          "fvr_rate": 0.25,
+          "mae_bpm": 0.254,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_bg_peak": 4,
+            "flicker_rs_banding": 2
+          }
+        },
+        "veto_v1_v4_calibrated": {
+          "n": 20,
+          "accepted": 16,
+          "accept_rate": 0.8,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 4,
+          "fvr_rate": 0.2,
+          "mae_bpm": 0.27,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_bg_peak": 4
+          }
+        },
+        "veto_v1_v4_unified_s2": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.278,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v1_only": {
+          "n": 20,
+          "accepted": 16,
+          "accept_rate": 0.8,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 4,
+          "fvr_rate": 0.2,
+          "mae_bpm": 0.27,
+          "vfr_danger_count": 0,
+          "reasons": {
+            "flicker_bg_peak": 4
+          }
+        },
+        "ablation_v1_floor": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.278,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v2_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.278,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        },
+        "ablation_v3_only": {
+          "n": 20,
+          "accepted": 20,
+          "accept_rate": 1.0,
+          "wrong_bpm_accepted": 0,
+          "wrong_bpm_rate": 0.0,
+          "false_vetoed": 0,
+          "fvr_rate": 0.0,
+          "mae_bpm": 0.278,
+          "vfr_danger_count": 0,
+          "reasons": {}
+        }
+      }
+    }
+  ]
+}
