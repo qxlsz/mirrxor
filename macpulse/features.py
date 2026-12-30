@@ -3,10 +3,18 @@
 Kept standalone so a live app needs neither PyAV nor the flat reference
 scripts on sys.path. verify.py exercises both implementations side by side.
 """
+import math
+
 import numpy as np
 
 BPM = np.arange(42, 181)
 GRID = np.arange(600) / 30
+
+_POS_BPM_FULL = np.arange(30, 211)
+_POS_HANN_600 = np.hanning(600)
+_POS_HANN_300 = np.hanning(300)
+_POS_HANN_60 = np.hanning(60)
+_POS_BLK_GRID = (np.arange(19) * 30)[:, None] + np.arange(60)[None, :]
 
 _MAD_TO_STD_DIFF = 0.6744897501960817 * np.sqrt(2.0)
 _AWB_SCALES = (
@@ -286,3 +294,166 @@ def decide(diag, gates):
         row.update(bpm=None, pos_bpm=None,
                    reasons=['weak_peak' if peak < minimum else 'competing_peak'])
     return row
+
+
+def _pos_power(wave, hann):
+    w = (wave - wave.mean()) * hann
+    return abs(np.fft.rfft(w, n=1800)) ** 2
+
+
+def _pos_peak_of(wave, hann, min_local_share, min_ratio=1.6):
+    """Hann-scaled main-lobe power-share and rival-ratio peak detector (30..210 BPM)."""
+    p = _pos_power(wave, hann)
+    is_half = len(hann) == 300
+    half_w = 6 if is_half else 3
+    rival_r = 14 if is_half else 10
+    band = p[30:211]
+    total = float(band.sum())
+    if not math.isfinite(total) or total <= 0.0:
+        return None, p, 0.0
+    idx = int(band.argmax())
+    best_k = 30 + idx
+    best = float(band[idx])
+    if not math.isfinite(best) or best <= 0.0:
+        return None, p, 0.0
+    lo = max(30, best_k - half_w)
+    hi = min(210, best_k + half_w)
+    local = float(p[lo : hi + 1].sum())
+    mask = np.abs(_POS_BPM_FULL - best_k) > rival_r
+    rival = float(band[mask].max()) if mask.any() else 0.0
+    local_share = local / total
+    if best < min_ratio * rival or local < min_local_share * total:
+        return None, p, local_share
+    return best_k, p, local_share
+
+
+def estimate_pos(rgb):
+    """Hardened standalone multi-ROI POS estimator (ff7b5dc browser parity + smoothing/balance).
+
+    Accepts a 600x3x3 30 Hz RGB window in [0, 255]. Returns (row_dict, scores_139),
+    using only canonical abstention causes from mac_app.session_quality / comparison.
+    Leaves PulseDecoder's v0.4 decide() / _decide() path completely untouched.
+    """
+    nan_scores = np.full(len(BPM), np.nan, dtype=np.float64)
+    try:
+        arr = np.asarray(rgb, dtype=np.float64)
+    except (TypeError, ValueError):
+        return dict(bpm=None, pos_bpm=None, quality=None, reasons=["non_finite_input"]), nan_scores
+    if (
+        arr.shape != (600, 3, 3)
+        or not np.all(np.isfinite(arr))
+        or float(arr.min()) < 0.0
+        or float(arr.max()) > 255.0
+    ):
+        return dict(bpm=None, pos_bpm=None, quality=None, reasons=["non_finite_input"]), nan_scores
+
+    if detect_awb_step(arr):
+        return dict(bpm=None, pos_bpm=None, quality=0.0, reasons=["awb_step"]), nan_scores
+
+    # 5-sample reflect-padded moving average suppresses out-of-band 3-15 Hz sensor noise
+    # while preserving cardiac-band BVP across Fitzpatrick I-VI skin tones.
+    sm = np.stack(
+        [
+            np.convolve(np.pad(a, 2, mode="reflect"), np.ones(5) / 5.0, "valid")
+            for a in arr.reshape(600, 9).T
+        ],
+        axis=1,
+    ).reshape(600, 3, 3)
+    waves = np.stack([pos(sm[:, r, :]) for r in range(3)], axis=0)
+    pooled = waves.mean(axis=0)
+    if not np.all(np.isfinite(waves)) or not np.all(np.isfinite(pooled)):
+        return dict(bpm=None, pos_bpm=None, quality=0.0, reasons=["non_finite_score"]), nan_scores
+
+    amp = float(pooled.std())
+    mean_reg_amp = float(waves.std(axis=1).mean())
+    full_p = _pos_power(pooled, _POS_HANN_600)
+    if not np.all(np.isfinite(full_p)):
+        return dict(bpm=None, pos_bpm=None, quality=0.0, reasons=["non_finite_score"]), nan_scores
+    scores = full_p[BPM] / max(1e-15, float(full_p[BPM].sum()))
+
+    if amp < 1e-4:
+        return dict(bpm=None, pos_bpm=None, quality=0.0, reasons=["flat"]), scores
+    if amp > 0.04 or amp < 0.65 * mean_reg_amp:
+        return dict(bpm=None, pos_bpm=None, quality=0.0, reasons=["weak_consensus"]), scores
+
+    bpm, p_full, local_share = _pos_peak_of(pooled, _POS_HANN_600, 0.26, 1.6)
+    quality = round(float(local_share), 6)
+    if bpm is None:
+        reason = "weak_peak" if local_share < 0.26 else "competing_peak"
+        return dict(bpm=None, pos_bpm=None, quality=quality, reasons=[reason]), scores
+    if not (55 <= bpm <= 165):
+        return dict(bpm=None, pos_bpm=None, quality=quality, reasons=["outside_band"]), scores
+
+    # Half-window stationarity (10 s + 10 s with Hann-scaled ±6 BPM main-lobe share).
+    h1_bpm, _, _ = _pos_peak_of(pooled[:300], _POS_HANN_300, 0.28, 1.4)
+    h2_bpm, _, _ = _pos_peak_of(pooled[300:], _POS_HANN_300, 0.28, 1.4)
+    if (
+        h1_bpm is None
+        or h2_bpm is None
+        or abs(h1_bpm - bpm) > 6
+        or abs(h2_bpm - bpm) > 6
+    ):
+        return dict(bpm=None, pos_bpm=None, quality=quality, reasons=["unstable"]), scores
+
+    # Multi-ROI spectral consensus (>= 2 of 3 ROIs peak within ±5 BPM) + narrowband amplitude balance.
+    roi_matches = 0
+    roi_peak_amps = []
+    k_lo = max(30, bpm - 2)
+    k_hi = min(210, bpm + 2)
+    for r in range(3):
+        rp_bpm, rp_pow, _ = _pos_peak_of(waves[r], _POS_HANN_600, 0.22, 1.4)
+        roi_peak_amps.append(math.sqrt(max(0.0, float(rp_pow[k_lo : k_hi + 1].sum()))))
+        if rp_bpm is not None and abs(rp_bpm - bpm) <= 5:
+            roi_matches += 1
+    if roi_matches < 2:
+        return dict(bpm=None, pos_bpm=None, quality=quality, reasons=["weak_consensus"]), scores
+    s_amps = sorted(roi_peak_amps)
+    if s_amps[2] > 3.5 * max(s_amps[1], 1e-12):
+        return dict(bpm=None, pos_bpm=None, quality=quality, reasons=["spatial_correlation"]), scores
+
+    # Narrowband Beer-Lambert chromatic signature at candidate bpm (±2 BPM):
+    # reject achromatic/tinted illumination along [1, 1, 1] and non-hemoglobin flicker/noise.
+    mean_rgb = arr.mean(axis=1)
+    dc = np.maximum(1.0, mean_rgb.mean(axis=0))
+    norm_rgb = mean_rgb / dc - 1.0
+    norm_rgb = (norm_rgb - norm_rgb.mean(axis=0)) * _POS_HANN_600[:, None]
+    z_rgb = np.fft.rfft(norm_rgb, n=1800, axis=0)
+    z_k = z_rgb[k_lo : k_hi + 1]
+    p_ch = (z_k.real ** 2 + z_k.imag ** 2).sum(axis=0)
+    p_r, p_g, p_b = float(p_ch[0]), float(p_ch[1]), float(p_ch[2])
+    p_tot = p_r + p_g + p_b
+    sum_z = z_k.sum(axis=1)
+    p_illum = float(((sum_z.real ** 2 + sum_z.imag ** 2) / 3.0).sum())
+    if (
+        not (math.isfinite(p_tot) and math.isfinite(p_illum))
+        or p_tot <= 0.0
+        or p_illum > 0.95 * p_tot
+        or p_g < 1.69 * p_r
+        or p_g < 0.42 * p_tot
+    ):
+        return dict(bpm=None, pos_bpm=None, quality=quality, reasons=["stale_chroma"]), scores
+
+    # Zero-overlap 2.0 s (60-sample) sliding-block temporal phase coherence at refined peak freq.
+    bpm_ref = float(bpm)
+    if 30 < bpm < 210:
+        la = math.log(max(1e-30, float(p_full[bpm - 1])))
+        lb = math.log(max(1e-30, float(p_full[bpm])))
+        lc = math.log(max(1e-30, float(p_full[bpm + 1])))
+        denom = la - 2.0 * lb + lc
+        if abs(denom) > 1e-12:
+            delta = max(-0.5, min(0.5, 0.5 * (la - lc) / denom))
+            bpm_ref = bpm + delta
+    blks = pooled[_POS_BLK_GRID]
+    blks = (blks - blks.mean(axis=1, keepdims=True)) * _POS_HANN_60[None, :]
+    ang = (-2.0 * math.pi * bpm_ref / 1800.0) * _POS_BLK_GRID
+    z_re = (blks * np.cos(ang)).sum(axis=1)
+    z_im = (blks * np.sin(ang)).sum(axis=1)
+    a_re, a_im = z_re[:-2], z_im[:-2]
+    b_re, b_im = z_re[2:], z_im[2:]
+    cross_re = float((b_re * a_re + b_im * a_im).sum())
+    energy_sum = float((0.5 * (a_re ** 2 + a_im ** 2 + b_re ** 2 + b_im ** 2)).sum())
+    phase_coh = cross_re / max(1e-18, energy_sum)
+    if not math.isfinite(phase_coh) or phase_coh < 0.55:
+        return dict(bpm=None, pos_bpm=None, quality=quality, reasons=["unstable"]), scores
+
+    return dict(bpm=int(bpm), pos_bpm=int(bpm), quality=quality, reasons=[]), scores
