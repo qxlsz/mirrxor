@@ -182,3 +182,15 @@ OMP_NUM_THREADS=1 UV_THREADPOOL_SIZE=1 node --single-threaded --max-old-space-si
 3. **Dual-Listener & Bind-Address Isolation:** Public listener refuses `/control/*` (`404`); control listener rejects unsigned/forged/stale/replayed requests; bind validator rejects `0.0.0.0`, `::`, and LAN/WAN IPs while permitting loopback and Tailscale CGNAT/IPv6 ranges.
 4. **Zero Regressions & Shared-Machine Politeness:** All tests in `tools/studio_ingest/test_studio_ingest_mrxr.mjs` AND existing `webapp/test/google.test.mjs` Studio ingest tests pass single-threaded (`--test-concurrency=1`, `OMP_NUM_THREADS=1`), peak RSS `< 180 MiB`, with zero residual files left in `$TMPDIR` or staging store after ack/revoke/expiry.
 5. **Pre-Production Audit Gate:** Before enabling encrypted MRXR clip staging in production, an independent cross-model Claude security audit of `tools/studio_ingest/` MUST review the final implementation.
+
+### 5. Phase 2 Verification Results (Single-Threaded, Zero External Dependencies)
+
+All suites ran serially with `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 UV_THREADPOOL_SIZE=1` and external caches under `/Volumes/bujji1/delete_me_qxlsz/mirrxor/`:
+
+| Suite | Pass / Total | Wall Time | Peak RSS (`/usr/bin/time -l`) | Scope |
+|---|---:|---:|---:|---|
+| `tools/studio_ingest/test_studio_ingest_mrxr.mjs` | **16 / 16** | `2.29 s` | `112.0 MiB` (`117,473,280 B`) | Codec parity, split-key X25519/AES-256-GCM/Ed25519 store, TTL/revoke/symlink/lock/`noowners`/audit, dual-listener HTTP & 0600 Unix socket, bind-address safety |
+| `webapp/test/google.test.mjs` | **6 / 6** | `0.58 s` | `96.1 MiB` (`100,777,984 B`) | Zero regressions to legacy `tools/studio_ingest/server.mjs` routes & quiet logs |
+| `b44dae3:experiments/mrxr_codec/test_mrxr_audit.mjs` (`MRXR_AUDIT_GATE=1`, `MRXR_AUDIT_TARGET=tools/studio_ingest`) | **10 / 10** | `1.02 s` | `135.1 MiB` (`141,688,832 B`) | Exact `b44dae3` adversarial codec audit parity (SHA-256 `51d0b757...`) |
+
+**Status:** All 32/32 checks pass with peak RSS `< 136 MiB` (`< 180 MiB` limit) and zero residual files in `$TMPDIR` or staging directories after ack/revoke/expiry. **Pending before production cutover:** independent cross-model Claude security audit of `tools/studio_ingest/`.
