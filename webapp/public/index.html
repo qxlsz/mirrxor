@@ -3,285 +3,319 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#090d12" />
+    <meta
+      name="theme-color"
+      content="#f4f2ee"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0a0a0c"
+      media="(prefers-color-scheme: dark)"
+    />
+    <meta
+      name="description"
+      content="Experimental webcam pulse estimation compared with a wearable reference. Video stays on your device."
+    />
     <title>Pulse monitor · MirrXor.com</title>
-    <link rel="icon" href="data:," />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%230a0a0c'/%3E%3Cg fill='none' stroke='%23f4f2ee' stroke-width='2.5'%3E%3Ccircle cx='19' cy='24' r='10'/%3E%3Ccircle cx='29' cy='24' r='10'/%3E%3C/g%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="styles.css" />
     <script type="module" src="dashboard.js"></script>
   </head>
   <body>
-    <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <symbol id="camera" viewBox="0 0 24 24">
-        <rect x="2" y="5" width="14" height="14" rx="3" />
-        <path d="M16 10l6-4v12l-6-4" />
-      </symbol>
-      <symbol id="watch" viewBox="0 0 24 24">
-        <rect x="5" y="5" width="14" height="14" rx="4" />
-        <path d="M8 5l1-4h6l1 4M8 19l1 4h6l1-4M12 9v3l2 1" />
-      </symbol>
-      <symbol id="pulse" viewBox="0 0 24 24">
-        <path d="M1 12h6l3-9 4 18 3-9h6" />
-      </symbol>
-      <symbol id="lock" viewBox="0 0 24 24">
-        <rect x="4" y="10" width="16" height="12" rx="3" />
-        <path d="M7 10V7a5 5 0 0110 0v3M12 15v2" />
-      </symbol>
-      <symbol id="play" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M6 4v16l13-8z" />
-      </symbol>
-      <symbol id="square" viewBox="0 0 24 24">
-        <rect fill="currentColor" x="5" y="5" width="14" height="14" rx="2" />
-      </symbol>
-    </svg>
-    <header>
+    <header class="bar">
       <div class="wrap">
         <div class="brand">
-          <svg viewBox="0 0 44 36">
-            <path d="M3 30V6l16 23m6-22 16 23V6M3 30 19 7m6 22L41 6" /></svg
-          >MirrXor<span>.com</span>
+          <svg viewBox="0 0 38 24" aria-hidden="true">
+            <circle cx="13" cy="12" r="10" />
+            <circle cx="25" cy="12" r="10" /></svg
+          >mirrxor
         </div>
-        <div class="privacy">
-          <svg viewBox="0 0 24 24"><use href="#lock" /></svg>Video stays on
-          device
-        </div>
-        <button id="export" disabled>
-          <svg viewBox="0 0 24 24">
-            <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg
-          >Export CSV
-        </button>
+        <span class="quiet">Experimental · research only</span>
+        <p id="links" role="status">Checking links…</p>
+        <button id="export" class="text" disabled>Export CSV</button>
       </div>
     </header>
     <main class="wrap">
-      <div class="toolbar">
-        <div>
+      <h1>Pulse monitor</h1>
+      <div class="layout">
+        <section class="view" aria-label="Camera">
+          <div class="stage">
+            <div class="halo" aria-hidden="true"><i></i><i></i><i></i></div>
+            <video muted playsinline></video>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <div class="corners"></div>
+            <div class="badge"><span id="feed">Camera off</span></div>
+          </div>
+          <p class="caption">
+            <span id="hint" role="status"
+              >Face the camera in even light. The first estimate appears
+              after about 20 seconds.</span
+            >
+          </p>
+        </section>
+        <section class="data" aria-label="Live provisional comparison">
           <div class="kicker">
             <i></i><span id="mode" role="status">Standby</span
             ><time id="elapsed">00:00</time>
           </div>
-          <h1>Pulse monitor</h1>
-        </div>
-        <div class="actions">
-          <button id="pair">
-            <svg viewBox="0 0 24 24">
-              <path
-                d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4m-7-1v1m7-7v.1"
-              /></svg
-            ><span>Pair Watch</span>
-          </button>
-          <button id="start" class="primary">
-            <svg viewBox="0 0 24 24"><use href="#play" /></svg
-            ><span>Start camera</span>
-          </button>
-          <button id="stop" hidden>
-            <svg viewBox="0 0 24 24"><use href="#square" /></svg>Stop
-          </button>
-        </div>
-      </div>
-      <label class="retain"
-        ><input type="checkbox" id="retain" autocomplete="off" /> Keep camera
-        windows after Stop for delayed comparison ·
-        <a href="#linkTitle">Wearable setup</a></label
-      >
-      <div class="layout">
-        <section class="view">
-          <div class="stage">
-            <canvas
-              id="guide"
-              width="1100"
-              height="880"
-              aria-hidden="true"
-            ></canvas>
-            <video muted playsinline></video>
-            <canvas id="overlay" aria-hidden="true"></canvas>
-            <div class="badge"><i></i><span id="feed">Camera off</span></div>
-            <div class="corners"></div>
-          </div>
-          <div class="caption">
-            <svg viewBox="0 0 24 24">
-              <path
-                d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M9 10v1m6-1v1m-6 4q3 3 6 0"
-              /></svg
-            ><span id="hint" role="status"
-              >Center your face in even light and hold still for 20
-              seconds.</span
-            >
-          </div>
-        </section>
-        <section class="data">
-          <div class="metrics">
-            <article>
-              <h2>
-                <svg viewBox="0 0 24 24"><use href="#camera" /></svg>Webcam
-              </h2>
-              <div class="value"><b id="cam">—</b> bpm</div>
-              <small id="camTime">Camera off</small>
-            </article>
-            <article>
-              <h2>
-                <svg viewBox="0 0 24 24"><use href="#watch" /></svg
-                ><span id="source">Watch</span>
-              </h2>
-              <div class="value"><b id="bpm">—</b> bpm</div>
-              <small id="watchTime">Not paired</small>
-            </article>
-          </div>
-          <div class="delta">
-            Difference <span id="alignment">Waiting for both sources</span
-            ><strong id="delta">— bpm</strong>
+          <div class="reading">
+            <div class="value"><b id="cam" class="blank">—</b><span>bpm</span></div>
+            <p>
+              Camera estimate, provisional · <small id="camTime">Camera off</small>
+            </p>
           </div>
           <div class="graph">
-            <h2>
-              <svg viewBox="0 0 24 24"><use href="#pulse" /></svg
-              ><span id="chartTitle">Pulse signal</span
-              ><small>20 s window</small>
-            </h2>
             <div class="plot">
               <canvas
                 id="trace"
                 role="img"
                 aria-label="Normalized webcam pulse waveform"
-              ></canvas
-              ><span id="empty">Waiting for camera signal</span>
+              ></canvas>
             </div>
             <div class="ticks">
-              <span>−20s</span><span>−15s</span><span>−10s</span><span>−5s</span
-              ><span>End</span>
+              <span><span id="chartTitle">Pulse signal</span> · 20 s</span
+              ><span id="empty">Waiting for camera signal</span>
             </div>
+          </div>
+          <div class="metrics">
+            <div>
+              <h2>Wearable reference · <span id="source">Watch</span></h2>
+              <div class="value"><b id="bpm" class="blank">—</b><span>bpm</span></div>
+              <small id="watchTime">Not paired</small>
+            </div>
+            <div>
+              <h2>Difference</h2>
+              <div class="value"><strong id="delta" class="blank">— bpm</strong></div>
+              <small id="alignment">Waiting for both sources</small>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="start" class="primary"><span>Start camera</span></button>
+            <button id="stop" hidden>Stop</button>
+            <button id="pair"><span>Pair Watch</span></button>
+            <button id="demo" class="text">Try synthetic demo</button>
           </div>
         </section>
       </div>
       <div class="notes">
         <p>
           Experimental, unvalidated POS · All readings are provisional. For
-          research only.
+          research only. Video stays on this device.
         </p>
-        <button id="demo">
-          <svg viewBox="0 0 24 24"><use href="#play" /></svg>Try synthetic demo
-        </button>
+        <label class="retain"
+          ><input type="checkbox" id="retain" autocomplete="off" /><span
+            >Keep camera windows after Stop for delayed comparison ·
+            <a href="#linkTitle">Wearable setup</a></span
+          ></label
+        >
       </div>
       <p id="notice" role="status"></p>
       <section class="sync" aria-labelledby="linkTitle">
-        <h2 id="linkTitle">Wearable sync</h2>
-        <p id="links" role="status">Checking links…</p>
-        <div id="setup">
-          <h3>Set up your Mac</h3>
-          <a id="dmg" hidden rel="noreferrer"
-            >Download Mac .dmg · Check releases</a
-          >
-          <p id="checksum">SHA-256 pending release · Verify before opening.</p>
-          <p>
-            Experimental POS · Bring your own model weights. For an ad-hoc
-            build, verify the publisher and checksum before using right-click →
-            Open.
-          </p>
-          <h3>Choose your wearable</h3>
-          <p>
-            Use Pair Watch above for the live QR relay, or compare delayed Apple
-            Health, Oura or Health Connect readings below.
-          </p>
+        <h2 id="linkTitle">Wearable reference</h2>
+        <p class="lede">
+          Pair a wearable live over the encrypted relay, or compare delayed
+          samples against the same [start, end] camera session.
+        </p>
+        <div class="panels">
+          <article id="live" class="panel">
+            <h3>
+              <span>01</span>Live QR pairing
+            </h3>
+            <p class="state" aria-hidden="true">
+              <span class="idle">No code open</span
+              ><span class="waiting">Waiting for scan</span
+              ><span class="connected">Paired · receiving</span
+              ><span class="expired">Code expired · open a fresh one</span
+              ><span class="error">Pairing failed · try again</span>
+            </p>
+            <ol>
+              <li>
+                Open a private code. It works once and expires after two
+                minutes.
+              </li>
+              <li>
+                Scan it with your phone camera. No camera? Copy the private
+                link and paste it on the phone’s <code>/pair</code> page.
+              </li>
+              <li>
+                Readings are encrypted on the phone. The key travels only in
+                the link’s <code>#fragment</code> and the relay never receives
+                it.
+              </li>
+            </ol>
+            <div class="actions">
+              <button data-pair>
+                Show pairing code
+              </button>
+            </div>
+            <p class="fine">
+              Rescanning is safe. Closing the code revokes it, and a phone tab
+              that is already open accepts the next scan.
+            </p>
+          </article>
+          <article id="delayed" class="panel">
+            <h3>
+              <span>02</span>Delayed [start, end] correlation
+            </h3>
+            <div class="window">
+              <span class="label">Session window</span>
+              <p id="bounds">
+                Start a camera session and select delayed comparison before
+                Stop.
+              </p>
+              <button id="forget" hidden>Clear comparison</button>
+            </div>
+            <details id="shortcut">
+              <summary>
+                Apple Health Shortcut<small>iPhone · Watch + Oura</small>
+              </summary>
+              <ol>
+                <li>
+                  Allow Watch or Oura to write heart rate to Health. Create
+                  <strong>MirrXor Watch Sync</strong> in Shortcuts. Accept text
+                  input.
+                </li>
+                <li>
+                  Split Shortcut Input by new lines. Get First Item and Last
+                  Item, then Get Dates from each. Use these as Start and End.
+                </li>
+                <li>
+                  Find Health Samples where Type is Heart Rate and Start Date
+                  is between Start and End. Filter to one source. Allow read
+                  access.
+                </li>
+                <li>
+                  Repeat with Each. Get Details of Health Sample for Start Date
+                  (Format Date as ISO 8601) and Value (number in bpm). Add Text
+                  with the two variables separated by a comma, date first.
+                </li>
+                <li>
+                  Combine Repeat Results with new lines. Copy to Clipboard.
+                  Optionally Open URLs with
+                  <a href="/#shortcut">MirrXor Shortcut return link</a> (copy
+                  link address) to return. If a new tab opens, return to the
+                  original dashboard.
+                </li>
+              </ol>
+              <p>
+                After sync, launch on iPhone or copy the launcher link to your
+                iPhone. It contains only session times. Paste results below
+                using the same device or Universal Clipboard. Other apps may
+                read the clipboard. Clear it afterwards.
+              </p>
+              <div class="actions">
+                <a id="launch" class="button" hidden>Run MirrXor Watch Sync</a
+                ><button id="copyWindow" disabled>Copy Shortcut link</button>
+              </div>
+            </details>
+            <details id="oura" open>
+              <summary>Oura Ring<small>Browser OAuth2 · Oura Cloud</small></summary>
+              <p id="cloud" role="status">Checking availability…</p>
+              <div class="actions">
+                <a
+                  id="authorize"
+                  class="button"
+                  hidden
+                  target="_blank"
+                  rel="noopener"
+                  href="/api/oura/auth?start=1"
+                  >Connect Oura ↗</a
+                >
+                <button id="fetchOura" hidden>Compare Oura</button>
+                <button id="disconnectOura" hidden>Disconnect Oura</button>
+              </div>
+            </details>
+            <details open>
+              <summary>
+                Local file or Shortcut paste<small
+                  >Health Connect · Apple Health</small
+                >
+              </summary>
+              <p>
+                Apple Health or Health Connect · CSV, JSON or XML up to 4 MiB.
+                Use timestamp with zone and bpm. Choose a single source. Files
+                stay in this tab.
+              </p>
+              <div class="fields">
+                <label
+                  >Sample source
+                  <select id="profile">
+                    <option value="health">Health export · variable</option>
+                    <option value="workout">Watch workout · ~5 s</option>
+                    <option value="desk">Watch desk · ~30 s</option>
+                    <option value="oura">Oura daytime · ~5 min</option>
+                  </select></label
+                >
+                <label
+                  >Export file
+                  <input
+                    type="file"
+                    id="healthFile"
+                    aria-label="Local heart rate export"
+                    accept=".csv,.json,.xml"
+                    disabled
+                /></label>
+                <label
+                  >Shortcut results
+                  <input
+                    id="paste"
+                    spellcheck="false"
+                    autocorrect="off"
+                    autocomplete="off"
+                    aria-label="Paste Shortcut results"
+                    placeholder="Paste Shortcut results here"
+                    disabled
+                /></label>
+              </div>
+            </details>
+            <div class="result">
+              <p id="comparison" role="status"></p>
+              <pre id="paired" hidden></pre>
+            </div>
+            <p class="fine">
+              Provisional · Compare at steady state with synchronized clocks.
+              Each sample uses the closest centered 20 s window containing it.
+              Sparse or delayed readings may leave gaps. Cadences are
+              estimates.
+            </p>
+          </article>
+          <article id="setup" class="panel">
+            <h3>
+              <span>03</span>Set up your Mac
+            </h3>
+            <p>
+              Optional native app for macOS. Check the download against its
+              checksum before you open it.
+            </p>
+            <div class="actions">
+              <a id="dmg" class="button" hidden rel="noreferrer"
+                >Download Mac .dmg · Check releases</a
+              >
+            </div>
+            <div class="sha">
+              <p id="checksum">
+                SHA-256 pending release · Verify before opening.
+              </p>
+              <button id="copySha" hidden>Copy SHA-256</button>
+            </div>
+            <p class="fine">
+              Compare with <code>shasum -a 256</code> on the downloaded file.
+            </p>
+            <dl>
+              <dt>Experimental POS</dt>
+              <dd>Unvalidated research build. Bring your own model weights.</dd>
+              <dt>Ad-hoc build</dt>
+              <dd>
+                Gatekeeper will warn. Verify the publisher and checksum before
+                using right-click → Open.
+              </dd>
+            </dl>
+          </article>
         </div>
-        <p id="bounds">
-          Start a camera session and select delayed comparison before Stop.
-        </p>
-        <button id="forget" hidden>Clear comparison</button>
-        <details id="shortcut">
-          <summary>Apple Health · Build the iPhone Shortcut</summary>
-          <ol>
-            <li>
-              Allow Watch or Oura to write heart rate to Health. Create
-              <strong>MirrXor Watch Sync</strong> in Shortcuts. Accept text
-              input.
-            </li>
-            <li>
-              Split Shortcut Input by new lines. Get First Item and Last Item,
-              then Get Dates from each. Use these as Start and End.
-            </li>
-            <li>
-              Find Health Samples where Type is Heart Rate and Start Date is
-              between Start and End. Filter to one source. Allow read access.
-            </li>
-            <li>
-              Repeat with Each. Get Details of Health Sample for Start Date
-              (Format Date as ISO 8601) and Value (number in bpm). Add Text with
-              the two variables separated by a comma, date first.
-            </li>
-            <li>
-              Combine Repeat Results with new lines. Copy to Clipboard.
-              Optionally Open URLs with
-              <a href="/#shortcut">MirrXor Shortcut return link</a> (copy link
-              address) to return. If a new tab opens, return to the original
-              dashboard.
-            </li>
-          </ol>
-          <p>
-            After sync, launch on iPhone or copy the launcher link to your
-            iPhone. It contains only session times. Paste results below using
-            the same device or Universal Clipboard. Other apps may read the
-            clipboard. Clear it afterwards.
-          </p>
-          <div class="actions">
-            <a id="launch" hidden>Run MirrXor Watch Sync</a
-            ><button id="copyWindow" disabled>Copy Shortcut link</button>
-          </div>
-        </details>
-        <details id="oura" open>
-          <summary>Oura Cloud</summary>
-          <p id="cloud" role="status">Checking availability…</p>
-          <div class="actions">
-            <a
-              id="authorize"
-              hidden
-              target="_blank"
-              rel="noopener"
-              href="/api/oura/auth?start=1"
-              >Connect Oura ↗</a
-            >
-            <button id="fetchOura" hidden>Compare Oura</button>
-            <button id="disconnectOura" hidden>Disconnect Oura</button>
-          </div>
-        </details>
-        <details open>
-          <summary>Shortcut paste or local file</summary>
-          <p>
-            Apple Health or Health Connect · CSV, JSON or XML up to 4 MiB. Use
-            timestamp with zone and bpm. Choose a single source. Files stay in
-            this tab.
-          </p>
-          <label
-            >Sample source
-            <select id="profile">
-              <option value="health">Health export · variable</option>
-              <option value="workout">Watch workout · ~5 s</option>
-              <option value="desk">Watch desk · ~30 s</option>
-              <option value="oura">Oura daytime · ~5 min</option>
-            </select></label
-          >
-          <div class="actions">
-            <input
-              type="file"
-              id="healthFile"
-              aria-label="Local heart rate export"
-              accept=".csv,.json,.xml"
-              disabled
-            />
-            <input
-              id="paste"
-              spellcheck="false"
-              autocorrect="off"
-              autocomplete="off"
-              aria-label="Paste Shortcut results"
-              placeholder="Paste Shortcut results here"
-              disabled
-            />
-          </div>
-        </details>
-        <p id="comparison" role="status"></p>
-        <pre id="paired" hidden></pre>
-        <p>
-          Provisional · Compare at steady state with synchronized clocks. Each
-          sample uses the closest centered 20 s window containing it. Sparse or
-          delayed readings may leave gaps. Cadences are estimates.
-        </p>
       </section>
     </main>
     <dialog id="consent" aria-labelledby="consentTitle">
@@ -306,16 +340,24 @@
         For manual entry, scan with your phone camera, open the link and tap
         Connect for manual entry. Live Watch sharing needs a compatible app.
       </p>
-      <img id="qr" hidden alt="Private pairing code" width="240" height="240" />
-      <p id="expiry">Creating a private code…</p>
+      <div class="code">
+        <img
+          id="qr"
+          hidden
+          alt="Private pairing code"
+          width="240"
+          height="240"
+        />
+      </div>
+      <p id="expiry" role="status">Creating a private code…</p>
       <p>
         Keep this code private. Encrypted sharing lasts up to 15 minutes for
         Watch or 30 minutes for manual entry. Stop disconnects and clears both
         sources.
       </p>
-      <p>
+      <p class="fine">
         Copying puts the private link on your clipboard where other apps may
-        read it.
+        read it. Cancel revokes this code. Pair again for a fresh one.
       </p>
       <div class="actions">
         <button data-dismiss>Cancel</button
