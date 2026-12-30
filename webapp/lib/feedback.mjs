@@ -22,7 +22,30 @@ const withholdCauses = new Set([
   "clock drift",
   "other",
 ]);
+const captureModes = new Set(["standby", "raw_canvas", "mediarecorder"]);
+const captureVerdicts = new Set(["standby", "pass", "warn", "reject"]);
+const flickerStatuses = new Set([
+  "standby",
+  "checking",
+  "clear",
+  "bg_unavailable",
+  "vetoed",
+]);
+const cgStatuses = new Set(["standby", "ok", "info", "warn", "block"]);
+const cgReasons = new Set([
+  "none",
+  "awb_step",
+  "low_light",
+  "specular_clip",
+  "spectral_tilt",
+  "monitor_glow",
+  "spatial_lighting_gradient",
+  "invalid_input",
+]);
+const trackerModes = new Set(["guide", "skin", "native", "klt"]);
 const numIn = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
+const optCount = (n) =>
+  n === undefined || (Number.isInteger(n) && n >= 0 && n <= 100000);
 const validStats = (stats) =>
   only(stats, [
     "freshSec",
@@ -36,6 +59,24 @@ const validStats = (stats) =>
     "biasBpm",
     "modelName",
     "fps",
+    "captureMode",
+    "captureVerdict",
+    "captureWidth",
+    "captureHeight",
+    "captureBppf",
+    "flickerStatus",
+    "flickerVetoCount",
+    "flickerVfrDanger",
+    "flickerBgPatches",
+    "cgPolicy",
+    "cgStatus",
+    "cgReason",
+    "cgBgVisible",
+    "cgWindows",
+    "cgFlaggedWindows",
+    "cgGlowWindows",
+    "trackerMode",
+    "trackerResets",
   ]) &&
   numIn(stats.freshSec, 0, 86400) &&
   numIn(stats.warmupSec, 0, 86400) &&
@@ -51,7 +92,53 @@ const validStats = (stats) =>
   (stats.biasBpm == null || numIn(stats.biasBpm, -200, 200)) &&
   typeof stats.modelName === "string" &&
   /^[A-Za-z0-9 ._+/()-]{1,48}$/.test(stats.modelName) &&
-  (stats.fps == null || numIn(stats.fps, 0, 240));
+  (stats.fps == null || numIn(stats.fps, 0, 240)) &&
+  (stats.captureMode == null ||
+    (typeof stats.captureMode === "string" &&
+      captureModes.has(stats.captureMode))) &&
+  (stats.captureVerdict == null ||
+    (typeof stats.captureVerdict === "string" &&
+      captureVerdicts.has(stats.captureVerdict))) &&
+  (stats.captureWidth == null ||
+    (Number.isInteger(stats.captureWidth) &&
+      stats.captureWidth >= 0 &&
+      stats.captureWidth <= 16384)) &&
+  (stats.captureHeight == null ||
+    (Number.isInteger(stats.captureHeight) &&
+      stats.captureHeight >= 0 &&
+      stats.captureHeight <= 16384)) &&
+  (stats.captureBppf == null || numIn(stats.captureBppf, 0, 1000)) &&
+  (stats.flickerStatus == null ||
+    (typeof stats.flickerStatus === "string" &&
+      flickerStatuses.has(stats.flickerStatus))) &&
+  (stats.flickerVetoCount == null ||
+    (Number.isInteger(stats.flickerVetoCount) &&
+      stats.flickerVetoCount >= 0 &&
+      stats.flickerVetoCount <= 100000)) &&
+  (stats.flickerVfrDanger == null ||
+    typeof stats.flickerVfrDanger === "boolean") &&
+  (stats.flickerBgPatches == null ||
+    (Number.isInteger(stats.flickerBgPatches) &&
+      stats.flickerBgPatches >= 0 &&
+      stats.flickerBgPatches <= 4)) &&
+  (stats.cgPolicy === undefined || stats.cgPolicy === "calibrated") &&
+  (stats.cgStatus === undefined ||
+    (typeof stats.cgStatus === "string" && cgStatuses.has(stats.cgStatus))) &&
+  (stats.cgReason === undefined ||
+    (typeof stats.cgReason === "string" && cgReasons.has(stats.cgReason))) &&
+  (stats.cgBgVisible === undefined ||
+    stats.cgBgVisible === null ||
+    typeof stats.cgBgVisible === "boolean") &&
+  optCount(stats.cgWindows) &&
+  optCount(stats.cgFlaggedWindows) &&
+  optCount(stats.cgGlowWindows) &&
+  (stats.trackerMode == null ||
+    (typeof stats.trackerMode === "string" &&
+      trackerModes.has(stats.trackerMode))) &&
+  (stats.trackerResets == null ||
+    (Number.isInteger(stats.trackerResets) &&
+      stats.trackerResets >= 0 &&
+      stats.trackerResets <= 100000));
 
 export function validFeedback(value) {
   if (

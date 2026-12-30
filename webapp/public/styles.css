@@ -1319,6 +1319,19 @@ dt {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
+.stat-wide,
+.stat-item-wide {
+  grid-column: 1 / -1;
+}
+.stat-item small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+#statLightingRow[data-severity="warn"] strong,
+#statLightingRow[data-severity="block"] strong {
+  color: var(--alert);
+}
 #modelStatus {
   color: var(--ink);
 }

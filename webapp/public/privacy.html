@@ -102,7 +102,15 @@
 <h3 id="3-6-optional-numeric-feedback-summaries-send-feedback">3.6 Optional Numeric Feedback Summaries (<code>Send feedback</code>)</h3>
 <ul>
 <li><strong>Consent gate:</strong> Off by default. Requires signing in with Google, explicitly enabling numeric sharing (<code>numericTraceOptIn</code>) and clicking <strong>Save choices</strong> (stored in Upstash Redis under <code>mx:user:&lt;id&gt;</code>), and then explicitly clicking <strong>Send feedback</strong> on a reviewed summary. Saving permissions alone sends no readings.</li>
-<li><strong>What is sent:</strong> A bounded JSON summary (maximum <strong>1,024 bytes</strong>) containing <code>estimatedBpm</code> (20–300), optional <code>wearableBpm</code> (20–300), <code>source</code> label, optional aggregate trace counts (<code>durationSec</code>, <code>samples</code>, <code>coverage</code>), optional plain-text <code>note</code> (maximum 280 characters—do not enter personally identifying details), and any linked <code>studioIngestId</code> receipt. Raw camera frames, full traces, and imported files are <strong>never included</strong>.</li>
+<li><strong>What is sent:</strong> A bounded JSON summary (maximum <strong>2,048 bytes</strong>) containing <code>estimatedBpm</code> (20–300), optional <code>wearableBpm</code> (20–300), <code>source</code> label, optional aggregate trace counts (<code>durationSec</code>, <code>samples</code>, <code>coverage</code>), optional plain-text <code>note</code> (maximum 280 characters—do not enter personally identifying details), any linked <code>studioIngestId</code> receipt, and optional numeric <code>stats</code> session statistics covering:
+<ul>
+<li><strong>Core session statistics:</strong> <code>freshSec</code>, <code>warmupSec</code>, <code>withheldSec</code>, <code>lostSec</code>, <code>topWithholdCause</code>, <code>snrDb</code>, <code>watchPairs</code>, <code>maeBpm</code>, <code>biasBpm</code>, <code>modelName</code>, and <code>fps</code>.</li>
+<li><strong>Camera capture &amp; frame resolution:</strong> <code>captureMode</code>, <code>captureVerdict</code>, <code>captureWidth</code>, <code>captureHeight</code>, and <code>captureBppf</code>.</li>
+<li><strong>Ambient flicker preflight:</strong> <code>flickerStatus</code>, <code>flickerVetoCount</code>, <code>flickerVfrDanger</code>, and <code>flickerBgPatches</code>.</li>
+<li><strong>Lighting &amp; screen glow preflight:</strong> <code>cgPolicy</code>, <code>cgStatus</code>, <code>cgReason</code>, <code>cgBgVisible</code>, <code>cgWindows</code>, <code>cgFlaggedWindows</code>, and <code>cgGlowWindows</code>.</li>
+<li><strong>ROI tracker telemetry:</strong> <code>trackerMode</code> and <code>trackerResets</code>.</li>
+</ul>
+Raw camera frames, full traces, and imported files are <strong>never included</strong>.</li>
 <li><strong>Retention:</strong> Stored in Upstash Redis under <code>mx:fb:&lt;id&gt;</code>, capped at your <strong>latest 50 reports</strong>, alongside up to <strong>10</strong> operator guidance notes (<code>mx:guidance:&lt;id&gt;</code>, maximum 500 characters each) displayed back to you.</li>
 </ul>
 <h3 id="3-7-optional-separately-consented-replay-clips-upload-clip-to-studio">3.7 Optional Separately-Consented Replay Clips (<code>Upload clip to Studio</code>)</h3>

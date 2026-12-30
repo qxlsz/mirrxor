@@ -37,23 +37,23 @@ export function trusted(req, origin) {
   );
 }
 
-export async function body(req) {
+export async function body(req, maxBytes = 1024) {
   const h = req.headers;
   if (
     !/^application\/json(?:;\s*charset=utf-8)?$/i.test(h["content-type"]) ||
     h["content-encoding"]
   )
     throw Error();
-  if (Number(h["content-length"]) > 1024) throw Error();
+  if (Number(h["content-length"]) > maxBytes) throw Error();
   if (req.body !== undefined) {
     const parsed = req.body;
-    if (Buffer.byteLength(JSON.stringify(parsed)) > 1024) throw Error();
+    if (Buffer.byteLength(JSON.stringify(parsed)) > maxBytes) throw Error();
     return parsed;
   }
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
-    if ((size += chunk.length) > 1024) throw Error();
+    if ((size += chunk.length) > maxBytes) throw Error();
     chunks.push(chunk);
   }
   return JSON.parse(

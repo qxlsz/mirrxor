@@ -1,12 +1,18 @@
 // Real-time session telemetry matching MirrXor.app categories:
 // Fresh / Warm-up / Withheld / Lost seconds, top withhold cause, live SNR,
-// Watch evaluation pair count, provisional MAE & bias, active model name, and FPS.
+// Watch evaluation pair count, provisional MAE & bias, active model name, FPS,
+// and unified preflight telemetry (0.015 bppf capture quality, V1-V4 flicker veto,
+// dark-skin-safe calibrated CG1-CG6 lighting/screen-glow, and opt-in KLT ROI tracking).
+import { evaluateBrowserCapture } from "./compression_guard.mjs";
 
 export const WITHHOLD_CAUSE_LABELS = Object.freeze({
   awb_step: "awb step",
   color_jump: "awb step",
   motion: "motion",
   cut: "motion",
+  scene_cut: "motion",
+  seat_swap: "motion",
+  low_inliers: "motion",
   outside_band: "outside band",
   edge: "outside band",
   weak_signal: "weak signal",
@@ -22,7 +28,17 @@ export const WITHHOLD_CAUSE_LABELS = Object.freeze({
   no_face: "no face",
   face: "no face",
   multiple_faces: "no face",
+  occlusion: "no face",
+  blank_frame: "no face",
   lighting: "lighting",
+  flicker_bg_peak: "lighting",
+  flicker_bg_msc: "lighting",
+  flicker_rs_banding: "lighting",
+  low_light: "lighting",
+  specular_clip: "lighting",
+  spectral_tilt: "lighting",
+  monitor_glow: "lighting",
+  spatial_lighting_gradient: "lighting",
   loop: "repeated frames",
   repeated_frame: "repeated frames",
   clock_drift: "clock drift",
@@ -69,11 +85,57 @@ export class SessionStats {
     this.faceConfidence = 0;
     this.motionPx = 0;
     this.trackerMode = "guide";
+    this.kltEnabled = false;
+    this.trackerResets = 0;
     this.modelName = modelName || "POS";
     this.watchPairs = 0;
     this._absErrSum = 0;
     this._signedErrSum = 0;
     this._pairedKeys = new Set();
+    this.captureMode = "standby";
+    this.captureVerdict = "standby";
+    this.captureWidth = null;
+    this.captureHeight = null;
+    this.captureBppf = null;
+    this.captureLabel = "Standby";
+    this.captureWarnings = [];
+    this.captureRejections = [];
+    this.flickerStatus = "standby";
+    this.flickerVetoCount = 0;
+    this.flickerVfrDanger = false;
+    this.flickerBgPatches = 0;
+    this.flickerTriggers = [];
+    this.flickerBgMsc = null;
+    this.flickerRsRatio = null;
+    this.cgPolicy = "calibrated";
+    this.cgStatus = "standby";
+    this.cgReason = "none";
+    this.cgHeadline = "Standby";
+    this.cgMessage = "";
+    this.cgReasons = [];
+    this.cgAdvisories = [];
+    this.cgAdaptiveMode = "standard_pos";
+    this.cgBgVisible = null;
+    this.cgWindows = 0;
+    this.cgFlaggedWindows = 0;
+    this.cgGlowWindows = 0;
+  }
+
+  updateCapture(captureSpec) {
+    if (!captureSpec || typeof captureSpec !== "object") return null;
+    const evaluation = evaluateBrowserCapture(captureSpec);
+    this.captureMode = evaluation.pipeline;
+    this.captureVerdict = evaluation.verdict;
+    this.captureWidth = evaluation.width;
+    this.captureHeight = evaluation.height;
+    this.captureBppf =
+      typeof evaluation.bppf === "number" && Number.isFinite(evaluation.bppf)
+        ? Math.round(evaluation.bppf * 10000) / 10000
+        : null;
+    this.captureLabel = evaluation.label;
+    this.captureWarnings = evaluation.warnings;
+    this.captureRejections = evaluation.rejections;
+    return evaluation;
   }
 
   setModelName(name) {
@@ -88,6 +150,7 @@ export class SessionStats {
     this._lastTickMs = this._now();
     this._category = "warmup";
     this._cause = null;
+    this.flickerStatus = "checking";
   }
 
   stop() {
@@ -154,10 +217,71 @@ export class SessionStats {
     if (typeof reading.trackerMode === "string") {
       this.trackerMode = reading.trackerMode;
     }
+    if (typeof reading.kltEnabled === "boolean") {
+      this.kltEnabled = reading.kltEnabled;
+    }
+    if (Number.isInteger(reading.trackerResets) && reading.trackerResets >= 0) {
+      this.trackerResets = Math.max(this.trackerResets, reading.trackerResets);
+    }
     if (Number.isFinite(reading.snrDb)) {
       this.snrDb = Math.round(reading.snrDb * 10) / 10;
       this._snrSum += reading.snrDb;
       this._snrCount += 1;
+    }
+    if (reading.capture) {
+      this.updateCapture(reading.capture);
+    }
+    if (reading.flicker && typeof reading.flicker === "object") {
+      const flk = reading.flicker;
+      if (typeof flk.status === "string") this.flickerStatus = flk.status;
+      if (flk.vetoed) this.flickerVetoCount += 1;
+      const meta = flk.metadata || {};
+      if (typeof meta.vfrDanger === "boolean") this.flickerVfrDanger = meta.vfrDanger;
+      if (Array.isArray(meta.bgValidPatches)) {
+        this.flickerBgPatches = meta.bgValidPatches.length;
+      }
+      this.flickerTriggers = Array.isArray(flk.triggers) ? [...flk.triggers] : [];
+      this.flickerBgMsc = Number.isFinite(meta.bgMscAtBpm) ? meta.bgMscAtBpm : null;
+      this.flickerRsRatio = Number.isFinite(meta.rsBandSnrAtBpm)
+        ? meta.rsBandSnrAtBpm
+        : null;
+    }
+    if (reading.lighting && typeof reading.lighting === "object") {
+      const cg = reading.lighting;
+      const sev =
+        cg.severity === "ok" ||
+        cg.severity === "info" ||
+        cg.severity === "warn" ||
+        cg.severity === "block"
+          ? cg.severity
+          : "ok";
+      const reasons = Array.isArray(cg.reasons)
+        ? cg.reasons.filter((r) => typeof r === "string")
+        : [];
+      this.cgPolicy = "calibrated";
+      this.cgStatus = sev;
+      this.cgReason = reasons[0] || "none";
+      this.cgHeadline =
+        typeof cg.headline === "string" && cg.headline.trim()
+          ? cg.headline.trim().slice(0, 64)
+          : "Lighting good";
+      this.cgMessage =
+        typeof cg.message === "string" && cg.message.trim()
+          ? cg.message.trim().slice(0, 120)
+          : "";
+      this.cgReasons = reasons;
+      this.cgAdvisories = Array.isArray(cg.advisories)
+        ? cg.advisories.filter((a) => typeof a === "string")
+        : [];
+      this.cgAdaptiveMode =
+        cg.adaptiveMode === "cg3_tier1_pos_plus_gr"
+          ? "cg3_tier1_pos_plus_gr"
+          : "standard_pos";
+      this.cgBgVisible =
+        typeof cg.bgVisible === "boolean" ? cg.bgVisible : null;
+      this.cgWindows += 1;
+      if (cg.accepted === false) this.cgFlaggedWindows += 1;
+      if (reasons.includes("monitor_glow")) this.cgGlowWindows += 1;
     }
 
     const st = reading.status;
@@ -232,6 +356,36 @@ export class SessionStats {
       biasBpm: this.biasBpm,
       modelName: this.modelName,
       fps: this.fps,
+      captureMode: this.captureMode,
+      captureVerdict: this.captureVerdict,
+      captureWidth: this.captureWidth,
+      captureHeight: this.captureHeight,
+      captureBppf: this.captureBppf,
+      flickerStatus: this.flickerStatus,
+      flickerVetoCount: this.flickerVetoCount,
+      flickerVfrDanger: this.flickerVfrDanger,
+      flickerBgPatches: this.flickerBgPatches,
+      cgPolicy: this.cgPolicy,
+      cgStatus: this.cgStatus,
+      cgReason: this.cgReason,
+      cgBgVisible: this.cgBgVisible,
+      cgWindows: this.cgWindows,
+      cgFlaggedWindows: this.cgFlaggedWindows,
+      cgGlowWindows: this.cgGlowWindows,
+      trackerMode: this.trackerMode,
+      trackerResets: this.trackerResets,
+    };
+  }
+
+  flickerSnapshot() {
+    return {
+      status: this.flickerStatus,
+      vetoCount: this.flickerVetoCount,
+      vfrDanger: this.flickerVfrDanger,
+      bgPatches: this.flickerBgPatches,
+      triggers: [...this.flickerTriggers],
+      bgMsc: this.flickerBgMsc,
+      rsRatio: this.flickerRsRatio,
     };
   }
 }
