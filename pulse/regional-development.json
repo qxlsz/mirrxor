@@ -1,0 +1,304 @@
+{
+  "settings": [
+    0.1,
+    0.5,
+    0.9
+  ],
+  "passing_participant_settings": 0,
+  "failures": [
+    "total_over10_vs_offline",
+    "original_over10",
+    "original_regression"
+  ],
+  "development": {
+    "avi": {
+      "expanded": {
+        "total": 224,
+        "accepted": 107,
+        "abstained": 117,
+        "within5": 98,
+        "over10": 3
+      },
+      "single": {
+        "total": 224,
+        "accepted": 101,
+        "abstained": 123,
+        "within5": 95,
+        "over10": 1
+      },
+      "offline": {
+        "total": 224,
+        "accepted": 98,
+        "abstained": 126,
+        "within5": 90,
+        "over10": 2
+      },
+      "proposed": {
+        "total": 224,
+        "accepted": 102,
+        "abstained": 122,
+        "within5": 94,
+        "over10": 2
+      },
+      "vs": {
+        "expanded": {
+          "corrected": 1,
+          "residual6to10": 0,
+          "withheld": 2,
+          "persistent": 0,
+          "new": 2,
+          "new_from_abstention": 1,
+          "new_from_accurate": 1,
+          "matched": 97,
+          "matched_before_over10": 1,
+          "matched_after_over10": 1,
+          "gained_good": 5,
+          "lost_good": 9
+        },
+        "single": {
+          "corrected": 0,
+          "residual6to10": 0,
+          "withheld": 0,
+          "persistent": 1,
+          "new": 1,
+          "new_from_abstention": 1,
+          "new_from_accurate": 0,
+          "matched": 92,
+          "matched_before_over10": 1,
+          "matched_after_over10": 1,
+          "gained_good": 7,
+          "lost_good": 8
+        },
+        "offline": {
+          "corrected": 0,
+          "residual6to10": 0,
+          "withheld": 0,
+          "persistent": 2,
+          "new": 0,
+          "new_from_abstention": 0,
+          "new_from_accurate": 0,
+          "matched": 98,
+          "matched_before_over10": 2,
+          "matched_after_over10": 2,
+          "gained_good": 4,
+          "lost_good": 0
+        }
+      }
+    },
+    "28": {
+      "expanded": {
+        "total": 224,
+        "accepted": 57,
+        "abstained": 167,
+        "within5": 48,
+        "over10": 6
+      },
+      "single": {
+        "total": 224,
+        "accepted": 53,
+        "abstained": 171,
+        "within5": 49,
+        "over10": 3
+      },
+      "offline": {
+        "total": 224,
+        "accepted": 53,
+        "abstained": 171,
+        "within5": 51,
+        "over10": 0
+      },
+      "proposed": {
+        "total": 224,
+        "accepted": 55,
+        "abstained": 169,
+        "within5": 52,
+        "over10": 0
+      },
+      "vs": {
+        "expanded": {
+          "corrected": 0,
+          "residual6to10": 0,
+          "withheld": 6,
+          "persistent": 0,
+          "new": 0,
+          "new_from_abstention": 0,
+          "new_from_accurate": 0,
+          "matched": 48,
+          "matched_before_over10": 0,
+          "matched_after_over10": 0,
+          "gained_good": 6,
+          "lost_good": 2
+        },
+        "single": {
+          "corrected": 0,
+          "residual6to10": 0,
+          "withheld": 3,
+          "persistent": 0,
+          "new": 0,
+          "new_from_abstention": 0,
+          "new_from_accurate": 0,
+          "matched": 48,
+          "matched_before_over10": 0,
+          "matched_after_over10": 0,
+          "gained_good": 5,
+          "lost_good": 2
+        },
+        "offline": {
+          "corrected": 0,
+          "residual6to10": 0,
+          "withheld": 0,
+          "persistent": 0,
+          "new": 0,
+          "new_from_abstention": 0,
+          "new_from_accurate": 0,
+          "matched": 53,
+          "matched_before_over10": 0,
+          "matched_after_over10": 0,
+          "gained_good": 2,
+          "lost_good": 1
+        }
+      }
+    },
+    "43": {
+      "expanded": {
+        "total": 224,
+        "accepted": 6,
+        "abstained": 218,
+        "within5": 2,
+        "over10": 3
+      },
+      "single": {
+        "total": 224,
+        "accepted": 4,
+        "abstained": 220,
+        "within5": 1,
+        "over10": 2
+      },
+      "offline": {
+        "total": 224,
+        "accepted": 2,
+        "abstained": 222,
+        "within5": 1,
+        "over10": 1
+      },
+      "proposed": {
+        "total": 224,
+        "accepted": 1,
+        "abstained": 223,
+        "within5": 0,
+        "over10": 1
+      },
+      "vs": {
+        "expanded": {
+          "corrected": 0,
+          "residual6to10": 0,
+          "withheld": 3,
+          "persistent": 0,
+          "new": 1,
+          "new_from_abstention": 1,
+          "new_from_accurate": 0,
+          "matched": 0,
+          "matched_before_over10": 0,
+          "matched_after_over10": 0,
+          "gained_good": 0,
+          "lost_good": 2
+        },
+        "single": {
+          "corrected": 0,
+          "residual6to10": 0,
+          "withheld": 2,
+          "persistent": 0,
+          "new": 1,
+          "new_from_abstention": 1,
+          "new_from_accurate": 0,
+          "matched": 0,
+          "matched_before_over10": 0,
+          "matched_after_over10": 0,
+          "gained_good": 0,
+          "lost_good": 1
+        },
+        "offline": {
+          "corrected": 0,
+          "residual6to10": 0,
+          "withheld": 0,
+          "persistent": 1,
+          "new": 0,
+          "new_from_abstention": 0,
+          "new_from_accurate": 0,
+          "matched": 1,
+          "matched_before_over10": 1,
+          "matched_after_over10": 1,
+          "gained_good": 0,
+          "lost_good": 1
+        }
+      }
+    }
+  },
+  "controls": {
+    "flat": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "white": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "smooth": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "shared": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "mix30": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "mix50": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "mix60": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "36": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "39": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "186": {
+      "total": 100,
+      "accepted": 0,
+      "failures": 0
+    },
+    "60": {
+      "total": 100,
+      "accepted": 100,
+      "failures": 0
+    },
+    "90": {
+      "total": 100,
+      "accepted": 100,
+      "failures": 0
+    },
+    "120": {
+      "total": 100,
+      "accepted": 100,
+      "failures": 0
+    }
+  }
+}

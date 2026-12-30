@@ -1,0 +1,6 @@
+mlx==0.29.3
+numpy==2.6.0
+opencv-python-headless==4.14.0.94
+safetensors==0.8.0
+PySide6-Essentials==6.8.3
+cryptography==51.0.1
