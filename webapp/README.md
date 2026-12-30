@@ -153,3 +153,25 @@ All existing safety guards remain unchanged: 20 s warm-up, `amp` in `[0.0001, 0.
 - **End-to-end rendered face ovals (`startCamera()`)**: `>= 80%` reading yield across 5 held-out 25 s sessions (`6000–6004`, up from `0/30 = 0.0%` baseline), MAE `<= 2.0 BPM`.
 - **Adversarial decoys**: `0/280` (**0.0%**) false accepts across `n_noise`, `n_photo`, `n_coloured`, `n_bandpass_noise`, `n_flicker`, `n_hunting`, and `heavy_motion` (40 held-out seeds each), plus `0` false accepts on `startCamera()` static-photo (`loop`), heavy head motion (`motion`), pure noise, ambient flicker, flat, out-of-band (`39`/`186` BPM), changing (`60 → 120` BPM), ambiguous (`60 + 120` BPM), and clock-drift tests.
 - **Verification**: `88/88` unit tests pass under `OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1`; `phone.e2e.mjs` and `dashboard.e2e.mjs` pass in Chromium with zero console errors.
+
+## Opt-In 30 Hz KLT Optical-Flow ROI Tracker Integration Lock (Preregistered)
+
+Locked prior to editing `webapp/public/` or `webapp/test/` (porting verified zero-dependency `klt_tracker.mjs` from `origin/qxlsz/sprint-klt-roi-tracker` commit `e4dd4a7`):
+
+### Exact file scope
+1. `webapp/public/klt_tracker.mjs`: Port `KltFaceRoiTracker`, `FACE_ROI_LAYOUT`, and `boxIoU` cleanly from `e4dd4a7` with zero third-party dependencies and zero network requests.
+2. `webapp/public/camera.js`: Add opt-in `useKlt` hook (defaults to `false` — OFF by default). When OFF, `KltFaceRoiTracker` is never instantiated or invoked, keeping default `FaceTracker` behavior 100% invariant. When ON, `KltFaceRoiTracker` tracks forehead and cheek ROIs at 30 Hz with ~3 Hz detector keyframe reconciliation (`FaceTracker` / `detectSkinFace`).
+3. `webapp/public/index.html`, `webapp/public/dashboard.js`, `webapp/public/session_stats.mjs`, and `webapp/lib/feedback.mjs`: Add a quiet opt-in toggle (`#kltToggle`, OFF by default unless `?klt=1` or toggled in tab memory; never written to browser storage) in the Settings drawer, plus `trackerMode` / `trackerResets` telemetry in `SessionStats`, the Settings **Session stats** grid (`#statTracker`, `#statTrackerResets`), exported CSV (`tracker_mode`, `klt_enabled`, `tracker_resets`), and optional schema allowlisting in `validFeedback()`.
+4. `webapp/test/klt_integration.test.mjs`, `webapp/dashboard.e2e.mjs`, and `webapp/phone.e2e.mjs`: Add KLT unit, synthetic-frame `startCamera()` integration, default-OFF vs opt-in-ON invariance, occlusion/seat-swap fail-closed reset tests, and Chromium E2E coverage for both default and `?klt=1`.
+
+### Fail-closed tracking contract
+- Whenever an active KLT lock reports `state === "tracking_lost"` (`occlusion`, `scene_cut` / seat swap, `blank_frame`, or `low_inliers`) or `multipleFaces` is detected on a keyframe:
+  - Immediately reset KLT and base detector state (`faceLocked: false`, `faceBox: null`, `rois: DEFAULT_ROIS`, `colors: null`) without falling back to stale coordinates or drifting onto the background.
+  - Increment `trackerResets` by 1, flush the 20 s rPPG sample buffer immediately, and publish `status: "unreliable"` with a normalized withhold cause (`no face` or `motion`).
+  - Re-acquisition occurs only after a fresh face keyframe arrives on a subsequent frame.
+
+### Locked acceptance gates
+- **Invariants**: `webapp/api/` contains strictly 1 file (`router.mjs`); zero new npm dependencies; MirrXor branding, Option C Radial Instrument UI, Light/Dark toggle, Questrial self-hosted font, CSP `font-src 'self'`, and `/privacy` remain unchanged; KLT defaults to OFF (`false`).
+- **KLT unit & synthetic-frame integration (`webapp/test/klt_integration.test.mjs`)**: Verifies default-OFF invariance (KLT not used), `?klt=1` / `useKlt: true` 30 Hz sub-pixel tracking on moving synthetic faces, glasses-glare continuity, and 1-frame fail-closed reset + `trackerResets` increment with zero background drift on occlusion and adversarial same-chair seat swap.
+- **Full Node suite**: All 100+ existing + new Node tests pass strictly single-threaded (`OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1`, peak RSS `< 200 MB`).
+- **Sequential Chromium E2Es**: Both `dashboard.e2e.mjs` and `phone.e2e.mjs` pass sequentially with zero console or page errors, covering both default (KLT OFF) and `?klt=1` (KLT ON).
