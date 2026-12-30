@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "base_commit": "19f8449",
+  "tolerance": 1e-06,
+  "totals": {
+    "subsystems": 5,
+    "vectors": 280,
+    "evaluations": 348,
+    "decision_checks": 4988,
+    "decision_matches": 4988,
+    "decision_agreement_pct": 100.0,
+    "scalar_checks": 5851,
+    "max_abs_diff": 6.426125764846802e-08,
+    "worst_field": "S2_flicker_veto:S2_F07_ksf_single_lamp_120hz_vfr2970_s1012.rs_band_snr_at_bpm",
+    "nan_drift_count": 0,
+    "mismatch_count": 0
+  },
+  "criteria": {
+    "C1_decision_agreement_100pct": true,
+    "C2_max_abs_diff_le_1e6": true,
+    "all_deterministic_gates_passed": true
+  },
+  "subsystems": {
+    "S1_compression_guard": {
+      "title": "0.015 bppf Compression & Capture Guard",
+      "pinned_commits": [
+        "057334f"
+      ],
+      "vectors": 54,
+      "evaluations": 54,
+      "decision_checks": 535,
+      "decision_matches": 535,
+      "decision_agreement_pct": 100.0,
+      "scalar_checks": 192,
+      "max_abs_diff": 0.0,
+      "worst_field": null,
+      "nan_drift_count": 0,
+      "mismatch_count": 0,
+      "sample_mismatches": [],
+      "passed": true
+    },
+    "S2_flicker_veto": {
+      "title": "Stage-2 LED PWM Flicker Veto (V1-V4)",
+      "pinned_commits": [
+        "923f375",
+        "04c2803"
+      ],
+      "vectors": 46,
+      "evaluations": 46,
+      "decision_checks": 276,
+      "decision_matches": 276,
+      "decision_agreement_pct": 100.0,
+      "scalar_checks": 414,
+      "max_abs_diff": 6.426125764846802e-08,
+      "worst_field": "S2_F07_ksf_single_lamp_120hz_vfr2970_s1012.rs_band_snr_at_bpm",
+      "nan_drift_count": 0,
+      "mismatch_count": 0,
+      "sample_mismatches": [],
+      "passed": true
+    },
+    "S3_screen_glow_gate": {
+      "title": "Fairness-Calibrated Screen-Glow & Low-CRI Gate (CG1-CG6)",
+      "pinned_commits": [
+        "48cfdd6"
+      ],
+      "vectors": 68,
+      "evaluations": 136,
+      "decision_checks": 1886,
+      "decision_matches": 1886,
+      "decision_agreement_pct": 100.0,
+      "scalar_checks": 2745,
+      "max_abs_diff": 3.634537470986743e-08,
+      "worst_field": "S3_A09_extreme_colored_rgb_glow_s0.cal.snrDb",
+      "nan_drift_count": 0,
+      "mismatch_count": 0,
+      "sample_mismatches": [],
+      "passed": true
+    },
+    "S4_detect_awb_step": {
+      "title": "detectAwbStep Parity Guard (awb_coherent_v2_dual)",
+      "pinned_commits": [
+        "19f8449",
+        "48cfdd6",
+        "cc08cc9"
+      ],
+      "macpulse_constant_checks": {
+        "mad_to_std_diff": true,
+        "scale_6": true,
+        "scale_10": true,
+        "w_edge_3": true,
+        "edge_limits": true,
+        "z_3roi": true,
+        "z_2roi": true
+      },
+      "vectors": 52,
+      "evaluations": 52,
+      "decision_checks": 1184,
+      "decision_matches": 1184,
+      "decision_agreement_pct": 100.0,
+      "scalar_checks": 2214,
+      "max_abs_diff": 2.8238522631340857e-13,
+      "worst_field": "S4_CLN06_fst6.scales[1].step_summary.sum",
+      "nan_drift_count": 0,
+      "mismatch_count": 0,
+      "sample_mismatches": [],
+      "passed": true
+    },
+    "S5_ble_rr_hrv_correlation": {
+      "title": "Web Bluetooth 0x180D HR, RR-HRV & Correlation Engine",
+      "pinned_commits": [
+        "19f8449"
+      ],
+      "vectors": 60,
+      "evaluations": 60,
+      "decision_checks": 1107,
+      "decision_matches": 1107,
+      "decision_agreement_pct": 100.0,
+      "scalar_checks": 286,
+      "max_abs_diff": 0.0,
+      "worst_field": null,
+      "nan_drift_count": 0,
+      "mismatch_count": 0,
+      "sample_mismatches": [],
+      "passed": true
+    }
+  },
+  "staged_artifacts": {
+    "S1:057334f:bench/compression_guard.py": {
+      "subsystem": "S1",
+      "commit": "057334f",
+      "repo_path": "bench/compression_guard.py",
+      "sha256": "8c1623a2956c0b3765785321d91749cb55774394c814c34120ace6387528fccf",
+      "bytes": "48703"
+    },
+    "S1:057334f:bench/fixtures/compression_guard_vectors.json": {
+      "subsystem": "S1",
+      "commit": "057334f",
+      "repo_path": "bench/fixtures/compression_guard_vectors.json",
+      "sha256": "b06da5c9ad22a49a5df56c4f8be72dab7c40dec634567d32487251675f29e18e",
+      "bytes": "16881"
+    },
+    "S1:057334f:webapp/public/compression_guard.mjs": {
+      "subsystem": "S1",
+      "commit": "057334f",
+      "repo_path": "webapp/public/compression_guard.mjs",
+      "sha256": "7d4c9ac359e5b3a6f48b54ab81012474063c2cb3d24941d1890907ddc07bc1b6",
+      "bytes": "44582"
+    },
+    "S2:04c2803:webapp/public/flicker_veto.mjs": {
+      "subsystem": "S2",
+      "commit": "04c2803",
+      "repo_path": "webapp/public/flicker_veto.mjs",
+      "sha256": "38679bae35275fb1cbb8e0431e5a32593a04bd2d24187ec04a0baf1b3789ffbe",
+      "bytes": "46294"
+    },
+    "S2:923f375:experiments/flicker_veto/dsp.py": {
+      "subsystem": "S2",
+      "commit": "923f375",
+      "repo_path": "experiments/flicker_veto/dsp.py",
+      "sha256": "5855d44ecb92e5682f5a6a7136d3d27f148d13ee7299414c78d88fc78fd7ff3d",
+      "bytes": "28584"
+    },
+    "S2:923f375:experiments/flicker_veto/simulator.py": {
+      "subsystem": "S2",
+      "commit": "923f375",
+      "repo_path": "experiments/flicker_veto/simulator.py",
+      "sha256": "9772d8059cb79419907ef75f2c9ace88db6fa233844441aa55c46a8453af159d",
+      "bytes": "25138"
+    },
+    "S2:923f375:experiments/flicker_veto/veto.py": {
+      "subsystem": "S2",
+      "commit": "923f375",
+      "repo_path": "experiments/flicker_veto/veto.py",
+      "sha256": "ee137f1fecead57c563597193662a0fe81a20675961c2c36cf37f420f8ce1889",
+      "bytes": "23594"
+    },
+    "S3:48cfdd6:experiments/screen_glow_gate/cg_gate.mjs": {
+      "subsystem": "S3",
+      "commit": "48cfdd6",
+      "repo_path": "experiments/screen_glow_gate/cg_gate.mjs",
+      "sha256": "b78c0ce74d4b6dfb59af38d2f4d722ed7eaa23cc0a75b3e6779f89f72f46dd72",
+      "bytes": "15993"
+    },
+    "S3:48cfdd6:experiments/screen_glow_gate/dsp.py": {
+      "subsystem": "S3",
+      "commit": "48cfdd6",
+      "repo_path": "experiments/screen_glow_gate/dsp.py",
+      "sha256": "770e77baa91ef121f93586b53754c0048067a020a70e955c89e51b43897ff80d",
+      "bytes": "22867"
+    },
+    "S3:48cfdd6:experiments/screen_glow_gate/gates.py": {
+      "subsystem": "S3",
+      "commit": "48cfdd6",
+      "repo_path": "experiments/screen_glow_gate/gates.py",
+      "sha256": "424fd5ce9e9204b182b5d7a2e3700876b53092f0e9cbd51bc2d151bbaad0aa9a",
+      "bytes": "15540"
+    },
+    "S3:48cfdd6:experiments/screen_glow_gate/scenarios.py": {
+      "subsystem": "S3",
+      "commit": "48cfdd6",
+      "repo_path": "experiments/screen_glow_gate/scenarios.py",
+      "sha256": "e0987fe666112e016b3a35db7a8a67d57c905d0eacef46178dce91b3283d22a2",
+      "bytes": "22787"
+    },
+    "S4:19f8449:macpulse/features.py": {
+      "subsystem": "S4",
+      "commit": "19f8449",
+      "repo_path": "macpulse/features.py",
+      "sha256": "e595e795bca223985a25123e1bfca80059ac53b37cd36a62a8f9be89680a2d7b",
+      "bytes": "11237"
+    },
+    "S4:cc08cc9:webapp/public/model_runtime.mjs": {
+      "subsystem": "S4",
+      "commit": "cc08cc9",
+      "repo_path": "webapp/public/model_runtime.mjs",
+      "sha256": "d13c410619e5eb03ca197083503f8421c1b9d829b3c468f08ef02b59d727483e",
+      "bytes": "57403"
+    },
+    "S5:19f8449:webapp/public/ble_hr_parser.mjs": {
+      "subsystem": "S5",
+      "commit": "19f8449",
+      "repo_path": "webapp/public/ble_hr_parser.mjs",
+      "sha256": "324c0749fd55170a56fd70d7b5690918cf3306ccde11b9c3ba8401a13be66b9c",
+      "bytes": "27317"
+    },
+    "S5:19f8449:webapp/public/correlation.js": {
+      "subsystem": "S5",
+      "commit": "19f8449",
+      "repo_path": "webapp/public/correlation.js",
+      "sha256": "c8d784164e5ab076fe43ba9d4c2b6684f3019332789578ea9ac42460c9d2eb4b",
+      "bytes": "5876"
+    },
+    "S5:19f8449:webapp/public/rr_hrv_engine.mjs": {
+      "subsystem": "S5",
+      "commit": "19f8449",
+      "repo_path": "webapp/public/rr_hrv_engine.mjs",
+      "sha256": "21889a1f26b5d723b6ba3f998a4266f7113f1ce3d2e3a15b58361870c9caf205",
+      "bytes": "23984"
+    }
+  }
+}
