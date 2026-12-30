@@ -7,6 +7,21 @@ function code(link) {
   return qr.createDataURL(6);
 }
 
+function skewNotice(clockSkewMs, clockSkewStatus) {
+  if (clockSkewStatus !== "warn_skew" || !Number.isFinite(clockSkewMs))
+    return "";
+  const seconds = Math.abs(clockSkewMs) / 1000;
+  const offset = seconds >= 10 ? Math.round(seconds) : seconds.toFixed(1);
+  const direction = clockSkewMs > 0 ? "behind" : "ahead";
+  return (
+    " Phone clock is about " +
+    offset +
+    " s " +
+    direction +
+    "; turn on Set Automatically before comparing."
+  );
+}
+
 export function watchSync($, { compareWatch, clearWatch }) {
   const status = $("watchStatus"),
     run = $("runWatch"),
@@ -38,9 +53,20 @@ export function watchSync($, { compareWatch, clearWatch }) {
     $("clearWatch").hidden = true;
   }
 
-  function receive({ samples, oxygen }) {
+  function receive({
+    samples,
+    oxygen,
+    clockSkewMs = null,
+    clockSkewStatus = "unknown",
+  }) {
     const [, end, bpm, source] = samples.sort((a, b) => b[1] - a[1])[0];
-    latest = { bpm, source, time: new Date(end).toLocaleTimeString() };
+    latest = {
+      bpm,
+      source,
+      time: new Date(end).toLocaleTimeString(),
+      clockSkewMs,
+      clockSkewStatus,
+    };
     const saturation = oxygen.sort((a, b) => b[1] - a[1])[0];
     const summary = [
       source + " · " + Math.round(bpm) + " bpm at " + latest.time,
@@ -58,7 +84,8 @@ export function watchSync($, { compareWatch, clearWatch }) {
     close(
       "Received " +
         samples.length +
-        (samples.length === 1 ? " reading." : " readings."),
+        (samples.length === 1 ? " reading." : " readings.") +
+        skewNotice(clockSkewMs, clockSkewStatus),
     );
   }
 

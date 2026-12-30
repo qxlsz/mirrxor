@@ -83,11 +83,21 @@ def collect(label):
 heart = collect("Heart Rate")
 found = condition(heart)
 oxygen = collect("Blood Oxygen")
+phone_now = action("date", "Date", WFDateActionMode="Current Date")
+phone_time = action("format.date", "Formatted Date", WFDate=variable(phone_now),
+                    WFDateFormatStyle="Custom", WFDateFormat="yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX")
+headers = [dict(WFItemType=0, WFKey=state("WFTextTokenString", dict(string="X-MirrXor-Phone-Time")),
+                WFValue=text(phone_time))]
 items = [dict(WFItemType=0, WFKey=state("WFTextTokenString", dict(string=key)),
-              WFValue=text(value)) for key, value in (("samples", heart), ("oxygen", oxygen))]
+              WFValue=text(value))
+         for key, value in (("samples", heart), ("oxygen", oxygen), ("phoneTime", phone_time))]
 response = action("downloadurl", "Contents of URL", WFURL=text(url), WFHTTPMethod="POST",
-                  WFHTTPBodyType="JSON", WFJSONValues=state("WFDictionaryFieldValue",
-                                                           dict(WFDictionaryFieldValueItems=items)))
+                  ShowHeaders=True,
+                  WFHeaders=state("WFDictionaryFieldValue",
+                                  dict(WFDictionaryFieldValueItems=headers)),
+                  WFHTTPBodyType="JSON",
+                  WFJSONValues=state("WFDictionaryFieldValue",
+                                     dict(WFDictionaryFieldValueItems=items)))
 accepted = action("getvalueforkey", "Dictionary Value", WFInput=variable(response),
                   WFDictionaryKey="accepted", WFGetDictionaryValueType="Value")
 success = condition(accepted)
