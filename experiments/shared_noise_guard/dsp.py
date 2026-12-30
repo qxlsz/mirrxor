@@ -32,6 +32,10 @@ _BVP_PERP_RAW = tuple(a - _BVP_DOT_I * b for a, b in zip(U_BVP, U_ILLUM))
 _BVP_PERP_NORM = math.sqrt(sum(v * v for v in _BVP_PERP_RAW))
 U_BVP_PERP: Tuple[float, float, float] = tuple(v / _BVP_PERP_NORM for v in _BVP_PERP_RAW)  # type: ignore[assignment]
 
+# Orthonormal POS chrominance plane basis orthogonal to U_ILLUM = [1, 1, 1]/sqrt(3)
+E1_CHROM: Tuple[float, float, float] = (0.0, math.sqrt(0.5), -math.sqrt(0.5))
+E2_CHROM: Tuple[float, float, float] = (-2.0 / math.sqrt(6.0), 1.0 / math.sqrt(6.0), 1.0 / math.sqrt(6.0))
+
 
 class _FFTPlan:
     """Precomputed Radix-4 (with optional initial Radix-2 stage for odd powers of 2) FFT tables."""
@@ -715,3 +719,202 @@ def self_bicoherence(pos: Sequence[float], freq_hz: float, fs: float = FS) -> fl
         return 0.0
     val = (abs(num) ** 2) / denom
     return min(1.0, max(0.0, val))
+
+
+def resample_to_canonical(x: Sequence[float], src_fs: float, target_n: int = N_FRAMES) -> List[float]:
+    """Anti-aliased resampling of a 20 s trace from `src_fs` to `target_n` frames (30 Hz)."""
+    n_src = len(x)
+    if n_src == target_n and abs(src_fs - FS) <= 1e-6:
+        return list(x)
+    # Exact integer boxcar decimation when src_fs is an integer multiple of FS (e.g., 60 Hz -> 30 Hz)
+    ratio = src_fs / FS
+    k_int = int(round(ratio))
+    if k_int >= 2 and abs(ratio - k_int) <= 1e-6 and n_src == target_n * k_int:
+        inv_k = 1.0 / k_int
+        return [sum(x[i * k_int : (i + 1) * k_int]) * inv_k for i in range(target_n)]
+    # General anti-aliased linear resampling onto [0, (target_n-1)/FS]
+    src = list(x)
+    if ratio > 1.05:
+        width = max(3, int(round(ratio)) | 1)
+        src = moving_mean_reflect(src, width)
+    out = [0.0] * target_n
+    scale = (n_src - 1) / max(target_n - 1, 1)
+    for i in range(target_n):
+        pos = i * scale
+        lo = int(math.floor(pos))
+        hi = lo + 1 if lo + 1 < n_src else n_src - 1
+        frac = pos - lo
+        out[i] = src[lo] * (1.0 - frac) + src[hi] * frac
+    return out
+
+
+def chirp_dft_basis(
+    n: int,
+    freq_hz: float,
+    slope_bpm_s: float = 0.0,
+    fs: float = FS,
+) -> Tuple[List[float], List[float], float, float]:
+    """Precompute Hann-windowed linear-chirp demodulation basis centered at T/2."""
+    w = get_hann(n)
+    if abs(slope_bpm_s) <= 1e-12:
+        return dft_basis(n, freq_hz, fs)
+    inv_fs = 1.0 / fs
+    half_t = 0.5 * n * inv_fs
+    two_pi_f = 2.0 * math.pi * freq_hz
+    alpha = math.pi * (slope_bpm_s / 60.0)
+    wc = [0.0] * n
+    ws = [0.0] * n
+    sum_wc = 0.0
+    sum_ws = 0.0
+    cos = math.cos
+    sin = math.sin
+    for i in range(n):
+        tc = i * inv_fs - half_t
+        ang = -(two_pi_f * tc + alpha * tc * tc)
+        wi = w[i]
+        v_c = wi * cos(ang)
+        v_s = wi * sin(ang)
+        wc[i] = v_c
+        ws[i] = v_s
+        sum_wc += v_c
+        sum_ws += v_s
+    return wc, ws, sum_wc, sum_ws
+
+
+def dechirp_spectrum_1d(
+    x: Sequence[float],
+    slope_bpm_s: float,
+    size: int = 1024,
+    max_bin: int = 215,
+    fs: float = FS,
+) -> Tuple[List[complex], List[float]]:
+    """Compute Hann-windowed (dechirped) half-spectrum and power up to `max_bin`."""
+    if abs(slope_bpm_s) <= 1e-12:
+        sp = rfft_single(windowed_centered(x), size, max_bin)
+        return sp, [v.real * v.real + v.imag * v.imag for v in sp]
+    n = len(x)
+    w = get_hann(n)
+    mean = sum(x) / n
+    inv_fs = 1.0 / fs
+    half_t = 0.5 * n * inv_fs
+    alpha = math.pi * (slope_bpm_s / 60.0)
+    cos = math.cos
+    sin = math.sin
+    buf = [0j] * size
+    for i in range(n):
+        tc = i * inv_fs - half_t
+        ang = -alpha * tc * tc
+        val = (x[i] - mean) * w[i]
+        buf[i] = complex(val * cos(ang), val * sin(ang))
+    sp = fft_complex(buf, size)[: max_bin + 1]
+    return sp, [v.real * v.real + v.imag * v.imag for v in sp]
+
+
+def narrowband_dechirped_autocorr(
+    x: Sequence[float],
+    bpm: float,
+    slope_bpm_s: float = 0.0,
+    bw_bpm: float = 65.0,
+    min_s: float = 2.5,
+    max_s: float = 7.0,
+    fs: float = FS,
+) -> float:
+    """Dechirped Hann-tapered [bpm±bw_bpm] analytic-bandpass multi-cycle autocorrelation."""
+    n = len(x)
+    mean = sum(x) / n
+    size = 1024
+    sp = rfft_single([v - mean for v in x], size, size // 2)
+    lo_b = max(42.0, bpm - bw_bpm)
+    hi_b = min(210.0, bpm + bw_bpm)
+    k_lo = max(1, int(math.floor(bpm_to_bin(lo_b, size, fs))))
+    k_hi = min(size // 2 - 1, int(math.ceil(bpm_to_bin(hi_b, size, fs))))
+    k_center = bpm_to_bin(bpm, size, fs)
+    k_half = max(1.0, bpm_to_bin(bw_bpm, size, fs))
+    buf = [0j] * size
+    for k in range(k_lo, k_hi + 1):
+        # Smooth Hann frequency taper eliminates brick-wall sinc ringing at lags >= 2 s
+        dist = abs(k - k_center) / k_half
+        if dist < 1.0:
+            taper = 0.5 * (1.0 + math.cos(math.pi * dist))
+            buf[k] = sp[k].conjugate() * taper
+    inv = fft_complex(buf, size)
+    scale = 2.0 / size
+    if abs(slope_bpm_s) <= 1e-12:
+        sig = [inv[i].real * scale for i in range(n)]
+    else:
+        inv_fs = 1.0 / fs
+        half_t = 0.5 * n * inv_fs
+        alpha = math.pi * (slope_bpm_s / 60.0)
+        cos = math.cos
+        sin = math.sin
+        sig = [0.0] * n
+        for i in range(n):
+            tc = i * inv_fs - half_t
+            ang = -alpha * tc * tc
+            ar = inv[i].real * scale
+            ai = -inv[i].imag * scale
+            sig[i] = ar * cos(ang) - ai * sin(ang)
+
+    ps = [0.0] + list(accumulate(sig))
+    ps2 = [0.0] + list(accumulate(map(mul, sig, sig)))
+
+    def _corr(lag: int) -> float:
+        m = n - lag
+        if m <= 10:
+            return 0.0
+        inv_m = 1.0 / m
+        s1 = ps[m]
+        s2 = ps[n] - ps[lag]
+        v1 = ps2[m] - s1 * s1 * inv_m
+        v2 = (ps2[n] - ps2[lag]) - s2 * s2 * inv_m
+        if v1 <= 1e-18 or v2 <= 1e-18:
+            return 0.0
+        dot = sum(map(mul, sig[:m], sig[lag:]))
+        return (dot - s1 * s2 * inv_m) / math.sqrt(v1 * v2)
+
+    period = fs * 60.0 / max(bpm, 30.0)
+    min_lag = int(round(min_s * fs))
+    max_lag = int(round(max_s * fs))
+    swings: List[float] = []
+    k = 1
+    while True:
+        peak_c = k * period
+        trough_c = (k + 0.5) * period
+        if trough_c > max_lag:
+            break
+        if peak_c >= min_lag:
+            tol = max(1, min(2, int(round(0.04 * peak_c))))
+            p_lo = max(1, int(round(peak_c)) - tol)
+            p_hi = min(n - 10, int(round(peak_c)) + tol)
+            t_lo = max(1, int(round(trough_c)) - tol)
+            t_hi = min(n - 10, int(round(trough_c)) + tol)
+            swings.append(
+                0.5 * (max(_corr(l) for l in range(p_lo, p_hi + 1)) - min(_corr(l) for l in range(t_lo, t_hi + 1)))
+            )
+        k += 1
+    return median(swings) if swings else 0.0
+
+
+def quarter_median_diff_crest(x: Sequence[float], q_pct: float = 0.97) -> float:
+    """Median across 4 equal quarters of (q_pct-quantile(|Δx|) / RMS(Δx)).
+
+    Detects persistent periodic sawtooth/keyframe jumps (S8) while ignoring
+    isolated 2 s movement bursts (P7) that affect at most 1–2 quarters.
+    """
+    n = len(x)
+    q_len = n // 4
+    if q_len < 10:
+        return 0.0
+    crests: List[float] = []
+    for q in range(4):
+        s0 = q * q_len
+        seg = x[s0 : s0 + q_len]
+        diffs = list(map(abs, map(sub, seg[1:], seg)))
+        rms = math.sqrt(sum(map(mul, diffs, diffs)) / len(diffs))
+        if rms <= 1e-12:
+            crests.append(0.0)
+            continue
+        diffs.sort()
+        idx = min(len(diffs) - 1, int(q_pct * len(diffs)))
+        crests.append(diffs[idx] / rms)
+    return median(crests)
