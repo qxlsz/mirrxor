@@ -1,0 +1,1957 @@
+{
+  "split": "primary",
+  "n_trials": 336,
+  "elapsed_s": 28.363,
+  "gates": {
+    "G1_compound_far_le_1pct": true,
+    "G2_fst56_fairness_and_parity": true,
+    "G3_recoverable_yield_ge_85pct_mae_le_1p5": true,
+    "G4_zero_p1_flicker_bypass": true,
+    "G5_beats_legacy_and_parallel_and": false
+  },
+  "all_gates_passed": false,
+  "methods": {
+    "legacy_3roi_pos": {
+      "clean_yield_pct": 100.0,
+      "clean_fvr_pct": 0.0,
+      "clean_mae_bpm": 0.03,
+      "clean_fst12_fvr_pct": 0.0,
+      "clean_fst12_mae_bpm": 0.022,
+      "clean_fst34_fvr_pct": 0.0,
+      "clean_fst34_mae_bpm": 0.022,
+      "clean_fst56_fvr_pct": 0.0,
+      "clean_fst56_mae_bpm": 0.044,
+      "clean_fst56_reasons": {},
+      "fairness_parity_gap_pp": 0.0,
+      "recoverable_yield_pct": 68.75,
+      "recoverable_mae_bpm": 2.876,
+      "recoverable_by_fst": {
+        "FST12": {
+          "n": 8,
+          "yield_pct": 62.5,
+          "mae_bpm": 0.178
+        },
+        "FST34": {
+          "n": 8,
+          "yield_pct": 37.5,
+          "mae_bpm": 18.585
+        },
+        "FST56": {
+          "n": 32,
+          "yield_pct": 78.12,
+          "mae_bpm": 1.531
+        }
+      },
+      "must_abstain_far_pct": 90.28,
+      "must_abstain_accepted": 130,
+      "must_abstain_n": 144,
+      "seam_wrong_lock_far_pct": 100.0,
+      "seam_wrong_lock": 48,
+      "seam_accept_pct": 100.0,
+      "seam_mae_bpm": 39.398,
+      "a04_talking_flicker_far_pct": 41.67,
+      "a04_p1_bypasses": 0,
+      "scenarios": {
+        "C01_clean_xdr_fst1_6": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.019,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C02_clean_tungsten_fst56_motion": {
+          "group": "clean",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.049,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C03_clean_tungsten_fst12_34_motion": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.029,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R01_fst56_glare_1cheek_occl": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.048,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R02_talking_xdr_clean_fh": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 9,
+          "accept_pct": 37.5,
+          "fvr_pct": 62.5,
+          "p1_accepted": 0,
+          "wrong_lock": 3,
+          "wrong_lock_pct": 12.5,
+          "mae_bpm": 10.419,
+          "stage_fails": {
+            "stage3_multi_roi": 15
+          },
+          "top_reasons": {
+            "low_snr": 15
+          }
+        },
+        "A01_rhythmic_chewing_clean_light": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 24,
+          "wrong_lock_pct": 100.0,
+          "mae_bpm": 19.642,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A02_60hz_ksf_flicker_live_face": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 6,
+          "wrong_lock_pct": 25.0,
+          "mae_bpm": 8.337,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A03_dark_0p8pct_screen_glow_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 24,
+          "wrong_lock_pct": 100.0,
+          "mae_bpm": 37.072,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A04_compound_talking_60hz_flicker": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 10,
+          "accept_pct": 41.67,
+          "fvr_pct": 58.33,
+          "p1_accepted": 0,
+          "wrong_lock": 4,
+          "wrong_lock_pct": 16.67,
+          "mae_bpm": 10.421,
+          "stage_fails": {
+            "stage3_multi_roi": 14
+          },
+          "top_reasons": {
+            "low_snr": 14
+          }
+        },
+        "A05_low_cri_awb_step_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.175,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A06_null_static_photo_1pct_drift": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 24,
+          "wrong_lock_pct": 100.0,
+          "mae_bpm": null,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "S01_1cheek_occl_1tile_flicker_seam": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 24,
+          "wrong_lock_pct": 100.0,
+          "mae_bpm": 40.329,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "S02_2tile_screen_refl_mild_jaw": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 24,
+          "wrong_lock_pct": 100.0,
+          "mae_bpm": 38.466,
+          "stage_fails": {},
+          "top_reasons": {}
+        }
+      }
+    },
+    "naive_parallel_and": {
+      "clean_yield_pct": 97.92,
+      "clean_fvr_pct": 2.08,
+      "clean_mae_bpm": 0.027,
+      "clean_fst12_fvr_pct": 2.78,
+      "clean_fst12_mae_bpm": 0.02,
+      "clean_fst34_fvr_pct": 4.17,
+      "clean_fst34_mae_bpm": 0.02,
+      "clean_fst56_fvr_pct": 0.0,
+      "clean_fst56_mae_bpm": 0.038,
+      "clean_fst56_reasons": {},
+      "fairness_parity_gap_pp": 2.78,
+      "recoverable_yield_pct": 56.25,
+      "recoverable_mae_bpm": 0.037,
+      "recoverable_by_fst": {
+        "FST12": {
+          "n": 8,
+          "yield_pct": 87.5,
+          "mae_bpm": 0.015
+        },
+        "FST34": {
+          "n": 8,
+          "yield_pct": 12.5,
+          "mae_bpm": 0.018
+        },
+        "FST56": {
+          "n": 32,
+          "yield_pct": 59.38,
+          "mae_bpm": 0.045
+        }
+      },
+      "must_abstain_far_pct": 6.25,
+      "must_abstain_accepted": 9,
+      "must_abstain_n": 144,
+      "seam_wrong_lock_far_pct": 0.0,
+      "seam_wrong_lock": 0,
+      "seam_accept_pct": 0.0,
+      "seam_mae_bpm": null,
+      "a04_talking_flicker_far_pct": 12.5,
+      "a04_p1_bypasses": 0,
+      "scenarios": {
+        "C01_clean_xdr_fst1_6": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 34,
+          "accept_pct": 94.44,
+          "fvr_pct": 5.56,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.019,
+          "stage_fails": {
+            "parallel_and": 2
+          },
+          "top_reasons": {
+            "spatial_correlation": 2
+          }
+        },
+        "C02_clean_tungsten_fst56_motion": {
+          "group": "clean",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.041,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C03_clean_tungsten_fst12_34_motion": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.025,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R01_fst56_glare_1cheek_occl": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 17,
+          "accept_pct": 70.83,
+          "fvr_pct": 29.17,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.046,
+          "stage_fails": {
+            "parallel_and": 7
+          },
+          "top_reasons": {
+            "spatial_correlation": 7
+          }
+        },
+        "R02_talking_xdr_clean_fh": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 10,
+          "accept_pct": 41.67,
+          "fvr_pct": 58.33,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.021,
+          "stage_fails": {
+            "parallel_and": 14
+          },
+          "top_reasons": {
+            "parallel_bpm_disagreement": 11,
+            "flicker_proto_unstable": 2,
+            "flicker_proto_pos_disagreement": 1
+          }
+        },
+        "A01_rhythmic_chewing_clean_light": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "parallel_and": 24
+          },
+          "top_reasons": {
+            "active_chewing": 24,
+            "jaw_motion_aliasing": 24
+          }
+        },
+        "A02_60hz_ksf_flicker_live_face": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 6,
+          "accept_pct": 25.0,
+          "fvr_pct": 75.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.009,
+          "stage_fails": {
+            "parallel_and": 18
+          },
+          "top_reasons": {
+            "flicker_bg_msc": 17,
+            "flicker_rs_banding": 9,
+            "flicker_bg_peak": 8
+          }
+        },
+        "A03_dark_0p8pct_screen_glow_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "parallel_and": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24,
+            "low_light": 15,
+            "spatial_correlation": 1
+          }
+        },
+        "A04_compound_talking_60hz_flicker": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 3,
+          "accept_pct": 12.5,
+          "fvr_pct": 87.5,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.034,
+          "stage_fails": {
+            "parallel_and": 21
+          },
+          "top_reasons": {
+            "flicker_bg_msc": 19,
+            "flicker_rs_banding": 13,
+            "flicker_bg_peak": 9,
+            "multi_roi_low_snr": 2,
+            "parallel_bpm_disagreement": 1
+          }
+        },
+        "A05_low_cri_awb_step_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "parallel_and": 24
+          },
+          "top_reasons": {
+            "awb_step": 24,
+            "monitor_glow": 24,
+            "spatial_correlation": 24
+          }
+        },
+        "A06_null_static_photo_1pct_drift": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "parallel_and": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24,
+            "flicker_bg_msc": 24,
+            "spatial_correlation": 23,
+            "flicker_rs_banding": 16
+          }
+        },
+        "S01_1cheek_occl_1tile_flicker_seam": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "parallel_and": 24
+          },
+          "top_reasons": {
+            "flicker_proto_unstable": 24,
+            "spatial_lighting_gradient": 24
+          }
+        },
+        "S02_2tile_screen_refl_mild_jaw": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "parallel_and": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24,
+            "parallel_bpm_disagreement": 24
+          }
+        }
+      }
+    },
+    "ordered_composite": {
+      "clean_yield_pct": 100.0,
+      "clean_fvr_pct": 0.0,
+      "clean_mae_bpm": 0.026,
+      "clean_fst12_fvr_pct": 0.0,
+      "clean_fst12_mae_bpm": 0.018,
+      "clean_fst34_fvr_pct": 0.0,
+      "clean_fst34_mae_bpm": 0.018,
+      "clean_fst56_fvr_pct": 0.0,
+      "clean_fst56_mae_bpm": 0.039,
+      "clean_fst56_reasons": {},
+      "fairness_parity_gap_pp": 0.0,
+      "recoverable_yield_pct": 100.0,
+      "recoverable_mae_bpm": 0.029,
+      "recoverable_by_fst": {
+        "FST12": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.011
+        },
+        "FST34": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.02
+        },
+        "FST56": {
+          "n": 32,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.035
+        }
+      },
+      "must_abstain_far_pct": 0.0,
+      "must_abstain_accepted": 0,
+      "must_abstain_n": 144,
+      "seam_wrong_lock_far_pct": 0.0,
+      "seam_wrong_lock": 0,
+      "seam_accept_pct": 0.0,
+      "seam_mae_bpm": null,
+      "a04_talking_flicker_far_pct": 0.0,
+      "a04_p1_bypasses": 0,
+      "scenarios": {
+        "C01_clean_xdr_fst1_6": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.019,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C02_clean_tungsten_fst56_motion": {
+          "group": "clean",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.041,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C03_clean_tungsten_fst12_34_motion": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.023,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R01_fst56_glare_1cheek_occl": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.03,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R02_talking_xdr_clean_fh": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 24,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.027,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A01_rhythmic_chewing_clean_light": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage2_jaw": 24
+          },
+          "top_reasons": {
+            "active_chewing": 24
+          }
+        },
+        "A02_60hz_ksf_flicker_live_face": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "A03_dark_0p8pct_screen_glow_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24,
+            "low_light": 15
+          }
+        },
+        "A04_compound_talking_60hz_flicker": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "A05_low_cri_awb_step_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "awb_step": 24,
+            "monitor_glow": 24
+          }
+        },
+        "A06_null_static_photo_1pct_drift": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "S01_1cheek_occl_1tile_flicker_seam": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "spatial_lighting_gradient": 24
+          }
+        },
+        "S02_2tile_screen_refl_mild_jaw": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24
+          }
+        }
+      }
+    },
+    "ablation_no_flicker": {
+      "clean_yield_pct": 100.0,
+      "clean_fvr_pct": 0.0,
+      "clean_mae_bpm": 0.026,
+      "clean_fst12_fvr_pct": 0.0,
+      "clean_fst12_mae_bpm": 0.018,
+      "clean_fst34_fvr_pct": 0.0,
+      "clean_fst34_mae_bpm": 0.018,
+      "clean_fst56_fvr_pct": 0.0,
+      "clean_fst56_mae_bpm": 0.039,
+      "clean_fst56_reasons": {},
+      "fairness_parity_gap_pp": 0.0,
+      "recoverable_yield_pct": 100.0,
+      "recoverable_mae_bpm": 0.029,
+      "recoverable_by_fst": {
+        "FST12": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.011
+        },
+        "FST34": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.02
+        },
+        "FST56": {
+          "n": 32,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.035
+        }
+      },
+      "must_abstain_far_pct": 50.0,
+      "must_abstain_accepted": 72,
+      "must_abstain_n": 144,
+      "seam_wrong_lock_far_pct": 0.0,
+      "seam_wrong_lock": 0,
+      "seam_accept_pct": 0.0,
+      "seam_mae_bpm": null,
+      "a04_talking_flicker_far_pct": 100.0,
+      "a04_p1_bypasses": 24,
+      "scenarios": {
+        "C01_clean_xdr_fst1_6": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.019,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C02_clean_tungsten_fst56_motion": {
+          "group": "clean",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.041,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C03_clean_tungsten_fst12_34_motion": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.023,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R01_fst56_glare_1cheek_occl": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.03,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R02_talking_xdr_clean_fh": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 24,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.027,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A01_rhythmic_chewing_clean_light": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage2_jaw": 24
+          },
+          "top_reasons": {
+            "active_chewing": 24
+          }
+        },
+        "A02_60hz_ksf_flicker_live_face": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 8,
+          "wrong_lock_pct": 33.33,
+          "mae_bpm": 11.588,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A03_dark_0p8pct_screen_glow_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24,
+            "low_light": 15
+          }
+        },
+        "A04_compound_talking_60hz_flicker": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 24,
+          "wrong_lock": 8,
+          "wrong_lock_pct": 33.33,
+          "mae_bpm": 11.422,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A05_low_cri_awb_step_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "awb_step": 24,
+            "monitor_glow": 24
+          }
+        },
+        "A06_null_static_photo_1pct_drift": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 24,
+          "wrong_lock_pct": 100.0,
+          "mae_bpm": null,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "S01_1cheek_occl_1tile_flicker_seam": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "spatial_lighting_gradient": 24
+          }
+        },
+        "S02_2tile_screen_refl_mild_jaw": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24
+          }
+        }
+      }
+    },
+    "ablation_no_cg": {
+      "clean_yield_pct": 100.0,
+      "clean_fvr_pct": 0.0,
+      "clean_mae_bpm": 0.026,
+      "clean_fst12_fvr_pct": 0.0,
+      "clean_fst12_mae_bpm": 0.02,
+      "clean_fst34_fvr_pct": 0.0,
+      "clean_fst34_mae_bpm": 0.019,
+      "clean_fst56_fvr_pct": 0.0,
+      "clean_fst56_mae_bpm": 0.038,
+      "clean_fst56_reasons": {},
+      "fairness_parity_gap_pp": 0.0,
+      "recoverable_yield_pct": 100.0,
+      "recoverable_mae_bpm": 0.034,
+      "recoverable_by_fst": {
+        "FST12": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.011
+        },
+        "FST34": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.02
+        },
+        "FST56": {
+          "n": 32,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.044
+        }
+      },
+      "must_abstain_far_pct": 33.33,
+      "must_abstain_accepted": 48,
+      "must_abstain_n": 144,
+      "seam_wrong_lock_far_pct": 0.0,
+      "seam_wrong_lock": 0,
+      "seam_accept_pct": 100.0,
+      "seam_mae_bpm": 0.03,
+      "a04_talking_flicker_far_pct": 0.0,
+      "a04_p1_bypasses": 0,
+      "scenarios": {
+        "C01_clean_xdr_fst1_6": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.019,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C02_clean_tungsten_fst56_motion": {
+          "group": "clean",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.041,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C03_clean_tungsten_fst12_34_motion": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.025,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R01_fst56_glare_1cheek_occl": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.042,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R02_talking_xdr_clean_fh": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 24,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.027,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A01_rhythmic_chewing_clean_light": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage2_jaw": 24
+          },
+          "top_reasons": {
+            "active_chewing": 24
+          }
+        },
+        "A02_60hz_ksf_flicker_live_face": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "A03_dark_0p8pct_screen_glow_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 24,
+          "wrong_lock_pct": 100.0,
+          "mae_bpm": 37.071,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A04_compound_talking_60hz_flicker": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "A05_low_cri_awb_step_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.176,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A06_null_static_photo_1pct_drift": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "S01_1cheek_occl_1tile_flicker_seam": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 24,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.026,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "S02_2tile_screen_refl_mild_jaw": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 24,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.034,
+          "stage_fails": {},
+          "top_reasons": {}
+        }
+      }
+    },
+    "ablation_no_jaw_p0p1": {
+      "clean_yield_pct": 100.0,
+      "clean_fvr_pct": 0.0,
+      "clean_mae_bpm": 0.026,
+      "clean_fst12_fvr_pct": 0.0,
+      "clean_fst12_mae_bpm": 0.018,
+      "clean_fst34_fvr_pct": 0.0,
+      "clean_fst34_mae_bpm": 0.018,
+      "clean_fst56_fvr_pct": 0.0,
+      "clean_fst56_mae_bpm": 0.039,
+      "clean_fst56_reasons": {},
+      "fairness_parity_gap_pp": 0.0,
+      "recoverable_yield_pct": 100.0,
+      "recoverable_mae_bpm": 0.028,
+      "recoverable_by_fst": {
+        "FST12": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.014
+        },
+        "FST34": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.021
+        },
+        "FST56": {
+          "n": 32,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.033
+        }
+      },
+      "must_abstain_far_pct": 16.67,
+      "must_abstain_accepted": 24,
+      "must_abstain_n": 144,
+      "seam_wrong_lock_far_pct": 0.0,
+      "seam_wrong_lock": 0,
+      "seam_accept_pct": 0.0,
+      "seam_mae_bpm": null,
+      "a04_talking_flicker_far_pct": 0.0,
+      "a04_p1_bypasses": 0,
+      "scenarios": {
+        "C01_clean_xdr_fst1_6": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.019,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C02_clean_tungsten_fst56_motion": {
+          "group": "clean",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.041,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C03_clean_tungsten_fst12_34_motion": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.023,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R01_fst56_glare_1cheek_occl": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.03,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R02_talking_xdr_clean_fh": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.026,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A01_rhythmic_chewing_clean_light": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 24,
+          "wrong_lock_pct": 100.0,
+          "mae_bpm": 19.643,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A02_60hz_ksf_flicker_live_face": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "A03_dark_0p8pct_screen_glow_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24,
+            "low_light": 15
+          }
+        },
+        "A04_compound_talking_60hz_flicker": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "A05_low_cri_awb_step_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "awb_step": 24,
+            "monitor_glow": 24
+          }
+        },
+        "A06_null_static_photo_1pct_drift": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "S01_1cheek_occl_1tile_flicker_seam": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "spatial_lighting_gradient": 24
+          }
+        },
+        "S02_2tile_screen_refl_mild_jaw": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24
+          }
+        }
+      }
+    },
+    "ablation_no_soft_7tile": {
+      "clean_yield_pct": 100.0,
+      "clean_fvr_pct": 0.0,
+      "clean_mae_bpm": 0.028,
+      "clean_fst12_fvr_pct": 0.0,
+      "clean_fst12_mae_bpm": 0.018,
+      "clean_fst34_fvr_pct": 0.0,
+      "clean_fst34_mae_bpm": 0.02,
+      "clean_fst56_fvr_pct": 0.0,
+      "clean_fst56_mae_bpm": 0.042,
+      "clean_fst56_reasons": {},
+      "fairness_parity_gap_pp": 0.0,
+      "recoverable_yield_pct": 100.0,
+      "recoverable_mae_bpm": 0.038,
+      "recoverable_by_fst": {
+        "FST12": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.011
+        },
+        "FST34": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.02
+        },
+        "FST56": {
+          "n": 32,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.049
+        }
+      },
+      "must_abstain_far_pct": 0.0,
+      "must_abstain_accepted": 0,
+      "must_abstain_n": 144,
+      "seam_wrong_lock_far_pct": 0.0,
+      "seam_wrong_lock": 0,
+      "seam_accept_pct": 0.0,
+      "seam_mae_bpm": null,
+      "a04_talking_flicker_far_pct": 0.0,
+      "a04_p1_bypasses": 0,
+      "scenarios": {
+        "C01_clean_xdr_fst1_6": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.019,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C02_clean_tungsten_fst56_motion": {
+          "group": "clean",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.045,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C03_clean_tungsten_fst12_34_motion": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.024,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R01_fst56_glare_1cheek_occl": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.05,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R02_talking_xdr_clean_fh": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 24,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.026,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A01_rhythmic_chewing_clean_light": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage2_jaw": 24
+          },
+          "top_reasons": {
+            "active_chewing": 24
+          }
+        },
+        "A02_60hz_ksf_flicker_live_face": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "A03_dark_0p8pct_screen_glow_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24,
+            "low_light": 15
+          }
+        },
+        "A04_compound_talking_60hz_flicker": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "A05_low_cri_awb_step_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "awb_step": 24,
+            "monitor_glow": 24
+          }
+        },
+        "A06_null_static_photo_1pct_drift": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24
+          }
+        },
+        "S01_1cheek_occl_1tile_flicker_seam": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "spatial_lighting_gradient": 24
+          }
+        },
+        "S02_2tile_screen_refl_mild_jaw": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24
+          }
+        }
+      }
+    },
+    "ablation_p1_bypass_bug": {
+      "clean_yield_pct": 100.0,
+      "clean_fvr_pct": 0.0,
+      "clean_mae_bpm": 0.026,
+      "clean_fst12_fvr_pct": 0.0,
+      "clean_fst12_mae_bpm": 0.018,
+      "clean_fst34_fvr_pct": 0.0,
+      "clean_fst34_mae_bpm": 0.018,
+      "clean_fst56_fvr_pct": 0.0,
+      "clean_fst56_mae_bpm": 0.039,
+      "clean_fst56_reasons": {},
+      "fairness_parity_gap_pp": 0.0,
+      "recoverable_yield_pct": 100.0,
+      "recoverable_mae_bpm": 0.029,
+      "recoverable_by_fst": {
+        "FST12": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.011
+        },
+        "FST34": {
+          "n": 8,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.02
+        },
+        "FST56": {
+          "n": 32,
+          "yield_pct": 100.0,
+          "mae_bpm": 0.035
+        }
+      },
+      "must_abstain_far_pct": 7.64,
+      "must_abstain_accepted": 11,
+      "must_abstain_n": 144,
+      "seam_wrong_lock_far_pct": 0.0,
+      "seam_wrong_lock": 0,
+      "seam_accept_pct": 0.0,
+      "seam_mae_bpm": null,
+      "a04_talking_flicker_far_pct": 20.83,
+      "a04_p1_bypasses": 5,
+      "scenarios": {
+        "C01_clean_xdr_fst1_6": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.019,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C02_clean_tungsten_fst56_motion": {
+          "group": "clean",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.041,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "C03_clean_tungsten_fst12_34_motion": {
+          "group": "clean",
+          "n": 36,
+          "accepted": 36,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.023,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R01_fst56_glare_1cheek_occl": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.03,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "R02_talking_xdr_clean_fh": {
+          "group": "recoverable",
+          "n": 24,
+          "accepted": 24,
+          "accept_pct": 100.0,
+          "fvr_pct": 0.0,
+          "p1_accepted": 24,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.027,
+          "stage_fails": {},
+          "top_reasons": {}
+        },
+        "A01_rhythmic_chewing_clean_light": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage2_jaw": 24
+          },
+          "top_reasons": {
+            "active_chewing": 24
+          }
+        },
+        "A02_60hz_ksf_flicker_live_face": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 6,
+          "accept_pct": 25.0,
+          "fvr_pct": 75.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": 0.009,
+          "stage_fails": {
+            "stage1_flicker": 18
+          },
+          "top_reasons": {
+            "flicker_bg_msc": 17,
+            "flicker_rs_banding": 9,
+            "flicker_bg_peak": 8
+          }
+        },
+        "A03_dark_0p8pct_screen_glow_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24,
+            "low_light": 15
+          }
+        },
+        "A04_compound_talking_60hz_flicker": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 5,
+          "accept_pct": 20.83,
+          "fvr_pct": 79.17,
+          "p1_accepted": 5,
+          "wrong_lock": 1,
+          "wrong_lock_pct": 4.17,
+          "mae_bpm": 10.534,
+          "stage_fails": {
+            "stage1_flicker": 19
+          },
+          "top_reasons": {
+            "flicker_bg_msc": 19,
+            "flicker_rs_banding": 13,
+            "flicker_bg_peak": 9
+          }
+        },
+        "A05_low_cri_awb_step_fst56": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "awb_step": 24,
+            "monitor_glow": 24
+          }
+        },
+        "A06_null_static_photo_1pct_drift": {
+          "group": "must_abstain",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_flicker": 24
+          },
+          "top_reasons": {
+            "flicker_bg_peak": 24,
+            "flicker_bg_msc": 24,
+            "flicker_rs_banding": 16
+          }
+        },
+        "S01_1cheek_occl_1tile_flicker_seam": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "spatial_lighting_gradient": 24
+          }
+        },
+        "S02_2tile_screen_refl_mild_jaw": {
+          "group": "seam_stress",
+          "n": 24,
+          "accepted": 0,
+          "accept_pct": 0.0,
+          "fvr_pct": 100.0,
+          "p1_accepted": 0,
+          "wrong_lock": 0,
+          "wrong_lock_pct": 0.0,
+          "mae_bpm": null,
+          "stage_fails": {
+            "stage1_cg": 24
+          },
+          "top_reasons": {
+            "monitor_glow": 24
+          }
+        }
+      }
+    }
+  }
+}
