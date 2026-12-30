@@ -427,6 +427,12 @@ try {
   assert.match(csv, /session_stat,value/);
   assert.match(csv, /model,POS/);
   assert.match(csv, /watch_pairs,[1-9]\d*/);
+  assert.match(csv, /cg_policy,calibrated/);
+  assert.match(csv, /cg_status,(ok|info|warn|block)/);
+  assert.match(csv, /cg_windows,[1-9]\d*/);
+  await reach("#statLighting");
+  assert.notEqual((await page.textContent("#statLighting")).trim(), "Standby");
+  assert.ok((await page.textContent("#statLightingHint")).trim().length > 0);
   await check("#retain");
   await click("stop");
   await waitText("cam", "—");

@@ -3,6 +3,7 @@
 // Zero frame storage, zero external network access.
 import { DEFAULT_ROIS, FaceTracker } from "./face_tracker.mjs";
 import { ModelRuntime, WINDOW_SAMPLES } from "./model_runtime.mjs";
+import { evaluateCaptureGates } from "./cg_gate.mjs";
 
 const GAP = 550;
 const FALLBACK_SIZE = 160;
@@ -20,9 +21,82 @@ function analysisSize(video) {
   ];
 }
 
+function fallbackBgPatches(rois) {
+  if (!Array.isArray(rois) || rois.length !== 3) return null;
+  const firstR = Array.isArray(rois[0]) ? rois[0][0] : rois[0]?.r;
+  const n = firstR?.length ?? 0;
+  if (n <= 0) return null;
+  let sum = 0;
+  let cnt = 0;
+  for (let r = 0; r < 3; r++) {
+    const ch = Array.isArray(rois[r])
+      ? rois[r]
+      : [rois[r]?.r, rois[r]?.g, rois[r]?.b];
+    if (!ch || !ch[0] || !ch[1] || !ch[2]) continue;
+    const mid = Math.min(ch[0].length - 1, n >> 1);
+    const y = 0.299 * ch[0][mid] + 0.587 * ch[1][mid] + 0.114 * ch[2][mid];
+    if (Number.isFinite(y)) {
+      sum += y;
+      cnt++;
+    }
+  }
+  const dc = cnt > 0 ? Math.max(40, Math.min(200, sum / cnt)) : 96;
+  const makePatch = () => [
+    new Float64Array(n).fill(dc),
+    new Float64Array(n).fill(dc),
+    new Float64Array(n).fill(dc),
+  ];
+  return [makePatch(), makePatch()];
+}
+
+// Non-intrusive dark-skin-fair CG1-CG6 lighting/screen-glow preflight.
+// Always uses the calibrated policy (never verbatim CG1) and fails open on
+// background-dependent checks when margin strips are not visible.
+export function evaluateLightingPreflight({
+  rois,
+  bgPatches = null,
+  fClip = null,
+  fps = 30,
+  bgVisible = true,
+} = {}) {
+  const usedBgVisible = bgVisible !== false && bgPatches != null;
+  const effectiveBg = usedBgVisible ? bgPatches : fallbackBgPatches(rois);
+  const res = evaluateCaptureGates(
+    { roisMasked: rois, bgPatches: effectiveBg, fClip, fps },
+    { policy: "calibrated" },
+  );
+  return {
+    policy: "calibrated",
+    accepted: res.accepted,
+    invalidInput: res.invalidInput,
+    bgVisible: usedBgVisible,
+    severity: res.coachingHint.severity,
+    headline: res.coachingHint.headline,
+    message: res.coachingHint.message,
+    reasons: [...res.reasons],
+    advisories: [...res.uxAdvisories],
+    adaptiveMode: res.adaptiveMode,
+    droppedForehead: res.droppedForehead,
+    yFace: res.observables ? Math.round(res.observables.yFace * 10) / 10 : null,
+    yBg: res.observables ? Math.round(res.observables.yBg * 10) / 10 : null,
+  };
+}
+
 function resampleWindow(samples, end) {
   const rgb = new Array(WINDOW_SAMPLES);
   const background = new Float64Array(WINDOW_SAMPLES);
+  const cgRois = Array.from({ length: 3 }, () => [
+    new Float64Array(WINDOW_SAMPLES),
+    new Float64Array(WINDOW_SAMPLES),
+    new Float64Array(WINDOW_SAMPLES),
+  ]);
+  const cgBg = Array.from({ length: 2 }, () => [
+    new Float64Array(WINDOW_SAMPLES),
+    new Float64Array(WINDOW_SAMPLES),
+    new Float64Array(WINDOW_SAMPLES),
+  ]);
+  const cgClip = Array.from({ length: 3 }, () => new Float64Array(WINDOW_SAMPLES));
+  let bgVisibleCount = 0;
   let j = 0;
   for (let i = 0; i < WINDOW_SAMPLES; i++) {
     const t = end - 20000 + (i * 1000) / 30;
@@ -31,14 +105,34 @@ function resampleWindow(samples, end) {
     const b = samples[Math.min(j + 1, samples.length - 1)];
     const dt = b.t - a.t;
     const w = dt > 0 ? Math.max(0, Math.min(1, (t - a.t) / dt)) : 0;
-    rgb[i] = [0, 1, 2].map((r) => [
-      a.colors[r][0] + w * (b.colors[r][0] - a.colors[r][0]),
-      a.colors[r][1] + w * (b.colors[r][1] - a.colors[r][1]),
-      a.colors[r][2] + w * (b.colors[r][2] - a.colors[r][2]),
-    ]);
+    rgb[i] = [0, 1, 2].map((r) => {
+      const rr = a.colors[r][0] + w * (b.colors[r][0] - a.colors[r][0]);
+      const gg = a.colors[r][1] + w * (b.colors[r][1] - a.colors[r][1]);
+      const bb = a.colors[r][2] + w * (b.colors[r][2] - a.colors[r][2]);
+      cgRois[r][0][i] = rr;
+      cgRois[r][1][i] = gg;
+      cgRois[r][2][i] = bb;
+      cgClip[r][i] = (a.fClip?.[r] ?? 0) + w * ((b.fClip?.[r] ?? 0) - (a.fClip?.[r] ?? 0));
+      return [rr, gg, bb];
+    });
+    for (let k = 0; k < 2; k++) {
+      for (let c = 0; c < 3; c++) {
+        const av = a.bgPatches?.[k]?.[c] ?? 0;
+        const bv = b.bgPatches?.[k]?.[c] ?? 0;
+        cgBg[k][c][i] = av + w * (bv - av);
+      }
+    }
+    if (a.bgVisible !== false && b.bgVisible !== false) bgVisibleCount++;
     background[i] = a.background + w * (b.background - a.background);
   }
-  return { rgb, background };
+  return {
+    rgb,
+    background,
+    cgRois,
+    cgBg,
+    cgClip,
+    bgVisible: bgVisibleCount >= WINDOW_SAMPLES * 0.8,
+  };
 }
 
 function sampleFrame(ctx, video, width, height, tracker, nowMs) {
@@ -58,6 +152,7 @@ function sampleFrame(ctx, video, width, height, tracker, nowMs) {
 
   let hash = 2166136261;
   const colors = [];
+  const fClip = [];
   for (const box of track.rois) {
     const x = Math.max(0, Math.min(width - 1, Math.round(box[0] * width)));
     const y = Math.max(0, Math.min(height - 1, Math.round(box[1] * height)));
@@ -65,6 +160,7 @@ function sampleFrame(ctx, video, width, height, tracker, nowMs) {
     const h = Math.max(1, Math.min(height - y, Math.round(box[3] * height)));
     const rgb = [0, 0, 0];
     let count = 0;
+    let clipped = 0;
     for (let i = y; i < y + h; i++) {
       for (let j = x; j < x + w; j++) {
         const p = (i * width + j) * 4;
@@ -72,6 +168,7 @@ function sampleFrame(ctx, video, width, height, tracker, nowMs) {
           g = pixels[p + 1],
           b = pixels[p + 2];
         hash = Math.imul(hash ^ ((r << 16) | (g << 8) | b), 16777619);
+        if (r >= 250 || g >= 250 || b >= 250) clipped++;
         // Exclude clipped, dark and neutral areas inside the tracked ROI.
         if (r >= 250 || g < 25 || b < 15 || r <= g || r <= b + 5) continue;
         rgb[0] += r;
@@ -88,10 +185,12 @@ function sampleFrame(ctx, video, width, height, tracker, nowMs) {
       };
     }
     colors.push(rgb.map((v) => v / count));
+    fClip.push(clipped / (w * h));
   }
 
-  // Probe left/right margins away from the centered/tracked face for ambient flicker.
-  let background = 0;
+  // Probe left/right margins away from the centered/tracked face for ambient flicker & CG4/CG6.
+  const bgLeft = [0, 0, 0];
+  const bgRight = [0, 0, 0];
   const cols =
     width === FALLBACK_SIZE
       ? [8, 16, 143, 151]
@@ -102,15 +201,38 @@ function sampleFrame(ctx, video, width, height, tracker, nowMs) {
           Math.round(width * 0.95) - 1,
         ];
   for (let i = 0; i < height; i++) {
-    for (const col of cols) background += pixels[4 * (i * width + col) + 1];
+    const row = i * width;
+    for (let k = 0; k < 2; k++) {
+      const pl = 4 * (row + cols[k]);
+      bgLeft[0] += pixels[pl];
+      bgLeft[1] += pixels[pl + 1];
+      bgLeft[2] += pixels[pl + 2];
+      const pr = 4 * (row + cols[k + 2]);
+      bgRight[0] += pixels[pr];
+      bgRight[1] += pixels[pr + 1];
+      bgRight[2] += pixels[pr + 2];
+    }
   }
+  const invBg = 1 / (2 * height);
+  bgLeft[0] *= invBg;
+  bgLeft[1] *= invBg;
+  bgLeft[2] *= invBg;
+  bgRight[0] *= invBg;
+  bgRight[1] *= invBg;
+  bgRight[2] *= invBg;
+  const bgVisible =
+    !track.faceBox ||
+    (track.faceBox[0] > 0.12 && track.faceBox[0] + track.faceBox[2] < 0.88);
 
   return {
     track,
     reason: null,
     colors,
+    fClip,
     hash,
-    background: background / (4 * height),
+    background: 0.5 * (bgLeft[1] + bgRight[1]),
+    bgPatches: [bgLeft, bgRight],
+    bgVisible,
   };
 }
 
@@ -282,7 +404,15 @@ export async function startCamera(
         return reset("unreliable", "awb_step");
       }
 
-      last = { t, now, colors: data.colors, background: data.background };
+      last = {
+        t,
+        now,
+        colors: data.colors,
+        fClip: data.fClip,
+        background: data.background,
+        bgPatches: data.bgPatches,
+        bgVisible: data.bgVisible,
+      };
       samples.push(last);
       while (samples.length > 1 && samples[1].t <= t - 20000) samples.shift();
       if (t - samples[0].t < 20000) return publish("warming");
@@ -292,9 +422,25 @@ export async function startCamera(
       if (samples.length < 300) {
         return publish("unreliable", { reason: "weak_signal" });
       }
-      const { rgb, background } = resampleWindow(samples, t);
+      const { rgb, background, cgRois, cgBg, cgClip, bgVisible } =
+        resampleWindow(samples, t);
       const result = runtime.estimate(rgb, background);
-      publish(result.bpm != null ? "ready" : "unreliable", result);
+      let lighting = null;
+      try {
+        lighting = evaluateLightingPreflight({
+          rois: cgRois,
+          bgPatches: cgBg,
+          fClip: cgClip,
+          fps: 30,
+          bgVisible,
+        });
+      } catch {
+        lighting = null;
+      }
+      publish(result.bpm != null ? "ready" : "unreliable", {
+        ...result,
+        lighting,
+      });
     } catch {
       finish("error");
     } finally {

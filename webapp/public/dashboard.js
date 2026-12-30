@@ -416,6 +416,34 @@ function renderStats(demo, active) {
       : (snap.biasBpm > 0 ? "+" : "") + snap.biasBpm.toFixed(1) + " bpm",
   );
   setText("statModel", snap.modelName);
+  const lightingRow = $("statLightingRow");
+  if (demo) {
+    if (lightingRow?.dataset) lightingRow.dataset.severity = "standby";
+    setText("statLighting", "Demo");
+    setText(
+      "statLightingHint",
+      "Synthetic signal; live lighting preflight inactive.",
+    );
+  } else if (!active) {
+    if (lightingRow?.dataset) lightingRow.dataset.severity = "standby";
+    setText("statLighting", "Standby");
+    setText(
+      "statLightingHint",
+      "Calibrated CG1–CG6 preflight active when camera runs.",
+    );
+  } else if (snap.cgWindows === 0) {
+    if (lightingRow?.dataset) lightingRow.dataset.severity = "standby";
+    setText("statLighting", "Collecting 20 s");
+    setText(
+      "statLightingHint",
+      "Calibrated CG1–CG6 preflight checks lighting on each 20 s window.",
+    );
+  } else {
+    if (lightingRow?.dataset) lightingRow.dataset.severity = snap.cgStatus;
+    const bgNote = snap.cgBgVisible === false ? " · bg occluded" : "";
+    setText("statLighting", stats.cgHeadline + bgNote);
+    setText("statLightingHint", stats.cgMessage || "Steady lighting for sensing.");
+  }
 
   const summaryBits = [
     snap.modelName,
@@ -688,6 +716,13 @@ $("export").onclick = () => {
     "mae_bpm," + (snap.maeBpm ?? ""),
     "bias_bpm," + (snap.biasBpm ?? ""),
     "fps," + snap.fps,
+    "cg_policy," + snap.cgPolicy,
+    "cg_status," + snap.cgStatus,
+    "cg_reason," + snap.cgReason,
+    "cg_bg_visible," + (snap.cgBgVisible ?? ""),
+    "cg_windows," + snap.cgWindows,
+    "cg_flagged_windows," + snap.cgFlaggedWindows,
+    "cg_glow_windows," + snap.cgGlowWindows,
   ];
   const link = document.createElement("a");
   link.download = "mirrxor-" + sessionStart + ".csv";

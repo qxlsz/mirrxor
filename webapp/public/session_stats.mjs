@@ -23,6 +23,11 @@ export const WITHHOLD_CAUSE_LABELS = Object.freeze({
   face: "no face",
   multiple_faces: "no face",
   lighting: "lighting",
+  low_light: "lighting",
+  specular_clip: "lighting",
+  spectral_tilt: "lighting",
+  monitor_glow: "lighting",
+  spatial_lighting_gradient: "lighting",
   loop: "repeated frames",
   repeated_frame: "repeated frames",
   clock_drift: "clock drift",
@@ -74,6 +79,18 @@ export class SessionStats {
     this._absErrSum = 0;
     this._signedErrSum = 0;
     this._pairedKeys = new Set();
+    this.cgPolicy = "calibrated";
+    this.cgStatus = "standby";
+    this.cgReason = "none";
+    this.cgHeadline = "Standby";
+    this.cgMessage = "";
+    this.cgReasons = [];
+    this.cgAdvisories = [];
+    this.cgAdaptiveMode = "standard_pos";
+    this.cgBgVisible = null;
+    this.cgWindows = 0;
+    this.cgFlaggedWindows = 0;
+    this.cgGlowWindows = 0;
   }
 
   setModelName(name) {
@@ -159,6 +176,43 @@ export class SessionStats {
       this._snrSum += reading.snrDb;
       this._snrCount += 1;
     }
+    if (reading.lighting && typeof reading.lighting === "object") {
+      const cg = reading.lighting;
+      const sev =
+        cg.severity === "ok" ||
+        cg.severity === "info" ||
+        cg.severity === "warn" ||
+        cg.severity === "block"
+          ? cg.severity
+          : "ok";
+      const reasons = Array.isArray(cg.reasons)
+        ? cg.reasons.filter((r) => typeof r === "string")
+        : [];
+      this.cgPolicy = "calibrated";
+      this.cgStatus = sev;
+      this.cgReason = reasons[0] || "none";
+      this.cgHeadline =
+        typeof cg.headline === "string" && cg.headline.trim()
+          ? cg.headline.trim().slice(0, 64)
+          : "Lighting good";
+      this.cgMessage =
+        typeof cg.message === "string" && cg.message.trim()
+          ? cg.message.trim().slice(0, 120)
+          : "";
+      this.cgReasons = reasons;
+      this.cgAdvisories = Array.isArray(cg.advisories)
+        ? cg.advisories.filter((a) => typeof a === "string")
+        : [];
+      this.cgAdaptiveMode =
+        cg.adaptiveMode === "cg3_tier1_pos_plus_gr"
+          ? "cg3_tier1_pos_plus_gr"
+          : "standard_pos";
+      this.cgBgVisible =
+        typeof cg.bgVisible === "boolean" ? cg.bgVisible : null;
+      this.cgWindows += 1;
+      if (cg.accepted === false) this.cgFlaggedWindows += 1;
+      if (reasons.includes("monitor_glow")) this.cgGlowWindows += 1;
+    }
 
     const st = reading.status;
     if (st === "ready" && Number.isFinite(reading.bpm)) {
@@ -232,6 +286,13 @@ export class SessionStats {
       biasBpm: this.biasBpm,
       modelName: this.modelName,
       fps: this.fps,
+      cgPolicy: this.cgPolicy,
+      cgStatus: this.cgStatus,
+      cgReason: this.cgReason,
+      cgBgVisible: this.cgBgVisible,
+      cgWindows: this.cgWindows,
+      cgFlaggedWindows: this.cgFlaggedWindows,
+      cgGlowWindows: this.cgGlowWindows,
     };
   }
 }

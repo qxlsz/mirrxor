@@ -22,7 +22,20 @@ const withholdCauses = new Set([
   "clock drift",
   "other",
 ]);
+const cgStatuses = new Set(["standby", "ok", "info", "warn", "block"]);
+const cgReasons = new Set([
+  "none",
+  "awb_step",
+  "low_light",
+  "specular_clip",
+  "spectral_tilt",
+  "monitor_glow",
+  "spatial_lighting_gradient",
+  "invalid_input",
+]);
 const numIn = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
+const optCount = (n) =>
+  n === undefined || (Number.isInteger(n) && n >= 0 && n <= 100000);
 const validStats = (stats) =>
   only(stats, [
     "freshSec",
@@ -36,6 +49,13 @@ const validStats = (stats) =>
     "biasBpm",
     "modelName",
     "fps",
+    "cgPolicy",
+    "cgStatus",
+    "cgReason",
+    "cgBgVisible",
+    "cgWindows",
+    "cgFlaggedWindows",
+    "cgGlowWindows",
   ]) &&
   numIn(stats.freshSec, 0, 86400) &&
   numIn(stats.warmupSec, 0, 86400) &&
@@ -51,7 +71,18 @@ const validStats = (stats) =>
   (stats.biasBpm == null || numIn(stats.biasBpm, -200, 200)) &&
   typeof stats.modelName === "string" &&
   /^[A-Za-z0-9 ._+/()-]{1,48}$/.test(stats.modelName) &&
-  (stats.fps == null || numIn(stats.fps, 0, 240));
+  (stats.fps == null || numIn(stats.fps, 0, 240)) &&
+  (stats.cgPolicy === undefined || stats.cgPolicy === "calibrated") &&
+  (stats.cgStatus === undefined ||
+    (typeof stats.cgStatus === "string" && cgStatuses.has(stats.cgStatus))) &&
+  (stats.cgReason === undefined ||
+    (typeof stats.cgReason === "string" && cgReasons.has(stats.cgReason))) &&
+  (stats.cgBgVisible === undefined ||
+    stats.cgBgVisible === null ||
+    typeof stats.cgBgVisible === "boolean") &&
+  optCount(stats.cgWindows) &&
+  optCount(stats.cgFlaggedWindows) &&
+  optCount(stats.cgGlowWindows);
 
 export function validFeedback(value) {
   if (
