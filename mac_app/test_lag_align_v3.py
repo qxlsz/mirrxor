@@ -621,6 +621,71 @@ class TestMacRefSourceAndComparisonIntegration(unittest.TestCase):
         self.assertEqual(summary_trace.accepted_pairs, 3)
         self.assertEqual([d.start_s for d in summary_trace.decisions if d.accepted], [2.0, 4.0, 6.0])
 
+    def test_align_trace_v3_rejects_new_identity_epoch_after_seat_swap(self) -> None:
+        """Regression test for re-audit condition X8: never pair a second person against person A's Watch."""
+        # Raw trace dict with epoch 1 (72 BPM) then epoch 3 (108 BPM) against 72 BPM Watch.
+        windows = [
+            {
+                "start_s": float(a),
+                "end_s": float(a + 20.0),
+                "window_seconds": 20,
+                "status": "accepted",
+                "early": False,
+                "masked": False,
+                "provisional": False,
+                "camera_bpm": 72.0,
+                "green_ac_10hz": None,
+                "identity_epoch": 1,
+            }
+            for a in range(0, 30)
+        ] + [
+            {
+                "start_s": float(a),
+                "end_s": float(a + 20.0),
+                "window_seconds": 20,
+                "status": "accepted",
+                "early": False,
+                "masked": False,
+                "provisional": False,
+                "camera_bpm": 108.0,
+                "green_ac_10hz": None,
+                "identity_epoch": 3,
+            }
+            for a in range(55, 85)
+        ]
+        ref_rel = [(float(t), 72.0) for t in range(0, 120, 5)]
+        summary = comparison.align_trace_v3(
+            {"windows": windows}, ref_source="apple_watch_workout", ref_samples=ref_rel
+        )
+        self.assertGreater(summary.accepted_pairs, 0)
+        self.assertEqual(summary.reject_reason_counts.get("new_identity_epoch"), 30)
+        self.assertFalse(any(d.accepted and d.camera_bpm == 108.0 for d in summary.decisions))
+        self.assertLessEqual(summary.mae_bpm or 0.0, 1.0)
+
+        # Session object carries identity_epoch into align_trace_v3 too.
+        sess = Session("Mac webcam", True, ref_source="apple_watch_workout")
+        for w in windows:
+            sess.append(
+                {
+                    "window_start": w["start_s"],
+                    "window_end": w["end_s"],
+                    "window_seconds": 20,
+                    "status": "accepted",
+                    "bpm": w["camera_bpm"],
+                    "early": False,
+                    "masked": False,
+                    "provisional": False,
+                },
+                START_UTC,
+                identity_epoch=w["identity_epoch"],
+            )
+        ref_abs = [(START_UTC + t, b) for t, b in ref_rel]
+        summary_sess = comparison.align_trace_v3(
+            sess, ref_source="apple_watch_workout", ref_samples=ref_abs
+        )
+        self.assertEqual(summary_sess.reject_reason_counts.get("new_identity_epoch"), 30)
+        self.assertFalse(any(d.accepted and d.camera_bpm == 108.0 for d in summary_sess.decisions))
+
 
 if __name__ == "__main__":
     unittest.main()

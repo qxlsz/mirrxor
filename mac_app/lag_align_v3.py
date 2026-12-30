@@ -1564,6 +1564,7 @@ def align_windows_v3(
     reject_counts: Dict[str, int] = {}
     excluded_early = 0
     accepted_errors: List[float] = []
+    first_epoch: Optional[int] = None
 
     def _reject(
         start_s: float,
@@ -1607,6 +1608,20 @@ def align_windows_v3(
             excluded_early += 1
             _reject(start_s, end_s, "early_provisional_excluded")
             continue
+
+        # 1b. A new face-lock epoch may be another person; keep the reference bound to the first epoch.
+        raw_epoch = win.get("identity_epoch")
+        if raw_epoch is not None and not isinstance(raw_epoch, bool):
+            try:
+                epoch = int(raw_epoch)
+            except (TypeError, ValueError):
+                epoch = None
+            if epoch is not None:
+                if first_epoch is None:
+                    first_epoch = epoch
+                elif epoch != first_epoch:
+                    _reject(start_s, end_s, "new_identity_epoch")
+                    continue
 
         # 2. Camera acceptance & finite BPM validation.
         raw_bpm = win.get("camera_bpm")

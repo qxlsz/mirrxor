@@ -670,6 +670,7 @@ public final class CameraISPGuard {
     private var ownedDeviceAdapter: AVFoundationDeviceAdapter?
     private var ownedInputAdapter: AVFoundationDeviceInputAdapter?
     private var cfrAppliedByGuard = false
+    private var appliedDuration = CMTime.invalid
     private var lastCFRResult: CFRLockResult?
 
     public init(
@@ -748,8 +749,12 @@ public final class CameraISPGuard {
         if cfr.isLocked {
             let inputStillLocked = guardedInput?.isLockedVideoFrameDurationSupported == true
                 && guardedInput?.activeLockedVideoFrameDuration.isValid == true
-            let minMaxStillLocked = device.activeVideoMinFrameDuration.isValid
+                && (!appliedDuration.isValid || CMTimeCompare(guardedInput!.activeLockedVideoFrameDuration, appliedDuration) == 0)
+            let minMaxStillLocked = appliedDuration.isValid
+                && device.activeVideoMinFrameDuration.isValid
                 && device.activeVideoMaxFrameDuration.isValid
+                && CMTimeCompare(device.activeVideoMinFrameDuration, appliedDuration) == 0
+                && CMTimeCompare(device.activeVideoMaxFrameDuration, appliedDuration) == 0
             if !inputStillLocked && !minMaxStillLocked {
                 cfr = CFRLockResult(
                     requestedFPS: cfr.requestedFPS,
@@ -844,6 +849,7 @@ public final class CameraISPGuard {
         ownedInputAdapter = nil
         guardedDevice = nil
         guardedInput = nil
+        appliedDuration = .invalid
         lastCFRResult = nil
     }
 
@@ -902,6 +908,7 @@ public final class CameraISPGuard {
         }
 
         let targetDuration = device.listedFrameDuration(closestTo: cmTimeForFPS(selectedFPS))
+        appliedDuration = .invalid
         var clearedAutoVFR = false
 
         do {
@@ -919,6 +926,7 @@ public final class CameraISPGuard {
                device.minSupportedLockedVideoFrameDuration.isValid,
                CMTimeCompare(targetDuration, device.minSupportedLockedVideoFrameDuration) >= 0 {
                 input.activeLockedVideoFrameDuration = targetDuration
+                appliedDuration = targetDuration
                 cfrAppliedByGuard = true
                 return CFRLockResult(
                     requestedFPS: config.targetFPS,
@@ -934,6 +942,7 @@ public final class CameraISPGuard {
 
             device.activeVideoMinFrameDuration = targetDuration
             device.activeVideoMaxFrameDuration = targetDuration
+            appliedDuration = targetDuration
             cfrAppliedByGuard = true
             return CFRLockResult(
                 requestedFPS: config.targetFPS,

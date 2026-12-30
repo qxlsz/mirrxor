@@ -87,9 +87,16 @@ def _vision_candidates_to_face_detections(frame_output):
     detections = []
     for cand in to_primary_face_lock_detections(frame_output):
         x, y, w, h = cand["box"]
+        # Apple Vision's face box starts ~17% lower and is ~85% as large as OpenCV Haar's;
+        # rescale to Haar forehead-to-chin proportions so forehead ROIs stay above eyebrows.
         detections.append(
             FaceDetection(
-                box=Box(x=x, y=y, w=w, h=h),
+                box=Box(
+                    x=x - 0.075 * w / 0.85,
+                    y=y - 0.17 * h / 0.85,
+                    w=w / 0.85,
+                    h=h / 0.85,
+                ),
                 confidence=float(cand["confidence"]),
                 yaw=float(cand["yaw"]),
                 pitch=float(cand["pitch"]),
@@ -130,6 +137,7 @@ class FaceLockGuard:
     """
 
     DETECT_INTERVAL_S = 0.24
+    SECOND_FACE_MEMORY_S = 10.0
 
     def __init__(self, decoder, lock=None, *, vision_roi_provider=None):
         self.decoder = decoder
@@ -152,7 +160,7 @@ class FaceLockGuard:
         self.last_epoch_reset = False
         self.last_vision_telemetry = None
         self._last_detect_count = 0
-        self._seen_second_face = False
+        self._second_face_t = None
 
     def _blank(self, status):
         return dict(
@@ -196,7 +204,8 @@ class FaceLockGuard:
         self.last_output = None
         self.last_epoch_reset = False
         self._last_detect_count = 0
-        self._seen_second_face = False
+        # Preserve _second_face_t across freeze/replay resets so a brief stall during user
+        # departure cannot clear recent bystander memory (B7).
         self._reset_vision_provider()
         self.decoder.reset()
 
@@ -269,7 +278,7 @@ class FaceLockGuard:
             self.last_output = None
             self.last_epoch_reset = True
             self._last_detect_count = 0
-            self._seen_second_face = False
+            self._second_face_t = None
             self._reset_vision_provider()
             self._reset_decoder_internal()
             return self._blank("gap")
@@ -297,9 +306,12 @@ class FaceLockGuard:
                 detections = ()
 
         if is_tick:
-            self._last_detect_count = len(detections)
+            self._last_detect_count = max(
+                len(detections),
+                int((self.last_vision_telemetry or {}).get("candidate_count", 0)),
+            )
             if self._last_detect_count > 1:
-                self._seen_second_face = True
+                self._second_face_t = t
 
         out = self.lock.step(t, detections, is_detector_tick=is_tick)
         epoch_bumped = size_reset or (out.identity_epoch != self._last_epoch)
@@ -340,10 +352,15 @@ class FaceLockGuard:
         multi_acq = (
             self._last_detect_count > 1
             and out.lock_state == LockState.UNLOCKED.value
-            and is_multi_face_acquisition_reason(out.reason)
+            and (
+                is_multi_face_acquisition_reason(out.reason)
+                or out.reason == "no_eligible_primary"
+                or out.reason.endswith(":no_eligible_primary")
+            )
         )
         bystander_risk = (
-            self._seen_second_face
+            self._second_face_t is not None
+            and 0.0 <= t - self._second_face_t <= self.SECOND_FACE_MEMORY_S
             and self._last_detect_count > 0
             and self.lock.identity_epoch > 0
         )

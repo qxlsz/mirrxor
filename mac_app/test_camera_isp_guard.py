@@ -146,6 +146,16 @@ class PurityAndPackagingContractTests(unittest.TestCase):
         self.assertIn('@_cdecl("pulse_isp_status")', camera_swift)
         self.assertIn("ispGuard.applySessionGuards", camera_swift)
         self.assertIn("ispGuard.restoreOnTeardown()", camera_swift)
+        # X15: Center Stage & CFR restore must run before session.stopRunning() in teardown().
+        teardown_body = camera_swift.split("func teardown()", 1)[1].split("func start(", 1)[0]
+        self.assertLess(
+            teardown_body.index("ispGuard.restoreOnTeardown()"),
+            teardown_body.index("session.stopRunning()"),
+        )
+        # X16: evaluateStatus() must compare live durations against appliedDuration, not merely .isValid.
+        self.assertIn("private var appliedDuration = CMTime.invalid", swift)
+        self.assertIn("CMTimeCompare(device.activeVideoMinFrameDuration, appliedDuration) == 0", swift)
+        self.assertIn("CMTimeCompare(device.activeVideoMaxFrameDuration, appliedDuration) == 0", swift)
 
     def test_specs_and_build_scripts_wire_isp_guard_and_preserve_041(self):
         for spec_name in ("Public.spec", "Pulse.spec"):

@@ -2625,3 +2625,20 @@ exit), and zero modifications outside the 5 locked files:
 - `mac_app.portability --source .` (0 errors, 0 warnings) and `mac_app.test_icon` (3/3).
 - `macpulse` suite (52/52 on MLX or stock fallback + `test_respiration` 25/25), all 27 sandboxed `mac_app` modules forward & reverse under `mac_app/offline.sb`, unsandboxed `test_offline` + `test_portability` (19/19), and unified `bench` (129/129).
 - Clean fast-forward ancestry (`git merge-base --is-ancestor origin/main HEAD`) and empty `git diff origin/main -- webapp bench macpulse`.
+
+### Verified Results (Phase 2 — `qxlsz/sprint-mac-v042-go`)
+
+- **Ancestry & invariants:** `origin/main` (`0d17bbd`) is an ancestor of `HEAD`; `git diff origin/main -- webapp bench macpulse` is empty; `mac_app/test_v042_audit.py` is byte-identical to `02d06e3`; version remains `0.4.1`, `Personalize` paused, mic OFF, `MIRRXOR_VISION_ROI` OFF by default.
+- **`MAC_V042_AUDIT_GATE=1` (`mac_app.test_v042_audit`):** **50/50 OK** (`48` passed, `2` skipped by design, `0` failures; `55.62 s`, `239.5 MiB` peak RSS).
+- **Staged non-`04641c2` re-audit gate (`da0bdd8:mac_app/test_v042_reaudit.py`, `MAC_V042_REAUDIT_GATE=2`):** All repaired conditions (`B3`, `B5`, `B7`, `X8`, `X11`, `X15`, `X16`, `X23` with `forehead_on_brows_or_eyes_on=0.11` vs `0.12` off) and all remaining non-`04641c2` checks (`B1`, `B2`, `B4`, `B6`, `B9`, `B10`, `B11`, `X2a`, `X2b`, `X3`, `X7`, `X9`, `X10`, `X12`, `X13`, `X14`, `X17`, `X18`, `X19`, `X20`, `X21` with `10/10` + `7/7` web tests) **safe** (`284.27 s`, `626.4 MiB` peak RSS); `X5` full 24-session `59.940` fps check `91.7%` within 22 s (`worst=1.4 BPM`, `0` over 10 BPM).
+- **Swift typecheck (`-warnings-as-errors` across `Camera.swift`, `CameraISPGuard.swift`, `VisionFaceROI.swift`):**
+  - `arm64-apple-macos15.0`: **exit `0`** (`34.62 s`, `1537.2 MiB` cold RSS).
+  - Host SDK: **exit `0`** (`4.68 s`, `405.0 MiB` warm RSS).
+- **Portability & icon:** `mac_app.portability --source .` **`[PASS] source: . (0 errors, 0 warnings)`**; `mac_app.test_icon` **3/3 passed**.
+- **`macpulse` suite (sandboxed under `mac_app/offline.sb`):** Combined MLX 0.33.0 (`test_fixtures` + `test_mlx_conv1d` + `test_respiration`) **52/52 passed** (`6.24 s`, `195.2 MiB` peak RSS); stock Python 3.9.6 `test_respiration` **25/25 forward** (`1.21 s`, `25.0 MiB` RSS) and **25/25 reverse** (`1.10 s`).
+- **Full sandboxed `mac_app` + `calibration` suite (28 modules serially under `mac_app/offline.sb`):**
+  - **Forward:** **300 run (`297` passed, `3` owner-local real-weight parity skipped, `0` failures; `60.15 s`, `447.3 MiB` peak single-process RSS)**.
+  - **Reverse (reversed module & test-method order):** **300 run (`297` passed, `3` skipped, `0` failures; `56.16 s`, `445.1 MiB` peak single-process RSS)**.
+- **Unsandboxed `mac_app.test_offline` + `mac_app.test_portability`:** **19/19 passed** (`26.37 s`, `289.4 MiB` peak RSS).
+- **Official 7-module `bench` suite (stock Python 3.9.6, `mac_app/offline.sb`):** **129/129 passed** (`22.05 s`, `47.5 MiB` peak RSS).
+- **Decision:** **GO for fast-forward merge onto `origin/main` (`0d17bbd`)**, with version `0.4.1` held pending owner-local USB webcam check, consented Early POS check, and real-video POS noise calibration (`23ab0b8`).

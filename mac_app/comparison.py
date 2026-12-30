@@ -117,6 +117,7 @@ def align_trace_v3(
             "provisional": bool(w.is_early_or_masked),
             "camera_bpm": w.camera,
             "green_ac_10hz": (w.signal if w.signal and len(w.signal) == 200 else None),
+            "identity_epoch": w.identity_epoch,
         }
         norm_windows.append(row)
         if ref_samples is None and w.watch is not None and not w.typed and w.observed is not None:

@@ -719,6 +719,81 @@ class SessionQualityAndDashboardEpochResetTests(unittest.TestCase):
         self.assertIn("mac_app.test_face_lock", BUILD_CMD_PATH.read_text(encoding="utf-8"))
         self.assertIn("FaceLockGuard", CAPTURE_PATH.read_text(encoding="utf-8"))
 
+    def test_second_face_memory_expires_for_solo_user_and_survives_freeze_reset_and_distant_pair(self) -> None:
+        """Regression tests for re-audit conditions B3, B5, and B7."""
+        from .capture import FaceLockGuard
+
+        class _StubDecoder:
+            def __init__(self, det):
+                self.detector = det
+                self.batch = []
+                self.box = None
+                self._seq = 0
+
+            def reset(self):
+                self.batch = []
+                self.box = None
+
+            def push(self, frame, t):
+                self._seq += 1
+                return dict(
+                    reading_id=self._seq,
+                    window_start=None,
+                    window_end=None,
+                    status="collecting",
+                    progress=0.0,
+                    bpm=None,
+                    rois=[],
+                    trace=[],
+                    scores=[],
+                    bpm_axis=[],
+                )
+
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        scale = 360.0 / 640.0
+
+        def scaled(boxes):
+            return np.array([[x * scale, y * scale, w * scale, h * scale] for x, y, w, h in boxes], dtype=float) if boxes else ()
+
+        # B5: Two distant small faces (both ineligible -> no_eligible_primary) must emit multiple_faces immediately.
+        far_det = Mock(detectMultiScale=Mock(return_value=scaled([(180.0, 200.0, 56.0, 66.0), (400.0, 200.0, 56.0, 66.0)])))
+        far_guard = FaceLockGuard(_StubDecoder(far_det))
+        res_b5 = far_guard.push(frame, 100.0)
+        self.assertEqual(res_b5["status"], "multiple_faces")
+
+        # B3: Brief passer-by at t=112..113 s must NOT cause multiple_faces when solo user looks away at t=130 s.
+        user = (240.0, 145.0, 160.0, 190.0)
+        passerby = (40.0, 170.0, 75.0, 90.0)
+        current_boxes = [user]
+        b3_det = Mock(detectMultiScale=Mock(side_effect=lambda *a, **k: scaled(current_boxes)))
+        b3_guard = FaceLockGuard(_StubDecoder(b3_det))
+        # Acquire lock on solo user (0..1 s), then brief passer-by at 12..13 s, then solo until 29 s, then look away at 30 s.
+        for i in range(1, 30 * 30):
+            t = 100.0 + i / 30.0
+            if 112.0 <= t < 113.0:
+                current_boxes = [user, passerby]
+            elif 129.0 <= t < 130.0:
+                current_boxes = []
+            else:
+                current_boxes = [user]
+            out = b3_guard.push(frame, t)
+            self.assertNotEqual(out["status"], "multiple_faces", f"unexpected multiple_faces at t={t:.2f}")
+
+        # B7: Freeze reset (FaceLockGuard.reset()) while user leaves must retain recent second-face memory.
+        b7_boxes = [user]
+        b7_det = Mock(detectMultiScale=Mock(side_effect=lambda *a, **k: scaled(b7_boxes)))
+        b7_guard = FaceLockGuard(_StubDecoder(b7_det))
+        for i in range(1, 45):
+            t = 200.0 + i / 30.0
+            b7_boxes = [user, passerby] if t >= 201.0 else [user]
+            b7_guard.push(frame, t)
+        self.assertIsNotNone(b7_guard._second_face_t)
+        # Simulate RepeatGuard freeze reset, then only bystander remains 1 s later.
+        b7_guard.reset()
+        b7_boxes = [passerby]
+        out_b7 = b7_guard.push(frame, 202.5)
+        self.assertEqual(out_b7["status"], "multiple_faces")
+
 
 if __name__ == "__main__":
     unittest.main()

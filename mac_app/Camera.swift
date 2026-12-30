@@ -123,12 +123,12 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         for observer in existingObservers {
             NotificationCenter.default.removeObserver(observer)
         }
-        if session.isRunning {
-            session.stopRunning()
-        }
         ispLock.lock()
         ispGuard.restoreOnTeardown()
         ispLock.unlock()
+        if session.isRunning {
+            session.stopRunning()
+        }
         session.beginConfiguration()
         for input in session.inputs {
             session.removeInput(input)

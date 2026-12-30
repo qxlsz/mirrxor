@@ -980,6 +980,50 @@ class DashboardVisionTelemetryAndCalibrationIsolationTests(unittest.TestCase):
             self.assertEqual(pair_note, "Early provisional window")
             self.assertFalse(ui.grab().isNull())
 
+    def test_vision_box_conversion_lifts_forehead_and_turned_peer_triggers_multiple_faces(self):
+        """Regression tests for re-audit conditions X11 and X23."""
+        from macpulse.pos_decoder import POSDecoder
+
+        # X23: Vision box is converted to Haar forehead-to-chin proportions (wider, taller, higher top).
+        raw_out = compute_frame_output_py(
+            timestamp=1.0,
+            image_width=640,
+            image_height=480,
+            observations=[make_synthetic_face(cx=320.0, cy=240.0, iod_px=80.0)],
+        )
+        raw_x, raw_y, raw_w, raw_h = to_primary_face_lock_detections(raw_out)[0]["box"]
+        converted = capture._vision_candidates_to_face_detections(raw_out)[0].box
+        self.assertAlmostEqual(converted.w, raw_w / 0.85, places=5)
+        self.assertAlmostEqual(converted.h, raw_h / 0.85, places=5)
+        self.assertLess(converted.y, raw_y)
+        self.assertAlmostEqual(converted.y, raw_y - 0.17 * raw_h / 0.85, places=5)
+
+        # X11: Two faces where the larger one is turned 40 deg still reports multiple_faces.
+        frames = [(10.0 + i / 30.0, _make_pulsing_frame(i / 30.0, 72.0)) for i in range(45)]
+        obs_pair = [
+            make_synthetic_face(cx=180.0, cy=240.0, iod_px=70.0, yaw_deg=40.0),
+            make_synthetic_face(cx=460.0, cy=240.0, iod_px=62.0, yaw_deg=0.0),
+        ]
+        provider = _ScriptedVisionProvider(
+            lambda _fr, t, w, h: compute_frame_output_py(
+                timestamp=t, image_width=w, image_height=h, observations=obs_pair, mode="keyframe"
+            )
+        )
+        sent = []
+        with patch.object(capture, "send", lambda meta, pixels=b"": sent.append(meta)):
+            capture.run(
+                None,
+                threading.Event(),
+                lambda: _StreamCamera(frames),
+                lambda _: POSDecoder(),
+                wall_clock=lambda: 1000.0,
+                mono_clock=lambda: 10.0,
+                vision_roi=True,
+                vision_roi_provider=provider,
+            )
+        statuses = [m["result"]["status"] for m in sent if "result" in m]
+        self.assertIn("multiple_faces", statuses)
+
 
 if __name__ == "__main__":
     unittest.main()
