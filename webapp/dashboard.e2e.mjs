@@ -325,6 +325,9 @@ try {
   assert.match(csv, /webcam,/);
   assert.match(csv, /watch,\d+,89,provisional/);
   assert.doesNotMatch(csv, /manual/);
+  assert.match(csv, /session_stat,value/);
+  assert.match(csv, /model,POS/);
+  assert.match(csv, /watch_pairs,[1-9]\d*/);
   await check("#retain");
   await click("stop");
   await waitText("cam", "—");
@@ -454,9 +457,66 @@ try {
   await waitText("accountNotice", "Feedback sent.");
   assert.equal(records.length, 1);
   assert.ok(records[0].trace.samples > 0);
+  assert.equal(records[0].stats.modelName, "POS");
+  assert.ok(records[0].stats.watchPairs >= 1);
+  assert.ok(Number.isFinite(records[0].stats.maeBpm));
+  assert.ok(Number.isFinite(records[0].stats.biasBpm));
   assert.equal(records[0].studioIngestId, "a".repeat(32));
   assert.equal(records[0].note, "The watch reading was steady.");
   assert.match(await page.textContent("#guidance"), /evenly lit/);
+
+  // Verify clickable stats readout pill opens Settings + expands Session stats,
+  // and local float32 weights picker loads valid bundles & rejects NaN fail-closed.
+  await page.click("#settings [data-close]");
+  await page.click("#statsPill");
+  assert.equal(
+    await page.evaluate(() => document.getElementById("sessionStatsPanel").open),
+    true,
+  );
+  await page.click("#modelPanel > summary");
+  const synthBundle = {
+    format: "mirrxor-browser-weights-v1",
+    architecture: "v04_ranker",
+    name: "Pulse v0.4 E2E",
+    version: "0.4-e2e",
+    tensors: {
+      ranker: { shape: [35], dtype: "float32", data: Array(35).fill(0.05) },
+    },
+  };
+  await page.setInputFiles("#modelFiles", {
+    name: "v04-e2e.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(synthBundle)),
+  });
+  await page.waitForFunction(() =>
+    document.getElementById("modelStatus").textContent.includes("Pulse v0.4 E2E"),
+  );
+  assert.equal(await page.textContent("#statModel"), "Pulse v0.4 E2E");
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.evaluate(() => {
+    document.getElementById("settings").scrollTop = 0;
+  });
+  await preview("desktop-stats");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    document.getElementById("settings").scrollTop = 0;
+  });
+  await preview("mobile-stats");
+  await page.setViewportSize({ width: 1440, height: 940 });
+  // Corrupt JSON with non-finite/null weight must fail closed while keeping previous model
+  await page.setInputFiles("#modelFiles", {
+    name: "bad.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({ ...synthBundle, tensors: { ranker: { shape: [35], dtype: "float32", data: ["NaN", ...Array(34).fill(0)] } } }),
+    ),
+  });
+  await page.waitForFunction(() =>
+    document.getElementById("modelStatus").textContent.includes("Weights rejected"),
+  );
+  assert.equal(await page.textContent("#statModel"), "Pulse v0.4 E2E");
+  await page.click("#resetModel");
+  await waitText("statModel", "POS");
   page.once("dialog", (d) => d.accept());
   await click("revoke");
   await page.waitForSelector("#reports", { state: "hidden" });

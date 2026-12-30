@@ -5,6 +5,7 @@
   "outputDirectory": "public",
   "rewrites": [
     { "source": "/pair", "destination": "/pair.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/healthz", "destination": "/api/router" },
     { "source": "/api/(.*)", "destination": "/api/router" }
   ],

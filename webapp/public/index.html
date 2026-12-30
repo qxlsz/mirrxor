@@ -9,10 +9,9 @@
       content="Experimental webcam pulse estimation compared with a wearable reference. Camera processing stays on your device."
     />
     <title>MirrXor</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2308080a'/%3E%3Cg transform='translate(3.2 3.2) scale(.8)'%3E%3Cpath d='M4 4a12.1 12.1 0 0 1 0 24M28 4a12.1 12.1 0 0 0 0 24' fill='none' stroke='%23f4f4f6' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.9' fill='%23ff4554'/%3E%3C/g%3E%3C/svg%3E"
-    />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link
       rel="preload"
       href="/fonts/questrial-latin-400.woff2"
@@ -28,9 +27,11 @@
   <body>
     <header class="bar">
       <div class="brand">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M4 4a12.1 12.1 0 0 1 0 24M28 4a12.1 12.1 0 0 0 0 24" />
-          <circle cx="16" cy="16" r="2.3" /></svg
+        <svg class="mark" viewBox="0 0 512 512" aria-hidden="true">
+          <path
+            d="M0 23 233 256 83 406V332l76-76L56 153V433L0 489ZM512 23 279 256 429 406V332l-76-76 103-103V433l56 56ZM57 34h74L256 159 381 34h74L256 233ZM57 478h74L256 353 381 478h74L256 279Z"
+          />
+          <path class="gem" d="M256 234.5 277.5 256 256 277.5 234.5 256Z" /></svg
         >MirrXor
       </div>
       <nav aria-label="MirrXor">
@@ -61,7 +62,7 @@
         <div class="reading">
           <div class="value"><b id="cam" class="blank">—</b><span>bpm</span></div>
           <p>
-            Provisional camera estimate · <small id="camTime">Camera off</small>
+            MirrXor model · provisional · <small id="camTime">Camera off</small>
             <span id="feed" class="sr">Camera off</span>
           </p>
         </div>
@@ -90,6 +91,15 @@
           <span class="sr"><span id="chartTitle">Waveform</span> · 20 s</span>
           <span id="empty">Waiting for camera signal</span>
         </div>
+        <button
+          type="button"
+          id="statsPill"
+          class="stats-pill"
+          data-open="settings"
+          data-expand="sessionStatsPanel"
+        >
+          POS · Session stats
+        </button>
         <div class="actions dock">
           <button id="start" class="primary"><span>Start camera</span></button>
           <button id="stop" hidden>Stop</button>
@@ -109,7 +119,10 @@
       </section>
     </main>
     <div class="foot">
-      <p>Experimental research preview · Video stays on device</p>
+      <p>
+        Experimental research preview · Video stays on device ·
+        <a href="/privacy">Privacy</a>
+      </p>
       <footer>Built by Blood</footer>
     </div>
 
@@ -171,11 +184,12 @@
           <button id="clearWatch" hidden>Clear readings</button>
         </div>
         <p class="fine">
-          To compare, sync while the camera is on or turn on delayed
-          comparison in Settings before Stop. Keep your code private. The last
-          hour of heart rate and available blood oxygen readings travels over
-          HTTPS. MirrXor can read them and clears the transfer after pickup or
-          within 10 minutes.
+          Wearable check for MirrXor model evaluation &amp; data collection. To
+          compare, sync while the camera is on or turn on delayed comparison in
+          Settings before Stop. Keep your code private. The last hour of heart
+          rate and available blood oxygen readings travels over HTTPS. MirrXor
+          can read them and clears the transfer after pickup or within 10
+          minutes.
         </p>
       </div>
       <div class="more">
@@ -335,10 +349,12 @@
         <button class="close" data-close aria-label="Close"></button>
       </header>
       <div class="card">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M4 4a12.1 12.1 0 0 1 0 24M28 4a12.1 12.1 0 0 0 0 24" />
-        <circle cx="16" cy="16" r="2.3" /></svg
-      >
+        <svg class="mark" viewBox="0 0 512 512" aria-hidden="true">
+          <path
+            d="M0 23 233 256 83 406V332l76-76L56 153V433L0 489ZM512 23 279 256 429 406V332l-76-76 103-103V433l56 56ZM57 34h74L256 159 381 34h74L256 233ZM57 478h74L256 353 381 478h74L256 279Z"
+          />
+          <path class="gem" d="M256 234.5 277.5 256 256 277.5 234.5 256Z" /></svg
+        >
         <div>
           <strong id="macName">MirrXor 0.4.1</strong>
           <span id="macFile">MirrXor-arm64.dmg</span>
@@ -375,10 +391,99 @@
       <header>
         <div>
           <h2 id="settingsTitle">Settings &amp; consent</h2>
-          <p>All readings are provisional. For research only.</p>
+          <p>
+            MirrXor model prototype · provisional readings for evaluation &amp;
+            consented data collection.
+          </p>
         </div>
         <button class="close" data-close aria-label="Close"></button>
       </header>
+      <section class="stats-section">
+        <details id="sessionStatsPanel">
+          <summary>
+            Session stats<small id="statsSummary">Standby</small>
+          </summary>
+          <div class="stat-grid">
+            <div class="stat-item">
+              <span>Fresh</span><strong id="statFresh">0:00</strong>
+            </div>
+            <div class="stat-item">
+              <span>Warm-up</span><strong id="statWarmup">0:00</strong>
+            </div>
+            <div class="stat-item">
+              <span>Withheld</span><strong id="statWithheld">0:00</strong>
+            </div>
+            <div class="stat-item">
+              <span>Lost</span><strong id="statLost">0:00</strong>
+            </div>
+            <div class="stat-item">
+              <span>Top withhold</span><strong id="statCause">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Live SNR</span><strong id="statSnr">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Frame rate</span><strong id="statFps">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Face tracking</span><strong id="statFace">Standby</strong>
+            </div>
+            <div class="stat-item">
+              <span>Eval pairs</span><strong id="statPairs">0</strong>
+            </div>
+            <div class="stat-item">
+              <span>Provisional MAE</span><strong id="statMae">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Provisional bias</span><strong id="statBias">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Active model</span><strong id="statModel">POS</strong>
+            </div>
+          </div>
+          <p class="fine">
+            Wearable check pairs are used for model evaluation and consented
+            data collection.
+          </p>
+        </details>
+        <details id="modelPanel">
+          <summary>
+            MirrXor model<small id="modelSummary">POS baseline</small>
+          </summary>
+          <p class="fine">
+            Runs our MirrXor float32 temporal model locally in browser RAM.
+            Local weights stay on device and are never uploaded.
+          </p>
+          <div class="fields">
+            <label
+              >Load local weights (.json or manifest.json + weights.bin)
+              <input
+                type="file"
+                id="modelFiles"
+                aria-label="Load local MirrXor model weights"
+                accept=".json,.bin"
+                multiple
+              />
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" id="loadPublicModel" hidden>
+              Load hosted weights
+            </button>
+            <button type="button" id="resetModel" class="text" hidden>
+              Reset to POS baseline
+            </button>
+          </div>
+          <p id="modelStatus" class="fine" role="status">
+            Built-in multi-ROI POS/CHROM active.
+          </p>
+          <p class="fine">
+            Same-origin /models/ bundles work under default-src &apos;self&apos;.
+            Allowlisted Hugging Face raw URLs via PUBLIC_MODEL_URL require
+            opt-in connect-src CSP.
+          </p>
+        </details>
+      </section>
       <section id="account" hidden>
         <h3>Account</h3>
         <p id="identity">Sign in to share session feedback and see guidance.</p>
