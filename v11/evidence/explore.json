@@ -1,0 +1,95 @@
+{
+ "ranking": {
+  "encodes": {
+   "avi": {
+    "withheld": {
+     "within5": 46,
+     "over10": 18,
+     "6to10": 6
+    },
+    "passed": {
+     "within5": 29,
+     "over10": 2
+    }
+   },
+   "28": {
+    "withheld": {
+     "within5": 48,
+     "6to10": 7,
+     "over10": 63
+    },
+    "passed": {
+     "within5": 16,
+     "over10": 6,
+     "6to10": 1
+    }
+   },
+   "43": {
+    "withheld": {
+     "over10": 119,
+     "6to10": 23,
+     "within5": 30
+    },
+    "passed": {
+     "over10": 9,
+     "6to10": 1,
+     "within5": 1
+    }
+   }
+  },
+  "only_spatial": {
+   "withheld": {
+    "over10": 6,
+    "within5": 36
+   },
+   "passed": {
+    "over10": 1,
+    "within5": 31
+   }
+  },
+  "stale_chroma": {
+   "avi": {
+    "usable": 171,
+    "original": 0,
+    "shuffled": 0
+   },
+   "28": {
+    "usable": 171,
+    "original": 22,
+    "shuffled": 0
+   },
+   "43": {
+    "usable": 176,
+    "original": 129,
+    "shuffled": 16
+   }
+  },
+  "right_ranked_above_wrong": 0.69,
+  "right_above_every_wrong": 14,
+  "median_right_below_level": 6.2,
+  "released": 2
+ },
+ "v04_on_shuffled_copies": {
+  "encodes": {
+   "avi": {
+    "copies": 171,
+    "accepted": 46,
+    "within5": 12,
+    "over10": 29
+   },
+   "28": {
+    "copies": 171,
+    "accepted": 36,
+    "within5": 6,
+    "over10": 22
+   },
+   "43": {
+    "copies": 176,
+    "accepted": 27,
+    "within5": 7,
+    "over10": 19
+   }
+  },
+  "chance_within5": 0.18
+ }
+}
