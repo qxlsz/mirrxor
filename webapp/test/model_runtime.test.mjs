@@ -401,3 +401,283 @@ test("model URL allowlist and /api/model-config enforce strict self/HuggingFace 
   );
   assert.equal((await callConfig({}, "POST")).status, 405);
 });
+
+// Held-out synthetic physics (matching 25bc13c synth.py, fresh seeds >= 5000)
+function makeHeldOutWindow(scenario, seed) {
+  let a = seed >>> 0;
+  const rng = () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const gauss = () =>
+    Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
+  const ar1 = (n, tauSec, std) => {
+    const keep = Math.exp(-1 / (30 * tauSec));
+    const kick = std * Math.sqrt(1 - keep * keep);
+    let x = gauss() * std;
+    const out = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      out[i] = x;
+      x = keep * x + kick * gauss();
+    }
+    return out;
+  };
+
+  const n = 600;
+  const BASE = [165, 122, 95];
+  const OFFSET = [
+    [3.5, 2, 1.5],
+    [-1.5, -1, -0.5],
+    [-2, -1, -1],
+  ];
+  const PULSE = [0.12 / 165, 0.55 / 122, 0.08 / 95];
+  const breath = 0.2 + rng() * 0.13;
+  let strength = 0.55 + rng() * 0.45;
+  let sensor = 0.25 + rng() * 0.2;
+  let shared = 0.001 + rng() * 0.001;
+  let own = 0.0008 + rng() * 0.001;
+  let memory = 0.3;
+  let steady = 0.005;
+  let unsteady = 0.0035;
+  const hasPulse = ["still", "breathing", "restless"].includes(scenario);
+
+  if (scenario === "n_noise") {
+    sensor = 0.25 + rng() * 0.4;
+    shared = own = steady = unsteady = 0;
+  } else if (scenario === "n_photo") {
+    const total = 0.001 + rng() * 0.0015;
+    const part = 0.4 + rng() * 0.4;
+    shared = total * Math.sqrt(part);
+    own = total * Math.sqrt(1 - part);
+    memory = 0.06 + rng() * 0.14;
+    sensor = 0.1 + rng() * 0.1;
+    steady = 0.004;
+    unsteady = 0.001;
+  } else if (scenario === "n_coloured") {
+    const total = 0.003 + rng() * 0.005;
+    const part = 0.4 + rng() * 0.4;
+    shared = total * Math.sqrt(part);
+    own = total * Math.sqrt(1 - part);
+    memory = 0.15 + rng() * 0.35;
+  } else if (scenario === "n_hunting") {
+    unsteady = 0.01 + rng() * 0.01;
+  }
+
+  const light = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  const warm = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  const green = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  const gain = [new Float64Array(n).fill(1), new Float64Array(n).fill(1), new Float64Array(n).fill(1)];
+  const back = new Float64Array(n);
+  const angle = rng() * Math.PI;
+
+  if (steady) {
+    const room = ar1(n, 4, steady);
+    for (let r = 0; r < 3; r++) {
+      const u = ar1(n, 3, unsteady);
+      for (let i = 0; i < n; i++) light[r][i] += room[i] + u[i];
+    }
+    for (let i = 0; i < n; i++) back[i] = 0.5 * room[i];
+  }
+  if (shared || own) {
+    const com = ar1(n, memory, shared);
+    for (let r = 0; r < 3; r++) {
+      const ow = ar1(n, memory, own);
+      const a2 = angle + (rng() * 1.2 - 0.6);
+      for (let i = 0; i < n; i++) {
+        warm[r][i] += com[i] * Math.cos(angle) + ow[i] * Math.cos(a2);
+        green[r][i] += com[i] * Math.sin(angle) + ow[i] * Math.sin(a2);
+      }
+    }
+  }
+  if (scenario === "breathing") {
+    const size = 0.01 + rng() * 0.015;
+    const sec = 0.35 + rng() * 0.25;
+    const pA = rng() * 2 * Math.PI;
+    const pB = rng() * 2 * Math.PI;
+    const ang = rng() * 2 * Math.PI;
+    for (let r = 0; r < 3; r++) {
+      const k = size * (0.4 + rng() * 0.6);
+      for (let i = 0; i < n; i++) {
+        const ch =
+          Math.sin(2 * Math.PI * breath * (i / 30) + pA) +
+          sec * Math.sin(4 * Math.PI * breath * (i / 30) + pB);
+        light[r][i] += k * ch;
+        warm[r][i] += 0.12 * k * ch * Math.cos(ang);
+        green[r][i] += 0.12 * k * ch * Math.sin(ang);
+      }
+    }
+  }
+  if (scenario === "n_flicker") {
+    const hz = 0.8 + rng() * 1.7;
+    const amp = 0.015 + rng() * 0.04;
+    const pA = rng() * 2 * Math.PI;
+    const colA = rng() * 2 * Math.PI;
+    for (let i = 0; i < n; i++) {
+      const w = Math.sin(2 * Math.PI * hz * (i / 30) + pA);
+      back[i] += amp * w;
+      for (let r = 0; r < 3; r++) {
+        const k = 0.7 + 0.3 * (r / 2);
+        light[r][i] += amp * k * w;
+        warm[r][i] += 0.25 * amp * k * w * Math.cos(colA);
+        green[r][i] += 0.25 * amp * k * w * Math.sin(colA);
+      }
+    }
+  }
+  if (scenario === "n_hunting") {
+    const hz = 0.75 + rng() * 1.0;
+    const size = 0.025 + rng() * 0.03;
+    const pA = rng();
+    const ramp = 0.01 + rng() * 0.09;
+    const edge = 2 * ramp * hz;
+    for (let i = 0; i < n; i++) {
+      const u = 2 * ((hz * (i / 30) + pA) % 1);
+      const v = u < 1 ? -1 + 2 * Math.min(1, u / edge) : 1 - 2 * Math.min(1, (u - 1) / edge);
+      gain[0][i] *= 1 + size * v;
+      gain[2][i] *= 1 - size * v;
+    }
+  }
+  if (scenario === "heavy_motion") {
+    const hz1 = 0.7 + rng() * 1.3;
+    const hz2 = 0.2 + rng() * 0.5;
+    for (let r = 0; r < 3; r++) {
+      const sign = r === 1 ? -1 : 1;
+      const m = ar1(n, 0.25, 0.025);
+      for (let i = 0; i < n; i++) {
+        const t = i / 30;
+        light[r][i] += 0.06 * sign * Math.sin(2 * Math.PI * hz1 * t) + m[i];
+        warm[r][i] += 0.02 * sign * Math.sin(2 * Math.PI * hz2 * t) + 0.5 * m[i];
+        green[r][i] += 0.015 * Math.cos(2 * Math.PI * (hz1 + 0.3) * t) - 0.4 * m[i];
+      }
+    }
+  }
+  if (scenario === "n_bandpass_noise") {
+    const sharedBand = new Float64Array(n);
+    for (let k = 0; k < 25; k++) {
+      const f = 0.7 + rng() * 2.3;
+      const ph = rng() * 2 * Math.PI;
+      const amp = 0.002 / Math.sqrt(25);
+      for (let i = 0; i < n; i++) sharedBand[i] += amp * Math.sin(2 * Math.PI * f * (i / 30) + ph);
+    }
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < n; i++) green[r][i] += sharedBand[i];
+    }
+  }
+
+  let trueBpm = null;
+  const wave = new Float64Array(n);
+  if (hasPulse) {
+    const rates = [58, 66, 74, 82, 92, 104];
+    const bpm0 = rates[seed % rates.length] + (rng() * 4 - 2);
+    const wander = scenario === "restless" ? 2 : 1;
+    const fast = wander * (1 + rng() * 3);
+    const slow = wander * (1 + rng() * 2);
+    const pA = rng() * 2 * Math.PI;
+    const pB = rng() * 2 * Math.PI;
+    const second = 0.15 + rng() * 0.2;
+    const third = 0.03 + rng() * 0.07;
+    const hA = rng() * 2 * Math.PI;
+    const hB = rng() * 2 * Math.PI;
+    let ph = rng() * 2 * Math.PI;
+    let sumBpm = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / 30;
+      const rate =
+        bpm0 +
+        fast * Math.sin(2 * Math.PI * breath * t + pA) +
+        slow * Math.sin(2 * Math.PI * 0.095 * t + pB);
+      sumBpm += rate;
+      ph += (2 * Math.PI * rate) / (60 * 30);
+      wave[i] = Math.sin(ph) + second * Math.sin(2 * ph + hA) + third * Math.sin(3 * ph + hB);
+    }
+    trueBpm = sumBpm / n;
+  }
+
+  const beatScale = [0, 1, 2].map(() => strength * (0.9 + rng() * 0.25));
+  const rgb = Array.from({ length: n }, (_, i) =>
+    [0, 1, 2].map((r) =>
+      [0, 1, 2].map((c) => {
+        const base = BASE[c] + OFFSET[r][c];
+        const [kw, kg] = [
+          [1, -0.5],
+          [0, 1],
+          [-1, -0.5],
+        ][c];
+        let v = 1 + light[r][i] + kw * warm[r][i] + kg * green[r][i];
+        if (hasPulse) v += beatScale[r] * PULSE[c] * wave[i];
+        return base * v * gain[c][i] + gauss() * sensor;
+      }),
+    ),
+  );
+  const bg = Float64Array.from(
+    { length: n },
+    (_, i) => 120 * (1 + back[i]) * gain[1][i] + gauss() * 0.05,
+  );
+  return { rgb, bg, trueBpm };
+}
+
+test("Hann-scaled 20s POS gate achieves >=80% yield on held-out realistic clean webcam faces", () => {
+  const rt = new ModelRuntime();
+  const N = 60;
+  let accepted = 0;
+  let absErrSum = 0;
+  let over5 = 0;
+  for (let s = 0; s < N; s++) {
+    const { rgb, bg, trueBpm } = makeHeldOutWindow("still", 5000 + s);
+    const out = rt.estimate(rgb, bg);
+    if (out.bpm != null) {
+      accepted++;
+      const err = Math.abs(out.bpm - trueBpm);
+      absErrSum += err;
+      if (err > 5) over5++;
+    }
+  }
+  const yieldRate = accepted / N;
+  const mae = absErrSum / Math.max(1, accepted);
+  assert.ok(yieldRate >= 0.8, `still clean-face yield ${(yieldRate * 100).toFixed(1)}% < 80%`);
+  assert.ok(mae <= 2.0, `still clean-face MAE ${mae.toFixed(2)} BPM > 2.0 BPM`);
+  assert.equal(over5, 0, `expected 0 errors > 5 BPM, got ${over5}`);
+
+  // Also verify breathing and restless HRV clean faces produce accurate readings without flips
+  for (const [sc, baseSeed, minYield] of [
+    ["breathing", 5100, 0.7],
+    ["restless", 5200, 0.7],
+  ]) {
+    let ok = 0;
+    let flips = 0;
+    for (let s = 0; s < 30; s++) {
+      const { rgb, bg, trueBpm } = makeHeldOutWindow(sc, baseSeed + s);
+      const out = rt.estimate(rgb, bg);
+      if (out.bpm != null) {
+        ok++;
+        if (Math.abs(out.bpm - trueBpm) > 5) flips++;
+      }
+    }
+    assert.ok(ok / 30 >= minYield, `${sc} yield ${ok}/30 < ${minYield * 100}%`);
+    assert.equal(flips, 0, `${sc} had ${flips} readings > 5 BPM off`);
+  }
+});
+
+test("Hann-scaled 20s POS gate keeps 0% false accepts across held-out noise, photo, flicker, AWB hunting, and motion decoys", () => {
+  const rt = new ModelRuntime();
+  const decoys = [
+    ["n_noise", 5300],
+    ["n_photo", 5400],
+    ["n_coloured", 5500],
+    ["n_bandpass_noise", 5600],
+    ["n_flicker", 5700],
+    ["n_hunting", 5800],
+    ["heavy_motion", 5900],
+  ];
+  for (const [scenario, baseSeed] of decoys) {
+    let falseAccepts = 0;
+    for (let s = 0; s < 40; s++) {
+      const { rgb, bg } = makeHeldOutWindow(scenario, baseSeed + s);
+      const out = rt.estimate(rgb, bg);
+      if (out.bpm != null) falseAccepts++;
+    }
+    assert.equal(falseAccepts, 0, `${scenario} had ${falseAccepts}/40 false accepts`);
+  }
+});
