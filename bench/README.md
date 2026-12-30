@@ -458,3 +458,14 @@ Executed strictly single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL
 - **Reverse order (all 91 tests reversed):** **91/91 OK**, runtime `16.470 s` (`16.57 s` real via `/usr/bin/time -l`), peak RSS **`44.98 MiB`** (`47,169,536` bytes; peak memory footprint `38.91 MiB`).
 - **Combined CLI & schema parity (U1–U6):** `python3 -m bench --help` exposes all six subcommands (`export-v02`, `validate`, `score`, `aggregate`, `change-gates`, `fairness-gates`); a single `mirrxor-bench/1` JSONL file with `subgroups.state`, `subgroups.tone`, `original` + `crf28`, `raw_bpm`, and `quality` passes `validate`, `score`, `change-gates`, and `fairness-gates` in both JSON (`allow_nan=False`) and Markdown modes with zero schema conflicts; only `bench/` files are touched relative to `origin/main` (`adadbb6`); every commit in `origin/main..HEAD` has Author and Committer `qxlsz <qxlsz@users.noreply.github.com>`.
 - **Readiness verdict:** **READY FOR FAST-FORWARD MERGE** into `main` (`origin/main` `adadbb6` is a direct ancestor; all locked gates U1–U6 passed).
+
+## Post-audit hardening lock (preregistered before code edits)
+
+Following the independent adversarial audit in
+[`AUDIT_UNIFIED_REPORT.md`](AUDIT_UNIFIED_REPORT.md) (`6acd497`), all repairs
+closing the 8 High findings (`P1, P2, C5, F1, F2, F3, F4, F5`), the updated G5
+and G6 fairness-gate formulas, repaired Medium/Low checks, stated limits, and
+the `E2` table correction are preregistered in
+[`HARDENING_PLAN.md`](HARDENING_PLAN.md) before any Python code in `bench/` is
+modified. The three earlier locked sections above (`f15f81f`, `d95737f`,
+`510b0d9`) remain unchanged for historical provenance.
