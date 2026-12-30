@@ -28,8 +28,13 @@ def snapshot(session, *, research=False, public=False):
         reasons = [r if r in REASONS else "other" for r in w.status.split("+")]
         row = dict(start_s=number(w.start-origin, 86400*365),
                    end_s=number(w.end-origin, 86400*365),
+                   window_seconds=(int(w.window_seconds) if w.window_seconds is not None
+                                   else number(w.end-w.start, 86400*365)),
                    status="accepted" if w.camera is not None else "withheld",
                    reasons=[] if w.camera is not None else reasons,
+                   early=bool(w.early),
+                   masked=bool(w.masked),
+                   provisional=bool(w.is_early_or_masked),
                    quality=None if w.quality is None else number(w.quality, 1),
                    camera_bpm=None if w.camera is None else number(w.camera, 300),
                    watch=None)

@@ -13,7 +13,7 @@ if [[ ! -x "$envdir/bin/python" ]]; then
 fi
 py="$envdir/bin/python"
 "$py" -m pip install --disable-pip-version-check -r mac_app/requirements.txt pyinstaller==6.22.3
-"$py" -m unittest macpulse.test_fixtures mac_app.test_mlx_guardrails mac_app.test_awb_guard mac_app.test_camera_isp_guard mac_app.test_face_lock mac_app.test_app mac_app.test_pairing mac_app.test_comparison mac_app.test_camera_resume mac_app.test_camera_bridge mac_app.test_receiver mac_app.test_lan mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality mac_app.test_v4_interactions mac_app.test_loop mac_app.test_close calibration.test_personal calibration.test_baseline calibration.test_consent
+"$py" -m unittest macpulse.test_fixtures mac_app.test_mlx_guardrails mac_app.test_awb_guard mac_app.test_camera_isp_guard mac_app.test_face_lock mac_app.test_short_window_pos mac_app.test_app mac_app.test_pairing mac_app.test_comparison mac_app.test_camera_resume mac_app.test_camera_bridge mac_app.test_receiver mac_app.test_lan mac_app.test_preflight mac_app.test_camera_status mac_app.test_session_quality mac_app.test_v4_interactions mac_app.test_loop mac_app.test_close calibration.test_personal calibration.test_baseline calibration.test_consent
 sandbox-exec -D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb "$py" -m unittest mac_app.test_soak
 # The weights being packaged must pass as well. Without these settings missing weights only skip the tests.
 MIRRXOR_REQUIRE_REAL_MODELS=1 MIRRXOR_REAL_MODEL_DIR=.private/macpulse "$py" -m unittest mac_app.test_real_model_parity

@@ -28,6 +28,7 @@ from .face_lock import (
     is_multi_face_reset_reason,
     make_cut_reset_output,
 )
+from .short_window_pos import ShortWindowPOSGuard
 
 
 class _LockedBoxDetector:
@@ -156,6 +157,9 @@ class FaceLockGuard:
         ):
             if epoch_bumped:
                 self._reset_decoder_internal()
+            sync_fn = getattr(self.decoder, "sync_identity_epoch", None)
+            if callable(sync_fn):
+                sync_fn(out.identity_epoch, epoch_reset=epoch_bumped)
             self._pending_box_scaled = box_to_scaled_tuple(out.primary_box, scale)
             result = self.decoder.push(frame, t)
             if "cut" in result.get("status", "").split("+"):
@@ -164,12 +168,17 @@ class FaceLockGuard:
                 self.last_epoch_reset = True
                 self._next_detect_t = None
                 self._reset_decoder_internal()
+                if callable(sync_fn):
+                    sync_fn(self.lock.identity_epoch, epoch_reset=True)
             self._sequence = self._offset + result["reading_id"]
             return dict(result, reading_id=self._sequence)
 
         self._pending_box_scaled = None
         if epoch_bumped or getattr(self.decoder, "batch", None) or getattr(self.decoder, "box", None) is not None:
             self._reset_decoder_internal()
+        sync_fn = getattr(self.decoder, "sync_identity_epoch", None)
+        if callable(sync_fn):
+            sync_fn(out.identity_epoch, epoch_reset=epoch_bumped)
 
         if out.lock_state == LockState.ACQUIRING.value:
             return self._blank("collecting")
@@ -189,12 +198,22 @@ def _should_enable_face_lock(decoder, face_lock):
         return False
     if isinstance(face_lock, (PrimaryFaceLock, LockConfig)):
         return True
-    if not callable(getattr(type(decoder), "_sample", None)):
+    inner = getattr(decoder, "decoder", decoder)
+    if not callable(getattr(type(inner), "_sample", None)):
         return False
-    detector = getattr(decoder, "detector", None)
+    detector = getattr(inner, "detector", None)
     if detector is None or not callable(getattr(detector, "detectMultiScale", None)):
         return False
     return not _is_fixed_face_fixture(detector)
+
+
+def _should_enable_short_window_pos(decoder, short_window_pos):
+    """Enable A10C short-window POS strictly on the local POSDecoder path (never PulseDecoder)."""
+    if short_window_pos is False:
+        return False
+    if isinstance(decoder, ShortWindowPOSGuard):
+        return False
+    return type(decoder).__name__ == "POSDecoder"
 
 
 class RepeatGuard:
@@ -272,11 +291,14 @@ def _read_isp_status(cap):
 
 
 def run(path, stop, source, factory=None, env=None, *,
-        wall_clock=time.time, mono_clock=time.monotonic, face_lock=True):
+        wall_clock=time.time, mono_clock=time.monotonic, face_lock=True,
+        short_window_pos=True):
     try:
         if factory is None:
             from macpulse.decoder import PulseDecoder as factory
         decoder = factory(path)
+        if _should_enable_short_window_pos(decoder, short_window_pos):
+            decoder = ShortWindowPOSGuard(decoder)
         lock_guard = (
             FaceLockGuard(decoder, lock=face_lock)
             if _should_enable_face_lock(decoder, face_lock)

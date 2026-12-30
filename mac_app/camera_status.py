@@ -618,6 +618,17 @@ class CameraStatusController:
         """Return the Live Camera card status headline, preserving live/freeze labels."""
         if live:
             status = result.get("status")
+            if status == "accepted" and result.get("bpm") is not None:
+                raw_ws = result.get("window_seconds")
+                short_win = (
+                    isinstance(raw_ws, (int, float))
+                    and not isinstance(raw_ws, bool)
+                    and 0 < raw_ws < 20
+                )
+                if bool(result.get("early")) or short_win:
+                    return "Early · provisional"
+                if bool(result.get("masked")) or bool(result.get("provisional")):
+                    return "Bridged · provisional"
             if status:
                 return str(status)
             if self.permission_pending:

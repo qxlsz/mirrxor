@@ -123,6 +123,7 @@ SOURCE_FILES_TO_SCAN = (
     "mac_app/native.py",
     "mac_app/capture.py",
     "mac_app/face_lock.py",
+    "mac_app/short_window_pos.py",
     "mac_app/app.py",
     "mac_app/isp_guard_bridge.py",
     "mac_app/Camera.swift",

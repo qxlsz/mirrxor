@@ -488,6 +488,14 @@ class SessionQualitySummary:
     max_fresh_age_seconds: float
     nominal_fps: float
 
+    early_provisional_seconds: float = 0.0
+    early_provisional_fraction: float = 0.0
+    full_fresh_reading_seconds: float = 0.0
+    early_provisional_frames: int = 0
+    early_provisional_updates: int = 0
+    masked_reading_seconds: float = 0.0
+    masked_reading_updates: int = 0
+
     def to_dict(self) -> dict[str, Any]:
         """Return a fresh plain-dict copy with zero sensitive or raw fields."""
         return {
@@ -541,6 +549,13 @@ class SessionQualitySummary:
             "max_frame_gap_seconds": self.max_frame_gap_seconds,
             "max_fresh_age_seconds": self.max_fresh_age_seconds,
             "nominal_fps": self.nominal_fps,
+            "early_provisional_seconds": self.early_provisional_seconds,
+            "early_provisional_fraction": self.early_provisional_fraction,
+            "full_fresh_reading_seconds": self.full_fresh_reading_seconds,
+            "early_provisional_frames": self.early_provisional_frames,
+            "early_provisional_updates": self.early_provisional_updates,
+            "masked_reading_seconds": self.masked_reading_seconds,
+            "masked_reading_updates": self.masked_reading_updates,
         }
 
 
@@ -618,6 +633,11 @@ class SessionQualityTracker:
         self._repeated_frame_count: int = 0
         self._estimated_dropped_frames: int = 0
         self._non_monotonic_events: int = 0
+        self._early_provisional_seconds: float = 0.0
+        self._masked_reading_seconds: float = 0.0
+        self._early_provisional_frames: int = 0
+        self._early_provisional_updates: int = 0
+        self._masked_reading_updates: int = 0
 
         self._last_stop_t: float | None = None
         self._last_stop_involuntary: bool = False
@@ -649,6 +669,8 @@ class SessionQualityTracker:
         self._stale_counted_for_reading: bool = False
         self._last_frame_was_multiple_faces: bool = False
         self._last_frame_t: float | None = None
+        self._active_is_early_provisional: bool = False
+        self._active_is_masked: bool = False
 
     def _credit_duration(self, category: QualityCategory, cause: str | None, delta: float) -> None:
         if delta <= 0.0:
@@ -679,6 +701,11 @@ class SessionQualityTracker:
             fresh_dt = min(dt, remaining)
             stale_dt = dt - fresh_dt
             self._credit_duration(QualityCategory.FRESH_READING, "accepted", fresh_dt)
+            if fresh_dt > 0.0:
+                if self._active_is_early_provisional:
+                    self._early_provisional_seconds += fresh_dt
+                if self._active_is_masked:
+                    self._masked_reading_seconds += fresh_dt
             if stale_dt > 0.0:
                 if not self._stale_counted_for_reading:
                     self._record_event_count(QualityCategory.QUALITY_ABSTENTION, "stale_reading")
@@ -690,6 +717,8 @@ class SessionQualityTracker:
             if self._fresh_age >= self.max_fresh_age:
                 self._state_cat = QualityCategory.QUALITY_ABSTENTION
                 self._state_cause = "stale_reading"
+                self._active_is_early_provisional = False
+                self._active_is_masked = False
             return
         self._credit_duration(self._state_cat, self._state_cause, dt)
         if (
@@ -825,6 +854,14 @@ class SessionQualityTracker:
             if isinstance(raw_seq, int) and not isinstance(raw_seq, bool) and raw_seq >= 0
             else None
         )
+        raw_ws = result.get("window_seconds")
+        short_win = (
+            _is_finite_number(raw_ws)
+            and 0.0 < float(raw_ws) < 20.0
+        )
+        is_early = bool(result.get("early")) or short_win
+        is_masked = bool(result.get("masked"))
+        is_early_provisional = is_early or is_masked or bool(result.get("provisional"))
 
         # Implicitly open a run if caller feeds raw PulseDecoder events directly.
         if not self._active:
@@ -843,7 +880,15 @@ class SessionQualityTracker:
             self._had_frame = True
             self._cursor_t = now
             self._frame_count += 1
-            self._apply_incoming_frame_state(category, cause, seq, now, implicit_gap=False)
+            self._apply_incoming_frame_state(
+                category,
+                cause,
+                seq,
+                now,
+                implicit_gap=False,
+                is_early_provisional=is_early_provisional,
+                is_masked=is_masked,
+            )
             return
 
         if self._awaiting_first_frame:
@@ -863,7 +908,15 @@ class SessionQualityTracker:
             # That time is already counted, so never move back over it.
             self._cursor_t = now if self._cursor_t is None else max(self._cursor_t, now)
             self._frame_count += 1
-            self._apply_incoming_frame_state(category, cause, seq, now, implicit_gap=False)
+            self._apply_incoming_frame_state(
+                category,
+                cause,
+                seq,
+                now,
+                implicit_gap=False,
+                is_early_provisional=is_early_provisional,
+                is_masked=is_masked,
+            )
             return
 
         self._frame_count += 1
@@ -876,6 +929,8 @@ class SessionQualityTracker:
             self._frames[QualityCategory.LOST_FRAMES] += 1
             self._fresh_age = None
             self._stale_counted_for_reading = False
+            self._active_is_early_provisional = False
+            self._active_is_masked = False
             self._enter_state(
                 QualityCategory.LOST_FRAMES, "non_monotonic_timestamp", force_event=True
             )
@@ -889,15 +944,33 @@ class SessionQualityTracker:
             self._record_event_count(QualityCategory.LOST_FRAMES, "gap")
             self._fresh_age = None
             self._stale_counted_for_reading = False
+            self._active_is_early_provisional = False
+            self._active_is_masked = False
             self._cursor_t = max(self._cursor_t, now)
             self._state_cat = QualityCategory.LOST_FRAMES
             self._state_cause = "gap"
-            self._apply_incoming_frame_state(category, cause, seq, now, implicit_gap=True)
+            self._apply_incoming_frame_state(
+                category,
+                cause,
+                seq,
+                now,
+                implicit_gap=True,
+                is_early_provisional=is_early_provisional,
+                is_masked=is_masked,
+            )
             return
 
         self._credit_active_state(uncounted)
         self._cursor_t = max(self._cursor_t, now)
-        self._apply_incoming_frame_state(category, cause, seq, now, implicit_gap=False)
+        self._apply_incoming_frame_state(
+            category,
+            cause,
+            seq,
+            now,
+            implicit_gap=False,
+            is_early_provisional=is_early_provisional,
+            is_masked=is_masked,
+        )
 
     def _apply_incoming_frame_state(
         self,
@@ -907,6 +980,8 @@ class SessionQualityTracker:
         now: float,
         *,
         implicit_gap: bool,
+        is_early_provisional: bool = False,
+        is_masked: bool = False,
     ) -> None:
         self._last_frame_t = now
         self._last_frame_was_multiple_faces = (
@@ -926,15 +1001,26 @@ class SessionQualityTracker:
                 self._fresh_reading_updates += 1
                 self._fresh_age = 0.0
                 self._stale_counted_for_reading = False
+                self._active_is_early_provisional = is_early_provisional
+                self._active_is_masked = is_masked
+                if is_early_provisional:
+                    self._early_provisional_updates += 1
+                    self._early_provisional_frames += 1
+                if is_masked:
+                    self._masked_reading_updates += 1
                 self._frames[QualityCategory.FRESH_READING] += 1
                 self._enter_state(QualityCategory.FRESH_READING, "accepted")
             elif self._fresh_age is not None and self._fresh_age < self.max_fresh_age:
                 self._frames[QualityCategory.FRESH_READING] += 1
+                if self._active_is_early_provisional:
+                    self._early_provisional_frames += 1
                 self._enter_state(QualityCategory.FRESH_READING, "accepted")
             else:
                 self._frames[QualityCategory.QUALITY_ABSTENTION] += 1
                 already_counted = self._stale_counted_for_reading
                 self._stale_counted_for_reading = True
+                self._active_is_early_provisional = False
+                self._active_is_masked = False
                 self._enter_state(
                     QualityCategory.QUALITY_ABSTENTION,
                     "stale_reading",
@@ -951,6 +1037,8 @@ class SessionQualityTracker:
         # Any other status invalidates any active fresh reading.
         self._fresh_age = None
         self._stale_counted_for_reading = False
+        self._active_is_early_provisional = False
+        self._active_is_masked = False
 
         if category == QualityCategory.WARMUP:
             if seq == 0:
@@ -1148,6 +1236,8 @@ class SessionQualityTracker:
         cause_counts = {k: dict(v) for k, v in self._cause_counts.items()}
         warmup_episodes = self._warmup_episodes
         estimated_dropped = self._estimated_dropped_frames
+        early_provisional_s = self._early_provisional_seconds
+        masked_s = self._masked_reading_seconds
 
         if (
             at_t is not None
@@ -1179,6 +1269,11 @@ class SessionQualityTracker:
                 fresh_dt = min(dt, remaining)
                 stale_dt = dt - fresh_dt
                 seconds[QualityCategory.FRESH_READING] += fresh_dt
+                if fresh_dt > 0.0:
+                    if self._active_is_early_provisional:
+                        early_provisional_s += fresh_dt
+                    if self._active_is_masked:
+                        masked_s += fresh_dt
                 if stale_dt > 0.0:
                     seconds[QualityCategory.QUALITY_ABSTENTION] += stale_dt
                     _add_map_float(
@@ -1199,6 +1294,7 @@ class SessionQualityTracker:
                     _add_map_float(cause_seconds[self._state_cat], self._state_cause, dt)
 
         fresh_s = seconds[QualityCategory.FRESH_READING]
+        full_fresh_s = max(0.0, fresh_s - early_provisional_s)
         warmup_s = seconds[QualityCategory.WARMUP]
         cam_loss_s = seconds[QualityCategory.CAMERA_LOSS]
         missed_s = seconds[QualityCategory.MISSED_DETECTION]
@@ -1262,6 +1358,13 @@ class SessionQualityTracker:
             max_frame_gap_seconds=self.max_frame_gap,
             max_fresh_age_seconds=self.max_fresh_age,
             nominal_fps=self.nominal_fps,
+            early_provisional_seconds=early_provisional_s,
+            early_provisional_fraction=ratio(early_provisional_s, active_s),
+            full_fresh_reading_seconds=full_fresh_s,
+            early_provisional_frames=self._early_provisional_frames,
+            early_provisional_updates=self._early_provisional_updates,
+            masked_reading_seconds=masked_s,
+            masked_reading_updates=self._masked_reading_updates,
         )
 
 

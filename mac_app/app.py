@@ -518,12 +518,16 @@ class Dashboard(QWidget):
             # save a window from before consent.
             row = self.session.append(r, self.offset)
             if row is not None:
-                if self.public and row.camera is not None:
+                if self.public and row.camera is not None and not row.is_early_or_masked:
                     self._last_display = (row.camera, t)
                 if self._session_device_uid is None and self._active_device_uid is not None:
                     self._session_device_uid = self._active_device_uid
                 if self.profile:
-                    if (
+                    if row.is_early_or_masked:
+                        # Early (10-19 s) and disturbance-masked estimates are strictly excluded
+                        # from calibration and Personalize buffers.
+                        self.personal = None
+                    elif (
                         self._profile_device_uid is not None
                         and self._active_device_uid is not None
                         and self._active_device_uid != self._profile_device_uid
@@ -615,8 +619,22 @@ class Dashboard(QWidget):
     def guidance(self):
         window_text = None
         if self.proc and self.result.get("status") == "accepted":
-            window_text = ("Window  " + charts.local(self.result["window_start"] + self.offset)
-                           + " – " + charts.local(self.result["window_end"] + self.offset))
+            span = (charts.local(self.result["window_start"] + self.offset)
+                    + " – " + charts.local(self.result["window_end"] + self.offset))
+            raw_ws = self.result.get("window_seconds")
+            short_win = (
+                isinstance(raw_ws, (int, float))
+                and not isinstance(raw_ws, bool)
+                and 0 < raw_ws < 20
+            )
+            if bool(self.result.get("early")) or short_win:
+                ws = int(raw_ws) if short_win else max(1, round(self.result["window_end"] - self.result["window_start"]))
+                window_text = f"Early {ws} s window  {span}"
+            elif bool(self.result.get("masked")) or bool(self.result.get("provisional")):
+                ws = int(raw_ws) if isinstance(raw_ws, (int, float)) and not isinstance(raw_ws, bool) and raw_ws > 0 else 20
+                window_text = f"Bridged {ws} s window  {span}"
+            else:
+                window_text = "Window  " + span
         return self.camera_status.guidance(
             live=self.proc is not None,
             result=self.result,

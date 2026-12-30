@@ -146,7 +146,7 @@ def timeline(p, session):
                     wy = 509 - 48*(row.watch-lo)/(hi-lo)
                     box(p, x-1, min(wy, cy), 2, abs(wy-cy), BLUE, 0)
                     dot(p, x, wy, BLUE, 5)
-                dot(p, x, cy, MINT, 3)
+                dot(p, x, cy, GOLD if getattr(row, "is_early_or_masked", False) else MINT, 3)
     else:
         label(p, 527, 490, "Accepted camera estimates will appear here.", 15, SOFT)
     box(p, 527, 531, 508, 1, LINE, 0)
@@ -162,7 +162,12 @@ def coverage(p, q):
     parts = [(color, s, f"{name} {minutes(s)}") for (name, color), s in zip(PARTS, seconds) if s > 0 or name == "Fresh"]
     box(p, 527, 572, 508, 1, LINE, 0)
     label(p, 527, 589, "Capture coverage (not accuracy)", 14, bold=True)
-    label(p, 795, 589, "Fresh   =   current reading only", 12, SOFT)
+    early_s = getattr(q, "early_provisional_seconds", 0.0)
+    if early_s > 0.0:
+        full_s = getattr(q, "full_fresh_reading_seconds", max(0.0, q.fresh_reading_seconds - early_s))
+        label(p, 745, 589, f"Early · provisional {minutes(early_s)}   ·   Full {minutes(full_s)}", 12, GOLD, width=290)
+    else:
+        label(p, 795, 589, "Fresh   =   current reading only", 12, SOFT)
     bar = [(color, s) for color, s, _ in parts if s > 0] or [(LINE, 1)]
     room = 508 - 2*(len(bar)-1)
     widths = [max(2, room*s/sum(s for _, s in bar)) for _, s in bar]
@@ -222,11 +227,16 @@ def draw(ui):
     label(p, 639, 174, "BPM", 14, SOFT, True)
     status = (ui.status_headline() if hasattr(ui, "status_headline")
               else r.get("status", "Starting" if ui.proc else "Camera off"))
+    is_provisional_live = (
+        bpm is not None
+        and (bool(r.get("early")) or bool(r.get("masked")) or bool(r.get("provisional")))
+    )
     if prior:
         label(p, 710, 158, f"{prior[1]}s ago · waiting for clear frames", 14, SOFT, width=325)
     else:
+        headline_color = GOLD if (bpm is None or is_provisional_live) else MINT
         label(p, 710, 147, status.replace("_", " ").replace("+", " · ").capitalize(),
-              16, MINT if bpm is not None else GOLD, True, 325)
+              16, headline_color, True, 325)
         label(p, 710, 174, ui.guidance(), 13, SOFT, width=325)
     box(p, 527, 197, 508, 5, LINE, 2)
     box(p, 527, 197, progress*508, 5, MINT, 2)
