@@ -31,9 +31,10 @@
           "method": {"$ref": "#/$defs/token", "not": {"pattern": "@"}},
           "calibration_s": {"type": "number", "minimum": 0, "default": 0},
           "bpm": {"$ref": "#/$defs/bpm", "description": "Null means the method abstained."},
+          "raw_bpm": {"$ref": "#/$defs/bpm", "description": "Optional pre-gate candidate BPM for threshold-independent risk-coverage evaluation on abstained windows."},
           "reasons": {"type": "array", "items": {"$ref": "#/$defs/token"}, "default": []},
           "latency_s": {"type": ["number", "null"], "minimum": 0},
-          "quality": {"type": ["number", "null"]}
+          "quality": {"type": ["number", "null"], "description": "Optional signal-quality score used to rank windows in fairness risk-coverage evaluation."}
         }
       }
     }

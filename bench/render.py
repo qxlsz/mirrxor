@@ -96,3 +96,79 @@ def aggregates(report):
             status = "valid" if d["valid"] else "not evaluated" if d["data"] is None else "not valid"
             out.append("- %s: %s. %s" % (name.replace("_", " "), status, d["note"]))
     return "\n".join(out) + "\n"
+
+
+def _fairness_arm_row(arm, label, sc):
+    gates = sc["gates"]
+    return [
+        arm if label is None else "%s (%s)" % (arm, label),
+        "PASS" if sc["release_pass"] else "FAIL",
+        sc["failure_mode"],
+        "pass" if gates["G1"]["passed"] else "fail",
+        "pass" if gates["G2"]["passed"] else "fail",
+        "pass" if gates["G3"]["passed"] else "fail",
+        "pass" if gates["G4"]["passed"] else "fail",
+        "pass" if gates["G5"]["passed"] else "fail",
+        "pass" if gates["G6"]["passed"] else "fail",
+        num(gates["G1"]["value"]),
+        pct(gates["G3"]["value"]),
+        num(gates["G5"]["value"]),
+        ", ".join(sc["disparate_impact_gate_defects"]) if sc["disparate_impact_gate_defects"] else "–",
+    ]
+
+
+def fairness_gates(report):
+    if report.get("kind") == "fairness_gates_study":
+        cohorts = report["cohorts"]
+        out = [
+            "# MirrXor Bench · dual-metric skin-tone fairness gates study",
+            "",
+            "%d cohorts × %d people/stratum (%d windows/person/tier, seed %d). "
+            "Synthetic generator results only."
+            % (cohorts, report["people_per_stratum"], report["windows_per_person"], report["seed"]),
+            "",
+        ]
+        rows = []
+        for profile, m in report["profiles"].items():
+            rows.append([
+                profile,
+                "%d/%d" % (m["tier1_pass_count"], cohorts),
+                "%d/%d" % (m["tier2_pass_count"], cohorts),
+                "%d/%d" % (m["joint_pass_count"], cohorts),
+                "%d/%d" % (m["tier1_naive_g1_g2_pass_count"], cohorts),
+                pct(m["tier1_mean_stratum_d_coverage"]),
+                num(m["tier1_mean_stratum_d_mae_bpm"]),
+                num(m["tier1_mean_aurc_ratio"]),
+            ])
+        out.append(table(
+            ["Profile", "T1 pass", "T2 pass", "Joint", "T1 G1∧G2", "D cov", "D MAE", "AURC ratio"],
+            rows,
+        ))
+        return "\n".join(out) + "\n"
+
+    out = [
+        "# MirrXor Bench · dual-metric skin-tone fairness gates",
+        "",
+        "Tier `%s`, condition `%s`%s, stratum key `%s`, min people/stratum `%d`."
+        % (
+            report["tier"],
+            report["condition"],
+            "" if not report.get("tier2_condition") else " + `%s`" % report["tier2_condition"],
+            report["stratum_key"],
+            report["min_people_per_stratum"],
+        ),
+        "",
+    ]
+    rows = []
+    for arm, entry in report["arms"].items():
+        if report.get("mode") == "multi_tier":
+            rows.append(_fairness_arm_row(arm, "tier1", entry["tier1"]))
+            rows.append(_fairness_arm_row(arm, "tier2", entry["tier2"]))
+        else:
+            rows.append(_fairness_arm_row(arm, None, entry))
+    out.append(table(
+        ["Arm", "Verdict", "Failure mode", "G1", "G2", "G3", "G4", "G5", "G6",
+         "Worst MAE", "Min cov", "AURC ratio", "Gate defects"],
+        rows,
+    ))
+    return "\n".join(out) + "\n"

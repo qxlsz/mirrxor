@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-from . import aggregate, export, render, schema, score
+from . import aggregate, export, fairness_gates, render, schema, score
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -44,6 +44,37 @@ def main(argv=None):
     public.add_argument("--v01", type=Path, default=ROOT / "results.json")
     public.add_argument("--v02", type=Path, default=ROOT / "results-v02.json")
 
+    fg = commands.add_parser(
+        "fairness-gates", parents=[common],
+        help="Evaluate dual-metric skin-tone fairness gates G1-G6 on a window file or synthetic cohorts")
+    fg.add_argument("windows", nargs="?", type=Path, help="JSON Lines file, see SCHEMA.md")
+    fg.add_argument("--synthetic", action="store_true",
+                    help="Run the built-in 6-profile synthetic Monte Carlo fairness study")
+    fg.add_argument("--cohorts", type=int, default=200,
+                    help="Cohorts per profile for --synthetic")
+    fg.add_argument("--people-per-stratum", type=int, default=15,
+                    help="Participants per stratum (L/M/D) for --synthetic")
+    fg.add_argument("--windows-per-person", type=int, default=12,
+                    help="Windows per participant per tier for --synthetic")
+    fg.add_argument("--condition", "--baseline-condition", dest="condition", default="original",
+                    help="Condition for single-tier or Tier 1 evaluation")
+    fg.add_argument("--tier", choices=("tier1", "tier2"), default="tier1",
+                    help="Operating tier for single-tier evaluation")
+    fg.add_argument("--tier2-condition", default=None,
+                    help="Optional second condition for joint Tier 1 + Tier 2 evaluation")
+    fg.add_argument("--arm", default=None,
+                    help="Evaluate one arm (default: all arms present in test windows)")
+    fg.add_argument("--stratum-key", default="tone",
+                    help="Subgroup key holding skin-tone stratum labels")
+    fg.add_argument("--stratum-map", default=None,
+                    help="Optional comma-separated token=L|M|D mapping (e.g. tone_a=L,tone_b=M,tone_c=D)")
+    fg.add_argument("--min-group-people", type=int, default=5,
+                    help="Minimum participants per stratum (fail closed below this)")
+    fg.add_argument("--resamples", type=int, default=0,
+                    help="Stratified whole-participant bootstrap resamples (0 disables)")
+    fg.add_argument("--seed", type=int, default=None,
+                    help="PRNG seed (defaults to 0 for --synthetic, 42 for file bootstrap)")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "export-v02":
@@ -60,6 +91,38 @@ def main(argv=None):
                              baseline_condition=args.baseline_condition,
                              min_group_people=args.min_group_people, seed=args.seed,
                              resamples=args.resamples), render.scored, args)
+        elif args.command == "fairness-gates":
+            if args.synthetic:
+                if args.windows is not None:
+                    parser.error("pass either a windows file or --synthetic, not both")
+                if args.cohorts < 1 or args.people_per_stratum < 1 or args.windows_per_person < 1:
+                    parser.error("--cohorts, --people-per-stratum and --windows-per-person must be at least 1")
+                seed = 0 if args.seed is None else args.seed
+                emit(fairness_gates.run_cohort_study(
+                    cohorts=args.cohorts, people_per_stratum=args.people_per_stratum,
+                    windows_per_person=args.windows_per_person, seed=seed),
+                    render.fairness_gates, args)
+            else:
+                if args.windows is None:
+                    parser.error("provide a windows file or --synthetic")
+                if args.min_group_people < 1:
+                    parser.error("--min-group-people must be at least 1")
+                if args.resamples < 0:
+                    parser.error("--resamples must be >= 0")
+                seed = 42 if args.seed is None else args.seed
+                smap = fairness_gates.parse_stratum_map(args.stratum_map)
+                emit(fairness_gates.score_fairness_gates(
+                    schema.load(args.windows),
+                    arms=[args.arm] if args.arm else None,
+                    tier=args.tier,
+                    condition=args.condition,
+                    tier2_condition=args.tier2_condition,
+                    stratum_key=args.stratum_key,
+                    stratum_map=smap,
+                    min_people_per_stratum=args.min_group_people,
+                    bootstrap_resamples=args.resamples,
+                    bootstrap_seed=seed),
+                    render.fairness_gates, args)
         else:
             emit(aggregate.report(args.v01, args.v02), render.aggregates, args)
     except (schema.ValidationError, OSError) as error:
