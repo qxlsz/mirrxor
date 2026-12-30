@@ -10,8 +10,11 @@ from string import Template
 
 HERE = Path(__file__).resolve().parent
 ENCODES = {"avi": "Original", "28": "CRF 28", "43": "CRF 43"}
-SNAPSHOT = "2a5b8cec555f18f002feb45ef54906f644b21b5616e626815118d2133e6614c0"
-AUDIT = "bc161fcba27ba92dad5aa6a975807ae9fdfbb0ad"
+V11_HEAD = "2a5b8cec555f18f002feb45ef54906f644b21b5616e626815118d2133e6614c0"
+V11_AUDIT = "bc161fcba27ba92dad5aa6a975807ae9fdfbb0ad"
+SNAPSHOT = "5ea6f5529afd9ab4047cf7f925cb47809b1ea0f3681e38d084d972efcf311dba"
+AUDIT = "825e88ab8c54b7070b283d94d7770901a1229d48"
+TRAINER = "0b5ccb7ad23b6f13fe1d6fb3b7fa5186d5ef005e"
 SUPPLEMENT = "b2ed5817598cd10f56ac6e158993fe37505adb67"
 
 
@@ -87,6 +90,19 @@ def checked(d, n):
 
 
 def trials(ledger, report):
+    # Sibling audits share v0.10. Validate both independently and combine display rows only.
+    sibling = aggregate(V11_AUDIT, "ratchet/ledger.jsonl").decode()
+    if sibling.splitlines()[:8] != ledger.splitlines()[:8]:
+        raise ValueError("Unexpected shared history")
+    prior = branch(sibling, report, V11_HEAD)
+    result = branch(ledger, report, SNAPSHOT)
+    for key in ("summary", "detail"):
+        result[key].insert(7, prior[key][-1])
+        result[key] = "".join(result[key])
+    return result
+
+
+def branch(ledger, report, pinned):
     # Pin the supplemental table and the historical narrative to the reviewed snapshots.
     if hashlib.sha256(report).hexdigest() != "88d344dc93f678d42205b115ceff89f217bd85639d3ce909a15b3030fcf51c0a":
         raise ValueError("Review changed supplemental report")
@@ -99,7 +115,7 @@ def trials(ledger, report):
         digest = entry.pop("hash")
         body = json.dumps(entry, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         if (entry["prev"] != previous or entry["seq"] != seq or entry["schema"] != "ratchet-entry/1"
-                or hashlib.sha256(body).hexdigest() != digest or seq == 8 and digest != SNAPSHOT):
+                or hashlib.sha256(body).hexdigest() != digest or seq == 8 and digest != pinned):
             raise ValueError("Unexpected ledger history")
         previous = digest
         if seq == 0:
@@ -143,7 +159,7 @@ def trials(ledger, report):
         detail.append(f"<tr><th>{name}</th>{cells}</tr>")
     if len(summary) < 8:
         raise ValueError("Incomplete history")
-    return dict(summary="".join(summary), detail="".join(detail), name=name, verdict=verdict,
+    return dict(summary=summary, detail=detail, name=name, verdict=verdict,
                 good=good, accepted=accepted, bad=bad, false=false, head=previous[:12])
 
 
@@ -152,6 +168,7 @@ def build(ledger, report, empd, verified_head):
     if json.loads(history.splitlines()[-1])["hash"] != verified_head:
         raise ValueError("Ledger differs from the independently reviewed head")
     result = trials(history, report.read_bytes() if report else aggregate(SUPPLEMENT, "v08/README.md"))
+    status = "HOLD" if result["name"] == "v0.12" else result["verdict"]
     video = Path("pulse/video.py").read_text()
     regions = ast.literal_eval(re.search(r"^REGIONS = (.+)$", video, re.M)[1])
     if regions != [(.28, .13, .72, .30), (.15, .55, .41, .72), (.59, .55, .85, .72)]:
@@ -159,7 +176,7 @@ def build(ledger, report, empd, verified_head):
     boxes = "".join(f'<rect x="{x*100:g}" y="{y*100:g}" width="{(u-x)*100:g}" height="{(v-y)*100:g}"/>'
                     for x, y, u, v in regions)
     html = Template((HERE / "template.html").read_text()).substitute(
-        boxes=boxes, external=external(empd), **result)
+        boxes=boxes, status=status, external=external(empd), **result)
     (HERE / "pulse.html").write_text(html)
 
 

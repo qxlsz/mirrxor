@@ -63,12 +63,17 @@ section p+p{margin-top:5px}
 .dev td:nth-child(8):before{content:"Locked exact / 300"}
 .detail th:first-child{width:25%}
 }
+.lamp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.lamp div{padding:14px 18px;background:#fff2ea;color:#82391d;border-radius:12px}
+.lamp strong{display:block;font-size:28px;letter-spacing:-1px}
+.dev tbody tr:last-child,.detail tbody tr:last-child{background:#e3f7f2}
+@media(max-width:630px){.lamp{grid-template-columns:1fr}}
 </style>
 <main>
 <header>
-<div class="top">Home Chat &nbsp; / &nbsp; Pulse scorecard<b class="status">v0.11 rejected</b></div>
-<h1>v0.11 · 147 of 672 attempts within 5 BPM</h1>
-<p>v0.11 returned 160 readings with 6 errors above 10 BPM. The v0.4 baseline returned 158 readings, 145 within 5 BPM and 6 with errors above 10 BPM.</p>
+<div class="top">Home Chat &nbsp; / &nbsp; Pulse scorecard<b class="status">v0.12 · HOLD</b></div>
+<h1>v0.12 · 157 of 672 attempts within 5 BPM</h1>
+<p>v0.12 returned 170 readings with 6 errors above 10 BPM. v0.4 returned 158 readings, 145 within 5 BPM and 6 with errors above 10 BPM.</p>
 <div class="signal">
 <svg class="face" viewBox="-4 -4 108 108" role="img" aria-label="Detected face box with forehead and both cheek sampling rectangles">
 <g fill="none" stroke="#83aabb" stroke-width="1.3"><path d="M0 15V0H15M85 0H100V15M100 85V100H85M15 100H0V85"/>
@@ -86,17 +91,26 @@ Contact PPG
 <g stroke="#becaff" stroke-width="2.6"><use href="#ref"/><use href="#ref" x="60"/><use href="#ref" x="120"/><use href="#ref" x="180"/></g></svg></div>
 </div></header>
 <section>
+<h2>Why v0.12 is on hold</h2>
+<p>The independent audit reproduced every count. In 12 of 40 stress tests, v0.12 mistook weak or moderate green or magenta light for a pulse. v0.4 remains the baseline.</p>
+<div class="lamp">
+<div><strong>300 / 300</strong>Still-face windows with no pulse produced a reading under moderate green light. v0.4 returned 16.</div>
+<div><strong>252 / 257</strong>New readings on real faces under green or magenta light matched the lamp’s rate.</div>
+</div>
+<p>The next audit should test lights that flicker at plausible pulse rates. White light and noise tests added no readings over v0.4.</p>
+</section>
+<section>
 <h2>Development audit · MCD-rPPG</h2>
 <p>28 reused participants × 8 windows × 3 encodes. Yield and coverage include all 672 attempts, even when no reading was possible.</p>
 <table class="dev"><thead><tr><th>Trial</th><th>Decision</th><th>Within 5 BPM</th><th>Coverage</th><th>Errors<br>&gt;10 BPM</th><th>Locked<br>false / 1,000</th><th>Fresh A<br>false / 1,000</th><th>Locked<br>exact / 300</th></tr></thead>
-<tbody><tr><th>v0.4</th><td>reproduced</td><td>145 · 21.6%</td><td>158 · 23.5%</td><td>6</td><td>0</td><td>1</td><td>300</td></tr><tr><th>v0.7</th><td>rejected</td><td>128 · 19.0%</td><td>145 · 21.6%</td><td>11</td><td>46</td><td>—</td><td>300</td></tr><tr><th>v0.8-clean</th><td>rejected</td><td>128 · 19.0%</td><td>145 · 21.6%</td><td>11</td><td>46</td><td>24</td><td>300</td></tr><tr><th>v0.8-robust</th><td>rejected</td><td>101 · 15.0%</td><td>107 · 15.9%</td><td>4</td><td>38</td><td>27</td><td>300</td></tr><tr><th>v0.8</th><td>rejected</td><td>124 · 18.5%</td><td>140 · 20.8%</td><td>10</td><td>42</td><td>25</td><td>300</td></tr><tr><th>v0.9</th><td>rejected</td><td>114 · 17.0%</td><td>124 · 18.5%</td><td>8</td><td>52</td><td>—</td><td>300</td></tr><tr><th>v0.10</th><td>rejected</td><td>145 · 21.6%</td><td>158 · 23.5%</td><td>6</td><td>0</td><td>—</td><td>300</td></tr><tr><th>v0.11</th><td>rejected</td><td>147 · 21.9%</td><td>160 · 23.8%</td><td>6</td><td>0</td><td>—</td><td>300</td></tr></tbody></table>
-<div class="controls"><b>v0.11 did not advance · v0.4 remains the baseline</b>
-<div>Both models returned readings for <b>23 of 28 people</b>. v0.11 kept every v0.4 reading and added two on original video. Both were within 5 BPM. The gain fell short of the predicted 4–24 and was statistically inconclusive.</div>
-<div>The trainer’s witnessed run was eligible. The independent audit verified the frozen model and passed all 15 checks, but its ledger rejected the trial solely because the auditor did not witness training. The locked audit found no improvement.</div></div>
-<h3>Blind spot in v0.4 and v0.11 · recommended for the next audit</h3>
-<p>Both models returned readings on <b>143/300</b> partly shared, smoothed noise samples and <b>109/518</b> shuffled FIT samples. On independent seeds, v0.4 again returned readings on <b>136/300</b> and <b>111/518</b>, respectively. Include both tests in the next audit lock.</p>
-<h3>Synthetic controls · false accepts per 1,000 negatives</h3>
-<p>On locked seeds <b>0–99</b> and fresh v0.11 seeds <b>1110000–1110099</b>, v0.4 and v0.11 each accepted 0/1,000 negatives and recovered 300/300 positives per set.</p>
+<tbody><tr><th>v0.4</th><td>reproduced</td><td>145 · 21.6%</td><td>158 · 23.5%</td><td>6</td><td>0</td><td>1</td><td>300</td></tr><tr><th>v0.7</th><td>rejected</td><td>128 · 19.0%</td><td>145 · 21.6%</td><td>11</td><td>46</td><td>—</td><td>300</td></tr><tr><th>v0.8-clean</th><td>rejected</td><td>128 · 19.0%</td><td>145 · 21.6%</td><td>11</td><td>46</td><td>24</td><td>300</td></tr><tr><th>v0.8-robust</th><td>rejected</td><td>101 · 15.0%</td><td>107 · 15.9%</td><td>4</td><td>38</td><td>27</td><td>300</td></tr><tr><th>v0.8</th><td>rejected</td><td>124 · 18.5%</td><td>140 · 20.8%</td><td>10</td><td>42</td><td>25</td><td>300</td></tr><tr><th>v0.9</th><td>rejected</td><td>114 · 17.0%</td><td>124 · 18.5%</td><td>8</td><td>52</td><td>—</td><td>300</td></tr><tr><th>v0.10</th><td>rejected</td><td>145 · 21.6%</td><td>158 · 23.5%</td><td>6</td><td>0</td><td>—</td><td>300</td></tr><tr><th>v0.11</th><td>rejected</td><td>147 · 21.9%</td><td>160 · 23.8%</td><td>6</td><td>0</td><td>—</td><td>300</td></tr><tr><th>v0.12</th><td>rejected</td><td>157 · 23.4%</td><td>170 · 25.3%</td><td>6</td><td>0</td><td>—</td><td>300</td></tr></tbody></table>
+<div class="controls"><b>12 more readings within 5 BPM · no readings lost</b>
+<div>Original video gained 10 (95 → 105), CRF 28 gained two (49 → 51) and CRF 43 stayed at one. Coverage rose from 23 to 24 of 28 people. Six people gained readings, at most three each.</div>
+<div>The independent ledger records rejection because the auditor checked frozen models without witnessing training. The separate lighting tests explain the hold.</div></div>
+<h3>Standalone v0.12 head · 0 false accepts in 3,118 negatives</h3>
+<p>The component that checks withheld attempts accepted none of 1,000 locked negatives, 1,000 fresh negatives, 300 fresh and 300 v0.11 smoothed shared-noise samples, or 518 shuffled FIT samples.</p>
+<p>The full model kept v0.4’s false accepts, including 143/300 on v0.11 smoothed noise and 109/518 on shuffled FIT. Independent seeds also exposed this weakness in v0.4 (136/300 and 111/518).</p>
+<h3>Earlier supplemental controls</h3>
 <p> Fresh A used <b>880000–880099</b> for the v0.8 study. A dash means the study didn’t test that model.</p>
 <p>Fresh B used <b>990000–990099</b> for the v0.9 study. False accepts were <b>0 for v0.4, 56 for v0.8 and 74 for v0.9</b>. Fresh A and B recovered all 300 positives at 60/90/120 BPM for every model tested.</p>
 <p>Each set used 100 seeds per negative fixture (flat, white, smooth, shared, mix30/50/60 and 36/39/186 BPM).</p>
@@ -104,7 +118,7 @@ Contact PPG
 <section>
 <h2>Compression breakdown · 224 attempts per encode</h2>
 <p>Readings / within 5 BPM / errors above 10 BPM. Higher CRF means stronger compression of the same windows.</p>
-<table class="detail"><thead><tr><th>Trial</th><th>Original</th><th>CRF 28</th><th>CRF 43</th></tr></thead><tbody><tr><th>v0.4</th><td>101 / 95 / 1</td><td>53 / 49 / 3</td><td>4 / 1 / 2</td></tr><tr><th>v0.7</th><td>102 / 98 / 1</td><td>32 / 27 / 3</td><td>11 / 3 / 7</td></tr><tr><th>v0.8-clean</th><td>102 / 98 / 1</td><td>32 / 27 / 3</td><td>11 / 3 / 7</td></tr><tr><th>v0.8-robust</th><td>83 / 81 / 1</td><td>20 / 18 / 1</td><td>4 / 2 / 2</td></tr><tr><th>v0.8</th><td>100 / 95 / 1</td><td>31 / 26 / 3</td><td>9 / 3 / 6</td></tr><tr><th>v0.9</th><td>90 / 85 / 3</td><td>27 / 26 / 1</td><td>7 / 3 / 4</td></tr><tr><th>v0.10</th><td>101 / 95 / 1</td><td>53 / 49 / 3</td><td>4 / 1 / 2</td></tr><tr><th>v0.11</th><td>103 / 97 / 1</td><td>53 / 49 / 3</td><td>4 / 1 / 2</td></tr></tbody></table>
+<table class="detail"><thead><tr><th>Trial</th><th>Original</th><th>CRF 28</th><th>CRF 43</th></tr></thead><tbody><tr><th>v0.4</th><td>101 / 95 / 1</td><td>53 / 49 / 3</td><td>4 / 1 / 2</td></tr><tr><th>v0.7</th><td>102 / 98 / 1</td><td>32 / 27 / 3</td><td>11 / 3 / 7</td></tr><tr><th>v0.8-clean</th><td>102 / 98 / 1</td><td>32 / 27 / 3</td><td>11 / 3 / 7</td></tr><tr><th>v0.8-robust</th><td>83 / 81 / 1</td><td>20 / 18 / 1</td><td>4 / 2 / 2</td></tr><tr><th>v0.8</th><td>100 / 95 / 1</td><td>31 / 26 / 3</td><td>9 / 3 / 6</td></tr><tr><th>v0.9</th><td>90 / 85 / 3</td><td>27 / 26 / 1</td><td>7 / 3 / 4</td></tr><tr><th>v0.10</th><td>101 / 95 / 1</td><td>53 / 49 / 3</td><td>4 / 1 / 2</td></tr><tr><th>v0.11</th><td>103 / 97 / 1</td><td>53 / 49 / 3</td><td>4 / 1 / 2</td></tr><tr><th>v0.12</th><td>111 / 105 / 1</td><td>55 / 51 / 3</td><td>4 / 1 / 2</td></tr></tbody></table>
 <p>v0.7 counts identical CPU and GPU results once. All three retrospective v0.8 trials were ineligible for advancement. Robust cut large errors by two versus v0.4 but lost 44 within-five readings.</p>
 </section>
 <section>
@@ -115,5 +129,5 @@ Contact PPG
 <p>Only one person per batch had readings from both methods at CRF 28. Sparse coverage limits comparison.</p>
 </section>
 <footer><p><b>Research only.</b> Replay and holdout remain closed. Blood pressure, SpO₂, HRV, respiration and stress were unmeasured.</p>
-<p>Sources · Ratchet 2a5b8cec555f · Audit bc161fc · FIT reports b2ed581, 90a28cd and 2c976d4 · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
+<p>Sources · Ratchet 5ea6f5529afd · Audit 825e88a · FIT 0b5ccb7 · Cleanup cleared · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
 </main></html>
