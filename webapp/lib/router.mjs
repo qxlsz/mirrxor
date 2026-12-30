@@ -35,9 +35,34 @@ const routes = new Map([
   ["/api/feedback/history", [account, "history"]],
 ]);
 
+function modelConfig(req, res, env = process.env) {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method !== "GET") return res.writeHead(405, { Allow: "GET" }).end();
+  const raw = (env.PUBLIC_MODEL_URL || "").trim();
+  let publicModelUrl = null;
+  if (raw.startsWith("/models/") && !raw.includes("..") && /\.json$/.test(raw)) {
+    publicModelUrl = raw;
+  } else if (raw) {
+    try {
+      const u = new URL(raw);
+      if (
+        u.protocol === "https:" &&
+        (u.hostname === "huggingface.co" ||
+          u.hostname === "cdn-lfs.huggingface.co") &&
+        /\.json$/.test(u.pathname)
+      ) {
+        publicModelUrl = u.href;
+      }
+    } catch {}
+  }
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ ok: true, publicModelUrl }));
+}
+
 export function dispatch(req, res, { env, request, relay } = {}) {
   const path = req.url.split("?", 1)[0];
   if (path === "/api/mac-release") return macRelease(req, res);
+  if (path === "/api/model-config") return modelConfig(req, res, env);
   const route = routes.get(path);
   if (!route) return res.writeHead(404).end();
   const [factory, op] = route;

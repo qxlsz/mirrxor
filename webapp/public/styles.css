@@ -17,6 +17,7 @@
   --line: rgba(255, 255, 255, 0.08);
   --edge: rgba(255, 255, 255, 0.18);
   --accent: #ff4554;
+  --crimson: #e53945;
   --alert: #ff8a93;
     --shadow: 0 32px 96px rgba(0, 0, 0, 0.6);
   --pulse-period: 4s;
@@ -44,6 +45,7 @@
   --line: rgba(9, 9, 11, 0.09);
   --edge: rgba(9, 9, 11, 0.2);
   --accent: #f03646;
+  --crimson: #d92d20;
   --alert: #c4202e;
     --shadow: 0 32px 96px rgba(9, 9, 11, 0.16);
 }
@@ -135,12 +137,10 @@ nav,
   flex: none;
 }
 .mark path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
+  fill: currentColor;
 }
-.mark circle {
-  fill: var(--accent);
+.mark .gem {
+  fill: var(--crimson);
 }
 nav {
   gap: 20px;
@@ -615,6 +615,22 @@ body:not(.active) .sources {
   color: var(--quiet);
   opacity: 0.8;
 }
+.stats-pill,
+.stats-pill:enabled:hover {
+  min-height: 28px;
+  padding: 0 13px;
+  border-radius: 14px;
+  font-size: 12px;
+  letter-spacing: 0.015em;
+  color: var(--quiet);
+  background: color-mix(in srgb, var(--surface) 64%, transparent);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.stats-pill:enabled:hover {
+  color: var(--ink);
+  border-color: var(--edge);
+}
 .dock {
   justify-content: center;
 }
@@ -1048,6 +1064,62 @@ details li {
 .pair-error .state::before {
   background: var(--accent);
 }
+.ble-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+.ble-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--edge);
+  flex: none;
+}
+.ble-status[data-state="connecting"]::before {
+  background: var(--ink);
+  animation: beat 1.4s var(--ease) infinite;
+}
+.ble-status[data-state="connected"]::before,
+.ble-status[data-state="warning"]::before,
+.ble-status[data-state="error"]::before {
+  background: var(--accent);
+}
+.ble-status[data-state="warning"],
+.ble-status[data-state="error"] {
+  color: var(--alert);
+}
+.ble-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+}
+.ble-stat {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ble-stat span {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.ble-stat b {
+  font-size: 17px;
+  line-height: 1.25;
+}
+#bleHrv:empty {
+  display: none;
+}
+#bleNotice {
+  color: var(--ink);
+}
 .window {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1219,6 +1291,36 @@ dt {
 .drawer section {
   padding: 22px 0;
   border-top: 1px solid var(--line);
+}
+.drawer .stats-section {
+  padding: 0;
+  border-top: 0;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+}
+.stat-item {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.stat-item span {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.stat-item strong {
+  font-size: 14px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#modelStatus {
+  color: var(--ink);
 }
 .drawer section > :last-child {
   margin-bottom: 0;

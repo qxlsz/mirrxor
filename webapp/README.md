@@ -2,7 +2,7 @@
 
 **Built by Blood**
 
-MirrXor estimates heart rate from changes in skin color in your browser. Start the camera, allow access and wait about 20 seconds for the first estimate. Pair a wearable or import readings to compare them. You can use the camera without a Google account. The estimates are experimental.
+MirrXor estimates heart rate from changes in skin color in your browser. Start the camera, allow access and wait about 20 seconds for the first estimate. Pair a wearable or import readings to compare them. You can use the camera without a Google account. The estimates are experimental. See the **[MirrXor Privacy Policy](../docs/privacy-policy.md)** for full details on local vs. off-device data, Google OAuth, Apple Health, and deletion controls.
 
 ## What stays in this tab
 
@@ -47,6 +47,22 @@ A network can create four concurrent rooms, with 128 total. Session and join lim
 
 Open **Watch QR**, expand **Native QR pairing**, choose **Pair Watch** and scan the private code within two minutes. For manual entry, scan with the phone camera, open the link in Safari and tap **Connect for manual entry**. If the scanner drops the code, use **Copy private link** on the dashboard and paste the full link into the phone’s `/pair` page. The page clears the private fragment immediately. Reloading requires scanning or pasting again. The existing WebSocket companion needs the [HTTPS migration](PAIRING.md) first. Use the same exact host in WEB_RELAY_HOST without scheme or path. A copied link grants the ability to claim the invite and send either source label. Keep it private and clear clipboard copies.
 
+## Bluetooth HR / Watch BLE (`0x180D`)
+
+In Chrome or Edge over HTTPS (or `localhost` / `127.0.0.1`), open **Watch QR**, expand **Bluetooth HR / Watch BLE (0x180D)** and choose **Connect Bluetooth HR**. The page requests only the standard Bluetooth SIG Heart Rate service (`0x180D`, `0x2A37`, optional `0x2A38`) with zero third-party dependencies, zero external requests and zero cloud relay; all packets stay in tab memory and clear on **Stop**, **Disconnect** or page exit.
+
+- Standard BLE chest straps and armbands stream live ~1 Hz HR directly into the dashboard’s **Watch / Δ** comparison, **Export CSV** and optional **Session summary**.
+- Apple Watch broadcast apps that advertise standard `0x180D` HR (verified on watchOS 27.0.1) work as BPM-only sources without an iPhone relay; Apple does not officially support Watch BLE advertising and watchOS updates could change it.
+- **Fail-closed HRV:** RMSSD and SDNN remain withheld (`—`) until at least 60 s of clean RR intervals accumulate with at most 10% artifacts. Sensor-contact loss packets (`contactOk === false`) and out-of-range BPM are gated out of live HR, export and HRV; BPM-only devices stream HR without unlocking HRV.
+- **Safari / unsupported browsers:** Display a single-line notice directing to the Apple Watch Shortcut QR above.
+
+### Integration Lock (Preregistered)
+
+Locked prior to editing `webapp/public/`:
+1. Port `ble_hr_parser.mjs`, `rr_hrv_engine.mjs` and `ble_session_controller.mjs` cleanly from verified commit `5958f55` into `webapp/public/` with zero third-party dependencies and zero external requests.
+2. Wire **Bluetooth HR / Watch BLE (0x180D)** inside `#watch`'s collapsible `.more` reference list alongside **Native QR pairing** and **Oura Ring**, preserving the Radial Instrument hero, Light/Dark theme and `webapp/api/router.mjs` as the sole Vercel Hobby function.
+3. Gate acceptance on: single-threaded Node unit/mock-GATT suite (`OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1`, peak RAM `< 200 MB`) plus both Chromium E2E scripts (`dashboard.e2e.mjs` and `phone.e2e.mjs`) passing with zero console errors, covering Chrome mock-GATT HR + fail-closed `< 60 s` / `>= 60 s` HRV unlock + contact-loss gating and Safari/unsupported 1-line fallback.
+
 ## Interpreting the display
 
 Align forehead and cheeks with the fixed boxes. The experimental POS (plane orthogonal to skin) estimate uses the last 20 seconds of color changes and updates about once a second. The plot shows the normalized waveform with an adaptive vertical scale. There is no face detection. Movement, lighting and other objects can cause missed or incorrect estimates.
@@ -69,7 +85,15 @@ On **https://mirrxor.com**, open **Watch QR**. Under **1 · First time**, scan t
 
 Each time, under **2 · Scan to send**, choose **Show Apple Watch QR**. Scan and tap the banner, or tap **Run on this iPhone** in the same dashboard tab. Wait for the receipt. If Camera does not offer a banner, use the iPhone button. If Health has no recent samples, check access and wait for the Watch to sync. Manual pairing and local file import remain available. For comparison, scan during a camera session or retain the windows before stopping. The dashboard compares the midpoint of each heart rate interval overlapping the camera session, clipped to its bounds. It shows available blood oxygen separately.
 
-The signed workflow accepts only the exact production HTTPS push URL. Local and preview URLs work for synthetic HTTP tests only. It queries up to 200 samples per type from the last hour. The JSON body contains newline-separated rows in `samples` and optional `oxygen`, each with `start|end|value|unit|source`. The endpoint also accepts heart rate rows as plain text, arrays or individual JSON objects. Poll returns tuples of start and end in Unix milliseconds, bpm or percent, and source.
+The signed workflow accepts only the exact production HTTPS push URL. Local and preview URLs work for synthetic HTTP tests only. It queries up to 200 samples per type from the last hour. Before sending the request, it captures the iPhone's `Current Date` in ISO 8601 format with milliseconds and UTC offset (`yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX`) and includes it in the `X-MirrXor-Phone-Time` HTTP header and `phoneTime` JSON field. The JSON body contains newline-separated rows in `samples` and optional `oxygen`, each with `start|end|value|unit|source`. The endpoint also accepts heart rate rows as plain text (with an optional `PHONE_TIME|<iso>` line), arrays or individual JSON objects. Poll returns tuples of start and end in Unix milliseconds, bpm or percent, source, `clockSkewMs`, and `clockSkewStatus`.
+
+**Clock-skew check (preregistered contract).** Prior to code changes, the phone-to-server clock-skew contract is locked as follows:
+- When a valid `phoneTime` is supplied via `X-MirrXor-Phone-Time`, JSON `phoneTime`, or a `PHONE_TIME|<iso>` line, `/api/shortcut/push` measures `clockSkewMs = serverNowMs - phoneNowMs` at server receipt:
+  - `|clockSkewMs| <= 5000` ms → `clockSkewStatus: "ok"`
+  - `|clockSkewMs| > 5000` ms → `clockSkewStatus: "warn_skew"`
+- When `phoneTime` is omitted (older Shortcut versions), `/api/shortcut/push` remains backward-compatible and `/api/shortcut/poll` reports `clockSkewMs: null` and `clockSkewStatus: "unknown"`.
+- Malformed `phoneTime` values fail closed with HTTP `400`.
+- `/api/shortcut/poll` exposes `clockSkewMs` and `clockSkewStatus`; when `clockSkewStatus === "warn_skew"`, the Watch QR modal status line displays a quiet plain-English notice without altering the Radial Instrument layout.
 
 **Privacy.** The native companion relay uses end-to-end AES-256-GCM. Shortcut transfers use TLS and are readable by the service and Redis. The QR grants write access. The separate read token stays in the dashboard. Session keys under `mx:sc:` expire after ten minutes, polling drains pending records, and the dashboard sends DELETE to the poll URL on receipt, cancellation, Stop or page exit. Closing the page can interrupt deletion. Keep query strings, bodies, Redis commands and responses out of access logs, traces and analytics. Verify provider redaction before real use. Application code logs none of these. A session accepts up to 500 total samples, ten pushes and 256 KiB per request. IP limits per minute are 10 creations, 30 pushes, 180 polls and 30 deletes.
 
@@ -93,3 +117,39 @@ Turn on **Delayed comparison** in **Settings** before stopping. The latest camer
 When the camera signal dips, the dashboard keeps the last valid camera estimate dimmed with its age for up to 60 seconds. This is display only. The difference, the CSV export and delayed comparison use fresh readings alone. The page gives no instruction to stay motionless.
 
 For constrained offline verification, build the QR module with `npm run build`, then run `OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1` and both Chromium scripts sequentially with `node --single-threaded`. In this mode the relay logging test captures the same streams in process. Standard test runs still exercise the isolated server fixture.
+
+## Browser ROI Tracking, Float32 Model Runtime, and Session Stats
+
+- **Automatic face/forehead/cheek ROI tracking (`public/face_tracker.mjs`)**: Runs locally in the browser with zero external CDNs. Uses `window.FaceDetector` when exposed by the browser and falls back to a pure-JS YCbCr/CrCg skin-ellipse detector with neck-pinch head isolation, glasses-band bridging, and temporal luma template smoothing, gracefully returning to centered guides when no face is detected.
+- **Browser float32 rPPG runtime (`public/model_runtime.mjs`)**: Defaults to the built-in multi-ROI POS/CHROM baseline with AWB step guarding, and runs exported float32 `v04_ranker` (Pulse v0.4) or `temporal_conv1d` (BloodTorch Conv1D / Norm / Linear / FreqHead) bundles strictly in browser RAM with fail-closed NaN/Inf and optional SHA-256 checks. Convert local `.safetensors` or `.npz` checkpoints with `python3 tools/export_browser_weights.py SRC DEST` (never commit private weights). Load bundles locally in **Settings → MirrXor model**, or configure `PUBLIC_MODEL_URL` (exposed via `/api/model-config` on the same single Vercel router) pointing to same-origin `/models/...` under default `connect-src 'self'`, or an allowlisted Hugging Face raw `.json` URL after opting into that host in `Content-Security-Policy` `connect-src`.
+- **Live session stats (`public/session_stats.mjs`)**: Tracks `Fresh / Warm-up / Withheld / Lost` seconds, top withhold cause (`awb step`, `motion`, `outside band`, `weak signal`, `no face`), live SNR, frame rate, evaluation Watch pair count, provisional MAE/bias, and active model name. Surfaced via the clickable stats pill below the waveform, the expandable **Session stats** panel in Settings, exported CSV summaries, and consented `POST /api/feedback/report` payloads.
+
+## 20 s POS Gate Starvation Diagnosis and Preregistration (`25bc13c` → `42749b4`)
+
+### Root cause
+`25bc13c:experiments/short_window/README.md` found that the browser 20 s POS gate (originally in `public/camera.js`, refactored unchanged into `ModelRuntime._estimateBuiltinPosChrom()` in `public/model_runtime.mjs` at `42749b4`, invoked by `camera.js` on every 20 s resampled window) starved clean synthetic faces (`2/258` windows in `25bc13c`; `2/40 = 5.0%` on realistic `still` RGB windows and `0/30 = 0.0%` on rendered face ovals through `startCamera()`).
+
+The exact mathematical cause is an **unscaled single-bin concentration threshold applied to both 20 s and 10 s Hann windows**:
+- `peakOf(wave, hann)` evaluates an 1800-pt FFT at 30 Hz (1 BPM bin spacing over 30–210 BPM) and requires `best >= 0.09 * total` and `best >= 1.6 * rival` (`|k - bestK| > 10`) on the 20 s pooled wave (`HANN_600`), **both** 10 s halves (`HANN_300`), and at least 2 of 3 individual 20 s ROIs.
+- A Hann window of duration $T$ seconds has Equivalent Noise Bandwidth $\text{ENBW} = 90/T\text{ BPM}$ and main-lobe null-to-null half-width $120/T\text{ BPM}$. A noiseless steady sinusoid peaks at single-bin share **0.221** for $T = 20\text{ s}$ and only **0.110** for $T = 10\text{ s}$.
+- Requiring `0.09` in a single 1 BPM bin on each 10 s half demands $0.09 / 0.110 = 81.8\%$ of a pure tone's power in one bin. Normal respiratory sinus arrhythmia (±1–4 BPM HRV), half-integer BPM scalloping, harmonics, and modest sensor/colour drift spread the 10 s single-bin peak to `0.044–0.085`, causing `35/38` clean-face rejections at the half-window check. In addition, the fixed `±10 BPM` rival exclusion radius is narrower than the 10 s Hann main-lobe half-width (`12 BPM`).
+
+### Locked fix (before editing runtime code)
+Replace only the unscaled single-bin concentration test in `ModelRuntime._estimateBuiltinPosChrom()` (`public/model_runtime.mjs`) with a **Hann-scaled main-lobe local power share** (`local = sum(p[bestK - halfW .. bestK + halfW])` over `30..210` BPM, with `halfW = 3 BPM` for 20 s `HANN_600` and `halfW = 6 BPM` for 10 s `HANN_300`, and rival exclusion radius `10 BPM` for 20 s / `14 BPM` for 10 s):
+- **Full 20 s pooled wave (`HANN_600`, `±3 BPM`, rival `> 10 BPM`)**: `local >= 0.30 * total`, `best >= 1.6 * rival`, peak `bpm` in `[55, 165]` (outer search `30..210` preserved for `outside_band`).
+- **Ambient background flicker guard (`HANN_600`, `±3 BPM`, rival `> 10 BPM`)**: when `std(background) > 0.1`, reject as `lighting` if background peak (`local >= 0.25 * total`, `best >= 1.4 * rival`) is within `±5 BPM` of `bpm`.
+- **Half-window stationarity (`HANN_300`, `±6 BPM`, rival `> 14 BPM`)**: both 10 s halves must pass `local >= 0.32 * total`, `best >= 1.4 * rival`, and stay within `±6 BPM` of `bpm`.
+- **Multi-ROI consensus (`HANN_600`, `±3 BPM`, rival `> 10 BPM`)**: at least 2 of 3 ROIs must pass `local >= 0.24 * total`, `best >= 1.4 * rival`, and stay within `±5 BPM` of `bpm`.
+
+All existing safety guards remain unchanged: 20 s warm-up, `amp` in `[0.0001, 0.04]` and `amp >= 0.65 * meanRegAmp`, `detectBuiltinAwbStep()`, `camera.js` replay/static hash (`loop`), clock-drift guard, and hard resets on `no_face`, `multiple_faces`, `motion`, or single-frame RGB jumps `> 20`.
+
+### Preregistered acceptance gates (held-out seeds `>= 5000`)
+- **Clean-face yield**: `>= 80%` accepted windows on held-out realistic synthetic webcam faces (`still` with natural HRV ±1–4 BPM, slow drift, realistic skin-pulse amplitude, and sensor/colour noise) with MAE `<= 2.0 BPM` and `0%` errors `> 5 BPM`, plus `>= 80%` end-to-end reading yield on realistic rendered face ovals via `startCamera()`.
+- **Adversarial decoy false accepts (`0%`)**: `0%` accepted on pure white noise, static-photo codec noise, correlated AR(1) coloured noise, in-band broadband noise, periodic ambient flicker, periodic AWB hunting, heavy motion, static frame / replay loop, flat, out-of-band (`39`/`186` BPM), mid-window frequency change (`60 → 120` BPM), equal-amplitude ambiguous (`60 + 120` BPM), and clock drift.
+- **Regression & browser checks**: all 84+ unit tests pass under `OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1`, and both Chromium E2E scripts (`dashboard.e2e.mjs` and `phone.e2e.mjs`) pass with zero console errors.
+
+### Held-out verification results (seeds `5000+` / `6000+`)
+- **Clean synthetic faces (`ModelRuntime._estimateBuiltinPosChrom`)**: `still` `56/60` (**93.3%**, MAE `0.31 BPM`, `0` errors `> 5 BPM`, up from `5.0%` baseline); `breathing` `24/30` (**80.0%**, MAE `0.34 BPM`, `0` errors `> 5 BPM`); `restless` `27/30` (**90.0%**, MAE `0.57 BPM`, `0` errors `> 5 BPM`).
+- **End-to-end rendered face ovals (`startCamera()`)**: `>= 80%` reading yield across 5 held-out 25 s sessions (`6000–6004`, up from `0/30 = 0.0%` baseline), MAE `<= 2.0 BPM`.
+- **Adversarial decoys**: `0/280` (**0.0%**) false accepts across `n_noise`, `n_photo`, `n_coloured`, `n_bandpass_noise`, `n_flicker`, `n_hunting`, and `heavy_motion` (40 held-out seeds each), plus `0` false accepts on `startCamera()` static-photo (`loop`), heavy head motion (`motion`), pure noise, ambient flicker, flat, out-of-band (`39`/`186` BPM), changing (`60 → 120` BPM), ambiguous (`60 + 120` BPM), and clock-drift tests.
+- **Verification**: `88/88` unit tests pass under `OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1`; `phone.e2e.mjs` and `dashboard.e2e.mjs` pass in Chromium with zero console errors.

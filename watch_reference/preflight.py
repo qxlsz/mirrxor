@@ -640,8 +640,10 @@ def check_project(root, runner=default_runner, run_swift_parse=True):
                 issues.append(f"swiftc -parse failed: {(err or out).strip()}")
 
     warnings.append(
-        "Device signing requires selecting a paid Apple Developer Program team in Xcode "
-        "Signing & Capabilities for both targets (Personal Teams do not support com.apple.developer.healthkit)"
+        "Device signing requires selecting the same team in Xcode Signing & Capabilities for both targets "
+        "(free Personal Teams support com.apple.developer.healthkit on your own devices with 7-day signing, "
+        "a 3-app-per-device limit, and no CloudKit/Push/TestFlight; a paid Apple Developer Program team "
+        "is required for longer-lived installs or distribution)"
     )
 
     return {

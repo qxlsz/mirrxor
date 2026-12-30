@@ -569,6 +569,7 @@ test("one Vercel entrypoint dispatches every public route and rejects unknown pa
   assert.deepEqual(readdirSync("api", { recursive: true }), ["router.mjs"]);
   assert.deepEqual(config.rewrites, [
     { source: "/pair", destination: "/pair.html" },
+    { source: "/privacy", destination: "/privacy.html" },
     { source: "/healthz", destination: "/api/router" },
     { source: "/api/(.*)", destination: "/api/router" },
   ]);

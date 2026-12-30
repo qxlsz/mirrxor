@@ -17,8 +17,8 @@ async function api(path, data, id) {
   return response.json();
 }
 
-// Keep only the final estimate, an aligned Watch sample and aggregate counts.
-export function summarize(rows, start, end) {
+// Keep only the final estimate, an aligned Watch sample, aggregate counts, and optional session stats.
+export function summarize(rows, start, end, sessionStats = undefined) {
   const since = Math.max(start, end - 1800000);
   const samples = rows.filter(
     (r) => r.received >= since && r.source === "webcam",
@@ -28,23 +28,27 @@ export function summarize(rows, start, end) {
   const watch = rows.findLast(
     (r) =>
       r.received >= since &&
-      r.source === "watch" &&
+      (r.source === "watch" || r.source.startsWith("ble_hr")) &&
       Math.abs(r.timestampMs - last.timestampMs) <= 2000,
   );
   const durationSec = Math.max(1, Math.ceil((end - since) / 1000));
   const seconds = new Set(
     samples.map((r) => Math.floor((r.received - since) / 1000)),
   );
-  return {
+  const summary = {
     estimatedBpm: last.bpm,
     wearableBpm: watch?.bpm,
-    source: watch ? "watch" : "webcam",
+    source: watch ? (watch.source === "watch" ? "watch" : "ble_hr") : "webcam",
     trace: {
       durationSec,
       samples: samples.length,
       coverage: Math.min(1, seconds.size / durationSec),
     },
   };
+  if (sessionStats && typeof sessionStats === "object") {
+    summary.stats = sessionStats;
+  }
+  return summary;
 }
 
 export function feedbackPanel($) {
@@ -276,9 +280,9 @@ export function feedbackPanel($) {
       notice.textContent = "";
       $("summary").textContent = "Stop the camera to review this session.";
     },
-    finish(rows) {
+    finish(rows, sessionStats) {
       if (!started) return;
-      draft = summarize(rows, started, Date.now());
+      draft = summarize(rows, started, Date.now(), sessionStats);
       started = null;
       if (!draft) {
         $("summary").textContent =
@@ -294,7 +298,9 @@ export function feedbackPanel($) {
         draft.trace.samples +
         " readings over " +
         draft.trace.durationSec +
-        " s · Kept here for 30 minutes";
+        " s" +
+        (draft.stats?.modelName ? " · " + draft.stats.modelName : "") +
+        " · Kept here for 30 minutes";
       $("draft").hidden = $("reportActions").hidden = false;
       expiry = setTimeout(clearDraft, 1800000);
     },
