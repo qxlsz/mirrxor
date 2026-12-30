@@ -22,6 +22,20 @@ RIVAL_RATIO_MIN = 1.6
 MASS_DENSITY_MIN = 0.09  # Equivalent to camera.js best >= 0.09 * total on 1.0 BPM grid
 HALF_MASS_DENSITY_ENBW = 0.045  # Post-hoc diagnostic: ENBW-scaled (W_half / W_full) * 0.09
 
+# Locked v3 spectral consistency, local SNR, coherence, and unknown-source pre-window constants
+QUARTER_LEN = FULL_LEN // 4  # 150 samples = 5.0 s
+LOCAL_BG_INNER_BPM = 5.5
+LOCAL_BG_OUTER_BPM = 16.0
+LOCAL_PEAK_TO_BG_MIN = 25.0
+PHASE_COHERENCE_3SEG_MIN = 0.78
+PHASE_COHERENCE_12_MIN = 0.72
+PHASE_COHERENCE_4Q_MIN = 0.80
+AMP_RATIO_4Q_MIN = 0.40
+SEG_SPREAD_MAX_BPM = 2.5
+SEG_TO_FULL_MAX_BPM = 3.0
+PRE_WINDOW_20S_OFFSETS = (150, 300, 450, 600)
+PRE_WINDOW_20S_MAX_DELTA_BPM = 2.5
+
 _BITREV_CACHE: Dict[int, List[int]] = {}
 _TWIDDLE_CACHE: Dict[int, List[List[complex]]] = {}
 _REAL_TWIDDLE_CACHE: Dict[int, List[complex]] = {}
@@ -296,6 +310,129 @@ def hann_peak_bpm(
     return _peak_from_band_powers(powers, k_min, df_bpm, mass_density_min)
 
 
+def _local_peak_to_bg(
+    powers: Sequence[float],
+    k_min: int,
+    df_bpm: float,
+    bpm: float,
+    interp_power: float,
+) -> float:
+    """Ratio of interpolated peak power to median power in local shoulders [5.5, 16.0] BPM."""
+    if interp_power <= 0.0:
+        return 0.0
+    shoulder: List[float] = []
+    for idx, p in enumerate(powers):
+        dist = abs((k_min + idx) * df_bpm - bpm)
+        if LOCAL_BG_INNER_BPM <= dist <= LOCAL_BG_OUTER_BPM:
+            shoulder.append(p)
+    if not shoulder:
+        return float("inf")
+    shoulder.sort()
+    m = len(shoulder)
+    mid = m >> 1
+    bg_med = shoulder[mid] if (m & 1) else 0.5 * (shoulder[mid - 1] + shoulder[mid])
+    return interp_power / bg_med if bg_med > 0.0 else float("inf")
+
+
+def _segment_phase_coherence(
+    tap_h1: Sequence[float],
+    tap_mid: Sequence[float],
+    tap_h2: Sequence[float],
+    bpm_full: float,
+    fs_hz: float = FS_HZ,
+) -> Tuple[float, float]:
+    """Compute 3-segment (C_3) and disjoint-half (C_12) complex phase-amplitude coherence at f0."""
+    w = -2.0 * math.pi * (bpm_full / 60.0) / fs_hz
+    c_step = math.cos(w)
+    s_step = math.sin(w)
+
+    def _dft_at_f0(tap: Sequence[float], offset: int) -> Tuple[float, float]:
+        cr = math.cos(w * offset)
+        ci = math.sin(w * offset)
+        sr = 0.0
+        si = 0.0
+        for x in tap:
+            sr += x * cr
+            si += x * ci
+            ncr = cr * c_step - ci * s_step
+            ci = cr * s_step + ci * c_step
+            cr = ncr
+        return sr, si
+
+    r1, i1 = _dft_at_f0(tap_h1, 0)
+    rm, im = _dft_at_f0(tap_mid, HALF_LEN >> 1)
+    r2, i2 = _dft_at_f0(tap_h2, HALF_LEN)
+
+    p1 = r1 * r1 + i1 * i1
+    pm = rm * rm + im * im
+    p2 = r2 * r2 + i2 * i2
+
+    denom3 = 3.0 * (p1 + pm + p2)
+    if denom3 > 0.0:
+        sr3 = r1 + rm + r2
+        si3 = i1 + im + i2
+        c3 = (sr3 * sr3 + si3 * si3) / denom3
+    else:
+        c3 = 0.0
+
+    denom12 = 2.0 * (p1 + p2)
+    if denom12 > 0.0:
+        sr12 = r1 + r2
+        si12 = i1 + i2
+        c12 = (sr12 * sr12 + si12 * si12) / denom12
+    else:
+        c12 = 0.0
+
+    return c3, c12
+
+
+def _quarter_coherence_and_stationarity(
+    seg: Sequence[float],
+    bpm_full: float,
+    fs_hz: float = FS_HZ,
+) -> Tuple[float, float]:
+    """Compute 4-quarter (5 s) phase-amplitude coherence C_4 and min/max amplitude ratio at f0."""
+    w = -2.0 * math.pi * (bpm_full / 60.0) / fs_hz
+    c_step = math.cos(w)
+    s_step = math.sin(w)
+    win_q = _hann_window(QUARTER_LEN)
+
+    sum_r = 0.0
+    sum_i = 0.0
+    sum_p = 0.0
+    min_amp = float("inf")
+    max_amp = 0.0
+
+    for q in range(4):
+        off = q * QUARTER_LEN
+        q_seg = seg[off:off + QUARTER_LEN]
+        q_mean = sum(q_seg) / float(QUARTER_LEN)
+        cr = math.cos(w * off)
+        ci = math.sin(w * off)
+        sr = 0.0
+        si = 0.0
+        for i in range(QUARTER_LEN):
+            x = (q_seg[i] - q_mean) * win_q[i]
+            sr += x * cr
+            si += x * ci
+            ncr = cr * c_step - ci * s_step
+            ci = cr * s_step + ci * c_step
+            cr = ncr
+        p = sr * sr + si * si
+        amp = math.sqrt(p)
+        sum_r += sr
+        sum_i += si
+        sum_p += p
+        if amp < min_amp:
+            min_amp = amp
+        if amp > max_amp:
+            max_amp = amp
+
+    c4 = (sum_r * sum_r + sum_i * sum_i) / (4.0 * sum_p) if sum_p > 0.0 else 0.0
+    amp_ratio = (min_amp / max_amp) if max_amp > 0.0 else 0.0
+    return c4, amp_ratio
+
+
 @dataclass(frozen=True)
 class CameraWindowEstimate:
     window_start: float
@@ -312,6 +449,14 @@ class CameraWindowEstimate:
     tight_half_gate_ok: bool
     rival_ratio: float
     mass_density: float
+    bpm_mid: Optional[float] = None
+    seg_spread_bpm: Optional[float] = None
+    local_peak_to_bg: float = 0.0
+    phase_coherence_3seg: float = 0.0
+    phase_coherence_12: float = 0.0
+    phase_coherence_4q: float = 0.0
+    amp_ratio_4q: float = 0.0
+    pre_window_20s_ok: bool = True
 
 
 def estimate_camera_window(
@@ -320,16 +465,24 @@ def estimate_camera_window(
     fs_hz: float = FS_HZ,
     half_mass_density_min: float = MASS_DENSITY_MIN,
 ) -> CameraWindowEstimate:
-    """Evaluate MirrXor's 20 s full + two 10 s half-window Hann spectra."""
+    """Evaluate MirrXor's 20 s full + three 10 s (left/mid/right) + 4-quarter coherence spectra."""
     idx0 = int(round(window_start * fs_hz))
     idx1 = idx0 + FULL_LEN
     if idx0 < 0 or idx1 > len(signal):
         raise ValueError(f"Window [{window_start}, {window_start + WINDOW_S}] out of bounds")
 
     seg = signal[idx0:idx1]
-    full_est = hann_peak_bpm(seg, fs_hz=fs_hz, nfft=FULL_NFFT, mass_density_min=MASS_DENSITY_MIN)
+    # Full 20 s Hann spectrum (retaining band powers for local peak-to-background check).
+    df_full = (fs_hz / float(FULL_NFFT)) * 60.0
+    k_min_f = max(1, int(math.floor(SEARCH_MIN_BPM / df_full)))
+    k_max_f = min((FULL_NFFT // 2) - 1, int(math.ceil(SEARCH_MAX_BPM / df_full)))
+    mean_full = sum(seg) / float(FULL_LEN)
+    win_f = _hann_window(FULL_LEN)
+    tap_full = [(seg[i] - mean_full) * win_f[i] for i in range(FULL_LEN)]
+    pow_full = radix2_rfft_band_powers(tap_full, FULL_NFFT, k_min_f, k_max_f)
+    full_est = _peak_from_band_powers(pow_full, k_min_f, df_full, MASS_DENSITY_MIN)
 
-    # Compute both 10 s half-window spectra simultaneously via one exact 512-pt complex FFT.
+    # Compute left [0, 10 s] and right [10, 20 s] 10 s spectra in one exact 512-pt complex FFT.
     df_half = (fs_hz / float(HALF_NFFT)) * 60.0
     k_min_h = max(1, int(math.floor(SEARCH_MIN_BPM / df_half)))
     k_max_h = min((HALF_NFFT // 2) - 1, int(math.ceil(SEARCH_MAX_BPM / df_half)))
@@ -343,6 +496,14 @@ def estimate_camera_window(
     pow_h1, pow_h2 = radix2_dual_real_band_powers(tap_h1, tap_h2, HALF_NFFT, k_min_h, k_max_h)
     h1_est = _peak_from_band_powers(pow_h1, k_min_h, df_half, half_mass_density_min)
     h2_est = _peak_from_band_powers(pow_h2, k_min_h, df_half, half_mass_density_min)
+
+    # Compute middle [5, 15 s] 10 s spectrum.
+    mid_offset = HALF_LEN >> 1
+    seg_mid = seg[mid_offset:mid_offset + HALF_LEN]
+    mean_mid = sum(seg_mid) / float(HALF_LEN)
+    tap_mid = [(seg_mid[i] - mean_mid) * win_h[i] for i in range(HALF_LEN)]
+    pow_mid = radix2_rfft_band_powers(tap_mid, HALF_NFFT, k_min_h, k_max_h)
+    mid_est = _peak_from_band_powers(pow_mid, k_min_h, df_half, half_mass_density_min)
 
     window_end = window_start + WINDOW_S
     window_mid = window_start + 0.5 * WINDOW_S
@@ -358,9 +519,25 @@ def estimate_camera_window(
         and h1_est.bpm is not None
         and h2_est.bpm is not None
     )
+    three_seg_spectral_ok = (
+        half_spectral_ok
+        and mid_est.valid
+        and mid_est.bpm is not None
+    )
+
+    local_peak_to_bg = 0.0
+    c3 = 0.0
+    c12 = 0.0
+    c4 = 0.0
+    amp_ratio_4q = 0.0
+    if spectral_ok and full_est.bpm is not None:
+        local_peak_to_bg = _local_peak_to_bg(pow_full, k_min_f, df_full, full_est.bpm, full_est.best_power)
+        c3, c12 = _segment_phase_coherence(tap_h1, tap_mid, tap_h2, full_est.bpm, fs_hz=fs_hz)
+        c4, amp_ratio_4q = _quarter_coherence_and_stationarity(seg, full_est.bpm, fs_hz=fs_hz)
 
     half_delta: Optional[float] = None
     r_cam: Optional[float] = None
+    seg_spread: Optional[float] = None
     legacy_ok = False
     tight_ok = False
     if spectral_ok and half_spectral_ok and full_est.bpm is not None and h1_est.bpm is not None and h2_est.bpm is not None:
@@ -370,7 +547,38 @@ def estimate_camera_window(
             abs(h1_est.bpm - full_est.bpm) <= 5.0
             and abs(h2_est.bpm - full_est.bpm) <= 5.0
         )
-        tight_ok = abs(half_delta) <= 2.5
+        if three_seg_spectral_ok and mid_est.bpm is not None:
+            seg_lo = min(h1_est.bpm, mid_est.bpm, h2_est.bpm)
+            seg_hi = max(h1_est.bpm, mid_est.bpm, h2_est.bpm)
+            seg_spread = seg_hi - seg_lo
+            max_to_full = max(
+                abs(h1_est.bpm - full_est.bpm),
+                abs(mid_est.bpm - full_est.bpm),
+                abs(h2_est.bpm - full_est.bpm),
+            )
+            tight_ok = (
+                seg_spread <= SEG_SPREAD_MAX_BPM
+                and max_to_full <= SEG_TO_FULL_MAX_BPM
+                and local_peak_to_bg >= LOCAL_PEAK_TO_BG_MIN
+                and c3 >= PHASE_COHERENCE_3SEG_MIN
+                and c12 >= PHASE_COHERENCE_12_MIN
+                and c4 >= PHASE_COHERENCE_4Q_MIN
+                and amp_ratio_4q >= AMP_RATIO_4Q_MIN
+            )
+
+    # Compute 20 s pre-window camera steadiness lazily only when tight_ok passes (for unknown source).
+    pre_window_20s_ok = True
+    if tight_ok and h1_est.bpm is not None and idx0 >= PRE_WINDOW_20S_OFFSETS[0]:
+        for sh in PRE_WINDOW_20S_OFFSETS:
+            if idx0 >= sh:
+                seg_p = signal[idx0 - sh:idx0 - sh + HALF_LEN]
+                mean_p = sum(seg_p) / float(HALF_LEN)
+                tap_p = [(seg_p[i] - mean_p) * win_h[i] for i in range(HALF_LEN)]
+                pow_p = radix2_rfft_band_powers(tap_p, HALF_NFFT, k_min_h, k_max_h)
+                pe = _peak_from_band_powers(pow_p, k_min_h, df_half, half_mass_density_min)
+                if not pe.valid or pe.bpm is None or abs(pe.bpm - h1_est.bpm) > PRE_WINDOW_20S_MAX_DELTA_BPM:
+                    pre_window_20s_ok = False
+                    break
 
     return CameraWindowEstimate(
         window_start=window_start,
@@ -387,4 +595,12 @@ def estimate_camera_window(
         tight_half_gate_ok=tight_ok,
         rival_ratio=full_est.rival_ratio,
         mass_density=full_est.mass_density,
+        bpm_mid=mid_est.bpm if mid_est.valid else None,
+        seg_spread_bpm=seg_spread,
+        local_peak_to_bg=local_peak_to_bg,
+        phase_coherence_3seg=c3,
+        phase_coherence_12=c12,
+        phase_coherence_4q=c4,
+        amp_ratio_4q=amp_ratio_4q,
+        pre_window_20s_ok=pre_window_20s_ok,
     )

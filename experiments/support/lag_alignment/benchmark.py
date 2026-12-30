@@ -31,6 +31,7 @@ from .spectral import (
 
 LOCKED_SEEDS: Tuple[int, ...] = tuple(range(20000, 20015))  # v1: 15 deterministic trials/scenario
 PROSPECTIVE_V2_SEEDS: Tuple[int, ...] = tuple(range(30000, 30020))  # v2: 20 unseen trials/scenario
+PROSPECTIVE_V3_SEEDS: Tuple[int, ...] = tuple(range(60000, 60020))  # v3: 20 fresh unseen trials/scenario
 POOLED_RAMP_SCENARIOS: Tuple[str, ...] = ("ramp_0p50", "ramp_1p00", "ramp_2p00", "ramp_3p00")
 
 
@@ -1025,7 +1026,20 @@ def main() -> None:
         action="store_true",
         help="Run preregistered v2 unseen-seed prospective cohort (30000..30019) + adversarial controls + paired v1 control.",
     )
+    parser.add_argument(
+        "--v3-prospective",
+        action="store_true",
+        help="Run preregistered v3 unseen-seed prospective cohort (60000..60019) + adversarial controls.",
+    )
     args = parser.parse_args()
+
+    if args.v3_prospective:
+        v3_report, v1_control = run_v2_prospective(PROSPECTIVE_V3_SEEDS)
+        v3_report["meta"]["mode"] = "v3_prospective_unseen_seeds"
+        out_v3 = args.output if args.output is not None else Path(__file__).with_name("results_v3_prospective.json")
+        out_v3.write_text(json.dumps(v3_report, indent=2) + "\n", encoding="utf-8")
+        _print_summary(v3_report)
+        return
 
     if args.v2_prospective:
         v2_report, v1_control = run_v2_prospective(PROSPECTIVE_V2_SEEDS)

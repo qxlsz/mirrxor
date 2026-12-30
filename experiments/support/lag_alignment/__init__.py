@@ -2,14 +2,19 @@
 from __future__ import annotations
 
 from .alignment import (
+    CleanedReferenceSeries,
     POLICY_SPECS,
     PolicyDecision,
     PolicySpec,
     RefGuardStats,
+    VALID_REF_SOURCES,
+    clean_reference_series,
     evaluate_policy,
     evaluate_ref_guard,
+    group_strap_means,
     hann_mass_integral,
     hann_matched_reference,
+    resolve_ref_source,
 )
 from .scenarios import (
     ADVERSARIAL_SCENARIO_SPECS,
