@@ -1,0 +1,99 @@
+# MirrXor `browser-v2` Clean-Room Flicker-Hardened Model — Preregistration Lock
+
+> **Status:** PREREGISTERED (committed and pushed to `origin/qxlsz/browser-v2-blood` BEFORE any training or held-out evaluation run).  
+> **Branch:** `qxlsz/browser-v2-blood` (branched from `b6e6284`, `origin/qxlsz/browser-v1-audit`)  
+> **Reference artifacts inspected read-only before locking:**
+> - `b6e6284:experiments/browser_v1/AUDIT_REPORT.md` & `test_browser_v1_audit.py` (independent cross-model HOLD audit of `mirrxor-browser-v1`)
+> - `2db8a77:experiments/browser_v1/` (`mirrxor-browser-v1` training, physics simulator, and evaluation)
+> - `23f46ce:experiments/green_splits/` (Track 1 Green-only disjoint split & provenance registry)
+> - `cc08cc9:webapp/public/model_runtime.mjs` (`detectAwbStep` parity fix for `temporal_conv1d`)
+
+---
+
+## 1. Diagnosis of `mirrxor-browser-v1` HOLD & Structural Remedy
+
+The independent cross-model audit of `mirrxor-browser-v1` (`b6e6284`) verified zero leakage, exact JS/Python parity, `0/5,000` shared-noise FA, and `1.35 BPM` MAE (`22/23` within 5 BPM, `0/89` shuffled FA) on 6 held-out Green `MCD-rPPG` subjects, but issued **HOLD** due to five fixable defects:
+
+1. **Weak flickering light read as a pulse (Primary Blocker, N1):** `v1` accepted **542 / 720 (75.3%)** pulse-free windows under weak white/blue flicker and produced **5 right / 29 wrong** readings on real faces under weak white flicker (`N1 arm c`). Two coupled causes were identified:
+   - *Data shortcut:* In `v1`, `neg_periodic_illum` differed from training pulses in amplitude (`0.8%–3%` vs `0.24%–0.95%`), regional drift (absent), waveform sign (inverted), harmonics (weaker), and tint (`[1, 1, 1]` only).
+   - *Activation non-homogeneity:* `v1` used `GELU` in layers `c1..c4`. For weak inputs (`0.05%–0.4%` RMS), `GELU(z) ≈ 0.5 z` collapses to a near-linear map, which cannot enforce a 3D hemoglobin chrominance cone across scales; `freq_head` then normalizes the residual flicker leakage back to a strong spectral peak.
+2. **Runtime AWB parity & `0–255` RGB bounds guard (S1, N3):** Pair strictly with `cc08cc9`'s `detectAwbStep` fix on `temporal_conv1d` and explicit `[0, 255]` RGB bounds checking (`isValidRgbWindow` / `is_valid_rgb_window`).
+3. **Clean-room Green-only provenance enforcement:** Validate all dataset splits, license tiers, and public metadata with `experiments/green_splits` (`23f46ce`), strictly allowing only Track 1 Green datasets (`MCD-rPPG`, `EMPD`, `UBFC-PHYS`), forbidding all Red/Yellow/Reserved datasets, excluding reserved `MCD-rPPG` ranks `1..64` (`patient_id <= 2110`), and keeping `browser-v1` eval PIDs `3363..3406` strictly held-out (`sealed_test`).
+4. **Release metadata & durable weights hygiene (H1–H8):** Remove all raw patient IDs from public `MODEL_CARD.md`, `NOTICE`, and `manifest.json`; cite the exact published paper title and DOI (`10.1145/3746027.3758255`) and pin the dataset revision (`bf59b3cd1414c2a510d83c3125f16bb87d469ebb`); state subgroup/prototype limitations and 95% confidence intervals honestly; store `weights.bin` durably under `experiments/browser_v2/artifacts/mirrxor-browser-v2/` (never relying on `/tmp`).
+5. **Fresh unseen verification:** Pass all `b6e6284` tests and flicker/control probes PLUS fresh disjoint unseen seed blocks while keeping `weights.bin < 64 KB` and single-threaded Node median inference `< 5.0 ms`.
+
+---
+
+## 2. Locked Clean-Room Architecture (`BrowserV2Net`)
+
+Fully drop-in compatible with `cc08cc9:webapp/public/model_runtime.mjs` (`format: "mirrxor-browser-weights-v1"`, `architecture: "temporal_conv1d"`, `freq_head(mode="waveform")`), with **zero modifications to `webapp/public/`** in this branch:
+
+- **Input:** `(600, 3, 3)` 30 Hz 3-ROI RGB window guarded by fail-closed finiteness + `[0, 255]` bounds check and `detect_awb_step`, normalized to `(9, 600)` float32 via `rgb / max(1, mean_t) - 1`.
+- **Exact positive 1-homogeneity & flat-zero guarantee:** Every convolution uses `bias = False` and every hidden activation is **`ReLU`**. Consequently:
+  - `f(0) = 0` identically on flat RGB.
+  - `f(α · x) = α · f(x)` for all `α > 0`, making chrominance cone acceptance/rejection **scale-invariant across 0.03% to 3.2% modulation amplitudes** (preventing low-amplitude linear collapse into flicker leakage while preserving weak dark-skin pulse SNR).
+- **Layer graph (2,452 float32 parameters = `9,808` bytes = `9.58 KB` << `64 KB`; receptive field `131` frames = `4.37 s`):**
+  1. `c0`: `Conv1d(9 -> 16, k=3, pad=2, dil=2, bias=False)` → `ReLU` *(joint 9-channel chrominance + high-pass slow-drift suppression before the first nonlinearity)*
+  2. `p1`: `Conv1d(16 -> 14, k=1, pad=0, dil=1, bias=False)` → `ReLU` *(pointwise nonlinear chrominance cone & illuminant-veto stage)*
+  3. `c1`: `Conv1d(14 -> 12, k=3, pad=1, dil=1, bias=False)` → `ReLU`
+  4. `c2`: `Conv1d(12 -> 10, k=3, pad=2, dil=2, bias=False)` → `ReLU`
+  5. `c3`: `Conv1d(10 -> 10, k=3, pad=4, dil=4, bias=False)` → `ReLU`
+  6. `c4`: `Conv1d(10 -> 8, k=3, pad=8, dil=8, bias=False)` → `ReLU`
+  7. `c5`: `Conv1d(8 -> 8, k=3, pad=16, dil=16, bias=False)` → `ReLU`
+  8. `c6`: `Conv1d(8 -> 8, k=3, pad=32, dil=32, bias=False)` → `ReLU`
+  9. `c7`: `Conv1d(8 -> 1, k=1, pad=0, dil=1, bias=False)` → `freq_head(mode="waveform")`
+- **Measured pre-training Node `--single-threaded` latency (random weights, `cc08cc9` `model_runtime.mjs`):** `4.02 ms` median / `4.57 ms` p95 (`< 5.0 ms` target).
+
+---
+
+## 3. Locked Clean-Room Training Data, Splits & Flicker-Twin Protocol
+
+### 3.1 Approved Sources Only (Zero Pretrained Weights, Zero Red/Yellow/Reserved Data)
+1. **First-party MirrXor Optical Physics & Flicker-Twin Simulator (`Apache-2.0`):**
+   - Training seed block: `1000..17999` (strictly disjoint from all dev, Lock v1/v2, audit, and fresh v2 eval blocks).
+   - Internal dev selection seed block: `18000..18049` (used ONLY for epoch checkpoint selection; covers clean/dark/VFR/starved positives, weak pulse + flicker mixtures, flicker twins, 13 negative controls, and still faces).
+2. **Disjoint Green `MCD-rPPG` training anchor (`kyegorov/mcd_rppg`, `CC BY 4.0`, revision `bf59b3cd1414c2a510d83c3125f16bb87d469ebb`):**
+   - Reuses existing clean cached 3-ROI windows under `/Volumes/bujji1/delete_me_qxlsz/mirrxor/cache/mcd_green/extracted/`.
+   - **Train split (6 subjects, `90` extracted windows, `55` non-AWB):** `browser-v1` train anchor subjects (high-ID ranks `>= 144`, strictly excluding reserved FIT/pilot/replay/reserved ranks `1..64`, `patient_id <= 2110`).
+   - **Sealed held-out eval split (6 subjects, `89` windows):** `browser-v1` eval subjects (`3363..3406`, high-ID ranks `>= 155`), strictly untouched during training, augmentation, and checkpoint selection.
+   - Split integrity verified via `experiments/green_splits` (`23f46ce`) manifest & validator.
+   - Strictly excluded: `FIT`, `PURE`, `MMPD`, `VIPL-HR`, `SCAMPS`, `COHFACE`, `RLAP-rPPG`, `UBFC-rPPG`, `MR-NIRP`, `BP4D+`, and all pretrained checkpoints (`RhythmFormer`, `PhysFormer`, `Pulse v0.4`).
+
+### 3.2 Flicker-Twin Contrastive & Co-Existence Training Design
+1. **Matched Flicker Negative Twins:** For every synthetic training pulse waveform, generate a paired negative twin with identical skin reflectance (light & Fitzpatrick V–VI dark), identical global & per-ROI slow drift, identical cardiac waveform shape (harmonics, frequency, and both `+` and `-` signs), identical modulation amplitude range (`0.04%–3.0%`), and identical sensor noise — replacing only the hemoglobin absorption vector `u_bvp` with a non-hemoglobin illuminant vector:
+   - Achromatic grey/white (`[1, 1, 1]` ± jitter), warm/neutral/cool room white (`3000K–6500K` blackbody room ratios), blue screen light, red/accent screen light, green-shifted non-blood light (`>= 14°` outside hemoglobin cone), arbitrary chromatic hue tilts, and asymmetric dashboard-halo waveforms (`0.03%–0.5%`), with realistic directional per-ROI shading (`0.6–1.0`).
+2. **Simultaneous Pulse + Flicker Co-Existence (with Direct Flicker-Notch Supervision):**
+   - Overlay weak-to-strong white/warm-white/cool-white/blue/chromatic periodic flicker (`0.1%–2.5%` at an unrelated `60–150 BPM` frequency) onto **45% of synthetic positive pulses** (explicitly including weak `0.06%–0.45%` and dark-skin pulses) AND onto **augmented copies of the 6 Green `MCD-rPPG` training subjects**.
+   - Supervise the network to recover the true cardiac BPM/waveform while applying an explicit **spectral notch penalty** on the known flicker frequency band `±3 BPM`!
+3. **Still Faces & Hard Negatives:**
+   - Include pulse-free still faces (light & dark skin, slow drift + camera noise `0.01–0.60`), near-constant noise/step/glitch windows, all 13 `v1` negative-control families (`smix30/50/60`, `illum_shared_band`, `ar2_narrow_noise`, `block_shuffle_pulse`, `phase_jump_bvp`, `periodic_illum`, `roi_phase_scrambled`, `oob`, `flat`, `white`), off-recipe smoothed shared noise (short/long boxcar, Gaussian, AR2, quiet, common), and real-face block-shuffled + real-drift flicker negatives.
+4. **Rate-Ramp & Weak Dark-Skin Positives:**
+   - Include gradual BPM ramps (`±0.5` to `±1.5 BPM/s`) and weak Fitzpatrick V–VI dark-skin pulses (`0.05%–0.22%`) alongside all 6 standard positive regimes.
+
+---
+
+## 4. Locked Evaluation Seed Blocks (Untouched Until Final Evaluation)
+
+| Evaluation Suite | Seed / Cohort Specification |
+|---|---|
+| **Held-out Green `MCD-rPPG` (G1, G3)** | 6 disjoint held-out subjects (`3363..3406`, 89 windows + 89 block-shuffled + 267 `N1 arm c` white-flicker windows) |
+| **`b6e6284` Audit Suite (`test_browser_v1_audit.py`)** | Exact `b6e6284` probes (`R1..R7`, `S1`, `N1 a..e`, `N2..N6`, `A1..A4`, including 13,000 `R3` negatives `91000..91999` and 5,000 shared-noise) |
+| **Fresh Unseen `browser-v2` Suite** | Disjoint unseen synthetic benchmark `41000..41099` (1,900 trials), fresh 32-case parity `42000..42031`, fresh 13,000 negative controls `51000..51999` (including 5,000 shared-noise), fresh 720-window unseen flicker probe (`v2-flicker-unseen`), and fresh 4,000 still faces |
+| **JS-vs-Python Parity (`cc08cc9`)** | `cc08cc9:webapp/public/model_runtime.mjs` (read-only in `$TMPDIR`) on `32000..32031`, `42000..42031`, and `2,000` fresh `R2` windows, plus scratch `[0, 255]` RGB guard verification |
+
+---
+
+## 5. Locked Quantitative Acceptance Gates (G1–G8)
+
+All eight gates must be evaluated **once** on the final trained weights and reported honestly in `experiments/browser_v2/RESULTS.md`:
+
+| Gate | Criterion | Pass Threshold |
+|---|---|---|
+| **G1 · Held-out Green `MCD-rPPG`** | 6 held-out subjects (`3363..3406`, 89 windows) | `>= 22/23` within 5 BPM (`>= 22` right, `<= 1` wrong), MAE `<= 1.5 BPM`, `0/89` shuffled FA |
+| **G2 · Flicker Negative Control (`N1 arm a`)** | 720 pulse-free weak white & blue flickering light windows (plus fresh unseen 720-window block) | `<= 1.0%` (`<= 7/720`, target `0/720`!) FA |
+| **G3 · Real Faces Under Weak White Flicker (`N1 arm c`)** | 267 real-face windows with weak white flicker (`3000K/4000K/5000K`) | `>= 28` right AND `<= 2` wrong (`>= 28/34` precision; up from `5 right / 29 wrong` in `v1`) |
+| **G4 · 13,000 Fresh Negatives + 5,000 Shared Noise** | `R3` (`91000..91999`) AND fresh unseen `51000..51999` | `<= 13/13,000` (`<= 0.10%`) total FA AND `0/5,000` smoothed-shared noise FA |
+| **G5 · JS-vs-Python Parity (`cc08cc9`)** | `model_runtime.mjs` at `cc08cc9` + `[0, 255]` RGB guard check | `max_abs_diff <= 1e-5`, `32/32` exact AWB & gate parity (both seed blocks), `< 5.0 ms` median single-threaded Node inference, `0/10` negative-color readings under `[0, 255]` guard |
+| **G6 · Skin-Tone Fairness & VFR/H.264** | `pos_dark_skin_melanin`, `pos_vfr_h264_stressed`, `N4` weak dark skin, `N2` ramps | `100%` dark-skin & VFR-H264 parity (no degradation vs `v1`), `>= 85%` right & `0` wrong on `N4 D`, `<= 1%` FA on `N4 D0`, `<= 1%` wrong on `N2` |
+| **G7 · Provenance & Release Hygiene** | `MODEL_CARD.md`, `NOTICE`, `manifest.json`, `green_splits` validator | Zero raw patient IDs in public release files; exact published paper title & DOI; pinned dataset revision `bf59b3cd1414c2a510d83c3125f16bb87d469ebb`; passing `experiments/green_splits` validation |
+| **G8 · Durable Artifact** | `experiments/browser_v2/artifacts/mirrxor-browser-v2/` | `weights.bin` (`< 64 KB`, `9,808 B`) + `manifest.json` committed durably with verified SHA-256 checksum |
