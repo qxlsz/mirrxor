@@ -913,3 +913,144 @@ patch does what was asked of it, and only its author has looked at it so far.
 
 Until then approve nothing. Run one trial at a time, each with its own evidence path
 and work directory.
+
+## Part 7
+
+### Design and criteria
+
+Locked on 2026-12-29 on top of a1a47ac, before a line of the patch was written. This
+text stays as it is, and results go below it. Read first: the [review of part
+6](PART6_REVIEW_REPORT.md) and [its tests](test_part6_review.py), this page and the six
+parts. Tried first: what the environment can do to Python, shells and Git on this Mac,
+and probes beside the 19 defects. Sixteen neighbours turned up, listed as Q1 to Q16.
+
+**Decision record**
+
+* **Claim and gap.** With seven parts none of the 19 reproduced defects is left, and
+  none of sixteen neighbours. Every older promise still holds. The gap: the review
+  proposes fixes that nobody has tried, and for one defect, P3c, no change to the
+  ratchet can be the whole fix.
+* **Closest rival.** The fixes as the review words them: longer lists of variables, Git
+  options and program names. As far as reading can tell, Q1 to Q9 get past those lists.
+  A stronger rival is still to run an export of the commit in a sandbox. That needs a
+  decision of the owner, because adapters read private data next to them.
+* **Value.** Part 4 can look back over one ledger only, so whatever is found after the
+  cut costs a third one. If part 7 holds, its review is the last step before the cut.
+* **Decisive evidence.** The 27 tests of [test_part6_review.py](test_part6_review.py),
+  not edited, on seven parts, together with all older suites. A single older test that
+  has to be weakened, beyond the one value named below, would count against the patch.
+* **Decision and bounds.** Write one patch, test it, record it, and stop. Invented rows
+  in throwaway copies of 657ffef, one test process at a time and under 180 MB. The
+  ratchet, audit, evidence and ledger of this tree are not touched. No trial, no
+  approval, no lock.
+
+**What becomes of the 19 defects**
+
+| | With six parts | With part 7 |
+|---|---|---|
+| **P2** High | `PYTHONPATH=..` puts a folder outside the checkout before Python's library | A folder of `PYTHONPATH` stays only if it lies in the checkout, links followed, and holds a committed file |
+| **P3a** High | `PYTHONUSERBASE` runs a file before a committed Python adapter | The environment of an adapter is built from a short list: who, where, language and number of threads. Nothing else gets through, and Python is told to skip the user's folder |
+| **P3b** High | `BASH_ENV` runs a file before a committed shell adapter | The same list. zsh is sent where no startup file is. `PATH` is made anew: the folder of the program in the command and those of the system |
+| **P3c** High | `sitecustomize.py` from `PYTHONPATH` runs in the ratchet before its first line | Closed for an isolated start and contained for any other, see [below](#p3c-cannot-be-closed-inside-ratchetpy) |
+| **P4a** High | A rehearsal under an old commit is excused, because reports are looked for in the wrong folder | Each line that this ratchet has the audit log gets the id of its lock. Such a line is never an old candidate, whatever commit it cites and wherever its report is |
+| **P6a** High, twice | `git replace` or `GIT_DIR` lets `verify --anchor` pass over a rewritten ledger | The ratchet follows the id of the commit down to the ledger itself and checks each hash on the way. Git gets the short list and an empty home, and only hands out objects. `verify` prints the commit it used |
+| **P6b** High | A filter from `GIT_CONFIG_COUNT` hides an edited file | The ratchet hashes each file of the checkout itself and compares it with the commit. No index, filter or setting has a say |
+| **P7a** High | `earlier_unproven: -5` excuses five candidates | These counts are whole numbers from 0, and no more unproven than found |
+| **P4b** Medium | A copy of a public report excuses another rehearsal | As P4a. Among lines without a lock id, a report under an old commit that nobody recorded takes one candidate away |
+| **P5** Medium | A compiled program borrows the name of a committed file | A file behind a program is named only if that program lies outside the checkout and is the Python that runs the ratchet, or the shell or Python that the `PATH` has under this name |
+| **P6c** Medium | An untracked folder without `__init__.py` is imported | A folder with a module in it counts, at any depth |
+| **P7b** Medium | `verify` passes over a review and an advance that `review` could not have written | `verify` builds both the way `review` does and compares the bytes. The reviewer has a name and the note a digest |
+| **P8a, P8b** Medium | `ratchet/evidence` or `ratchet/trials` is a link that leads out | `verify` fails if one of them, a ledger or a folder above them is a link |
+| **P7c** Low | An entry without `ratchet_lock` crashes the ratchet | Every kind of entry needs it. Any unexpected error is a refusal with exit 2, since 1 means `rejected` |
+| **P7d** Low | `pairs - --out` crashes | `pairs` checks its arguments before it touches anything |
+| **P8c** Low | A folder called `000.json` in `ratchet/trials` stops `verify` | Only plain files are read as manifests |
+| **P8d** Low | The audit's folder is made before anybody looks where it is | The ratchet notes where its private folder is before the adapter starts, and makes nothing if that has changed |
+
+**Neighbours, each seen on six parts**
+
+| | Beside | What happens with six parts |
+|---|---|---|
+| Q1 | P3a | `HOME` leads to another user folder, whose `usercustomize.py` runs before a committed Python adapter |
+| Q2 | P3b | An exported shell function, `SHELLOPTS` with `PS4`, or a `.zshenv` in `HOME` runs in a committed shell adapter |
+| Q3 | P3b | A `cp` from a folder of the `PATH` runs in a committed shell adapter |
+| Q4 | P6b | A filter in the `.git/config` of the source hides an edited file |
+| Q5 | P6a, P6b | Git does not check the hash of what it reads. A tree or a ledger overwritten in `.git/objects` hides an edited file, or a rewritten ledger from `--anchor` |
+| Q6 | P6c | A module that a submodule ignores is imported |
+| Q7 | P6c | A committed link leads Python to a module outside the commit |
+| Q8 | P4b | A decoy with the right name excuses a rehearsal that was scored with `v07.py` itself |
+| Q9 | P5 | A compiled program called `sh` outside the source, or one that takes its first argument for something else, borrows the name of a committed file |
+| Q10 | P7b | `verify` takes `0` for `false`, and a run record with fields that no ratchet writes |
+| Q11 | P8a, P8b | The ledger itself is a link that leads out |
+| Q12 | P8c | A pipe called `000.json` in `ratchet/trials` makes `verify` wait for ever |
+| Q13 | P8d | An adapter puts a link in place of `.private` itself, and the audit's folder ends up in `ratchet/evidence` |
+| Q14 | P7d, P8d | `pairs --out` with a tracked folder writes the private rows there before it refuses, and leaves the folder |
+| Q15 | P7c, P7d | An error nobody expected exits with 1, which means `rejected` |
+| Q16 | P3c | What code from `PYTHONPATH` changed inside Python is still changed when the ratchet judges, so an altered lock passes |
+
+#### P3c cannot be closed inside `ratchet.py`
+
+Python runs `sitecustomize` before it reads a line of the script it was given, so no
+script can prevent it. Part 7 does two things:
+
+* **A front door.** `./ratchet/ratchet.py`, or `python3 -I -S ratchet/ratchet.py`. Python
+  then takes nothing from the environment and no file from its packages folder.
+* **A second start.** Started in any other way, the ratchet first starts itself again like
+  that, with the short list for an environment. Such code may run in the first process.
+  It is gone before anything is read or judged.
+
+The test of the review only looks whether the file ran. So it can pass through the front
+door and never with a plain `python3 ratchet/ratchet.py`. Code written to deceive the
+second start can still do that.
+
+#### Where the design leaves the review's proposal
+
+* It would strip a list of variables. The probes found others that do the same, so there
+  is a list of what may pass instead.
+* It would give each Git call more options. Q4 and Q5 deceive Git itself, whatever its
+  options. So the ratchet compares content with hashes, and Git is no longer believed.
+* It would search all folders for reports. A report proves nothing by lying there, as P4b
+  shows. So the log says which lock scored a line, and reports only count for the rest.
+* It would trust known program names outside the checkout. Q9 has such a name.
+
+**Older tests that must change, and no others.** One of the 103 tests of the ratchet's
+suite, `test_a_module_from_outside_the_commit_is_a_changed_source`, lists `data/json.py`
+among the files that may lie in a source. Python can import it as `data.json`. That is
+P6c. One value changes there.
+
+**Part 7 passes only if all of this holds,** on Python 3.9.6, 3.12.16, 3.13.18 and
+3.15.3, one after the other. 3.13.18 is no longer installed on this Mac. If a build of it
+cannot be had in the scratch folder, the result says so and rests on the other three.
+
+1. All 27 tests of `test_part6_review.py` pass on six parts as they are, so each of the 19
+   defects is shown. The file builds and pins six parts, so on seven it is loaded with
+   four values of its set-up changed and no line of a test. Then all 19 marked tests pass
+   as ordinary ones, P3c through the front door. Seven of the eight others pass. The
+   eighth compares the lock with that of six parts. It may fail over the new id only, and
+   has to pass once it is told that id.
+2. On seven parts, unchanged: the 24 tests of the second review, the 26 of the first, the
+   21 checks, the 14 neighbours of part 6 and 16 of the 17 tests of part 5. The other one
+   names the same two tests as with six parts. None skips.
+3. `test_sixth.py` passes as it is.
+4. 102 of the 103 tests of the ratchet's suite pass unchanged. The one named above changes
+   in one value.
+5. The 13 tests of `test_series.py` pass with the seventh part added to its list. Gates,
+   thresholds, baseline and the seven recorded outcomes stay the same.
+6. Q1 to Q16 are shown on six parts and gone on seven.
+7. Each protection of part 7, taken out alone, makes the ratchet's own suite fail.
+8. An adapter started [as v0.9 was](https://github.com/qxlsz/mirrxor/blob/fbaf8d7d4b7d3a40af4a1796f29c6a885aba928b/v09/README.md)
+   is still `eligible`, with its file named.
+9. `git diff a1a47ac` is empty for parts 1 to 6, all earlier tests, the plan and report of
+   the review, `ratchet/`, `temporal_audit/` and `pulse/`. Nothing is active.
+
+**Dropped** if another older test has to be weakened, if a gate, a threshold or a recorded
+verdict changes, or if 1 to 6 need a change to the locked audit or a dependency. **Said
+openly** where only a part of a defect can be closed.
+
+**Predictions.** P3c is the least certain, for the reason above. P4b and P5 will stay
+partial: a line that `v07.py` logged by itself is believed once its report is gone, and the
+`PATH` is still believed about the program that the command names. A source whose files Git
+changes on checkout, as with LFS, will be refused. The rest should pass.
+
+**Not attempted:** labels, coverage, a sandbox, files outside the commit that a committed
+file calls by their path, packages in `.venv`, adapters that leave their process group,
+Linux, network drives and lost power.
