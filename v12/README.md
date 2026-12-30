@@ -1,7 +1,10 @@
-# v0.12 BloodTorch chrominance-phase release head (Preregistration Lock)
+# v0.12 BloodTorch chrominance-phase release head
 
-> **Phase 1 Status: PREREGISTERED & CODE-LOCKED BEFORE ANY FIT FIT OR SCORE.**
-> One development trial (`id = v0.12`, `version = v0.12`, `parent = v0.4`, `author = qxlsz/v12-blood`) on the 28 repeatedly used MCD FIT development participants under an unmodified export of the locked `657ffef` ratchet judge. All holdouts remain strictly sealed. No retries, no threshold tuning on the outcome, and no advancement without independent audit.
+**All 5 locked gates passed and every locked falsifiable prediction held.** In one witnessed run on the 28 FIT development participants under an unmodified export of the `657ffef` ratchet judge, `v0.12` released **+12 accurate within-5 BPM readings** (`+10` Original, `+2` CRF 28 across 6 distinct participants), lifting total within-5 BPM from **`145 → 157 / 672`** (6× `v0.11`'s `+2` gain, beating `v0.11`'s `147` by `+10`) and participants with a reading from **`23 → 24 / 28`** (`17 → 18` on CRF 28), with **12/12 (100%) within 5 BPM**, **0 added over-10 BPM errors** (`6 → 6`), **0 added negative accepts across all four negative suites**, and **`0 / 3,118` standalone `v0.12` head negative accepts** (including `0/300` fresh `smix`, `0/300` `v0.11`-seed `smix`, `0/518` shuffled FIT, `0/1,000` locked, and `0/1,000` fresh unseen negatives).
+
+**Recommendation: advance for independent audit** (as a provisional development candidate — do not auto-advance to baseline before independent cross-model audit). The unmodified `657ffef` ratchet recorded verdict **`eligible`** (15/15 gates passed); the underlying `v07` audit verdict is `no_improvement` / `stop` only because `v0.4`'s 6 existing over-10 BPM errors remain unchanged by construction when anchoring `v0.4`. All holdouts remain strictly sealed.
+
+> **Preregistration Provenance:** Phase 1 preregistration (Sections 1–4 below) and all `v12/` code were committed and pushed at `2360bab700d32653f52ffe4b2465d8ab124d9c24` **before** any FIT fit or score. Section 5 records the single witnessed run of that exact commit, counts only. No retries, no threshold tuning on the outcome, and zero private rows or weights committed.
 
 ## 1. Context & Falsifiable Hypothesis
 
@@ -103,6 +106,86 @@ Define the physiological Beer-Lambert oxyhemoglobin basis in normalized AC/DC RG
 | Shuffled copy of usable FIT attempts (`518`) | **0** added over `v0.4` (`109/518`) AND **`0 / 518`** standalone `v0.12` head accepts |
 | `v0.4` reproduction on unmodified `657ffef` judge | Exact `158 / 145 / 6`, `23/28` people |
 
-## 5. Results
+## 5. Results (Single Witnessed Run at `2360bab`)
 
-*Pending single witnessed FIT run (Phase 2) after Phase 1 preregistration lock commit is pushed.*
+### Matched FIT Outcomes (28 Development Participants, 672 Scheduled Attempts)
+Cells give `accepted / within 5 BPM / over 10 BPM`. Every scheduled attempt stays in the denominator.
+
+| Encode | Attempts | v0.4 | v0.11 | **v0.12** | v0.12 head standalone | Coverage (v0.4 → v0.12) | People (v0.4 → v0.12) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Original | 224 | 101 / 95 / 1 | 103 / 97 / 1 | **111 / 105 / 1** | 44 / 44 / 0 | 45.1% → 49.6% | 23 → **24** |
+| CRF 28 | 224 | 53 / 49 / 3 | 53 / 49 / 3 | **55 / 51 / 3** | 3 / 3 / 0 | 23.7% → 24.6% | 17 → **18** |
+| CRF 43 | 224 | 4 / 1 / 2 | 4 / 1 / 2 | **4 / 1 / 2** | 0 / 0 / 0 | 1.8% → 1.8% | 3 → 3 |
+| **All** | **672** | **158 / 145 / 6** | **160 / 147 / 6** | **170 / 157 / 6** | **47 / 47 / 0** | **23.5% → 25.3%** | **23 → 24** |
+
+- **Releases:** `+12` total (`+10` Original across 6 participants, `+2` CRF 28 across 2 participants, `0` CRF 43). All **12 of 12 (100.0%)** are within 5 BPM (`0` in 6–10 BPM, `0` over 10 BPM). Zero `v0.4` readings were changed or lost.
+- **Sources of releases:** `11 of 12` came from windows whose only missed `v0.4` gate was `spatial_correlation` (`11/11` within 5 BPM, `0` over 10); `1 of 12` came from other `v0.4` gates (`1/1` within 5 BPM, `0` over 10). Of the 2 CRF 28 releases, 1 agreed within 5 BPM with `v0.12`'s Original reading on the same attempt and 1 had no Original reading.
+- **Standalone `v0.12` head (`head_only`, ignoring `v0.4`):** Accepted `47` readings across FIT (`44` Original, `3` CRF 28) — **47 of 47 (100.0%) within 5 BPM**, `0` in 6–10 BPM, `0` over 10 BPM.
+
+### All Four Negative Control Suites (+ Positive Controls)
+
+| Suite | Inputs | v0.4 | v0.11 | **v0.12 total** | **v0.12 head standalone** |
+|---|---:|---:|---:|---:|---:|
+| 1. Locked negative controls (seeds `0–99`) | 1,000 | 0 | 0 | **0** (+0) | **0 / 1,000** |
+| 2. Fresh unseen negative controls (seeds `1210000–1210099`) | 1,000 | 2¹ | — | **2** (+0) | **0 / 1,000** |
+| 3. Smoothed partly-shared noise (`smix30/50/60`, fresh `1210000–1210099`) | 300 | 127 | — | **127** (+0) | **0 / 300** |
+| 3b. Smoothed partly-shared noise (`smix30/50/60`, `v0.11` seeds `1110000–1110099`) | 300 | 143 | 143 | **143** (+0) | **0 / 300** |
+| 4. Shuffled copy of usable FIT attempts (`518` inputs) | 518 | 109 | 109 | **109** (+0) | **0 / 518** |
+| Positive tones exact (Locked `0–99` / Fresh `1210000–1210099`) | 300 / 300 | 300 / 300 | 300 / — | **300 / 300** | **300 / 300** |
+
+¹ On the fresh unseen seed block `1210000–1210099`, frozen `v0.4` itself accepted `2/100` independent `smooth` inputs (`0` across the other 9 negative kinds). Because `v0.12` keeps `v0.4`'s anchor untouched, `v0.12` inherits those 2 baseline accepts, while the standalone `v0.12` head rejected both (`0/1,000`).
+
+### Gate-by-Gate Verdict
+
+| Gate | Requirement | Result |
+|---|---|---|
+| 1. Within-5 gain | `> 145 / 672` within 5 BPM | **PASS** — `157 / 672` (`+12`, beating `v0.11`'s `147`) |
+| 2. No per-encode loss | Original `>= 101/95`, CRF 28 `>= 53/49`, CRF 43 `>= 4/1` | **PASS** — `111/105`, `55/51`, `4/1` |
+| 3. Zero added over-10 BPM errors | Total `<= 6`; per encode `<= 1 / 3 / 2` | **PASS** — `6` total (`1 / 3 / 2`) |
+| 4. Zero added negative accepts + standalone `0` + positives exact | `0` added in all 4 suites, standalone `= 0` in all 4 suites, `300/300` exact positives | **PASS** — `0` added across all suites; standalone **`0 / 3,118`** negatives; `300/300` locked & `300/300` fresh exact positives |
+| 5. Exact `v0.4` reproduction & anchor preserved | `v0.4` = `158 / 145 / 6` (`23/28` people), `0` altered/lost | **PASS** — exact match on unmodified `657ffef` judge, `0` changed/lost |
+
+- **Unmodified `657ffef` ratchet verdict:** **`eligible`** (all 15/15 ratchet gates passed; ledger verified with 8 entries before and 9 entries after; independent empty-directory `v07.py` recheck produced a byte-identical public audit report).
+- **Locked `v07` audit verdict:** `no_improvement`, decision `stop` (strictly because `v0.4`'s 6 existing over-10 errors did not decrease when `v0.4`'s anchor is kept unchanged).
+
+### Prediction Scorecard
+
+| Locked Prediction | Observed Outcome | Status |
+|---|---|---|
+| `+8 to +26` accurate within-5 BPM releases (`153–171 / 672`, beating `v0.11`'s `147`) | **`+12`** (`157 / 672`, `+10` over `v0.11`) | **HELD** |
+| No per-encode loss in coverage or accurate yield | Original `+10/+10`, CRF 28 `+2/+2`, CRF 43 `+0/+0` | **HELD** |
+| `0` added over-10 BPM errors (`<= 6` total, `<= 1/3/2` per encode) | `0` added (`6` total, `1/3/2`) | **HELD** |
+| `0` added locked negative controls (`1,000`, seeds `0–99`) | `0` added (`0/1,000` total & standalone) | **HELD** |
+| `0` added fresh unseen negative controls (`1,000`, seeds `1210000–1210099`) | `0` added (`2/1,000` inherited from `v0.4`; **`0/1,000`** standalone) | **HELD** |
+| `0` added smoothed partly-shared noise + `0/300` standalone | `0` added (`127` fresh, `143` `v0.11`-seeds) AND **`0/300`** standalone on both | **HELD** |
+| `0` added shuffled FIT (`518`) + `0/518` standalone | `0` added (`109/518`) AND **`0/518`** standalone | **HELD** |
+| Exact `v0.4` reproduction (`158 / 145 / 6`, `23/28` people) | Exact `158 / 145 / 6`, `23/28` people | **HELD** |
+
+### Post-Hoc Diagnostic of Remaining Withheld Readings (Counts Only — Zero Refitting)
+
+1. **Beer-Lambert chrominance physics solved the `v0.11` smoothed-noise bottleneck:**
+   - In `v0.11`, `smooth` (smoothed partly-shared noise) set the release threshold in 4 of 5 models and pushed the median right withheld score `6.2` units below threshold (`AUC = 0.69`, `14` right above every wrong).
+   - In `v0.12`, `smooth` set the release threshold in **0 of 5 models** (`pool_levels['smooth'] = 1.00..2.39`, below `noise` in every single fold!). Withheld ranking AUC jumped from **`0.69 → 0.880`** (`right_ranked_above_wrong = 0.8798`), and right withheld picks ranked above **every** wrong withheld pick nearly doubled from **`14 → 27`** (of `46` admissible right withheld picks). The median right withheld margin narrowed from `-6.2` to **`-2.26`** (vs median wrong margin **`-6.37`**).
+2. **New bottleneck for the remaining `34` admissible right withheld picks (`19` Original, `14` CRF 28, `1` CRF 43):**
+   - In **5 of 5 models**, the fold release threshold (`2.76` to `4.76`) was now set by **`noise`** (block-shuffled FIT copies), NOT by `smooth` (`1.00..2.39`) and NOT by `real` wrong FIT picks (`0.97..2.52`).
+   - `27` right withheld picks already rank above every wrong withheld FIT pick, and `15` of those `27` sit between `real`'s calibration level and `noise`'s calibration level. Because block-shuffling (`0.27–0.67 s` blocks) preserves instantaneous Beer-Lambert RGB chrominance and cross-ROI spatial structure, further separating real cardiac continuity from `0.5 s`-block-shuffled traces (e.g., beat-to-beat IBI/autocorrelation regularity or finer multi-cell phase coherence across the 12 `v0.7` face cells) is the clear next target for recovering the remaining `15–20` withheld pulses while also addressing `v0.4`'s own `143/300` `smix` and `109/518` `shuffled` blind spot under a future lock.
+3. **Separate count-only note on structural drops (`multiple_faces`) for `v0.13` planning (zero refitting):**
+   - Across all 672 attempts, **`154`** structural failures (`53` Original, `53` CRF 28, `48` CRF 43) are untouchable by any release head under the locked audit:
+     - **`122 / 154` (`79.2%`)** carry the `multiple_faces` flag (`43` Original, `42` CRF 28, `37` CRF 43).
+     - **`44 / 154`** fail **ONLY** `multiple_faces` (`19` Original, `17` CRF 28, `8` CRF 43).
+     - **`32 / 154`** fail other structural flags without `multiple_faces` (`10` Original, `11` CRF 28, `11` CRF 43).
+   - Addressing `multiple_faces` requires a primary-face-tracking / ROI-selection change under a new audit lock (orthogonal to `v0.12`'s release head).
+
+### Public Evidence Record & Checksums
+
+- Locked Phase 1 commit: `2360bab700d32653f52ffe4b2465d8ab124d9c24` on `origin/qxlsz/v12-blood`
+- BloodTorch executable (`v12/head.blood`, Blood `0.0.26`, BloodTorch `64da953a8965aefc2c86ad137e99f692e350aa66`):
+  `f22ca91cae7c68a70603a99d9bdb13c89c4ac45464547b6596ec3e9c9e108bc5`
+- [Trial manifest](evidence/trial.json) — SHA-256 `95ed1eda868949cc3e918f79e02f34db114906ade49cd998c57d61337a0c2280`
+- [Public audit report](evidence/v0.12.json) — SHA-256 `0f0e1556cb7cd702649d8f8c88198301bfa8d5009eb03bf45e7884824687b785` (verified byte-identical against independent empty-directory `v07.py` recheck)
+- [Ratchet ledger entry](evidence/ledger-entry.json) — SHA-256 `e512b50e9cea61d0214b1f122e4c76fe16e584c8532a3803220ed95ce74ba00d` (ledger hash `64feb422cf268f3dc358761d68b1e595f558c71fa55856ae4b6b07f94ba12ffb`)
+- [Aggregate gate & diagnostic counts](evidence/results.json) — SHA-256 `514b120de7eb0e5b4bcc8383aba7df729afe549254d26013dd4dd5d069dfe900`
+
+### Limits
+FIT has been reused across `v0.4`–`v0.12`; windows and encodes of one participant are correlated. This development result does not estimate out-of-distribution generalization to new participants, other cameras, or clinical settings, and does not open replay or holdout. All holdouts remain strictly sealed.
+
