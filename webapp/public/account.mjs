@@ -83,11 +83,15 @@ export function feedbackPanel($) {
     $("accountBar").hidden = $("account").hidden = state.configured === false;
     $("accountEmail").textContent = user?.email || "";
     for (const b of buttons)
-      b.textContent = signedIn ? "Sign out" : "Sign in with Google";
+      b.textContent = signedIn
+        ? "Sign out"
+        : b.closest("#accountBar")
+          ? "Sign in"
+          : "Sign in with Google";
     $("identity").textContent = signedIn
       ? "Signed in as " + user.email
       : "Sign in to share session feedback and see guidance.";
-    $("preferences").hidden = !signedIn;
+    $("preferences").hidden = $("localChoice").hidden = !signedIn;
     const numeric = !!consent?.numericTraceOptIn && signedIn;
     const replay = !!consent?.replayVideoOptIn && signedIn;
     $("numeric").checked = numeric;

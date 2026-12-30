@@ -6,9 +6,9 @@ MirrXor estimates heart rate from changes in skin color in your browser. Start t
 
 ## What stays in this tab
 
-Camera frames stay on your device. MirrXor never records camera video. The dashboard keeps up to 30 minutes of numeric camera and wearable readings in memory while you measure. Stop clears those live readings. **Keep camera windows** separately retains windows for delayed comparison. **Export CSV** saves a file on your device.
+Camera frames stay on your device. MirrXor never records camera video. The dashboard keeps up to 30 minutes of numeric camera and wearable readings in memory while you measure. Stop clears those live readings. **Delayed comparison** in **Settings** separately retains windows for delayed comparison. **Export CSV** saves a file on your device. Your light or dark theme choice is the only thing the dashboard keeps in browser storage (`mx-theme`).
 
-When signed in, open **04 · Account & feedback**. Under **In this tab**, choose to keep a summary before starting the camera. This choice applies immediately in the current tab and sends nothing. Stop keeps the last estimate, a matching Watch reading if available, session duration, sample count and fraction of seconds with estimates. The summary covers up to 30 minutes. It expires 30 minutes after Stop. You can review it without enabling either upload permission.
+When signed in, open **Settings**. Under **Recorded locally**, turn on **Session summary** before starting the camera. This choice applies immediately in the current tab and sends nothing. Stop keeps the last estimate, a matching Watch reading if available, session duration, sample count and fraction of seconds with estimates. The summary covers up to 30 minutes. It expires 30 minutes after Stop. You can review it without enabling either upload permission.
 
 ## What leaves your device
 
@@ -45,7 +45,7 @@ A network can create four concurrent rooms, with 128 total. Session and join lim
 
 ## Pairing
 
-Choose **Pair Watch** and scan the private code within two minutes. For manual entry, scan with the phone camera, open the link in Safari and tap **Connect for manual entry**. If the scanner drops the code, use **Copy private link** on the dashboard and paste the full link into the phone’s `/pair` page. The page clears the private fragment immediately. Reloading requires scanning or pasting again. The existing WebSocket companion needs the [HTTPS migration](PAIRING.md) first. Use the same exact host in WEB_RELAY_HOST without scheme or path. A copied link grants the ability to claim the invite and send either source label. Keep it private and clear clipboard copies.
+Open **Watch QR**, expand **Native QR pairing**, choose **Pair Watch** and scan the private code within two minutes. For manual entry, scan with the phone camera, open the link in Safari and tap **Connect for manual entry**. If the scanner drops the code, use **Copy private link** on the dashboard and paste the full link into the phone’s `/pair` page. The page clears the private fragment immediately. Reloading requires scanning or pasting again. The existing WebSocket companion needs the [HTTPS migration](PAIRING.md) first. Use the same exact host in WEB_RELAY_HOST without scheme or path. A copied link grants the ability to claim the invite and send either source label. Keep it private and clear clipboard copies.
 
 ## Interpreting the display
 
@@ -55,15 +55,19 @@ Camera values disappear after 3 seconds without an update or on signal loss. Rem
 
 Export CSV saves up to 30 minutes of received readings locally, including delayed samples. Columns contain the source, Unix time in milliseconds (camera window end or sender timestamp), BPM and provisional status. Clear any retained comparison and disconnect Oura before switching users.
 
+## Interface
+
+One centered dial holds the camera lens. The reading sits inside the lens while the camera is off and beneath it while your face is in view. Watch pairing, the Mac download and consent choices open from the dock as sheets. The dashboard and `/pair` load one self-hosted font, Questrial (SIL Open Font License 1.1, `public/fonts/OFL.txt`), as the fallback for Century Gothic, so no font request leaves the site.
+
 ## Synthetic browser check
 
 Install the existing Playwright dependency in `../browser` and its Chromium binary. Run `node dashboard.e2e.mjs` here. Run `node --single-threaded phone.e2e.mjs` for a mobile-sized rendered QR, paste and reused-tab check. The test uses a temporary loopback server, synthetic canvas video, an isolated clipboard stub and an encrypted synthetic sender. Set `PREVIEWS` to an owned output directory for standby and synthetic screenshots. It never requests hardware access.
 
 ## Easy Apple Watch Sync
 
-On **https://mirrxor.com**, scan the install code once or tap **Install “MirrXor Watch Sync”** on your iPhone. Open the downloaded file and tap **Add Shortcut**. If you built the older clipboard shortcut, rename that one **MirrXor Clipboard** first. Allow Health and the connection to mirrxor.com when iOS asks. iOS may require extra confirmations. If the file stays in Downloads, open it from Files.
+On **https://mirrxor.com**, open **Watch QR**. Under **1 · First time**, scan the install code once or tap **Install on this iPhone**. Open the downloaded file and tap **Add Shortcut**. If you built the older clipboard shortcut, rename that one **MirrXor Clipboard** first. Allow Health and the connection to mirrxor.com when iOS asks. iOS may require extra confirmations. If the file stays in Downloads, open it from Files.
 
-Each time, choose **Show Apple Watch QR**. Scan and tap the banner, or tap **Run on this iPhone** in the same dashboard tab. Wait for the receipt. If Camera does not offer a banner, use the iPhone button. If Health has no recent samples, check access and wait for the Watch to sync. Manual pairing and local file import remain available. For comparison, scan during a camera session or retain the windows before stopping. The dashboard compares the midpoint of each heart rate interval overlapping the camera session, clipped to its bounds. It shows available blood oxygen separately.
+Each time, under **2 · Scan to send**, choose **Show Apple Watch QR**. Scan and tap the banner, or tap **Run on this iPhone** in the same dashboard tab. Wait for the receipt. If Camera does not offer a banner, use the iPhone button. If Health has no recent samples, check access and wait for the Watch to sync. Manual pairing and local file import remain available. For comparison, scan during a camera session or retain the windows before stopping. The dashboard compares the midpoint of each heart rate interval overlapping the camera session, clipped to its bounds. It shows available blood oxygen separately.
 
 The signed workflow accepts only the exact production HTTPS push URL. Local and preview URLs work for synthetic HTTP tests only. It queries up to 200 samples per type from the last hour. The JSON body contains newline-separated rows in `samples` and optional `oxygen`, each with `start|end|value|unit|source`. The endpoint also accepts heart rate rows as plain text, arrays or individual JSON objects. Poll returns tuples of start and end in Unix milliseconds, bpm or percent, and source.
 
@@ -77,7 +81,7 @@ From `webapp/` on macOS run `sh scripts/sign-shortcut.sh` to regenerate, sign fo
 
 ## Delayed comparison
 
-Select **Keep camera windows** before stopping. The latest camera run keeps up to 30 minutes of valid windows in tab memory for another 30 minutes, until a new run, Clear comparison or page exit. Demo and QR pairing never start a camera interval. Timestamps use the local wall clock and monotonic clock. A discrepancy over one second between session durations invalidates comparison. Each distinct in-range wearable timestamp uses the nearest midpoint of a containing 20-second window. Results show signed camera minus wearable bpm and the mean across pairs. Treat them as provisional steady-state comparisons. Sparse or unsynchronized sources can have no matches.
+Turn on **Delayed comparison** in **Settings** before stopping. The latest camera run keeps up to 30 minutes of valid windows in tab memory for another 30 minutes, until a new run, Clear comparison or page exit. Demo and QR pairing never start a camera interval. Timestamps use the local wall clock and monotonic clock. A discrepancy over one second between session durations invalidates comparison. Each distinct in-range wearable timestamp uses the nearest midpoint of a containing 20-second window. Results show signed camera minus wearable bpm and the mean across pairs. Treat them as provisional steady-state comparisons. Sparse or unsynchronized sources can have no matches.
 
 - For optional clipboard import follow the dashboard builder for **MirrXor Clipboard**. The launcher carries two UTC lines. Its optional return link contains no measurements. Paste the result in the original tab using the clipboard or Universal Clipboard. Clear clipboard copies. The Shortcut requires Health read permission and prior source sync.
 - Local imports support single-source extracts up to 4 MiB and 50,000 samples. Use CSV with timestamp,bpm columns, JSON arrays or Health Connect records with samples containing time and beatsPerMinute, or flat Apple Health XML Record elements. Use Unix seconds or milliseconds or ISO datetimes with offsets. Extract a heart-rate subset from large archives first. Select the source profile manually.

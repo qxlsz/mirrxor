@@ -141,7 +141,42 @@ try {
     });
   });
   await page.reload();
-  const click = (id) => page.locator("#" + id).click();
+  // Controls live in the Watch, Mac and Settings sheets. Reach one the way a
+  // person would: close another sheet, open its own, pick its step or fold.
+  const reach = async (selector) => {
+    const at = await page.evaluate((selector) => {
+      const el = document.querySelector(selector);
+      if (el.closest("dialog[open]")) return {};
+      return {
+        close: document.querySelector("dialog[data-sheet][open]")?.id,
+        sheet: el.closest("dialog[data-sheet]")?.id,
+      };
+    }, selector);
+    if (at.close) await page.click("#" + at.close + " [data-close]");
+    if (at.sheet) await page.click('.dock [data-open="' + at.sheet + '"]');
+    const inner = await page.evaluate((selector) => {
+      const el = document.querySelector(selector);
+      const panel = el.closest("[role=tabpanel][hidden]");
+      const folds = [];
+      for (
+        let fold = el.closest("details");
+        fold;
+        fold = fold.parentElement.closest("details")
+      )
+        if (!fold.open && fold !== el) folds.unshift(fold.id);
+      return { tab: panel?.getAttribute("aria-labelledby"), folds };
+    }, selector);
+    if (inner.tab) await page.click("#" + inner.tab);
+    for (const id of inner.folds) await page.click("#" + id + " > summary");
+  };
+  const click = async (id) => {
+    await reach("#" + id);
+    await page.locator("#" + id).click();
+  };
+  const check = async (selector) => {
+    await reach(selector);
+    await page.check(selector);
+  };
   const waitText = (id, text) =>
     page.waitForFunction(
       ([id, text]) => document.getElementById(id).textContent === text,
@@ -174,7 +209,7 @@ try {
   await waitText("accountEmail", user.email);
   assert.ok(await page.isHidden("#reports"));
   assert.ok(await page.isHidden("#review"));
-  await page.check("#localSummary");
+  await check("#localSummary");
   assert.ok(await page.isVisible("#review"));
   assert.equal(consent.numericTraceOptIn, false);
   assert.ok(await page.isDisabled("#saveConsent"));
@@ -290,7 +325,7 @@ try {
   assert.match(csv, /webcam,/);
   assert.match(csv, /watch,\d+,89,provisional/);
   assert.doesNotMatch(csv, /manual/);
-  await page.check("#retain");
+  await check("#retain");
   await click("stop");
   await waitText("cam", "—");
   await waitText("bpm", "—");
@@ -361,6 +396,7 @@ try {
   assert.equal(await page.textContent("#paired"), "");
   const requests = [];
   page.on("request", (r) => requests.push(r.url()));
+  await reach("#profile");
   await page.selectOption("#profile", "workout");
   await page.locator("#paste").evaluate((input, t) => {
     const clipboardData = new DataTransfer();
@@ -387,9 +423,10 @@ try {
   assert.equal(await page.isVisible("#setup"), true);
   assert.equal(await page.textContent("#paired"), "");
   assert.equal(records.length, 0);
+  await reach("#draft");
   await page.waitForSelector("#draft:visible");
   assert.ok(await page.isDisabled("#sendReport"));
-  await page.check("#numeric");
+  await check("#numeric");
   assert.ok(await page.isDisabled("#sendReport"));
   await click("saveConsent");
   await page.waitForSelector("#reports:visible");
@@ -402,7 +439,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await preview("mobile-account");
   await page.setViewportSize({ width: 1440, height: 940 });
-  await page.check("#replay");
+  await check("#replay");
   await click("saveConsent");
   await page.waitForSelector("#clips:visible");
   await page.setInputFiles("#clip", {
@@ -427,6 +464,7 @@ try {
   assert.ok(await page.isHidden("#clips"));
   assert.ok(await page.isHidden("#review"));
   assert.ok(!(await page.isChecked("#localSummary")));
+  await reach("#accountBar button");
   await page.click("#accountBar button");
   await waitText(
     "identity",
