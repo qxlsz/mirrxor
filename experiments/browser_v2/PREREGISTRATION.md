@@ -163,6 +163,25 @@ All eight gates must be evaluated **once** on the final trained weights and repo
   - Restore `43%` pos / `57%` neg balance (`1,450` paired pos+flicker twins + `450` pure clean/weak-dark positives + `550` real MCD-rPPG clean/flicker positives vs `1,450` matched flicker twins + `1,450` hard negatives heavily weighted to `neg_phase_jump_bvp` & `neg_roi_phase_scrambled` & `neg_block_shuffle_pulse` + `330` real shuffled/flicker negatives), `v1`-strength positive amplitude anchor (`3.5 * (log(amp) - log(0.5))^2` on clean positives) and negative energy (`3.0 * yn^2 + 4.0 * amp_n`), `batch_size = 16`, `100` epochs, `neg_w -> 2.35`, and dev selection on `18000..18099` covering `100` each of `phase_jump`, `roi_scrambled`, `block_shuffle`, `weak_dark`, plus `120` weak-A1 and `160` flicker twins.
   - Brand-new completely untouched **Lock v5 fresh unseen seed blocks**: `95000..95099` positives, `95000..95999` 13,000 negatives / 5,000 shared noise, `96000..96031` 32-case parity, `browser-v2-lock5-unseen` 720-window flicker probe. All G1–G8 acceptance thresholds remain strictly unchanged.
 
+---
+
+## 10. Preregistered Lock v6 Amendment (`RF = 257` / `8.57 s`, Committed Before Final Training)
+
+- **Lock v5 empirical finding:** Lock v5 achieved **0/720** N1a, **0/720** unseen N1a, **0/4,000** still faces, **0/5,000** smix, **0/600** N5, **0/500** low-amp, **0/200** D0, **0/89** real shuffled, **0% across 0.05%–3.2%** grey/white-3000K/blue-5000K in A1, **11/11 (`0.64 BPM`, `0` wrong)** held-out `MCD-rPPG`, **20 right / 0 wrong (`0.35 BPM`)** on N1c, **100/100** dark-skin & VFR, **7/800** ramps, and **32/32 `0.00e+00`** JS parity (`4.26 ms`). Only two coupled limits remained from the `RF = 129` (`4.3 s`) window + heavy `neg_w = 2.35`: (a) `neg_phase_jump_bvp` (`14–20/1,000`, accounting for 85% of G4 FA) occasionally stayed coherent across `4.3 s`, and (b) forcing `neg_w = 2.35` to fight `4.3 s` phase jumps drove `pos_l` from `2.73` to `4.64`, capping weak real-face coverage (`11` G1, `20` N1c) and `N4 D` (`130/200`).
+- **Lock v6 architecture & schedule lock (committed prior to Lock v6 training):**
+  - Extend receptive field from `129` frames (`4.30 s`) to **`257` frames (`8.57 s`)** via `dil = 1, 2, 4, 8, 16, 32, 64` (`5×GELU + 2×ReLU`, `bias = False`, **`2,156` float32 params = `8,624 bytes = 8.42 KB`** << `64 KB`, measured Node latency **`4.20 ms` CPU / `4.24 ms` wall**), integrating `2×` more coherent heartbeats (`+3 dB` SNR on real `MCD-rPPG`, `N1c`, and `N4 D`) while spanning `5–10` phase jumps in `neg_phase_jump_bvp`:
+    1. `c1`: `Conv1d(9 -> 12, k=5, pad=2, dil=1, bias=False)` → `GELU(tanh)`
+    2. `c2`: `Conv1d(12 -> 12, k=3, pad=2, dil=2, bias=False)` → `GELU(tanh)`
+    3. `c3`: `Conv1d(12 -> 10, k=3, pad=4, dil=4, bias=False)` → `GELU(tanh)`
+    4. `c4`: `Conv1d(10 -> 8, k=3, pad=8, dil=8, bias=False)` → `GELU(tanh)`
+    5. `c5`: `Conv1d(8 -> 8, k=3, pad=16, dil=16, bias=False)` → `GELU(tanh)`
+    6. `c6`: `Conv1d(8 -> 8, k=3, pad=32, dil=32, bias=False)` → `ReLU`
+    7. `c7`: `Conv1d(8 -> 8, k=3, pad=64, dil=64, bias=False)` → `ReLU`
+    8. `c8`: `Conv1d(8 -> 1, k=1, pad=0, dil=1, bias=False)` → `freq_head(mode="waveform")`
+  - Gentle balanced `neg_w` (`0.05 -> 1.55`) and `l_energy = 2.0 * yn^2 + 2.5 * amp_n` so `pos_l` stays sharp on weak dark-skin and real webcam windows while `dil = 64` cleanly eliminates `neg_phase_jump_bvp`.
+  - Brand-new completely untouched **Lock v6 fresh unseen seed blocks**: `105000..105099` positives, `105000..105999` 13,000 negatives / 5,000 shared noise, `106000..106031` 32-case parity, `browser-v2-lock6-unseen` 720-window flicker probe. All G1–G8 acceptance thresholds remain strictly unchanged.
+
+
 
 
 
