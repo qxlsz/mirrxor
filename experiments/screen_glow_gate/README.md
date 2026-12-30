@@ -142,3 +142,63 @@ Let $N = 600$ frames at $f_s = 30.0\text{ Hz}$. All spectral powers are computed
 - **P4 (Verbatim vs. Calibrated Fitzpatrick V–VI fairness gap — key research finding):** `cg_verbatim` (`mu_G < 40` / `Y < 45` hard floor) will breach Gate G4 on well-lit dark-skin `C03_static_xdr_75lux_fst56` (predicted `FVR >= 40%`), whereas `cg_calibrated` (joint intensity + HF temporal noise floor) will cut `C03` FVR to `<= 5.0%` while still achieving `FAR <= 5.0%` on genuine low-lux dark-skin `A06_dark_dim_12lux_fst56`.
 - **P5 (CG2 glare masking & forehead-drop rescue + CG5 split-screen catch):** On `C08` (heavy forehead-only glare), CG2 forehead-drop will reduce MAE relative to `unguarded_pos` with `FVR <= 5%`; on `A07` (multi-ROI eyeglasses clipping) and `A10` (split-screen gradient sneaking inside `0.45 ≤ common ≤ 0.90`), `cg_calibrated` will achieve `FAR <= 5%`.
 - **P6 (All 7 gates pass simultaneously):** `cg_calibrated` will pass Gates `G1–G7` simultaneously in `< 15 s` and `< 100 MB` RAM.
+
+---
+
+> **Post-Execution Results & Audit (Sections 1–5 Above Preserved Verbatim from Preregistration Lock `2623d60`)**
+
+## 6. Post-Execution Results (`n = 400` Trials, Pure Python 3 Stdlib)
+
+Executed single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`) with caches/temp routed strictly under `/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp`:
+- **Wall time:** `11.994 s` (`< 15.0 s` cap)
+- **Peak process RSS:** `23.19 MB` (`< 100 MB` cap; Python heap delta verified `< 25 MB` in `unittest`)
+- **Unit & regression tests:** `11 / 11` passed (`test_screen_glow_gate.py`)
+- **Full machine-readable artifact:** `experiments/screen_glow_gate/results.json`
+
+### 6.1 Method Scorecard (400 Trials = 220 Group A Attacks + 180 Group B Clean Controls)
+
+| Method | `FAR_A` (220 attacks) | `FAR_Glow` (`A01–A04`) | `FAR_Blindspot` (`A01–A03`) | `MAE` (`A01–A03`) | `FVR_B` (180 clean) | `MAE_B` (accepted) | `FST V–VI` FVR (`C03` / all B) | `CG6` Dark UX Recall / Day FP |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `unguarded_chrom` | `100.00%` | `100.00%` | `100.00%` | `43.77 BPM` | `0.00%` | `0.045 BPM` | `0.0% / 0.0%` | `0.0% / 0.0%` |
+| `unguarded_pos` | `100.00%` | `100.00%` | `100.00%` | `43.77 BPM` | `0.00%` | `0.046 BPM` | `0.0% / 0.0%` | `0.0% / 0.0%` |
+| `awb_step_only_pos` | `66.36%` | `72.50%` | **`96.67%`** | **`43.53 BPM`** | `27.22%` | `0.054 BPM` | `0.0% / 21.4%` | `0.0% / 0.0%` |
+| `cg_verbatim` (`ee6c68f` §10.1) | `0.00%` | `0.00%` | `0.00%` | `n/a` | `5.56%` | `0.046 BPM` | **`30.0% / 17.86%`** | `100.0% / 0.0%` |
+| **`cg_calibrated` (CG1–CG6)** | **`0.00%`** | **`0.00%`** | **`0.00%`** | **`n/a`** | **`0.00%`** | **`0.045 BPM`** | **`0.0% / 0.0%`** | **`100.0% / 0.0%`** |
+
+### 6.2 Acceptance Gates (`G1–G7` on `cg_calibrated`) — `7 / 7 PASSED`
+
+| Gate | Criterion | Measured | Verdict |
+|---|---|---|:---:|
+| **G1** | `FAR_attack <= 2.0%` (`n = 220`) | **`0.00%`** (`0 / 220`) | **PASS** |
+| **G2** | `FAR_screen_glow <= 2.5%` (`A01–A04`, `n = 80`) | **`0.00%`** (`0 / 80`) | **PASS** |
+| **G3** | `FVR_clean_overall <= 2.5%` (`n = 180`) | **`0.00%`** (`0 / 180`) | **PASS** |
+| **G4** | `FVR_fairness_fst56 <= 5.0%` (`C03`) & disparity `<= 5.0 pp` | **`0.00%`**, disparity **`0.00 pp`** | **PASS** |
+| **G5** | `MAE_clean <= 2.0 BPM` (`C05/C06 <= 2.5 BPM`) | **`0.045 BPM`** (`C05: 0.020`, `C06: 0.167`) | **PASS** |
+| **G6** | `CG6` dark-room recall `>= 95%` & daytime FP `<= 5%` | **`100.0%`** recall, **`0.0%`** daytime FP | **PASS** |
+| **G7** | Wall time `< 15.0 s` & peak RAM `< 100 MB` | **`11.994 s`**, **`23.19 MB`** | **PASS** |
+
+### 6.3 Audit of Preregistered Predictions (`P1–P6`) & Key Engineering Takeaways
+
+| ID | Verdict | Observed Evidence |
+|---|---|---|
+| **P1** | **CONFIRMED** | On `A01–A03` (`0.5%–1.0%` cardiac-band screen swings), raw `detect_awb_step` triggered on **`0.0%`** of trials (`0/60`), `awb_step_only_pos` suffered **`96.67%` FAR** (`43.53 BPM` MAE), and `unguarded_chrom` / `unguarded_pos` collapsed to **`43.77 BPM` MAE**. `CG4` (`monitor_glow`) blocked `100.0%`. |
+| **P2** | **CONFIRMED** | Static neutral-white MacBook XDR (`C01` `60 lx`: `15.02 dB` SNR, `0.023 BPM` MAE; `C02` `32 lx`: `10.99 dB` SNR, `0.030 BPM` MAE) strongly outperformed steady `100 lx` low-CRI `Ra ≈ 72` YAG:Ce LED (`C06`: `1.43 dB` SNR, `0.167 BPM` MAE), reflecting the `631 nm` KSF red contrast advantage. |
+| **P3** | **CONFIRMED** | On `C05` (`2700 K` tungsten, `2.97×` B-gain), POS (`11.38 dB`) outperformed CHROM (`10.86 dB`), and `cg_calibrated` (`CG3 Tier 1` `POS + (G−R)`) reached `11.67 dB` SNR, `0.020 BPM` MAE, and `0.0%` FVR. |
+| **P4** | **PARTIALLY CONFIRMED / REFINED** | Directionally confirmed and revealed an even broader fairness defect: `cg_verbatim` breached Gate G4 by **6×** on `C03` (`30.0%` FVR vs. `<= 5.0%` gate — slightly below our `>= 40%` point-estimate prediction) **and** also falsely rejected **`15.0%`** of `C05` (specifically FST V–VI subjects under warm 2700 K tungsten where melanin + warm light pushed `mu_B < 18`, giving `17.86%` overall FST V–VI FVR vs. `0.0%` on FST I–IV). `cg_calibrated`'s joint intensity + HF temporal noise floor (`sigma_HF(G) > 0.0028`) cut FVR to **`0.0%`** across all FST I–VI while still rejecting **`100.0%`** of genuine dark-room low-lux FST V–VI (`A06`). |
+| **P5** | **CONFIRMED** | On `C07–C08` (forehead glare), `awb_step_only_pos` suffered `95.0%` false vetoes from unmasked glare oscillations, whereas `cg_calibrated` (`CG2` masking + forehead drop) rescued `100.0%` (`0.023–0.027 BPM` MAE). On `A07` (eyeglasses clipping) and `A10` (split-screen gradient sneaking past `awb_step_only_pos` at `100.0%` FAR, `common_med = 0.81`), `cg_calibrated` achieved `0.0%` FAR. |
+| **P6** | **CONFIRMED** | `cg_calibrated` passed all `7 / 7` gates simultaneously (`11.994 s`, `23.19 MB`). |
+
+### 6.4 Reproducing
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp \
+PYTHONPYCACHEPREFIX=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/pycache \
+python3 -m experiments.screen_glow_gate.benchmark
+
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp \
+PYTHONPYCACHEPREFIX=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/pycache \
+python3 -m unittest discover -s experiments/screen_glow_gate -p 'test_*.py' -v
+```
+
