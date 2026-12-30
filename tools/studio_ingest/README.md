@@ -99,3 +99,86 @@ After installing webapp dependencies and building the existing QR module, run fr
 ```sh
 OMP_NUM_THREADS=1 UV_THREADPOOL_SIZE=1 node --single-threaded --max-old-space-size=200 --test --test-isolation=none --test-concurrency=1
 ```
+
+---
+
+## Preregistered MRXR v1 Ephemeral Auto-Nuke Architecture & Threat-Model Lock (Phase 1)
+
+**Status:** Locked prior to Phase 2 JS implementation on branch `qxlsz/sprint-mrxr-studio-ingest` (based on `origin/main` @ `19f8449`, carrying forward every `MRXR_AUDIT_GATE=1` defense verified in `origin/qxlsz/sprint-mrxr-hardening` @ `b44dae3`).  
+**Scope Boundary:** Strictly isolated to `tools/studio_ingest/` with **zero third-party npm packages** (Node.js built-ins `node:crypto`, `node:zlib`, `node:fs`, `node:http`, `node:net`, `node:path`, `node:child_process`, `node:test` only). No edits to `webapp/`, `mac_app/`, `bench/`, or `watch_reference/`.
+
+### 1. File Layout (`tools/studio_ingest/`)
+
+| File | Responsibility |
+|---|---|
+| `tools/studio_ingest/README.md` | Operator runbook, preregistered architecture lock, API contract, bind-address rules, and acceptance gates. |
+| `tools/studio_ingest/mrxr.mjs` | Zero-dependency hardened `MRXR v1` (`application/vnd.mirrxor.roi+deflate`) lossless 4:4:4 ROI-tile encoder, decoder, validator, and ROI hygiene gate ported directly from `b44dae3` (`experiments/mrxr_codec/mrxr.mjs`). |
+| `tools/studio_ingest/ephemeral_store.mjs` | Hardened zero-dependency Node.js ephemeral auto-nuke staging store (`EphemeralStagingStore`), offline puller (`OfflinePuller`), split-key `X25519 + HKDF-SHA256 + AES-256-GCM` envelope crypto, strict `Ed25519` receipt & control-plane request verifier, single-writer lock, macOS `noowners` guard, TTL sweeper, revocation propagation, and keyed zero-PII hash-chained `audit.ndjson` verifier. |
+| `tools/studio_ingest/server.mjs` | Dual-listener Studio ingest receiver preserving 100% of existing `receiver(env)` routes (`GET /healthz`, `POST /ingest` for `application/json`, `video/mp4`, `video/webm`, `video/quicktime`) while adding opt-in `MRXR v1` encrypted staging (`POST /ingest` with `application/vnd.mirrxor.roi+deflate`), `POST /revoke`, and an isolated `controlServer(store, env)` / `createStudioIngest(env)` control plane with strict bind-address enforcement. |
+| `tools/studio_ingest/test_studio_ingest_mrxr.mjs` | Single-threaded unit, HTTP loopback dual-listener integration, and adversarial security test suite covering `mrxr.mjs` parity (`b44dae3`), `ephemeral_store.mjs` hardening, `server.mjs` isolation, and zero regressions to legacy `server.mjs` routes. |
+
+### 2. Threat Model & Carried-Forward `b44dae3` Security Invariants
+
+1. **Zero-Knowledge Staging & Split-Key Crypto-Shredding (K5b):**
+   - Plaintext `MRXR v1` bytes (hard cap `16 MiB`) are validated strictly in RAM and NEVER written to disk in the staging store.
+   - Per-clip 2-of-2 split-key DEK derivation: fresh random 32-byte `pullerShare` and 32-byte `shredShare` derive `DEK = HKDF-SHA256(pullerShare || shredShare, salt="", info="mirrxor/v2/split-dek|" + ingestId, 32)`.
+   - `pullerShare` is wrapped to the offline puller's X25519 public key via ephemeral X25519 ECDH + `HKDF-SHA256(shared, ephemPub || pullerPub, "mirrxor/v2/dek-wrap|" + ingestId, 32)` + `AES-256-GCM` (12-byte random IV, AAD `"mirrxor/v2/dek|" + ingestId`) into `<ingestId>.key` (`0600`).
+   - `shredShare` is sealed with `AES-256-GCM` under `HKDF-SHA256(auditSalt, "", "mirrxor/v2/shred-share", 32)` inside HMAC-authenticated `state.json` (never stored in `clips/`) and immediately wiped on nuke. During `pullClip`, `shredShare` is re-wrapped to the puller's X25519 public key (`<ingestId>|shred`) and zeroed.
+   - Plaintext `MRXR` bytes are encrypted in 64 KiB chunks with `AES-256-GCM` (unique 12-byte random IV per chunk, AAD `"mirrxor/v2/stage|" + ingestId + "|" + chunkIndex`) plus an authenticated EOF sentinel (`chunkLen = 0`, AAD `"mirrxor/v2/eof|" + ingestId + "|" + chunkIndex`) into `<ingestId>.enc` (`0600`).
+   - All transient key material (`pullerShare`, `shredShare`, `dek`, ephemeral X25519 secret) is zeroed in `finally` blocks (`buf.fill(0)`).
+   - **Honest snapshot boundary (K5b):** Copies of `<ingestId>.key` + `<ingestId>.enc` alone cannot be decrypted after `shredShare` is wiped. Full-volume snapshots capturing both `state.json` and `clips/` before deletion still require Time Machine / snapshot exclusion (`tmutil addexclusion`) or per-clip puller key rotation.
+2. **Strict Codec & Decompression Guards (C1, C4, C8a, C8b):**
+   - Exact `zlib.inflateRawSync(input, { maxOutputLength: expectedLen, info: true })` verifying `engine.bytesWritten === input.byteLength` (blocks C4 trailing-byte smuggling) and bounded Web Stream decompression (`DECOMPRESSION_BOMB` on 256 MiB bombs with `< 32 MiB` RSS delta).
+   - Strict magic (`"MRXR"`), version (`1`), profile (`1` or `2`), sRGB flag (`bit 0 = 1`), zero reserved flag bits (`0xF0 === 0`), keyframe interval (`1..60`), frame count (`1..1800`), FPS (`15000..60000`), chunk count (`ceil(frameCount/keyframeInterval)`), header & chunk CRC-32, monotonic `ptsUs <= 120_000_000`, and normalized ROI hygiene geometry checks (`forehead`, `left_cheek`, `right_cheek`, `bg_ref` non-overlap and periocular/oral/nasal exclusion) enforced on encode, validate, and decode.
+3. **Key Validation & Signed Pull-Ack Anti-Replay (K4a, K4b, K4c):**
+   - Startup and verification reject invalid/low-order X25519 public keys (all-zero shared secret) and non-canonical or small-order Ed25519 public keys (`8 * A == identity`).
+   - Pull-ack receipts (`v: 2`) bind `(ingestId, leaseId, ciphertextSha256, plaintextSha256, ackedAt, pullerKeyId)` under `"mirrxor/v2/pull-ack|..."`, enforce strict ASCII/integer typing, strict canonical unpadded base64url signatures, canonical Ed25519 `S < L`, constant-time digest checks, durable `NUKING` intent before unlink, and idempotent post-nuke retry (`200`) vs. conflicting/revoked `410 Gone`.
+   - Control-plane HTTP endpoints additionally require Ed25519-signed request headers (`x-mrxr-key-id`, `x-mrxr-ts`, `x-mrxr-nonce`, `x-mrxr-sig`) with `±60 s` timestamp skew bound and anti-replay nonce tracking.
+4. **Filesystem Containment, Single-Writer Lock & Volume Isolation (F1b–F3, X1–X4, N1):**
+   - Strict canonical ID allowlist `^[0-9a-f]{32}$` on every `ingestId` and `leaseId` across HTTP routes, store methods, `state.json` loads, and `OfflinePuller`.
+   - Symlink refusal on `root`, `clips/`, and every file operation via `lstatSync` + `O_NOFOLLOW` + `fstatSync` `(dev, ino)` match.
+   - Atomic `0600` writes via randomized `.{16hex}.{name}.part` opened with `O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW`, `fsync`, atomic `rename`, and directory `fsync`; exclusive archive writes (`linkSync`, refusing `EEXIST`, F1d); zero-overwrite + `fsync` + `unlink` shredding without following symlinks.
+   - Store ownership marker `.mrxr_store` rejecting pre-existing non-empty `clips/` (F2d); startup orphan sweep restricted solely to store-owned regular files matching `^(?:\.[0-9a-f]{16}\.)?[0-9a-f]{32}\.(?:enc|key)(?:\.part)?$`.
+   - Exclusive single-writer lock on `<root>/.store.lock` (in-process registry + `O_CREAT | O_EXCL | O_NOFOLLOW` PID/nonce lockfile rejecting concurrent writers with `409 STORE_LOCKED`).
+   - macOS `noowners` (`MNT_IGNORE_OWNERSHIP`) detection via `/sbin/mount`: refuses startup by default (`allowIgnoredOwnership: false`) with explicit `ConfigError` unless opted in for isolated single-user test volumes.
+5. **Authenticated State, Time Bounds, Quotas, Revocation & Zero-PII Audit Log (K2a/b, L1/L2, R1–R4, T2–T4, Q1–Q2):**
+   - Mandatory `auditSalt` (`>= 16` bytes) keying `stateMac` (HMAC-SHA256 over canonical `state.json`), per-line `lineMac` in `audit.ndjson`, salted `ingestRef`/`subRef`, and `shredShare` sealing. Rejects duplicate JSON keys.
+   - Finite TTL bounds (`0 < ttlSec <= 259200` / 72 h hard cap; `0 < leaseTtlSec <= 3600`), monotonic `lastClockSeen` (fail-closed full nuke on `> 5 s` clock rollback), tighter TTL applied immediately on restart, startup sweep + `60 s` periodic sweeper, and per-clip `OSError` isolation (`deleteFailures`).
+   - Free-disk check (`statfsSync`), total bytes/clip caps, and per-subject clip quota (`507 Insufficient Storage`), plus FIFO rotation of failing leases (`leaseAttempts`, `lastLeasedAt`).
+   - Mandatory finite `revokedAt`, ownership check on single-clip revoke, salted `subRef`-only `pending_archive_revocations.json` written BEFORE `state.json`, mid-upload revocation re-check prior to commit, startup replay of saved revocations & `NUKING` records, and `410 Gone` archive rollback on `OfflinePuller`.
+6. **Dual-Listener & Bind-Address Isolation:**
+   - **Public Ingest Listener** (`127.0.0.1:8787` default; only loopback `127.0.0.1`/`::1`/`localhost` or Tailscale CGNAT `100.64.0.0/10` / `fd7a:115c:a1e0::/48` allowed — NEVER `0.0.0.0` or `::`): serves ONLY `GET /healthz`, `POST /ingest`, and `POST /revoke`. Returns `404` for all `/control/*` routes.
+   - **Private Control-Plane Listener** (`controlServer`, Unix socket `0600` or loopback/Tailscale-only address — NEVER `0.0.0.0`, `::`, or LAN/public IPs): serves ONLY authenticated `/control/*` endpoints.
+
+### 3. API Contract
+
+#### Public Ingest Listener (`receiver`)
+- `GET /healthz` -> `200 { "ok": true }` (unchanged).
+- `POST /ingest` (`Authorization: Bearer <studio token>`, max TTL `600 s`):
+  - Legacy `application/json` (<= 1 KiB, `numericTraceOptIn: true`) and `video/mp4`, `video/webm`, `video/quicktime` (<= 100 MiB, `replayVideoOptIn: true`) preserved unchanged when MRXR-only mode is off.
+  - Opt-in `application/vnd.mirrxor.roi+deflate` (<= 16 MiB, `replayVideoOptIn: true`, requires MRXR store configured): validates full `MRXR v1` container in memory, encrypts with per-clip split-key `X25519 + HKDF-SHA256 + AES-256-GCM`, writes `.enc` + `.key` (`0600`) with zero plaintext persistence, returns `201 { ok: true, ingestId, sha256, ciphertextSha256, state: "STAGED", expiresAt }`. Returns `403` if revoked, `413` if `> 16 MiB`, `415` if invalid `MRXR v1` / zip-bomb / trailing bytes / ROI hygiene failure, `507` if staging quota or free disk exceeded.
+- `POST /revoke` (`Authorization: Bearer <studio-revoke token>`, max TTL `30 s`, `sub` from verified claims):
+  - Canonical JSON body (`<= 1024` bytes, no duplicate keys): `{ "revokedAt": <finite unix sec>, "ingestId"?: "<32-hex>" }`.
+  - Records revocation order (`subRef`-only), nukes matching `STAGED`/`LEASED` clips immediately, blocks `iat <= revokedAt` uploads, returns `200 { ok: true, nukedCount, nukedIngestIds }`.
+
+#### Private Control-Plane Listener (`controlServer`, Ed25519 Request Auth Required)
+- `GET /control/staged` -> `200 { ok: true, clips: [...] }` (zero-PII metadata).
+- `POST /control/lease` (optional `{ "ingestId": "<32-hex>" }`) -> `200 { ok: true, lease: { ... } | null }`.
+- `GET /control/pull/:ingestId?leaseId=<32-hex>` -> `200 { ok: true, ingestId, leaseId, meta, keyBase64, encBase64 }` (includes X25519-wrapped `shredShareWrapped`), or `404`/`409`/`410`.
+- `POST /control/ack-delete` (signed `v: 2` Ed25519 receipt JSON) -> verifies signature + lease + SHA-256 hashes, crypto-shreds `.key`, `.enc`, and `shredShareSealed`, appends `NUKED` audit entry, returns `200 { ok: true, state: "NUKED", receiptHash, tombstoneChainHash, idempotent }`, or `403`/`410`.
+- `GET /control/revocations` -> `200 { ok: true, revocations: [...] }` (salted `subRef` only).
+- `POST /control/audit/verify` -> `200 { ok: true, audit: { ... } }`.
+
+#### Opt-In MRXR Environment Variables
+- `STUDIO_MRXR_PULLER_X25519_PUB_HEX` (64 hex chars = 32-byte raw X25519 public key)
+- `STUDIO_MRXR_PULLER_ED25519_PUB_HEX` (64 hex chars = 32-byte raw Ed25519 public key)
+- `STUDIO_MRXR_AUDIT_SALT_HEX` (>= 32 hex chars = >= 16 random bytes)
+- Optional: `STUDIO_MRXR_PULLER_KEY_ID` (default `"studio-pull-2026q4"`), `STUDIO_INGEST_TTL_SEC` (default `86400`, max `259200`), `STUDIO_INGEST_LEASE_TTL_SEC` (default `120`, max `3600`), `STUDIO_INGEST_MAX_BYTES` (default `2 GiB`), `STUDIO_INGEST_MAX_CLIPS` (default `200`), `STUDIO_INGEST_MAX_CLIPS_PER_SUB`, `STUDIO_INGEST_HOST` (default `127.0.0.1`), `STUDIO_INGEST_PORT` (default `8787`), `STUDIO_CONTROL_HOST` (default `127.0.0.1`), `STUDIO_CONTROL_PORT` (default `8788`), `STUDIO_CONTROL_SOCKET`, `STUDIO_MRXR_ONLY` (`"1"` to disable legacy raw video uploads), `STUDIO_MRXR_ALLOW_IGNORED_OWNERSHIP` (`"1"` only for isolated single-user test volumes).
+
+### 4. Security & Parity Acceptance Gates (Phase 2 Ship Criteria)
+
+1. **Codec Parity (`b44dae3`):** `tools/studio_ingest/mrxr.mjs` passes all ported `MRXR_AUDIT_GATE=1` checks (256 MiB C1 zip-bomb on both Node zlib & Web Stream paths `< 32 MiB` RSS delta, C4 trailing-byte rejection on small & 16 MiB payloads, C8a/C8b ROI geometry hygiene in `evaluateRoiHygiene` + `encodeMrxr` + `validateMrxr`, header/chunk/CRC/truncation bounds, round-trip encode↔decode).
+2. **Store Adversarial Hardening:** `ephemeral_store.mjs` passes split-key crypto-shredding, zero-plaintext persistence, small-order Ed25519 & low-order X25519 key rejection, canonical base64url & receipt replay/forgery/mismatch rejection, crash-safe idempotent ack & `NUKING`/orphan recovery, TTL cap & clock-rollback nuke, revocation durability (`R1b`, `R2`, `R3a`, `R3b`, `R4`, `X1a`), symlink/traversal/non-empty-clips/single-writer-lock/`noowners` enforcement, authenticated `state.json` tamper rejection, and zero-PII keyed `audit.ndjson` verification.
+3. **Dual-Listener & Bind-Address Isolation:** Public listener refuses `/control/*` (`404`); control listener rejects unsigned/forged/stale/replayed requests; bind validator rejects `0.0.0.0`, `::`, and LAN/WAN IPs while permitting loopback and Tailscale CGNAT/IPv6 ranges.
+4. **Zero Regressions & Shared-Machine Politeness:** All tests in `tools/studio_ingest/test_studio_ingest_mrxr.mjs` AND existing `webapp/test/google.test.mjs` Studio ingest tests pass single-threaded (`--test-concurrency=1`, `OMP_NUM_THREADS=1`), peak RSS `< 180 MiB`, with zero residual files left in `$TMPDIR` or staging store after ack/revoke/expiry.
+5. **Pre-Production Audit Gate:** Before enabling encrypted MRXR clip staging in production, an independent cross-model Claude security audit of `tools/studio_ingest/` MUST review the final implementation.
