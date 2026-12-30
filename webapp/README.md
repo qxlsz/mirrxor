@@ -2,7 +2,7 @@
 
 **Built by Blood**
 
-MirrXor estimates heart rate from changes in skin color in your browser. Start the camera, allow access and wait about 20 seconds for the first estimate. Pair a wearable or import readings to compare them. You can use the camera without a Google account. The estimates are experimental.
+MirrXor estimates heart rate from changes in skin color in your browser. Start the camera, allow access and wait about 20 seconds for the first estimate. Pair a wearable or import readings to compare them. You can use the camera without a Google account. The estimates are experimental. See the **[MirrXor Privacy Policy](../docs/privacy-policy.md)** for full details on local vs. off-device data, Google OAuth, Apple Health, and deletion controls.
 
 ## What stays in this tab
 

@@ -1,9 +1,12 @@
 MirrXor 0.4.1 • Experimental local POS • Apple Silicon • macOS 15+
 
-Verify the published SHA-256 before installing. Drag MirrXor to Applications,
-eject the disk and right-click MirrXor → Open. This build is ad hoc signed
-and not notarized. If Gatekeeper blocks it, only if you trust the source,
-use System Settings → Privacy & Security → Open Anyway after trying to open.
+Verify the published SHA-256 before installing. Drag MirrXor to Applications
+and eject the disk. This build is ad hoc signed and not notarized. On macOS 15
+Sequoia and newer, right-click / Control-click → Open no longer bypasses
+Gatekeeper for unnotarized apps. Double-click MirrXor, click Done when
+Gatekeeper blocks it, and—only if you verified the SHA-256 and trust the
+source—open System Settings → Privacy & Security, click Open Anyway within
+about an hour, and confirm with your login password.
 
 Run alone with consent. Refresh, select a camera, click I consent · Start,
 grant camera access and allow 20 seconds for the first estimate. Stop before

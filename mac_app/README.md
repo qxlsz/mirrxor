@@ -20,7 +20,11 @@ During brief signal dips, a muted last BPM with its age can stay visible for
 up to 20 seconds from acceptance. It never supplies a new pair, Trace value
 or Fresh time. Face loss, detected motion or replay and stopping clear it.
 Face detection cannot guarantee detection of every person change.
-See [first run](README-First-Run.txt) for installation and Gatekeeper.
+See [first run](README-First-Run.txt) for SHA-256 verification and macOS 15+
+Gatekeeper installation (macOS 15 Sequoia removed right-click → Open for
+unnotarized apps; after trying to open, use **System Settings → Privacy &
+Security → Open Anyway**). See the [MirrXor Privacy Policy](../docs/privacy-policy.md)
+for the full local vs. off-device data breakdown and deletion controls.
 
 ### Settings & Consent
 
@@ -89,7 +93,7 @@ Quit and delete every older copy first, since old builds do not notice that a pr
 4. Stay in even light, facing forward. The mirrored preview marks the sampled forehead and cheek rectangles. The trace shows mean green intensity from valid frames. The lower chart shows model scores by candidate BPM, with an accepted peak highlighted. Scores are not probabilities. The first full window takes 20 seconds. New windows overlap and advance about once per second.
 5. **Pause / Stop** releases the camera, closes the optional listener and discards frames, signal buffers and the current estimate. Numeric session results and any opted-in window traces stay in memory for import and export. Starting again collects a fresh window. **Reset**, minimize, hide or close clears the in-memory session. The app never records video. A detected second face or a disconnect stops capture. Motion, face loss, gaps, weak signal and other failed checks can leave a window blank. Repeated or nearly unchanged optical samples suppress output. A sustained freeze clears the window, including scores and trace. Recovery needs 20 fresh seconds. A camera clock jump or a stall longer than 0.55 seconds after the first frame stops the session. So do sleep, a closed lid and an unplugged or interrupted camera. The camera never starts again by itself. Reconnect if needed and click Start again. After sleep or a clock change, export your pairs first, because Start then begins a new session. To use a different camera, Reset first. The guard is heuristic and cannot guarantee detection of all codec artifacts. Very weak signals can also be rejected.
 
-The private ZIP at `.private/v2/Pulse-v2-Mac-arm64.zip` is for transfer to another Mac of the same authorized owner only. AirDrop privately, extract with Archive Utility and open Pulse.app. The build is ad hoc signed and has no notarization. If macOS blocks a transferred app, verify the archive against the originating Mac and follow [Apple’s guidance for trusted apps](https://support.apple.com/guide/mac-help/mh40616/mac). Never publish or commit the archive or model files.
+The private ZIP at `.private/v2/Pulse-v2-Mac-arm64.zip` is for transfer to another Mac of the same authorized owner only. AirDrop privately, extract with Archive Utility and open Pulse.app. The build is ad hoc signed and has no notarization. On macOS 15 Sequoia and newer, right-click → Open does not bypass Gatekeeper; if macOS blocks a transferred app, verify the archive against the originating Mac, click **Done**, then use **System Settings → Privacy & Security → Open Anyway** per [Apple’s guidance for trusted apps](https://support.apple.com/guide/mac-help/mh40616/mac). Never publish or commit the archive or model files.
 
 ## Where the time went
 
