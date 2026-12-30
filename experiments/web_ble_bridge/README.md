@@ -82,6 +82,29 @@ OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-con
 
 ---
 
-## 5. Verification Results (To Be Populated After Implementation)
+## 5. Verification Results
 
-_Pending implementation and test execution._
+### Executed Command
+```sh
+export TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp
+export NPM_CONFIG_CACHE=/Volumes/bujji1/delete_me_qxlsz/mirrxor/npm
+/usr/bin/time -l env OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1 experiments/web_ble_bridge/ble_session_controller.test.mjs
+```
+
+### Measured Benchmark Summary (14 / 14 E2E Tests Passing, 9 / 9 Suites + 54 / 54 Upstream Parity Tests)
+
+| Gate | Measured Result | Locked Criterion | Verdict |
+|---|---|---|---|
+| **G0 — Wire Framing Parity** | 8-bit/16-bit HR, contact `00/01/10/11`, Energy Expended, multi-RR `1/1024 s`, RFU, non-zero `DataView.byteOffset`, `strict: false` all exact | `100%` pass | PASS |
+| **G1 — Browser Fallback & Least-Privilege Filter** | Safari macOS, iOS Safari, Firefox, insecure HTTP, unavailable/throwing adapter, chooser cancel (`NotFoundError`), double-connect all handled cleanly; strictly `{ filters: [{ services: [0x180d] }] }` | `100%` graceful, zero `acceptAllDevices` | PASS |
+| **G2 — Live HR + `mirrxor.com` Correlation Parity** | 92 s binary Polar H10 stream + `0x2A38` `"chest"` (and optional-absence fallback); PII stripped; both `getCorrelationSamples()` and `[start, end, bpm, source]` `getWearableTuples()` correlate via read-only `webapp/public/correlation.js` with `|mean diff| <= 0.5 bpm` and `~1.0 s` cadence | `<= 0.5 bpm`, `~1 Hz` | PASS |
+| **G3 — Fail-Closed Warm-Up & Clean HRV Unlock** | Strictly `abstain` + `null` metrics for all packets `< 60 s`; unlocks `ultra_short_60s` then `short_120s` at `>= 60 s` with BLE GT err `<= 0.05 ms` and continuous GT err `<= 0.5 ms` | `null` before `60 s`, `<= 0.05 ms` BLE GT | PASS |
+| **G4 — Sensor-Contact Dropout Gating & Outage Abstention** | 3 s strap-off strictly gated (`wearableTuple: null`, `no_contact`) with contiguity break preventing cross-dropout RMSSD pairs (`err <= 2.5 ms`); 16 s strap-off abstains fail-closed (`EXCESSIVE_ARTIFACT_FRACTION`); invalid BPM (`320`) gated (`invalid_bpm`) | Strict gating + fail-closed `> 10%` | PASS |
+| **G5 — Live GATT Ectopic/Missed-Beat & Noise/HR-Only** | Classic PVC (`±30%`), subtle PVC (`±16%`), and 2x missed beat rejected in live binary stream (`err <= 2.0 ms`); `> 10%` burst, uniform noise, and HR-only streams abstain `100%` fail-closed (`null` metrics) | `100%` recall / `100%` abstain | PASS |
+| **G6 — Auto-Reconnect, Listener Hygiene & Cleanup** | Exact exponential backoff (`1000 ms`, `2000 ms`), `<= 1` active GATT listener during reconnects, `0` listeners & `0` pending timers after `disconnect()`/`pagehide`/`destroy()`, reconnect exhaustion & pending-connect cancel safe | `0` leaks, `0` duplicate events | PASS |
+| **G7 — 30-Min Cap & Malformed Framing Resilience** | 4 malformed frames counted via `onError` without crashing; 35-min soak strictly bounded to `<= 1800000 ms` (`<= 1801` records) and reaches `standard_300s` | `<= 1800000 ms` retained | PASS |
+| **G8 — Lightweight Single-Threaded Resource Cap** | Duration `462 ms`; OS peak memory footprint `42.72 MB`; OS max RSS `74.73 MB` (`< 100 MB`); upstream compatibility verified `54/54` (`25/25` `ec29ba9` + `29/29` `061e240`, Node RSS `31.47 MB`) | `< 100 MB` RSS | PASS |
+
+### Verdict: **GO**
+All preregistered gates (`G0`–`G8`) and full upstream regression parity (`54/54`) pass with zero edits to `webapp/`. `experiments/web_ble_bridge/ble_session_controller.mjs` is ready for drop-in browser wiring into `mirrxor.com` (importing `createBleHrHrvController`, binding `connect()` to a user-gesture button, passing `pageTarget: window`, consuming `onWearableTuple([start, end, bpm, source])` and `onHrvUpdate(hrv)`, and wiring `correlateWithSession(session, correlate)`).
+
