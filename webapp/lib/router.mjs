@@ -35,6 +35,7 @@ const routes = new Map([
   ["/api/feedback/guidance", [account, "history"]],
   ["/api/feedback/history", [account, "history"]],
   ["/api/studio/revoke/drain", [studioRevokeDrain, "drain"]],
+  ["/api/studio/revoke-clip", [account, "revoke-clip"]],
 ]);
 
 function modelConfig(req, res, env = process.env) {

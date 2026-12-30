@@ -220,8 +220,15 @@ export function computeBackoffSec(
 
 /**
  * Issue a short-lived (<= 30 s) signed "studio-revoke" bearer token for a subject hash.
+ * Optional authoritative `revokedAt` (unix seconds) is embedded inside the HMAC-signed
+ * claims so delayed queue drains preserve the original withdrawal timestamp (M2).
  */
-export function issueStudioRevokeToken(env, sub, ttlSec = MAX_REVOKE_TTL_SEC) {
+export function issueStudioRevokeToken(
+  env,
+  sub,
+  ttlSec = MAX_REVOKE_TTL_SEC,
+  { revokedAt = undefined } = {},
+) {
   if (
     typeof env?.STUDIO_INGEST_SHARED_SECRET !== "string" ||
     env.STUDIO_INGEST_SHARED_SECRET.length < 32
@@ -236,7 +243,16 @@ export function issueStudioRevokeToken(env, sub, ttlSec = MAX_REVOKE_TTL_SEC) {
   if (!Number.isInteger(ttlSec) || ttlSec < 1 || ttlSec > MAX_REVOKE_TTL_SEC) {
     throw new Error(`ttlSec must be an integer in 1..${MAX_REVOKE_TTL_SEC}`);
   }
-  return sign(env.STUDIO_INGEST_SHARED_SECRET, "studio-revoke", { sub }, ttlSec);
+  const claims = { sub };
+  if (revokedAt !== undefined && revokedAt !== null) {
+    if (!Number.isFinite(revokedAt) || revokedAt < 0) {
+      throw new Error(
+        "revokedAt must be a non-negative finite unix timestamp in seconds",
+      );
+    }
+    claims.revokedAt = Math.floor(revokedAt);
+  }
+  return sign(env.STUDIO_INGEST_SHARED_SECRET, "studio-revoke", claims, ttlSec);
 }
 
 export function isRetryableRevokeFailure(result) {
@@ -349,7 +365,9 @@ export async function propagateStudioRevocation(
   let lastStatus = 0;
   let lastError = null;
   for (let attempt = 1; attempt <= attemptsLimit; attempt++) {
-    const bearer = issueStudioRevokeToken(env, sub, MAX_REVOKE_TTL_SEC);
+    const bearer = issueStudioRevokeToken(env, sub, MAX_REVOKE_TTL_SEC, {
+      revokedAt: payload.revokedAt,
+    });
     const headers = {
       Authorization: "Bearer " + bearer,
       "Content-Type": "application/json",
@@ -632,6 +650,7 @@ export async function enqueueOrDeliverStudioRevocation(
     maxBackoffSec = DEFAULT_MAX_BACKOFF_SEC,
     maxQueueSize = DEFAULT_MAX_QUEUE_SIZE,
     maxDlqSize = DEFAULT_MAX_DLQ_SIZE,
+    deadLetterOn4xx = true,
   } = {},
 ) {
   const cfg = studioRevokeConfig(env, { allowLoopbackHttp });
@@ -663,6 +682,8 @@ export async function enqueueOrDeliverStudioRevocation(
       status: "confirmed",
       httpStatus: 200,
       idempotencyKey,
+      revokedAt,
+      result: delivery.result,
     };
   }
 
@@ -702,6 +723,7 @@ export async function enqueueOrDeliverStudioRevocation(
           status: "queued",
           httpStatus: 202,
           idempotencyKey,
+          revokedAt,
           nextAttemptAt: item.nextAttemptAt,
         };
       }
@@ -711,6 +733,22 @@ export async function enqueueOrDeliverStudioRevocation(
       status: "enqueue_failed",
       httpStatus: 503,
       idempotencyKey,
+    };
+  }
+
+  if (!deadLetterOn4xx) {
+    return {
+      ok: false,
+      status: "rejected",
+      httpStatus:
+        Number.isInteger(delivery.status) &&
+        delivery.status >= 400 &&
+        delivery.status < 500
+          ? delivery.status
+          : 502,
+      idempotencyKey,
+      revokedAt,
+      result: delivery.result,
     };
   }
 

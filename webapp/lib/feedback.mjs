@@ -146,21 +146,19 @@ export async function feedback(db, sub, op, input, reply) {
       reply(400);
       return null;
     }
-    let withdrawn = false;
-    if (!input.numericTraceOptIn && !input.replayVideoOptIn) {
-      withdrawn = true;
-    } else if (!input.numericTraceOptIn || !input.replayVideoOptIn) {
+    const allOff = !input.numericTraceOptIn && !input.replayVideoOptIn;
+    let traceWithdrawn = allOff;
+    let replayWithdrawn = allOff;
+    if (!allOff && (!input.numericTraceOptIn || !input.replayVideoOptIn)) {
       const prev = JSON.parse(await run(null, "me"));
-      if (
-        validConsent(prev) &&
-        ((prev.numericTraceOptIn && !input.numericTraceOptIn) ||
-          (prev.replayVideoOptIn && !input.replayVideoOptIn))
-      ) {
-        withdrawn = true;
+      if (validConsent(prev)) {
+        traceWithdrawn = prev.numericTraceOptIn && !input.numericTraceOptIn;
+        replayWithdrawn = prev.replayVideoOptIn && !input.replayVideoOptIn;
       }
     }
+    const withdrawn = traceWithdrawn || replayWithdrawn;
     const consent = JSON.parse(await run(input));
-    return { consent, withdrawn };
+    return { consent, withdrawn, traceWithdrawn, replayWithdrawn };
   }
   if (op === "submit") {
     if (!validFeedback(input)) return reply(400);

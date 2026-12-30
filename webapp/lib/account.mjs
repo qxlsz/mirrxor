@@ -24,11 +24,18 @@ const read = (req, name) =>
     ?.slice(name.length + 1);
 const sessionTTL = 86400;
 
-function studioURL(env) {
+function studioURL(env, { allowLoopbackHttp = false } = {}) {
   try {
     const url = new URL(env.STUDIO_INGEST_URL);
+    const schemeOk =
+      url.protocol === "https:" ||
+      (allowLoopbackHttp &&
+        url.protocol === "http:" &&
+        (url.hostname === "127.0.0.1" ||
+          url.hostname === "::1" ||
+          url.hostname === "[::1]"));
     if (
-      url.protocol === "https:" &&
+      schemeOk &&
       url.href === url.origin + "/ingest" &&
       env.STUDIO_INGEST_SHARED_SECRET?.length >= 32
     )
@@ -90,7 +97,13 @@ export function account(op, env = process.env, request = fetch, options = {}) {
         GOOGLE_CLIENT_SECRET: client_secret,
       } = env;
       const secret = env.SESSION_SECRET || client_secret;
-      const post = ["consent", "logout", "ingest-token", "submit"].includes(op);
+      const post = [
+        "consent",
+        "logout",
+        "ingest-token",
+        "submit",
+        "revoke-clip",
+      ].includes(op);
       if (req.method !== (post ? "POST" : "GET")) return reply(405);
       if (op === "login" && (!client_id || !client_secret || !origin))
         return reply(503, { error: "Google sign-in unavailable" });
@@ -185,7 +198,9 @@ export function account(op, env = process.env, request = fetch, options = {}) {
         read(req, "mx_session"),
         sessionTTL,
       );
-      const url = studioURL(env);
+      const url = studioURL(env, {
+        allowLoopbackHttp: Boolean(options.allowLoopbackHttp),
+      });
       const configured = !!(client_id && client_secret);
       if (
         req.headers["x-mx-account"] &&
@@ -203,19 +218,92 @@ export function account(op, env = process.env, request = fetch, options = {}) {
             })
           : reply(401);
       let input;
-      if (op === "submit" || op === "consent") {
+      if (op === "submit" || op === "consent" || op === "revoke-clip") {
         try {
           input = await body(req);
         } catch {
           return reply(400);
         }
       }
+      if (op === "revoke-clip") {
+        if (
+          !input ||
+          typeof input !== "object" ||
+          Array.isArray(input) ||
+          !Object.keys(input).every((k) => k === "ingestId") ||
+          typeof input.ingestId !== "string" ||
+          !/^[0-9a-f]{32}$/.test(input.ingestId)
+        ) {
+          return reply(400);
+        }
+        const db = options.feedbackDb ?? redis(env, request);
+        const queueStore =
+          options.revokeQueue ??
+          (isRedisEnvConfigured(env) ? createRedisRevokeQueueStore(db) : null);
+        const propagation = await enqueueOrDeliverStudioRevocation(env, {
+          sub: user.sub,
+          ingestId: input.ingestId,
+          request,
+          store: queueStore,
+          clockSec: options.clockSec ?? now,
+          allowLoopbackHttp: Boolean(options.allowLoopbackHttp),
+          deadLetterOn4xx: false,
+          ...(options.revokeOptions || {}),
+        });
+        if (propagation.status === "unconfigured") {
+          return reply(503, { error: "Studio revocation unconfigured" });
+        }
+        if (!propagation.ok) {
+          return reply(propagation.httpStatus, {
+            error:
+              propagation.status === "rejected"
+                ? "Clip revocation rejected"
+                : "Service unavailable",
+            studioRevocation: {
+              status: propagation.status,
+              ...(propagation.idempotencyKey
+                ? { idempotencyKey: propagation.idempotencyKey }
+                : {}),
+            },
+          });
+        }
+        const studioRevocation = {
+          status: propagation.status,
+          ...(propagation.idempotencyKey
+            ? { idempotencyKey: propagation.idempotencyKey }
+            : {}),
+          ...(propagation.nextAttemptAt !== undefined
+            ? { nextAttemptAt: propagation.nextAttemptAt }
+            : {}),
+        };
+        if (propagation.status === "confirmed") {
+          const studioResult = propagation.result || {};
+          return reply(200, {
+            ok: true,
+            ingestId: input.ingestId,
+            revokedAt: propagation.revokedAt,
+            nukedCount: Number.isInteger(studioResult.nukedCount)
+              ? studioResult.nukedCount
+              : 0,
+            nukedIngestIds: Array.isArray(studioResult.nukedIngestIds)
+              ? studioResult.nukedIngestIds
+              : [],
+            studioRevocation,
+          });
+        }
+        return reply(202, {
+          ok: true,
+          ingestId: input.ingestId,
+          revokedAt: propagation.revokedAt,
+          studioRevocation,
+        });
+      }
       const db = options.feedbackDb ?? redis(env, request);
       const outcome = await feedback(db, user.sub, op, input, reply);
       if (op === "consent") {
         if (!outcome) return;
-        const { consent, withdrawn } = outcome;
-        if (!withdrawn) {
+        const { consent, replayWithdrawn } = outcome;
+        if (!replayWithdrawn) {
           return reply(200, { consent });
         }
         const queueStore =

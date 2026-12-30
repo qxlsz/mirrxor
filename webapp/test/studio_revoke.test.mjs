@@ -931,3 +931,133 @@ test("POST /api/studio/revoke/drain strictly enforces auth, methods, trust heade
   assert.equal(body.ok, true);
   assert.equal(body.remaining, 0);
 });
+
+test("M2/M3/M5 unification regressions: signed revokedAt, single-clip revoke proxy, numeric-only drop, loopback ingest-token", async () => {
+  // M2: signed revokedAt embedded in studio-revoke bearer token
+  const t1 = 1700000500;
+  const tokWithRev = issueStudioRevokeToken(baseEnv, testSub, 30, { revokedAt: t1 });
+  const revClaims = verify(studioSecret, "studio-revoke", tokWithRev, 30);
+  assert.ok(revClaims);
+  assert.equal(revClaims.revokedAt, t1);
+
+  // M3b: dropping ONLY numericTraceOptIn while keeping replayVideoOptIn: true does NOT fire Studio /revoke
+  const queue = createMemoryRevokeQueueStore();
+  const redisDouble = makeFeedbackAndQueueRedisDouble();
+  let revokeCalls = [];
+  const mockFetch = async (url, init) => {
+    const parsed = JSON.parse(init.body);
+    revokeCalls.push({ url: String(url), body: parsed, headers: init.headers });
+    return Response.json(
+      {
+        ok: true,
+        revoked: true,
+        nukedCount: parsed.ingestId ? 1 : 0,
+        nukedIngestIds: parsed.ingestId ? [parsed.ingestId] : [],
+      },
+      { status: 200 },
+    );
+  };
+  const cookie = makeSessionCookie();
+  const opts = {
+    env: baseEnv,
+    request: mockFetch,
+    feedbackDb: async (cmd) => redisDouble.execute(cmd),
+    revokeQueue: queue,
+  };
+  await callRouter("/api/feedback/consent", {
+    ...opts,
+    body: { numericTraceOptIn: true, replayVideoOptIn: true },
+    headers: { cookie, origin },
+  });
+  const dropNumeric = await callRouter("/api/feedback/consent", {
+    ...opts,
+    body: { numericTraceOptIn: false, replayVideoOptIn: true },
+    headers: { cookie, origin },
+  });
+  assert.equal(dropNumeric.status, 200);
+  assert.equal(dropNumeric.data.studioRevocation, undefined);
+  assert.equal(revokeCalls.length, 0);
+
+  // M3a: POST /api/studio/revoke-clip authenticates, validates ingestId, and proxies single-clip revoke
+  const clipId = "a".repeat(32);
+  assert.equal(
+    (
+      await callRouter("/api/studio/revoke-clip", {
+        ...opts,
+        method: "GET",
+        headers: { cookie, origin },
+      })
+    ).status,
+    405,
+  );
+  assert.equal(
+    (
+      await callRouter("/api/studio/revoke-clip", {
+        ...opts,
+        body: { ingestId: clipId },
+        headers: { origin },
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await callRouter("/api/studio/revoke-clip", {
+        ...opts,
+        body: { ingestId: "not-hex" },
+        headers: { cookie, origin },
+      })
+    ).status,
+    400,
+  );
+  const singleRev = await callRouter("/api/studio/revoke-clip", {
+    ...opts,
+    body: { ingestId: clipId },
+    headers: { cookie, origin },
+  });
+  assert.equal(singleRev.status, 200);
+  assert.equal(singleRev.data.ok, true);
+  assert.deepEqual(singleRev.data.nukedIngestIds, [clipId]);
+  assert.equal(singleRev.data.studioRevocation.status, "confirmed");
+  assert.equal(revokeCalls.length, 1);
+  assert.equal(revokeCalls[0].body.ingestId, clipId);
+
+  // M5: /api/auth/google/ingest-token honors allowLoopbackHttp for loopback only
+  const loopbackEnv = {
+    ...baseEnv,
+    STUDIO_INGEST_URL: "http://127.0.0.1:45555/ingest",
+  };
+  assert.equal(
+    (
+      await callRouter("/api/auth/google/ingest-token", {
+        ...opts,
+        env: loopbackEnv,
+        allowLoopbackHttp: false,
+        body: {},
+        headers: { cookie, origin },
+      })
+    ).status,
+    503,
+  );
+  const lbOk = await callRouter("/api/auth/google/ingest-token", {
+    ...opts,
+    env: loopbackEnv,
+    allowLoopbackHttp: true,
+    body: {},
+    headers: { cookie, origin },
+  });
+  assert.equal(lbOk.status, 200);
+  assert.equal(lbOk.data.url, "http://127.0.0.1:45555/ingest");
+  assert.equal(
+    (
+      await callRouter("/api/auth/google/ingest-token", {
+        ...opts,
+        env: { ...baseEnv, STUDIO_INGEST_URL: "http://studio.example/ingest" },
+        allowLoopbackHttp: true,
+        body: {},
+        headers: { cookie, origin },
+      })
+    ).status,
+    503,
+  );
+});
