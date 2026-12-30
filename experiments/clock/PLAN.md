@@ -562,3 +562,7 @@ gates stay as they are unless named here.
 - **Decision, now for each half.** If gates 1 and 3 to 7 pass, the format, its bounds, the source check and the complete
   windows are proposed for one signed device bench. The gate's labels go with it only for sessions like those in which
   gate 2 passes. For a pulse that keeps changing the gate needs a trial of its own first.
+- **One false start.** The first attempt to score this version, at 93d8d6a, was stopped by hand after three minutes, before
+  it had printed or saved anything. Reading the code once more had shown two mistakes. A reading refused for its date was
+  not treated as one from before its run, so an earlier window could still pass as complete. And rows that begin at a
+  fraction of a second could be refused at random. Both have tests now.

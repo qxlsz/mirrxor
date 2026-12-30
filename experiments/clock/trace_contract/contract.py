@@ -58,7 +58,8 @@ class _Timer(bounds.Bridge):
         last = None
         for walk, pairs in sorted(self.pairs.items(), key=lambda item: self._sent(item[0], min(item[1]))[1]):
             if last is not None:
-                since = max(self._sent(walk, min(pairs))[1] - reached, 0)  # at the most, since the run before this spoke last
+                # At the most, since the run before this spoke last, or since this Mac's clock began if nothing bounds that.
+                since = max(self._sent(walk, min(pairs))[1] - reached, 0)
                 latest = max(latest, last + since * (1 + clockmatch.SLEW) * 1e6 + bounds.PAIR * 1e6)
             self.shown[walk] = latest
             latest, last = max(latest, *(wall for _, wall in pairs)), max(pairs)[1]
@@ -219,8 +220,9 @@ class Receiver:
         timed, found = {content(sample) for sample in samples if sample["clock_bound_ms"]}, []
         for sample in samples:
             date, run = content(sample)[0], sample["watch_clock_run_id"]
+            name = run and self._name(run)
             if not sample["clock_bound_ms"] and content(sample) not in timed and (
-                    run is None or date <= min(self.timer.pairs[self._name(run)])[1] + bounds.PAIR * 1e6):
+                    run is None or date <= max(min(self.timer.pairs[name])[1] + bounds.PAIR * 1e6, self.timer.shown[name])):
                 found.append((date, sample["received_ms"]))
         return found
 
@@ -231,7 +233,8 @@ class Receiver:
         uptime and the clock that stamps the lines and counts sleep, read together at least once a second.
         """
         origin, behind = starts[0], [continuous - uptime for uptime, continuous in clocks]
-        if [round(start - origin, 3) for start in starts] != [round(row["start_s"], 3) for row in app["windows"]]:
+        if len(starts) != len(app["windows"]) or any(
+                abs(start - origin - row["start_s"]) > .001 for start, row in zip(starts, app["windows"])):
             raise ValueError("rows that are not on the camera's clock")
         if not behind or max(behind) - min(behind) > clockmatch.SLEPT:
             raise ValueError("no clock log, or this Mac slept during the trace")

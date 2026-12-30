@@ -240,6 +240,16 @@ class Walks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "slept"):
                 receiver.trace(app(7, 20), starts, clocks)
 
+    def test_rows_may_start_at_any_fraction_of_a_second(self):
+        # The app rounds to a millionth, and the camera's own times are not round at all.
+        receiver, rows = fed(simulate.Script().walk(10, 160)), app(100, 1)
+        starts = [.1234567 + k * 1.0004999999 for k in range(100)]
+        for row, start in zip(rows["windows"], starts):
+            row.update(start_s=round(start - starts[0], 6), end_s=round(start - starts[0] + 20, 6))
+        trace = receiver.trace(rows, starts, [(s, s) for s in range(200)])
+        contract.check(trace)
+        self.assertIn(STEADY, tags(trace))
+
     def test_rows_that_left_the_cameras_clock_are_refused(self):
         # The app places rows by the wall clock and reads it again at every Start. Here it was put 8 s forward in a pause.
         receiver, moved = fed(simulate.Script().walk(10, 160)), app(7, 20)
@@ -460,6 +470,8 @@ class Replays(unittest.TestCase):
         script.number, script.previous = 1, missed["sample_id"]
         receiver = fed(script.walk(86, 190))
         self.assertEqual([s["clock_status"] for s in receiver.samples(0) if s["sample_id"] == missed["sample_id"]], ["stepped"])
+        # It may belong to a window of the run before, as far as this Mac can tell from its date.
+        self.assertEqual([arrived for _, arrived in receiver.adrift(receiver.samples(0))], [84025])
         for sample in receiver.samples(0):
             if sample["clock_bound_ms"]:
                 self.assertTrue(sample["clock_bound_ms"][0] <= script.made[sample["sample_id"]] * 1000 <= sample["clock_bound_ms"][1])
