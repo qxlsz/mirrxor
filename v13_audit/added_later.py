@@ -5,6 +5,7 @@
     contact H                                 the colour of blood once more, locked to the contact trace instead of to green, on windows
                                               chosen without v0.4
     paint   H --mine P                        the same real pulses in four colours, through the stored heads
+    bars    H --repo R --mine P               the stored v0.13 scores against the published v0.12 thresholds
     recipe  --source S --binary B --arm A     the locked training code on invented people whose blood has the colour measured in FIT,
                                               with the training colours as locked and corrected
     steps   --source S --binary B --arm A     from v0.12 to v0.13 on the invented people of check M, one change at a time
@@ -134,6 +135,24 @@ def cmd_paint(a):
     return out
 
 
+def cmd_bars(a):
+    """What would the v0.13 heads release at the thresholds of v0.12? Those come from the published results file."""
+    new = {k: v['level'] for k, v in A.load(A.work(a.held)/'fit.json').items()}
+    old = {k: v['level'] for k, v in json.loads(A.published(a.repo, 'v12/evidence/results.json'))['fits'].items()}
+    lower, mine = {k: new[k]-old[k] for k in new}, A.load(a.mine/'score.json')
+    out = [r for r in mine['windows'] if r['usable'] and r['v04'] is None and r['admitted'] and r['margin']+lower[r['fold']] >= 0]
+    inputs = [(r, lower['full' if 'kind' in r else f'fold{r["participant"] % 4}']) for v in mine['suites'].values() for r in v if r['admitted']]
+    read = lambda tones: sum(r['margin']+d >= 0 for r, d in inputs if (r.get('kind') in A.POSITIVE) == tones)
+    failed, severe, cells = [], 0, 0
+    for g in ('LS', 'LR', 'LP', 'SH', 'NB'):
+        for c, r in A.by_cell(a.mine/f'cells-{g}.npz').items():
+            s = A.counted(dict(r, margin=r['margin']+np.array([lower[str(m)] for m in r['model']])))
+            cells, severe = cells+1, severe+(s['added'] >= .05*s['windows'])
+            failed += [] if A.passes(g, c, s) else [f'{g} {c}']
+    return dict(released={k: sum(A.side(abs(r['rate']-r['label'])) == k for r in out) for k in ('within5', '6to10', 'over10')}, negatives_read_by_the_head=read(False), tones_read_by_the_head=read(True),
+                cells=cells, cells_failed=failed, severe=severe)
+
+
 # Colours measured in FIT, as published quantiles: red/green 0.13 to 0.49, blue/green 0.57 to 1.22 between the quartiles
 def blood_like_fit(rng):
     return np.array([np.clip(rng.normal(.27, .12), .02, .60), 1., np.clip(rng.normal(.80, .22), .40, 1.35)])
@@ -238,11 +257,13 @@ def cmd_steps(a):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest='command', required=True)
-    for name in ('colour', 'contact', 'paint'):
+    for name in ('colour', 'contact', 'paint', 'bars'):
         p = sub.add_parser(name)
         p.add_argument('held', type=Path)
         if name != 'contact':
             p.add_argument('--mine', type=Path, required=True)
+        if name == 'bars':
+            p.add_argument('--repo', type=Path, required=True)
     p = sub.add_parser('recipe')
     p.add_argument('--arm', required=True, choices=('locked', 'corrected'))
     q = sub.add_parser('steps')
