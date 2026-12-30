@@ -2027,3 +2027,28 @@ module with **zero** changes to `PulseDecoder` v0.4, `macpulse/features.py`, `we
    - Single-threaded execution (`OMP/OPENBLAS/MKL/VECLIB=1`), wall time and peak RSS
      measured via `/usr/bin/time -l`, `$TMPDIR` cleaned up on exit, and Git author &
      committer verified as `qxlsz <qxlsz@users.noreply.github.com>`.
+
+### Phase 2 verification record (`macpulse/respiration.py`, `macpulse/test_respiration.py`)
+
+Executed serially (single-threaded, `OMP/OPENBLAS/MKL/VECLIB=1`, external caches only,
+temporary Python 3.12 venv and `$TMPDIR` deleted cleanly afterward; zero edits to
+`PulseDecoder` v0.4, `macpulse/features.py`, `webapp/`, `bench/`, or default `mac_app`
+capture; `mic` OFF; `Personalize` paused):
+
+| Check | Result | Wall / Peak RSS |
+| --- | --- | --- |
+| `macpulse.test_respiration` forward (Python 3.9.6, `offline.sb`) | **25/25 passed** (AST stdlib-only check included) | `1.58 s` / `27.34 MiB` |
+| `macpulse.test_respiration` reverse (Python 3.9.6, `offline.sb`) | **25/25 passed** | `1.58 s` / `26.47 MiB` |
+| File-based `$TMPDIR` JS parity vs `a7d6cc2:breath_veto.mjs` (`275` finite cases: `132` `bg_veto` + `120` `base` + `23` finite adversarial) | **`2,700/2,700` (`100.0%`)** decisions & ordered reasons; **`28,756/28,756`** numeric checks at **`0.0` max abs diff** (`<= 1e-6`) | Py export `63.63 s` / `71.22 MiB`; Node `1.43 s` / `206.44 MiB` |
+| Non-finite (`NaN`/`±Inf`) adversarial cases (`13` cases) | **`13/13`** strictly fail closed (`bpm=None`, `valid=False`, `usable=False`, `veto=True`, `allow_nan=False` JSON clean) | Verified inside parity export |
+| `mac_app.portability --source .` (Python 3.9.6) | **`[PASS] source: . (0 errors, 0 warnings)`** | `0.08 s` / `21.36 MiB` |
+| Unsandboxed `mac_app.test_offline` + `mac_app.test_portability` (Python 3.12) | **19/19 passed** (`0` skipped) | `17.16 s` / `191.73 MiB` |
+| Sandboxed pure-stdlib suite (`macpulse.test_respiration`, 4 `mac_app`, 3 `calibration`, `offline.sb`) | **115/115 passed** (`0` skipped) | `2.04 s` / `40.64 MiB` |
+| Sandboxed `macpulse.test_fixtures` + `macpulse.test_respiration` (`offline.sb`) | **35 run, 34 passed, 1 skipped** (optional `gguf` pkg) | `5.60 s` / `99.39 MiB` |
+| Sandboxed `mac_app` + `calibration` non-soak suite (21 modules, `offline.sb`, `QT_QPA_PLATFORM=offscreen`) | **220/220 passed** (`0` skipped) | `25.47 s` / `662.84 MiB` |
+| Sandboxed `mac_app.test_soak` (`offline.sb`, `QT_QPA_PLATFORM=offscreen`) | **6/6 passed** | `15.11 s` / `331.31 MiB` |
+
+- **Remaining limits:** Synthetic fixtures and offline sandboxed tests only (no physical
+  camera, respiratory belt, or real participant recordings); the `0%` background spill +
+  spatially uniform face-only illumination + coupled sway scenario remains the exact
+  camera-only identifiability limit.
