@@ -191,6 +191,17 @@ All eight gates must be evaluated **once** on the final trained weights and repo
   - Shift negative suppression from global `l_energy` (`1.5 * yn^2 + 1.8 * amp_n`, `neg_w -> 1.95`) to spectral peak/rival flatness (`l_peak` + direct peak-to-rival margin penalty) so `pos_l` stays sharp on weak dark skin (`n_clean_pos = 700`, `40%` weak dark + `30%` low-SNR webcam) and real `MCD-rPPG`, while dedicating `48%` of `n_other_neg` (`1,500`) to `neg_phase_jump_bvp`.
   - Brand-new completely untouched **Lock v7 fresh unseen seed blocks**: `115000..115099` positives, `115000..115999` 13,000 negatives / 5,000 shared noise, `116000..116031` 32-case parity, `browser-v2-lock7-unseen` 720-window flicker probe. All G1–G8 acceptance thresholds remain strictly unchanged.
 
+---
+
+## 12. Preregistered Lock v8 Amendment (Final Midpoint Lock, Committed Before Training)
+
+- **Lock v7 empirical finding:** Lock v7 achieved **15/15 (`100%` within-5, `0.267 BPM` MAE, `0` wrong; `25/25` @ `0.40 BPM` without AWB)** on held-out `MCD-rPPG`, **0/89** shuffled (**2/1,780 = 0.11%** fresh shuffles, 3.5× better than `v1`), **2/720** N1a (**0/720** unseen), **0/300** A3 (full traits), **98–100% blood / 0% grey, white-3000K, blue-5000K** across `0.05%–3.2%` in A1, **17 right / 0 wrong (`0.35 BPM`)** on N1c, **306/289/194 right (`0` wrong)** on N1b/A4, **159/200 (`0` wrong)** on `N4 D`, **0/200** `D0`, **100/100** dark-skin & VFR, **0/5,000** smix, and **32/32 `0.00e+00`** JS parity (`4.74 ms`). Selecting early epoch 40 under reduced `l_energy` (`1.5/1.8`, `neg_w=1.95`) left `neg_phase_jump_bvp` at `43–61/1,000` (`63–75/13,000` G4) and `12/800` N2 ramps.
+- **Lock v8 final synthesis (committed prior to final training):**
+  - Keep Lock v7's exact `14-12-10-10-10-8` (`2,342` params = `9,368 B`, `RF = 129`) architecture, `700`-window clean/weak-dark/low-SNR positive pool, `48%` `neg_phase_jump_bvp` weighting, and peak-to-rival spectral flatness loss.
+  - Restore strong negative suppression midpoint (`l_energy = 2.6 * yn^2 + 3.4 * amp_n`, `neg_w -> 2.30`) and restrict checkpoint selection to converged epochs `>= 55` (preventing early-epoch selection before `neg_phase_jump_bvp` converges).
+  - Brand-new completely untouched **Lock v8 fresh unseen seed blocks**: `125000..125099` positives, `125000..125999` 13,000 negatives / 5,000 shared noise, `126000..126031` 32-case parity, `browser-v2-lock8-unseen` 720-window flicker probe. Final run; all G1–G8 outcomes will be reported verbatim.
+
+
 
 
 
