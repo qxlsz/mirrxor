@@ -1,0 +1,52 @@
+# Bilingual Systematic Evidence Review: rPPG Video Compression and Webcam Bitrate Survival Thresholds
+
+> **Status:** `PREREGISTRATION (PRE-SEARCH LOCK)`  
+> **Date:** 2026-12-29  
+> **Branch:** `qxlsz/sprint-rppg-compression-evidence` (based on `origin/main` @ `cf835de`)  
+> **Compute policy:** Zero heavy local compute (pure bilingual live-source-verified literature and codec/API specification review; no FFmpeg transcoding loops or local builds).  
+> **Verification rule:** Every citation, quantitative threshold, and API parameter added after this lock must be verified from a live primary source (peer-reviewed paper, preprint, official codec/platform specification, or dataset benchmark). No unverified memory citations.
+
+---
+
+## 0. Preregistration & Research-Value-Loop Lock
+
+This section is committed and pushed **before any web or literature search** is executed. All hypotheses, survival thresholds, and predictions below will be explicitly audited against live-verified English and Chinese evidence in the completed review (`Confirmed`, `Partially Confirmed`, `Refuted`, or `Insufficient Evidence`).
+
+### 0.1 Core Research Questions
+
+- **Q1 (Codec & Bitrate Collapse Thresholds):** What are the exact CRF, QP, and normalized bitrate (`bppf`, `bits/(pixel·s)`, and `kbps/Mpixel·s` / `kbps/pixel-second`) thresholds for **H.264 (AVC)**, **H.265 (HEVC)**, **VP9**, and **AV1**—under **CRF/VBR vs CBR**—where traditional rPPG algorithms (**POS**, **CHROM**, **GREEN/ICA**) vs deep rPPG models (unaugmented vs compression-trained / STVEN-enhanced) cross **3 BPM MAE** and **5 BPM MAE**?
+- **Q2 (Chroma, Temporal Quantization, & Demographic/SNR Interaction):** Mechanistically and empirically, why do **YUV 4:2:0 chroma subsampling** (vs 4:2:2 / 4:4:4) and **temporal inter-frame / B-frame quantization** degrade rPPG disproportionately on **darker skin tones** (higher epidermal melanin) and **low-SNR / dim lighting**?
+- **Q3 (Capture Settings & Training Augmentation):** What are the concrete minimum bitrate, codec, GOP/B-frame, chroma, and frame-rate settings for **MirrXor** consented replay-video recording (**browser `MediaRecorder` / WebRTC** and **macOS `AVAssetWriter`**), and what concrete compression augmentation and abstention curriculum should **BloodTorch** training adopt?
+
+### 0.2 Metric Normalization Contract
+
+Because rPPG compression studies report bitrates across disparate resolutions ($W \times H$) and frame rates ($f$), all extracted figures will be normalized alongside raw paper values using:
+- **Bits per pixel per frame (`bppf`):** $\text{bppf} = \frac{\text{bitrate (bps)}}{W \times H \times f}$ (directly comparable to MirrXor's existing `0.005 bppf` low-bitrate rejection gate).
+- **Bits per pixel-second (`bits/(pixel·s)`):** $\text{bps/px} = \text{bppf} \times f = \frac{\text{bitrate (bps)}}{W \times H}$.
+- **Kilobits per megapixel-second (`kbps / (Mpixel·s)`):** $\frac{\text{bitrate (kbps)}}{(W \times H \times f) / 10^6} = 1000 \times \text{bppf}$ (and equivalently `kbps / pixel-second` = $10^{-3} \times \text{bppf}$).
+
+### 0.3 Preregistered Hypotheses & Quantitative Predictions
+
+| ID | Domain | Preregistered Prediction (Pre-Search) | Falsification / Audit Criterion |
+|---|---|---|---|
+| **P1** | **H.264 (x264) traditional vs deep thresholds** | On clean frontal datasets (e.g., PURE/UBFC/MR-NIRP), traditional **POS/CHROM** remain $\le 3$ BPM MAE up to **CRF 18–20** ($\gtrsim 0.10\text{–}0.15\text{ bppf}$), exceed **3 BPM MAE** at **CRF 23–26** ($\sim 0.04\text{–}0.08\text{ bppf}$), and exceed **5 BPM MAE** at **CRF 28–32** ($\sim 0.015\text{–}0.03\text{ bppf}$). Unaugmented deep rPPG models trained only on uncompressed video degrade as fast or faster (exceeding 3 BPM by CRF 20–24, 5 BPM by CRF 25–28), while compression-augmented or STVEN-enhanced deep models extend $\le 3$ BPM to **CRF 26–28** and $\le 5$ BPM to **CRF 30–35**. | Compare exact MAE vs CRF / bitrate curves across live-verified H.264 rPPG benchmarks (e.g., McDuff et al., STVEN, rPPG-Toolbox, Speth et al., Chinese rPPG compression studies). |
+| **P2** | **H.265 (HEVC) vs H.264** | At matched **bitrate (`bppf`)**, H.265 preserves rPPG accuracy at ~20–35% lower bitrate than H.264, *but* at matched **CRF index** H.265 collapses at a similar or slightly lower CRF value (due to x265 CRF calibration and larger 64×64 CTU smoothing). | Verify matched-CRF and matched-bitrate H.264 vs H.265 rPPG curves. |
+| **P3** | **VP9 & AV1 perceptual-codec paradox** | At high bitrates ($\gtrsim 0.10\text{ bppf}$), VP9/AV1 preserve pulse cleanly; at low bitrates ($\lesssim 0.05\text{ bppf}$ or high CRF $\ge 32\text{–}40$), aggressive temporal alt-ref filtering, CDEF, and loop restoration smooth subtle $<1\%$ skin chrominance variations as noise, causing rPPG MAE to collapse as badly as—or worse than—H.264 despite higher visual PSNR/VMAF. | Verify direct VP9/AV1 vs H.264 rPPG studies (if published); flag codec gaps explicitly if AV1 lacks peer-reviewed rPPG data. |
+| **P4** | **CBR vs VBR / CRF** | Constant bitrate (CBR, tight VBV typical of WebRTC) causes worse worst-case rPPG error than VBR/CRF at equal mean bitrate due to sudden QP spikes during motion and periodic GOP/IDR keyframe quantization oscillation aliasing into the 0.7–3.0 Hz cardiac band. | Verify studies comparing CBR/VBR/CRF or WebRTC adaptive bitrate on rPPG. |
+| **P5** | **YUV 4:2:0 vs 4:2:2 / 4:4:4 chroma subsampling** | While spatial 2×2 averaging on uniform cheeks is relatively benign by itself, 4:2:0 pipelines allocate coarser chroma quantization and fewer bits to `Cb`/`Cr`, destroying the `R-G`/`B-G` chrominance ratios required by POS/CHROM for specular-motion cancellation. Moving from 4:2:0 to 4:2:2/4:4:4 (or lossless/10-bit) significantly reduces error primarily under moderate compression and motion. | Verify chroma-subsampling ablation studies in rPPG literature and BT.601/BT.709 color-transform math. |
+| **P6** | **Temporal B-frame quantization & SKIP mode** | Inter-frame prediction (`P`/`B` frames with hierarchical QP offsets +2 to +6 and `SKIP` macroblock deadzones) suppresses frame-to-frame sub-LSB pulsatile changes on stationary faces; intra-only (`All-I`) or B-frame-disabled (`bf=0`) encoding measurably improves rPPG SNR at matched bitrate compared to long-GOP B-frame profiles. | Verify All-Intra / `bf=0` / GOP-length ablations in rPPG compression literature. |
+| **P7** | **Skin tone & low-SNR lighting interaction** | Because darker skin tones (higher melanin) and low ambient illumination produce 2–4× lower raw 8-bit pulsatile AC amplitude (often $<0.5\text{ LSB}$), fixed-step codec quantization deadzones erase the cardiac signal **4–6 CRF steps earlier** (or at **2–3× higher bitrate**) than on lighter skin in bright light, amplifying skin-tone MAE gaps under compression. | Verify rPPG compression × skin-tone / lighting studies (e.g., Nowara, McDuff, Speth, Chinese multi-illumination studies). |
+| **P8** | **Frame-rate drops & VFR** | Mean heart rate (BPM) remains within ~2–3 BPM down to **15 fps** CFR and collapses below **10–12 fps**, whereas HRV/IBI degrades noticeably below **25–30 fps**; variable frame rate (VFR) and jitter/dropouts degrade rPPG far more severely than steady low CFR. | Verify FPS-downsampling and VFR rPPG benchmarks. |
+| **P9** | **Browser `MediaRecorder` / WebRTC & MirrXor capture floor** | Default browser `MediaRecorder` bitrates (typically ~2.5 Mbps for 720p/1080p) are marginal at 1080p30 (~0.04 bppf) and unsafe under WebRTC congestion (150–500 kbps, $\le 0.018\text{ bppf}$). Safe consented MirrXor recording requires $\ge 0.15\text{–}0.25\text{ bppf}$ (e.g., $\ge 5\text{–}8\text{ Mbps}$ at 720p30 in `MediaRecorder`, and B-frame-disabled `AVAssetWriter` at $\ge 8\text{–}12\text{ Mbps}$ for 1080p30 or short-GOP HEVC/H.264/ProRes). | Verify official Chromium/Firefox/Safari `MediaRecorder` & WebRTC defaults and Apple `AVAssetWriter` API capabilities against derived bitrate survival floors. |
+| **P10** | **BloodTorch compression augmentation vs abstention** | Training on full-frame multi-codec / multi-CRF augmentations (H.264 CRF 18–30 + H.265/VP9, encoded *before* face cropping) improves cross-codec survival over single-CRF training, whereas training deep models to regress pulse past the information-theoretic collapse cliff ($\gtrsim$ CRF 35–40 / $<0.01\text{ bppf}$) induces prior-memorization hallucination rather than true signal recovery—requiring an explicit abstention/quality gate. | Verify multi-CRF / cross-codec generalization studies (STVEN, rPPG-Toolbox, 2024–2026 compression-robust rPPG papers) and reconcile with MirrXor's existing `0.005 bppf` gate and v0.1/v0.2 CRF 28/43 observations. |
+
+### 0.4 Planned Bilingual Search Protocol
+
+1. **English peer-reviewed & preprint search:**
+   - Core studies: McDuff, Blackford & Estepp (2017, *Biomed. Opt. Express*, impact of video compression on rPPG); Yu, Peng, Li, Hong & Zhao (2019, *ICCV*, STVEN + rPPGNet); Nowara & McDuff (2019, *ICCVW* / *CVPRW*, combating compression); Speth et al. (2022/2023/2024, compression & frame-rate / codec / `rPPG-Toolbox` studies); Zhao / Liu / Chen / Wang et al. (IEEE T-BIOM, IEEE TBME, IEEE TIM, CVPR, ICCV, ECCV, WACV, arXiv 2023–2026) on H.264/H.265/VP9/AV1, chroma subsampling (4:2:0 vs 4:2:2/4:4:4), B-frames/GOP, CBR vs VBR, skin tone × compression, and frame-rate sensitivity.
+   - Official platform/codec docs: W3C `MediaRecorder` & Chromium/Firefox/Safari default video bitrates and codecs, WebRTC bitrate adaptation specs, Apple `AVAssetWriter` (`AVVideoCompressionPropertiesKey`, `AVVideoAllowFrameReorderingKey`, `AVVideoMaxKeyFrameIntervalKey`, `AVVideoAverageBitRateKey`, ProRes/HEVC 4:2:2).
+2. **Chinese peer-reviewed search (中文文献检索):**
+   - Queries in Chinese targeting 《中国生物医学工程学报》, 《光学学报》, 《自动化学报》, 《电子与信息学报》, 《计算机学报》, 《激光与光电子学进展》, 《生物医学工程学杂志》, 《仪器仪表学报》, and Chinese university teams (e.g., 清华、哈工大、中科院、北理工、浙大、南开、东北大学、华中科大) on: `远程光电容积描记术 视频压缩`, `rPPG 视频压缩 比特率 H.264 H.265`, `压缩视频 心率检测 非接触`, `色度子采样 4:2:0 rPPG`, `帧率 心率 远程光电容积`.
+3. **Evidence synthesis & reconciliation:**
+   - Record exact dataset, resolution, FPS, codec/encoder (`libx264`, `libx265`, `libvpx-vp9`, `libaom-av1`/`SVT-AV1`, hardware encoders), CRF/QP/bitrate, MAE/RMSE/Pearson $r$, and skin-tone/lighting strata.
+   - Audit every preregistered prediction (P1–P10) and deliver actionable, engineering-ready specifications for MirrXor (`MediaRecorder`, `AVAssetWriter`, rejection gates) and `BloodTorch` training augmentation.
