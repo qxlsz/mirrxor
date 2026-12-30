@@ -119,3 +119,38 @@ effort. It is printed at the end of this file so anyone can run it.
 5. If the Watch window is documented, or measured to ±1 s, the budget is recomputed. The exchange may then become necessary after effort.
 6. If the relay's `T` is within 10% of the LAN's, neither is preferred for accuracy.
 <!-- LOCK END -->
+
+<!-- AMENDMENT 1 BEGIN -->
+## Amendment 1, locked after reading sources and before any calculation
+
+No script had run when this was committed. The predictions above stay as written and will be scored as written. P1 already looks refuted by
+source 1 below.
+
+**Values that replace the starting values**
+
+| Term | Value for the budget | Source |
+|---|---|---|
+| Wall clock of an ordinary phone | off by 0.72 s in the median, 1.59 s at the 75th and 20.8 s at the 90th percentile | [1] 6.4 million checks by the MyShake app, 2016–2017 |
+| Watch wall clock | 0.05 s from UTC, if it syncs regularly with its iPhone | Apple, March 2015 |
+| Drift between checks | 0.015 s in the median over 1–10 minutes, 0.5 s at the 90th percentile of all intervals | [1] |
+| Phone to a server and back | 0.081, 0.131 and 0.251 s at the 50th, 75th and 90th percentile | [1] |
+| Bluetooth hop, one way | 42 ms up and 8 ms down in the median, at most 376 and 153 ms | TouchSync 2017, not Apple hardware |
+| Wi-Fi hop, round trip | 2 ms on an awake radio, over 100 ms on a dozing one | arXiv 2501.04886, CoNEXT 2016 |
+| How old a Watch value is at its stamp | **As given:** 2.5–10 s. **As measured:** 0–12 s, mean 8.4, SD 3.3 | Roberts 2020, Apple Watch Series 2 against ECG in sleep |
+| Resting pulse variation | mean interval 926 ms, SDNN 50 ms, LF 519 ms², HF 657 ms² | Nunan 2010, as tabulated by Shaffer 2017 |
+| Pulse after effort | falls 18.4, 24.2, 28.6, 31.9 and 34.3 BPM by 10, 20, 30, 40 and 50 s | UK Biobank, van de Vegte 2018 |
+| Recovery time constant | 65.5 ± 12.1 s after a maximal treadmill test | 36 men, single exponential |
+| Watch reading error at rest | 98% within 5 BPM, so SD 2.15 BPM | Apple, November 2024 |
+
+Tables use both versions of the Watch's age. Under "as measured" the centre rule aims 6 s before the stamp, with ±6 s unknown.
+
+**Added check.** The repository already has a steadiness rule, `conservative_bracket_gate` at `2d04dd0`. It asks for a clock known to 1 s, which no Shortcut
+or export can show. The check feeds it readings whose dates are wrong by a fixed amount it is not told about, from −60 to +60 s, on its own
+recoveries, ramps, steps and steady pulse with Apple's reading error. It fails at a given error once more than 2% of its labels are over
+2 BPM off in either the recoveries or the ramps and steps, which is its own gate A.
+
+| # | Expected | Confidence | Refuted if |
+|---|---|---:|---|
+| P20 | The rule still passes gate A when the clock is wrong by up to 10 s either way, and fails at 30 s | 65% | It fails within 10 s, or passes at 30 s both ways |
+| P21 | Sending an echo through the relay at today's polling (phone every 8 s, page every 1.5 s) bounds the offset only to about ±5 s, worse than an ordinary wall clock. Comparing each side with the relay's own `now` gives ±0.3 s or better | 75% | The echo is better than ±2 s, or `now` is worse than ±0.3 s at the 90th percentile |
+<!-- AMENDMENT 1 END -->
