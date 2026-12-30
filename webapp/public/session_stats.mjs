@@ -7,6 +7,9 @@ export const WITHHOLD_CAUSE_LABELS = Object.freeze({
   color_jump: "awb step",
   motion: "motion",
   cut: "motion",
+  scene_cut: "motion",
+  seat_swap: "motion",
+  low_inliers: "motion",
   outside_band: "outside band",
   edge: "outside band",
   weak_signal: "weak signal",
@@ -22,6 +25,8 @@ export const WITHHOLD_CAUSE_LABELS = Object.freeze({
   no_face: "no face",
   face: "no face",
   multiple_faces: "no face",
+  occlusion: "no face",
+  blank_frame: "no face",
   lighting: "lighting",
   loop: "repeated frames",
   repeated_frame: "repeated frames",
@@ -69,6 +74,8 @@ export class SessionStats {
     this.faceConfidence = 0;
     this.motionPx = 0;
     this.trackerMode = "guide";
+    this.kltEnabled = false;
+    this.trackerResets = 0;
     this.modelName = modelName || "POS";
     this.watchPairs = 0;
     this._absErrSum = 0;
@@ -154,6 +161,12 @@ export class SessionStats {
     if (typeof reading.trackerMode === "string") {
       this.trackerMode = reading.trackerMode;
     }
+    if (typeof reading.kltEnabled === "boolean") {
+      this.kltEnabled = reading.kltEnabled;
+    }
+    if (Number.isInteger(reading.trackerResets) && reading.trackerResets >= 0) {
+      this.trackerResets = Math.max(this.trackerResets, reading.trackerResets);
+    }
     if (Number.isFinite(reading.snrDb)) {
       this.snrDb = Math.round(reading.snrDb * 10) / 10;
       this._snrSum += reading.snrDb;
@@ -232,6 +245,8 @@ export class SessionStats {
       biasBpm: this.biasBpm,
       modelName: this.modelName,
       fps: this.fps,
+      trackerMode: this.trackerMode,
+      trackerResets: this.trackerResets,
     };
   }
 }

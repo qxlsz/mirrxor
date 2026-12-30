@@ -22,6 +22,7 @@ const withholdCauses = new Set([
   "clock drift",
   "other",
 ]);
+const trackerModes = new Set(["guide", "skin", "native", "klt"]);
 const numIn = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
 const validStats = (stats) =>
   only(stats, [
@@ -36,6 +37,8 @@ const validStats = (stats) =>
     "biasBpm",
     "modelName",
     "fps",
+    "trackerMode",
+    "trackerResets",
   ]) &&
   numIn(stats.freshSec, 0, 86400) &&
   numIn(stats.warmupSec, 0, 86400) &&
@@ -51,7 +54,14 @@ const validStats = (stats) =>
   (stats.biasBpm == null || numIn(stats.biasBpm, -200, 200)) &&
   typeof stats.modelName === "string" &&
   /^[A-Za-z0-9 ._+/()-]{1,48}$/.test(stats.modelName) &&
-  (stats.fps == null || numIn(stats.fps, 0, 240));
+  (stats.fps == null || numIn(stats.fps, 0, 240)) &&
+  (stats.trackerMode == null ||
+    (typeof stats.trackerMode === "string" &&
+      trackerModes.has(stats.trackerMode))) &&
+  (stats.trackerResets == null ||
+    (Number.isInteger(stats.trackerResets) &&
+      stats.trackerResets >= 0 &&
+      stats.trackerResets <= 100000));
 
 export function validFeedback(value) {
   if (

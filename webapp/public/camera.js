@@ -1,13 +1,201 @@
 // Browser-local camera capture with automatic face/forehead/cheek ROI tracking
 // and float32 rPPG model inference (built-in POS/CHROM or loaded MirrXor weights).
 // Zero frame storage, zero external network access.
-import { DEFAULT_ROIS, FaceTracker } from "./face_tracker.mjs";
+import { DEFAULT_ROIS, FaceTracker, detectSkinFace } from "./face_tracker.mjs";
+import { KltFaceRoiTracker } from "./klt_tracker.mjs";
 import { ModelRuntime, WINDOW_SAMPLES } from "./model_runtime.mjs";
 
 const GAP = 550;
 const FALLBACK_SIZE = 160;
 const MAX_ANALYSIS_W = 320;
 const MAX_ANALYSIS_H = 240;
+const KLT_KEYFRAME_INTERVAL_MS = 330;
+
+function mapKltLossReason(reason) {
+  if (reason === "scene_cut") return "cut";
+  if (reason === "occlusion" || reason === "blank_frame") return "no_face";
+  return "motion";
+}
+
+function resetKltState(kltState, tracker) {
+  kltState.tracker?.reset();
+  tracker?.reset();
+  kltState.active = false;
+  kltState.lastBox = null;
+  kltState.lastKfMs = -Infinity;
+}
+
+function updateTrack(pixels, width, height, tracker, kltState, nowMs, video) {
+  const enabled = kltState.isEnabled();
+  if (!enabled) {
+    if (kltState.wasEnabled) {
+      kltState.tracker?.reset();
+      kltState.active = false;
+      kltState.lastBox = null;
+      kltState.lastKfMs = -Infinity;
+      kltState.wasEnabled = false;
+    }
+    const track = tracker.update(pixels, width, height, nowMs, video);
+    return {
+      track: {
+        ...track,
+        kltEnabled: false,
+        trackerResets: kltState.resets,
+      },
+      kltLossReason: null,
+    };
+  }
+
+  kltState.wasEnabled = true;
+  if (!kltState.tracker) kltState.tracker = new KltFaceRoiTracker();
+  const klt = kltState.tracker;
+
+  if (kltState.active) {
+    let kf = null;
+    if (nowMs - kltState.lastKfMs >= KLT_KEYFRAME_INTERVAL_MS) {
+      kltState.lastKfMs = nowMs;
+      if (tracker instanceof FaceTracker && !tracker._detector) {
+        const det = detectSkinFace(pixels, width, height, kltState.lastBox);
+        if (det.multipleFaces) {
+          kltState.resets += 1;
+          resetKltState(kltState, tracker);
+          return {
+            track: {
+              rois: DEFAULT_ROIS.map((r) => [...r]),
+              faceBox: null,
+              faceLocked: false,
+              skinPresent: false,
+              faceConfidence: 0,
+              motionPx: 0,
+              multipleFaces: true,
+              mode: "klt",
+              kltEnabled: true,
+              kltState: "tracking_lost",
+              kltReason: "multiple_faces",
+              trackerResets: kltState.resets,
+            },
+            kltLossReason: "multiple_faces",
+          };
+        }
+        if (det.faceBox) kf = { faceBox: det.faceBox };
+      } else {
+        const det = tracker.update(pixels, width, height, nowMs, video);
+        if (det.multipleFaces) {
+          kltState.resets += 1;
+          resetKltState(kltState, tracker);
+          return {
+            track: {
+              rois: DEFAULT_ROIS.map((r) => [...r]),
+              faceBox: null,
+              faceLocked: false,
+              skinPresent: false,
+              faceConfidence: 0,
+              motionPx: 0,
+              multipleFaces: true,
+              mode: "klt",
+              kltEnabled: true,
+              kltState: "tracking_lost",
+              kltReason: "multiple_faces",
+              trackerResets: kltState.resets,
+            },
+            kltLossReason: "multiple_faces",
+          };
+        }
+        if (det.faceLocked && det.faceBox) kf = { faceBox: det.faceBox };
+      }
+    }
+
+    const kltRes = klt.update(pixels, width, height, nowMs, kf);
+    if (kltRes.state === "tracking" && kltRes.rois) {
+      kltState.lastBox = kltRes.faceBox;
+      return {
+        track: {
+          rois: kltRes.rois,
+          faceBox: kltRes.faceBox,
+          faceLocked: true,
+          skinPresent: true,
+          faceConfidence: kltRes.confidence,
+          motionPx: kltRes.motionPx,
+          multipleFaces: false,
+          mode: "klt",
+          kltEnabled: true,
+          kltState: "tracking",
+          kltInliers: kltRes.inlierCount,
+          trackerResets: kltState.resets,
+        },
+        kltLossReason: null,
+      };
+    }
+
+    // Fail closed on occlusion, blank frame, low inliers, or seat swap / scene cut:
+    // drop ROI lock immediately with zero background drift and increment tracker resets.
+    kltState.resets += 1;
+    resetKltState(kltState, tracker);
+    return {
+      track: {
+        rois: DEFAULT_ROIS.map((r) => [...r]),
+        faceBox: null,
+        faceLocked: false,
+        skinPresent: false,
+        faceConfidence: 0,
+        motionPx: 0,
+        multipleFaces: false,
+        mode: "klt",
+        kltEnabled: true,
+        kltState: "tracking_lost",
+        kltReason: kltRes.reason || "occlusion",
+        trackerResets: kltState.resets,
+      },
+      kltLossReason: mapKltLossReason(kltRes.reason),
+    };
+  }
+
+  // Acquisition path: detect a face keyframe and lock KLT when facial texture supports it.
+  const base = tracker.update(pixels, width, height, nowMs, video);
+  if (
+    !base.multipleFaces &&
+    base.faceLocked &&
+    base.faceBox &&
+    nowMs - kltState.lastKfMs >= KLT_KEYFRAME_INTERVAL_MS
+  ) {
+    kltState.lastKfMs = nowMs;
+    const kltRes = klt.update(pixels, width, height, nowMs, {
+      faceBox: base.faceBox,
+    });
+    if (kltRes.state === "tracking" && kltRes.rois) {
+      kltState.active = true;
+      kltState.lastBox = kltRes.faceBox;
+      return {
+        track: {
+          rois: kltRes.rois,
+          faceBox: kltRes.faceBox,
+          faceLocked: true,
+          skinPresent: true,
+          faceConfidence: kltRes.confidence,
+          motionPx: kltRes.motionPx,
+          multipleFaces: false,
+          mode: "klt",
+          kltEnabled: true,
+          kltState: "tracking",
+          kltInliers: kltRes.inlierCount,
+          trackerResets: kltState.resets,
+        },
+        kltLossReason: null,
+      };
+    }
+    klt.reset();
+  }
+
+  return {
+    track: {
+      ...base,
+      kltEnabled: true,
+      kltState: "idle",
+      trackerResets: kltState.resets,
+    },
+    kltLossReason: null,
+  };
+}
 
 function analysisSize(video) {
   const vw = video?.videoWidth || 0;
@@ -41,11 +229,22 @@ function resampleWindow(samples, end) {
   return { rgb, background };
 }
 
-function sampleFrame(ctx, video, width, height, tracker, nowMs) {
+function sampleFrame(ctx, video, width, height, tracker, kltState, nowMs) {
   ctx.drawImage(video, 0, 0, width, height);
   const pixels = ctx.getImageData(0, 0, width, height).data;
-  const track = tracker.update(pixels, width, height, nowMs, video);
+  const { track, kltLossReason } = updateTrack(
+    pixels,
+    width,
+    height,
+    tracker,
+    kltState,
+    nowMs,
+    video,
+  );
 
+  if (kltLossReason) {
+    return { track, reason: kltLossReason, colors: null };
+  }
   if (!track.faceLocked && !track.skinPresent) {
     return { track, reason: "no_face", colors: null };
   }
@@ -122,6 +321,8 @@ export async function startCamera(
     onTrack = () => {},
     runtime = new ModelRuntime(),
     tracker = new FaceTracker(),
+    useKlt = false,
+    kltTracker = null,
     signal,
   } = {},
 ) {
@@ -134,6 +335,15 @@ export async function startCamera(
   const native = !!video.requestVideoFrameCallback;
   const samples = [],
     history = new Map();
+  const kltState = {
+    isEnabled: () => (typeof useKlt === "function" ? !!useKlt() : !!useKlt),
+    tracker: kltTracker,
+    active: false,
+    wasEnabled: false,
+    lastBox: null,
+    lastKfMs: -Infinity,
+    resets: 0,
+  };
   let stream,
     track,
     handle,
@@ -143,6 +353,7 @@ export async function startCamera(
     published,
     previousStatus,
     previousReason,
+    previousResets = 0,
     smoothFps = 0,
     lastTrack = {
       rois: DEFAULT_ROIS.map((r) => [...r]),
@@ -151,16 +362,25 @@ export async function startCamera(
       faceConfidence: 0,
       motionPx: 0,
       mode: "guide",
+      kltEnabled: kltState.isEnabled(),
+      trackerResets: 0,
     };
   const lifetime = new AbortController();
 
   function publish(status, result = {}) {
     const reason = result.reason ?? null;
-    if (status !== "ready" && previousStatus === status && previousReason === reason) {
+    const resets = lastTrack.trackerResets ?? 0;
+    if (
+      status !== "ready" &&
+      previousStatus === status &&
+      previousReason === reason &&
+      previousResets === resets
+    ) {
       return;
     }
     previousStatus = status;
     previousReason = reason;
+    previousResets = resets;
     onReading({
       timestampMs: Date.now(),
       rois: lastTrack.rois,
@@ -169,6 +389,8 @@ export async function startCamera(
       faceConfidence: lastTrack.faceConfidence,
       motionPx: lastTrack.motionPx,
       trackerMode: lastTrack.mode,
+      kltEnabled: !!lastTrack.kltEnabled,
+      trackerResets: resets,
       fps: smoothFps,
       model: runtime.activeName,
       status,
@@ -202,7 +424,7 @@ export async function startCamera(
     }
     canvas.width = 0;
     history.clear();
-    tracker.reset();
+    resetKltState(kltState, tracker);
     reset("stopped");
     onState(state);
   }
@@ -254,7 +476,7 @@ export async function startCamera(
         canvas.height = height;
       }
 
-      const data = sampleFrame(ctx, video, width, height, tracker, now);
+      const data = sampleFrame(ctx, video, width, height, tracker, kltState, now);
       lastTrack = data.track;
       onTrack({ ...lastTrack, fps: smoothFps });
 

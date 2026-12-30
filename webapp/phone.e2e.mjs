@@ -104,6 +104,15 @@ try {
     () => document.querySelector("#bpm").textContent === "75",
   );
   await viewer.click("#stop");
+  // Verify mobile ?klt=1 opt-in flag toggles cleanly with no layout overflow or console errors.
+  await viewer.goto(origin + "/?klt=1");
+  assert.equal(await viewer.isChecked("#kltToggle"), true);
+  assert.equal(await viewer.textContent("#statTracker"), "KLT 30 Hz (opt-in)");
+  assert.ok(
+    await viewer.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
   assert.deepEqual(errors, []);
   console.log(
     "QR scan, paste, fresh navigation, reused tab and encrypted manual delivery passed",

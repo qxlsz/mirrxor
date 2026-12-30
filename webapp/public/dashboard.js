@@ -10,6 +10,18 @@ import { bleBridge } from "./ble.js";
 const $ = (id) => document.getElementById(id);
 const runtime = new ModelRuntime();
 const stats = new SessionStats();
+let kltEnabled =
+  new URLSearchParams(globalThis.location?.search || "").get("klt") === "1";
+stats.kltEnabled = kltEnabled;
+const kltToggle = $("kltToggle");
+if (kltToggle) {
+  kltToggle.checked = kltEnabled;
+  kltToggle.addEventListener("change", () => {
+    kltEnabled = kltToggle.checked;
+    stats.kltEnabled = kltEnabled;
+    render();
+  });
+}
 const sync = wearables($);
 const apple = watchSync($, sync);
 $("forget").addEventListener("click", apple.clear);
@@ -416,6 +428,15 @@ function renderStats(demo, active) {
       : (snap.biasBpm > 0 ? "+" : "") + snap.biasBpm.toFixed(1) + " bpm",
   );
   setText("statModel", snap.modelName);
+  setText(
+    "statTracker",
+    kltEnabled
+      ? stats.trackerMode === "klt" && active
+        ? "KLT 30 Hz (active)"
+        : "KLT 30 Hz (opt-in)"
+      : "Standard",
+  );
+  setText("statTrackerResets", snap.trackerResets);
 
   const summaryBits = [
     snap.modelName,
@@ -516,6 +537,7 @@ $("allow").onclick = async () => {
   $("consent").close();
   const current = (camera = new AbortController());
   stats.start(runtime.activeName);
+  stats.kltEnabled = kltEnabled;
   feedback.begin();
   begin();
   cameraState = "starting";
@@ -540,6 +562,7 @@ $("allow").onclick = async () => {
     await startCamera(video, {
       signal: current.signal,
       runtime,
+      useKlt: () => kltEnabled,
       onState(state) {
         if (camera !== current) return;
         if (state === "error" || state === "stopped") return fail();
@@ -555,6 +578,10 @@ $("allow").onclick = async () => {
         stats.faceConfidence = t.faceConfidence;
         stats.motionPx = t.motionPx;
         stats.trackerMode = t.mode;
+        stats.kltEnabled = !!t.kltEnabled;
+        if (Number.isInteger(t.trackerResets) && t.trackerResets >= 0) {
+          stats.trackerResets = Math.max(stats.trackerResets, t.trackerResets);
+        }
         if (Number.isFinite(t.fps) && t.fps > 0) {
           stats.fps = Math.round(t.fps * 10) / 10;
         }
@@ -688,6 +715,9 @@ $("export").onclick = () => {
     "mae_bpm," + (snap.maeBpm ?? ""),
     "bias_bpm," + (snap.biasBpm ?? ""),
     "fps," + snap.fps,
+    "tracker_mode," + snap.trackerMode,
+    "klt_enabled," + (kltEnabled ? "1" : "0"),
+    "tracker_resets," + snap.trackerResets,
   ];
   const link = document.createElement("a");
   link.download = "mirrxor-" + sessionStart + ".csv";
@@ -749,6 +779,7 @@ function stop() {
   clearInterval(demoTimer);
   demoTimer = undefined;
   stats.reset(runtime.activeName);
+  stats.kltEnabled = kltEnabled;
   drawBoxes();
   $("notice").textContent = "";
   $("consent").close();
