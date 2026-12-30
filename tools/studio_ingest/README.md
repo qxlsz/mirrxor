@@ -12,7 +12,19 @@ Register a Google web OAuth client with redirect URI `https://mirrxor.com/api/au
 - Optional independent `SESSION_SECRET` from a secret manager. Without it, session signing derives its key from the Google secret.
 - For uploads set `STUDIO_INGEST_SHARED_SECRET` to an independent random secret (32 random bytes encoded as hex) and `STUDIO_INGEST_URL` to the exact HTTPS URL ending in `/ingest` from the setup below. Without both, upload token issuance is disabled.
 
-For browser uploads add the exact generated Studio origin to the existing CSP in `webapp/vercel.json`, for example `connect-src 'self' https://studio.example.ts.net`, then redeploy. Keep this restricted to your own machine. The default self-only policy blocks external uploads. Keep the same public web origin on Studio for CORS. Test from the actual browser and network before inviting users.
+The default `connect-src 'self'` in `webapp/vercel.json` blocks direct uploads even when the URL environment variable is set. For this Studio Mac, first confirm the hostname in Serve or Funnel status, then set this Vercel variable.
+
+```sh
+STUDIO_INGEST_URL=https://rajs-mac-m5-ultra.tail14aa28.ts.net/ingest
+```
+
+Replace only the `connect-src` directive in the existing CSP with the following line and redeploy. Keep every other directive intact. Never allow a wildcard tailnet domain.
+
+```text
+connect-src 'self' https://rajs-mac-m5-ultra.tail14aa28.ts.net;
+```
+
+Use the same public web origin on Studio for CORS. Test from the actual browser and network before inviting users.
 
 ## Start locally
 
@@ -51,9 +63,9 @@ Append `/ingest` to the printed HTTPS origin. Funnel makes the HTTP service publ
 
 ## Dashboard integration
 
-Import `/account.mjs` from a same-origin module in the deployed dashboard. The local relay simulator does not implement these Vercel routes. Navigate to `loginURL` on user request, then call `me()` after redirect. A signed HttpOnly cookie lasts one day. Google identity comes from [UserInfo](https://developers.google.com/identity/openid-connect/openid-connect) using the server-exchanged access token. The session holds an opaque subject hash, name and email. Signing provides integrity only.
+The dashboard loads `/account.mjs` and hides account controls when Google is unconfigured, including in the local relay simulator. Vercel rewrites `/api/feedback/consent`, `/api/feedback/report` and `/api/feedback/guidance` to the existing consent, submit and history handlers. A signed HttpOnly cookie lasts one day. Google identity comes from [UserInfo](https://developers.google.com/identity/openid-connect/openid-connect) using the server-exchanged access token. The session holds an opaque subject hash, name and email. Signing provides integrity only.
 
-Show two independent, initially unchecked choices. Save explicit changes with `saveConsent({numericTraceOptIn, replayVideoOptIn})`. Never automatically start recording. Numeric consent permits feedback and history. Video consent permits direct replay uploads. Call `logout()` to clear the cookie.
+In **04 · Account & feedback**, save independent numeric and replay choices. Enable numeric sharing before starting the camera. Stop keeps the last estimate, a Watch reading within two seconds if available, sample count, duration and fraction of seconds with estimates from the last 30 minutes. Review the summary and send it explicitly within 30 minutes. Starting a new camera session, discarding, revoking or leaving clears the draft. Synthetic demo readings are excluded. The dashboard never records video. Choose an existing clip and explicitly upload it before sending the summary to include its receipt. Sign out clears the cookie.
 
 ```js
 import { submitFeedback, history, uploadToStudio } from "/account.mjs";

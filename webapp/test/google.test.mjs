@@ -13,6 +13,7 @@ import {
   rmSync,
 } from "node:fs";
 import { account } from "../lib/account.mjs";
+import { summarize } from "../public/account.mjs";
 import { sign } from "../lib/signed.mjs";
 import { receiver } from "../../tools/studio_ingest/server.mjs";
 
@@ -36,6 +37,41 @@ const sample = {
 };
 const hash = (s, format = "base64url") =>
   createHash("sha256").update(s).digest(format);
+
+test("review draft excludes prior sessions, manual references and unaligned Watch readings", () => {
+  const reading = (source, time, bpm) => ({
+    source,
+    timestampMs: time,
+    received: time,
+    bpm,
+  });
+  const rows = [reading("webcam", 999, 80), reading("manual", 2000, 100)];
+  assert.equal(summarize(rows, 1000, 6000), null);
+  rows.push(reading("webcam", 2000, 72), reading("watch", 4001, 95));
+  assert.equal(summarize(rows, 1000, 6000).wearableBpm, undefined);
+  rows.push(reading("watch", 2000, 75));
+  assert.deepEqual(summarize(rows, 1000, 6000), {
+    estimatedBpm: 72,
+    wearableBpm: 75,
+    source: "watch",
+    trace: { durationSec: 5, samples: 1, coverage: 0.2 },
+  });
+  assert.equal(summarize(rows, 1000, 1806000), null);
+});
+
+test("dashboard feedback URLs reuse the authenticated handlers", () => {
+  const { rewrites } = JSON.parse(readFileSync("vercel.json"));
+  for (const [action, route] of Object.entries({
+    consent: "auth/google/consent",
+    guidance: "feedback/history",
+    report: "feedback/submit",
+  })) {
+    assert.equal(
+      rewrites.find((r) => r.source === "/api/feedback/" + action)?.destination,
+      "/api/" + route,
+    );
+  }
+});
 async function listen(t, server) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => {
@@ -216,7 +252,16 @@ test("Google sign-in, single-use browser-bound state, signed session and logout"
       503,
     );
   assert.equal((await call("history")).status, 401);
+  assert.equal(
+    (await call("me", undefined, {}, { ...env, GOOGLE_CLIENT_ID: "" })).data
+      .configured,
+    false,
+  );
   await login();
+  assert.equal(
+    (await call("consent", flags, { "x-mx-account": "different-user" })).status,
+    401,
+  );
   assert.equal(
     (await call("consent", flags, { origin: "https://other.invalid" })).status,
     403,

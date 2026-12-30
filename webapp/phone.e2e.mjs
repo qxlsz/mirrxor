@@ -13,6 +13,7 @@ const browser = await chromium.launch({
     "--single-process",
     "--no-zygote",
     "--disable-gpu",
+    "--enable-low-end-device-mode",
     "--disable-background-networking",
     "--renderer-process-limit=1",
     "--num-raster-threads=1",
@@ -29,6 +30,11 @@ try {
     viewport: { width: 390, height: 844 },
   });
   context.setDefaultTimeout(5000);
+  const errors = [];
+  context.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  context.on("weberror", (e) => errors.push(e.error().message));
   const viewer = await context.newPage();
   await viewer.goto(origin);
   await viewer.click("#pair");
@@ -88,6 +94,7 @@ try {
     () => document.querySelector("#bpm").textContent === "75",
   );
   await viewer.click("#stop");
+  assert.deepEqual(errors, []);
   console.log(
     "QR scan, paste, fresh navigation, reused tab and encrypted manual delivery passed",
   );

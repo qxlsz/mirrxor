@@ -99,6 +99,60 @@ h2 {
   min-height: 72px;
   gap: 28px;
 }
+#accountBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-size: 13px;
+}
+#accountEmail {
+  max-width: 20ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#accountEmail:empty {
+  display: none;
+}
+#accountBar button {
+  flex: none;
+}
+#account .retain {
+  margin: 12px 0;
+  max-width: 66ch;
+}
+#clips {
+  margin-top: 20px;
+}
+@media (max-width: 1080px) {
+  .bar .wrap:has(#accountBar:not([hidden])) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .bar:has(#accountBar:not([hidden])) .quiet {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  #accountBar {
+    order: 4;
+    flex: 1;
+    min-width: max-content;
+    justify-content: flex-end;
+  }
+  .bar:has(#accountBar:not([hidden])) #links {
+    order: 3;
+    width: auto;
+    padding: 0;
+  }
+  .bar:has(#accountBar:not([hidden])) .brand {
+    flex: 1 0 calc(100% - 130px);
+  }
+  #accountEmail {
+    max-width: min(35vw, 20ch);
+  }
+}
 .brand {
   gap: 14px;
   font-size: 15px;

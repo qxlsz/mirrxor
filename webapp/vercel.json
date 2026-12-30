@@ -4,6 +4,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "rewrites": [
+    { "source": "/api/feedback/consent", "destination": "/api/auth/google/consent" },
+    { "source": "/api/feedback/report", "destination": "/api/feedback/submit" },
+    { "source": "/api/feedback/guidance", "destination": "/api/feedback/history" },
     { "source": "/pair", "destination": "/pair.html" },
     { "source": "/healthz", "destination": "/api/healthz" }
   ],

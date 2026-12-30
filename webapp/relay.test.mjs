@@ -311,56 +311,8 @@ test("D2 live dashboard ages by monotonic receipt, never resurrects, clears on d
     if (id) ids.set(id, el);
     return el;
   };
-  for (const id of [
-    "hint",
-    "guide",
-    "notice",
-    "overlay",
-    "trace",
-    "empty",
-    "mode",
-    "elapsed",
-    "start",
-    "stop",
-    "pair",
-    "demo",
-    "export",
-    "feed",
-    "cam",
-    "bpm",
-    "camTime",
-    "source",
-    "watchTime",
-    "alignment",
-    "delta",
-    "chartTitle",
-    "consent",
-    "allow",
-    "qr",
-    "copy",
-    "pairing",
-    "expiry",
-    "healthFile",
-    "paste",
-    "copyWindow",
-    "fetchOura",
-    "launch",
-    "forget",
-    "shortcut",
-    "dmg",
-    "cloud",
-    "authorize",
-    "disconnectOura",
-    "links",
-    "setup",
-    "retain",
-    "paired",
-    "bounds",
-    "comparison",
-    "profile",
-    "checksum",
-  ])
-    makeEl(id);
+  const html = readFileSync("public/index.html", "utf8");
+  for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) makeEl(id);
   let tick,
     monotonic = 5000;
   patch({

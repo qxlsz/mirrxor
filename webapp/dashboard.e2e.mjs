@@ -16,6 +16,9 @@ const browser = await chromium.launch({
     "--single-process",
     "--no-zygote",
     "--disable-gpu",
+    "--enable-low-end-device-mode",
+    "--disable-back-forward-cache",
+    "--disable-threaded-animation",
     "--renderer-process-limit=1",
     "--num-raster-threads=1",
     "--js-flags=--single-threaded --max-old-space-size=64",
@@ -34,6 +37,9 @@ try {
     viewport: { width: 1440, height: 940 },
   });
   const errors = [];
+  context.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
   context.on("weberror", (e) => errors.push(e.error().message));
   await context.route("**/*", (route) =>
     new URL(route.request().url()).origin === origin
@@ -80,6 +86,59 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(origin);
+  await page.waitForSelector("#setup:visible");
+  assert.equal(await page.isVisible("#account"), false);
+  const user = { id: "fixture", email: "alex@example.com" };
+  let consent = { numericTraceOptIn: false, replayVideoOptIn: false };
+  let records = [],
+    uploads = 0;
+  await page.route("**/api/auth/google/me", (r) =>
+    r.fulfill({
+      json: {
+        configured: true,
+        signedIn: true,
+        user,
+        consent,
+        ingestConfigured: true,
+      },
+    }),
+  );
+  await page.route("**/api/auth/google/logout", (r) =>
+    r.fulfill({ json: { signedIn: false } }),
+  );
+  await page.route("**/api/auth/google/ingest-token", (r) =>
+    r.fulfill({ json: { url: origin + "/ingest", token: "fixture" } }),
+  );
+  await page.route("**/ingest", (r) => {
+    assert.ok(consent.replayVideoOptIn);
+    assert.equal(r.request().headers().authorization, "Bearer fixture");
+    assert.equal(r.request().postData(), "sample");
+    uploads++;
+    return r.fulfill({ json: { ingestId: "a".repeat(32) } });
+  });
+  await page.route("**/api/feedback/*", (r) => {
+    const req = r.request();
+    assert.equal(req.headers()["x-mx-account"], user.id);
+    if (req.url().endsWith("/consent")) {
+      consent = req.postDataJSON();
+      if (!consent.numericTraceOptIn) records = [];
+      return r.fulfill({ json: { consent } });
+    }
+    assert.ok(consent.numericTraceOptIn);
+    if (req.url().endsWith("/report")) {
+      records.unshift(req.postDataJSON());
+      return r.fulfill({ json: { record: records[0] } });
+    }
+    assert.ok(req.url().endsWith("/guidance"));
+    return r.fulfill({
+      json: {
+        records,
+        summary: { paired: 0 },
+        guidance: ["Keep your face evenly lit during the next session."],
+      },
+    });
+  });
+  await page.reload();
   const click = (id) => page.locator("#" + id).click();
   const waitText = (id, text) =>
     page.waitForFunction(
@@ -92,10 +151,14 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
-    if (process.env.PREVIEWS)
+    if (
+      process.env.PREVIEWS &&
+      (!process.env.ACCOUNT_ONLY || name.endsWith("-account"))
+    )
       await page.screenshot({
         path: process.env.PREVIEWS + "/" + name + ".png",
         fullPage: true,
+        animations: "disabled",
       });
   };
   await page.waitForSelector("#setup:visible");
@@ -103,6 +166,13 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("#cloud").textContent.includes("OURA_CLIENT_ID"),
   );
+  await waitText("accountEmail", user.email);
+  assert.ok(await page.isHidden("#reports"));
+  await page.check("#numeric");
+  await click("saveConsent");
+  await page.waitForSelector("#reports:visible");
+  assert.ok(await page.isHidden("#clips"));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await preview("desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await preview("phone");
@@ -113,6 +183,7 @@ try {
   await preview("desktop-demo");
   assert.ok(await page.isDisabled("#export"));
   await click("stop");
+  assert.ok(await page.isHidden("#draft"));
   await click("start");
   await page.keyboard.press("Escape");
   assert.ok(await page.evaluate(() => !window.testTrack));
@@ -256,6 +327,44 @@ try {
   await click("forget");
   assert.equal(await page.isVisible("#setup"), true);
   assert.equal(await page.textContent("#paired"), "");
+  assert.equal(records.length, 0);
+  await page.waitForSelector("#draft:visible");
+  await page.fill("#feedbackNote", "The watch reading was steady.");
+  await page.locator("#feedbackNote").blur();
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await preview("desktop-account");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await preview("mobile-account");
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.check("#replay");
+  await click("saveConsent");
+  await page.waitForSelector("#clips:visible");
+  await page.setInputFiles("#clip", {
+    name: "clip.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("sample"),
+  });
+  assert.equal(uploads, 0);
+  await click("uploadClip");
+  await waitText("accountNotice", "Clip sent to Studio.");
+  await click("sendReport");
+  await waitText("accountNotice", "Feedback sent.");
+  assert.equal(records.length, 1);
+  assert.ok(records[0].trace.samples > 0);
+  assert.equal(records[0].studioIngestId, "a".repeat(32));
+  assert.equal(records[0].note, "The watch reading was steady.");
+  assert.match(await page.textContent("#guidance"), /evenly lit/);
+  page.once("dialog", (d) => d.accept());
+  await click("revoke");
+  await page.waitForSelector("#reports", { state: "hidden" });
+  assert.equal(records.length, 0);
+  assert.ok(await page.isHidden("#clips"));
+  await page.click("#accountBar button");
+  await waitText(
+    "identity",
+    "Sign in to share session feedback and see guidance.",
+  );
+  await preview("signed-out");
   let linked = true;
   const sha = "a".repeat(64);
   await page.route("**/api/oura/*", (route) => {

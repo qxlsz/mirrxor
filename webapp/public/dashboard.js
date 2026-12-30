@@ -1,9 +1,11 @@
 import { wearables } from "./wearables.js";
 import { startCamera } from "./camera.js";
 import { createPair } from "./pair.js";
+import { feedbackPanel } from "./account.mjs";
 
 const $ = (id) => document.getElementById(id);
 const sync = wearables($);
+const feedback = feedbackPanel($);
 const video = document.querySelector("video");
 const pairButtons = [...document.querySelectorAll("[data-pair]")];
 const initialHint = $("hint").textContent;
@@ -269,11 +271,13 @@ $("start").onclick = () => $("consent").showModal();
 $("allow").onclick = async () => {
   $("consent").close();
   const current = (camera = new AbortController());
+  feedback.begin();
   begin();
   cameraState = "starting";
   render();
   function fail() {
     if (camera !== current) return;
+    feedback.finish(history);
     sync.stop();
     camera = cameraReading = lastEstimate = undefined;
     if (!history.length && pairState !== "connected") sessionStart = undefined;
@@ -440,6 +444,7 @@ $("demo").onclick = () => {
 };
 
 function stop() {
+  feedback.finish(history);
   sync.stop();
   const current = camera;
   camera = cameraReading = lastEstimate = sessionStart = undefined;

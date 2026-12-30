@@ -181,9 +181,16 @@ export function account(op, env = process.env, request = fetch) {
         sessionTTL,
       );
       const url = studioURL(env);
+      const configured = !!(client_id && client_secret);
+      if (
+        req.headers["x-mx-account"] &&
+        req.headers["x-mx-account"] !== user?.sub
+      )
+        return reply(401);
       if (!user)
         return op === "me"
           ? reply(200, {
+              configured,
               signedIn: false,
               user: null,
               consent: { numericTraceOptIn: false, replayVideoOptIn: false },
@@ -207,6 +214,7 @@ export function account(op, env = process.env, request = fetch) {
       );
       if (op === "me")
         return reply(200, {
+          configured,
           signedIn: true,
           user: { id: user.sub, name: user.name, email: user.email },
           consent,

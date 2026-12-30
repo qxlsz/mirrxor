@@ -1,13 +1,14 @@
 // Import from the dashboard. Invoke mutations only on explicit user actions.
 export const loginURL = "/api/auth/google/login";
-async function api(path, data) {
+async function api(path, data, id) {
+  const headers = id ? { "X-Mx-Account": id } : {};
   const response = await fetch(
     "/api/" + path,
     data === undefined
-      ? {}
+      ? { headers }
       : {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
           body: JSON.stringify(data),
         },
   );
@@ -15,15 +16,282 @@ async function api(path, data) {
     throw Error("Account request failed (" + response.status + ")");
   return response.json();
 }
+
+// Keep only the final estimate, an aligned Watch sample and aggregate counts.
+export function summarize(rows, start, end) {
+  const since = Math.max(start, end - 1800000);
+  const samples = rows.filter(
+    (r) => r.received >= since && r.source === "webcam",
+  );
+  const last = samples.at(-1);
+  if (!last) return null;
+  const watch = rows.findLast(
+    (r) =>
+      r.received >= since &&
+      r.source === "watch" &&
+      Math.abs(r.timestampMs - last.timestampMs) <= 2000,
+  );
+  const durationSec = Math.max(1, Math.ceil((end - since) / 1000));
+  const seconds = new Set(
+    samples.map((r) => Math.floor((r.received - since) / 1000)),
+  );
+  return {
+    estimatedBpm: last.bpm,
+    wearableBpm: watch?.bpm,
+    source: watch ? "watch" : "webcam",
+    trace: {
+      durationSec,
+      samples: samples.length,
+      coverage: Math.min(1, seconds.size / durationSec),
+    },
+  };
+}
+
+export function feedbackPanel($) {
+  const buttons = document.querySelectorAll("[data-account]");
+  const notice = $("accountNotice");
+  let state, started, draft, expiry, upload;
+  function clearDraft() {
+    clearTimeout(expiry);
+    draft = null;
+    $("feedbackNote").value = "";
+    $("draft").hidden = $("reportActions").hidden = true;
+    $("summary").textContent =
+      "Stop a camera session to review its summary here.";
+  }
+  function choices() {
+    const { numericTraceOptIn: numeric, replayVideoOptIn: replay } =
+      state.consent;
+    $("saveConsent").disabled =
+      $("numeric").checked === numeric && $("replay").checked === replay;
+    $("revoke").hidden = !numeric && !replay;
+  }
+  function render() {
+    const { signedIn, user, consent, ingestConfigured } = state;
+    $("accountBar").hidden = $("account").hidden = state.configured === false;
+    $("accountEmail").textContent = user?.email || "";
+    for (const b of buttons)
+      b.textContent = signedIn ? "Sign out" : "Sign in with Google";
+    $("identity").textContent = signedIn
+      ? "Signed in as " + user.email
+      : "Sign in to share session feedback and see guidance.";
+    $("preferences").hidden = !signedIn;
+    const numeric = !!consent?.numericTraceOptIn && signedIn;
+    const replay = !!consent?.replayVideoOptIn && signedIn;
+    $("numeric").checked = numeric;
+    $("replay").checked = replay;
+    $("replay").disabled = !ingestConfigured && !replay;
+    $("reports").hidden = !numeric;
+    $("clips").hidden = !replay || !ingestConfigured;
+    $("sharing").textContent =
+      (numeric ? "Numeric feedback on" : "Numeric feedback off") +
+      " · " +
+      (!ingestConfigured
+        ? "Studio unavailable"
+        : replay
+          ? "Replay on"
+          : "Replay off");
+    if (!numeric) {
+      started = null;
+      clearDraft();
+      $("guidance").textContent = $("previous").textContent = "";
+    }
+    if (!replay) {
+      upload?.abort();
+      $("clip").value = "";
+      $("uploadClip").disabled = true;
+    }
+    if (signedIn) choices();
+  }
+  async function refresh() {
+    if (!state.signedIn || !state.consent.numericTraceOptIn) return;
+    const current = state;
+    try {
+      const { guidance, records, summary } = await history(state.user.id);
+      if (current !== state) return;
+      $("guidance").textContent = guidance[0]
+        ? "MirrXor guidance · " + guidance[0]
+        : "No guidance yet.";
+      const last = records[0];
+      $("previous").textContent = last
+        ? "Last sent · " +
+          last.estimatedBpm +
+          " bpm" +
+          (last.note ? " · " + last.note : "") +
+          (summary.paired
+            ? " · Mean error " +
+              summary.meanAbsoluteErrorBpm.toFixed(1) +
+              " bpm across " +
+              summary.paired +
+              " paired reports"
+            : "")
+        : "No feedback sent yet.";
+    } catch {
+      if (current === state)
+        $("guidance").textContent =
+          "Guidance unavailable. Reload to try again.";
+    }
+  }
+  function action(fn) {
+    return async () => {
+      notice.textContent = "";
+      const controls = [
+        ...buttons,
+        $("numeric"),
+        $("replay"),
+        $("clip"),
+        $("saveConsent"),
+        $("revoke"),
+        $("sendReport"),
+        $("uploadClip"),
+      ];
+      for (const b of controls) b.disabled = true;
+      try {
+        await fn();
+      } catch {
+        notice.textContent =
+          "Could not complete the request. Check your connection and account.";
+      } finally {
+        for (const b of controls) b.disabled = false;
+        $("replay").disabled = !state.ingestConfigured && !state.consent?.replayVideoOptIn;
+        if (state.signedIn) choices();
+        $("uploadClip").disabled = !$("clip").files.length;
+      }
+    };
+  }
+  for (const b of buttons)
+    b.onclick = action(async () => {
+      if (!state.signedIn) return location.assign(loginURL);
+      await logout();
+      state = { configured: true, signedIn: false };
+      render();
+    });
+  $("numeric").onchange = $("replay").onchange = choices;
+  function save(revoke) {
+    return action(async () => {
+      const numericTraceOptIn = !revoke && $("numeric").checked;
+      const replayVideoOptIn = !revoke && $("replay").checked;
+      if (
+        (revoke || (state.consent.numericTraceOptIn && !numericTraceOptIn)) &&
+        !confirm(
+          "Delete your saved feedback and guidance? Clips already sent to Studio remain there.",
+        )
+      )
+        return;
+      const { consent } = await saveConsent(
+        { numericTraceOptIn, replayVideoOptIn },
+        state.user.id,
+      );
+      state = { ...state, consent };
+      render();
+      await refresh();
+    });
+  }
+  $("saveConsent").onclick = save(false);
+  $("revoke").onclick = save(true);
+  $("discard").onclick = clearDraft;
+  $("sendReport").onclick = action(async () => {
+    const current = draft;
+    if (!current) return;
+    await submitFeedback(
+      { ...current, note: $("feedbackNote").value.trim() },
+      state.user.id,
+    );
+    if (current === draft) clearDraft();
+    notice.textContent = "Feedback sent.";
+    await refresh();
+  });
+  $("clip").onchange = () => {
+    $("uploadClip").disabled = !$("clip").files.length;
+  };
+  $("uploadClip").onclick = action(async () => {
+    const file = $("clip").files[0];
+    if (
+      !file ||
+      !["video/mp4", "video/webm", "video/quicktime"].includes(file.type) ||
+      !file.size ||
+      file.size > 100 * 1024 * 1024
+    ) {
+      notice.textContent = "Choose a nonempty MP4, MOV or WebM up to 100 MiB.";
+      return;
+    }
+    const current = draft;
+    upload = new AbortController();
+    notice.textContent = "Uploading to Studio…";
+    const { ingestId } = await uploadToStudio(
+      file,
+      state.user.id,
+      upload.signal,
+    );
+    if (current && current === draft) current.studioIngestId = ingestId;
+    $("clip").value = "";
+    notice.textContent = "Clip sent to Studio.";
+  });
+  async function load() {
+    try {
+      state = await me();
+      render();
+      await refresh();
+    } catch {
+      $("accountBar").hidden = $("account").hidden = true;
+    }
+  }
+  clearDraft();
+  load();
+  window.addEventListener("pagehide", () => {
+    started = null;
+    clearDraft();
+    upload?.abort();
+    state = { configured: false, signedIn: false };
+    render();
+    notice.textContent = "";
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) load();
+  });
+  return {
+    begin() {
+      if (!state?.signedIn || !state.consent.numericTraceOptIn) return;
+      clearDraft();
+      started = Date.now();
+      notice.textContent = "";
+      $("summary").textContent = "Stop the camera to review this session.";
+    },
+    finish(rows) {
+      if (!started) return;
+      draft = summarize(rows, started, Date.now());
+      started = null;
+      if (!draft) {
+        $("summary").textContent =
+          "No camera estimate available for this session.";
+        return;
+      }
+      $("summary").textContent =
+        "Last estimate · " +
+        draft.estimatedBpm +
+        " bpm" +
+        (draft.wearableBpm ? " · Watch " + draft.wearableBpm + " bpm" : "") +
+        " · " +
+        draft.trace.samples +
+        " readings over " +
+        draft.trace.durationSec +
+        " s · Kept here for 30 minutes";
+      $("draft").hidden = $("reportActions").hidden = false;
+      expiry = setTimeout(clearDraft, 1800000);
+    },
+  };
+}
 export const me = () => api("auth/google/me");
 export const logout = () => api("auth/google/logout", {});
-export const saveConsent = (flags) => api("auth/google/consent", flags);
-export const submitFeedback = (record) => api("feedback/submit", record);
-export const history = () => api("feedback/history");
-export async function uploadToStudio(blob) {
-  const { url, token } = await api("auth/google/ingest-token", {});
+export const saveConsent = (flags, id) => api("feedback/consent", flags, id);
+export const submitFeedback = (record, id) =>
+  api("feedback/report", record, id);
+export const history = (id) => api("feedback/guidance", undefined, id);
+export async function uploadToStudio(blob, id, signal) {
+  const { url, token } = await api("auth/google/ingest-token", {}, id);
   const response = await fetch(url, {
     method: "POST",
+    signal,
     redirect: "error",
     credentials: "omit",
     referrerPolicy: "no-referrer",

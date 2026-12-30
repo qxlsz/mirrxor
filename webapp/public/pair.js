@@ -65,13 +65,13 @@ function connection(auth, onState, receive, delay) {
   let ended = false,
     timer,
     cursor = 0;
-  function close(state = "closed") {
+  function close(state = "closed", alreadyStopped = false) {
     if (ended) return;
     ended = true;
     clearTimeout(timer);
     removeEventListener("pagehide", leave);
     removeEventListener("offline", leave);
-    request("stop", {}, auth).catch(() => {});
+    if (!alreadyStopped) request("stop", {}, auth).catch(() => {});
     onState(state);
   }
   const leave = () => close();
@@ -79,7 +79,7 @@ function connection(auth, onState, receive, delay) {
     try {
       const msg = await request("poll", undefined, auth, cursor);
       if (ended) return;
-      if (msg.status === "stopped") return close("closed");
+      if (msg.status === "stopped") return close("closed", true);
       if (msg.status === "connected") {
         receive.connected?.();
         if (ended) return;

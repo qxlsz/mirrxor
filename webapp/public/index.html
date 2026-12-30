@@ -15,7 +15,7 @@
     />
     <meta
       name="description"
-      content="Experimental webcam pulse estimation compared with a wearable reference. Video stays on your device."
+      content="Experimental webcam pulse estimation compared with a wearable reference. Camera processing stays on your device."
     />
     <title>Pulse monitor · MirrXor.com</title>
     <link
@@ -37,6 +37,10 @@
         <span class="quiet">Experimental · research only</span>
         <p id="links" role="status">Checking links…</p>
         <button id="export" class="text" disabled>Export CSV</button>
+        <div id="accountBar" hidden>
+          <span id="accountEmail"></span>
+          <button class="text" data-account>Sign in with Google</button>
+        </div>
       </div>
     </header>
     <main class="wrap">
@@ -104,7 +108,7 @@
       <div class="notes">
         <p>
           Experimental, unvalidated POS · All readings are provisional. For
-          research only. Video stays on this device.
+          research only. Camera processing stays on this device.
         </p>
         <label class="retain"
           ><input type="checkbox" id="retain" autocomplete="off" /><span
@@ -315,6 +319,50 @@
               </dd>
             </dl>
           </article>
+          <article id="account" class="panel" hidden>
+            <h3><span>04</span>Account &amp; feedback</h3>
+            <div>
+              <p id="identity">Sign in to share session feedback and see guidance.</p>
+              <div class="actions"><button data-account>Sign in with Google</button></div>
+            </div>
+            <div id="preferences" hidden>
+              <label class="retain"><input id="numeric" type="checkbox" autocomplete="off" />
+                Keep a numeric summary in this tab after Stop and let me send it for feedback.</label>
+              <label class="retain"><input id="replay" type="checkbox" autocomplete="off" />
+                Let me upload replay clips I choose directly to MirrXor Studio.</label>
+              <div class="actions">
+                <button id="saveConsent">Save choices</button>
+                <button class="text" id="revoke">Revoke and delete feedback</button>
+              </div>
+              <p id="sharing" class="fine" role="status"></p>
+              <div id="reports" hidden>
+                <div class="result">
+                  <p id="guidance" role="status"></p>
+                  <p id="previous" class="fine"></p>
+                  <p id="summary"></p>
+                </div>
+                <div class="fields" id="draft" hidden>
+                  <label>Session note (optional)
+                    <input id="feedbackNote" maxlength="180" autocomplete="off" placeholder="What did you notice?" />
+                  </label>
+                </div>
+                <div class="actions" id="reportActions" hidden>
+                  <button id="sendReport">Send feedback</button>
+                  <button class="text" id="discard">Discard summary</button>
+                </div>
+              </div>
+              <div id="clips" hidden>
+                <div class="fields">
+                  <label>Replay clip · MP4, MOV or WebM up to 100 MiB
+                    <input id="clip" type="file" accept="video/mp4,video/webm,video/quicktime" />
+                  </label>
+                </div>
+                <div class="actions"><button id="uploadClip" disabled>Upload clip to Studio</button></div>
+                <p class="fine">Revoking access leaves clips already sent to Studio in place.</p>
+              </div>
+              <p id="accountNotice" role="status"></p>
+            </div>
+          </article>
         </div>
       </section>
     </main>
@@ -322,7 +370,8 @@
       <h2 id="consentTitle">Start camera?</h2>
       <p>
         MirrXor uses your camera to estimate pulse from changes in skin color.
-        Video is processed in this tab and never uploaded or saved.
+        Camera video is processed in this tab and never uploaded or saved.
+        If you enabled feedback, Stop keeps a numeric summary here for review.
       </p>
       <p>
         Stop clears live readings. If selected, the latest camera windows stay
