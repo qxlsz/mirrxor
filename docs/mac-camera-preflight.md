@@ -2024,5 +2024,30 @@ natively on Apple Silicon with exact browser parity:
    and any temporary artifacts deleted on exit; both Git author and committer verified as
    `qxlsz <qxlsz@users.noreply.github.com>` on every commit.
 
-- **Status:** Phase 1 preregistration locked before implementing `macpulse/mlx_conv1d.py`
-  and `macpulse/test_mlx_conv1d.py`.
+- **Status:** Phase 1 preregistration locked at `52305bc` before implementing
+  `macpulse/mlx_conv1d.py` and `macpulse/test_mlx_conv1d.py`.
+
+### Phase 2 Verification Results
+
+Executed serially and single-threaded (`OMP/OPENBLAS/MKL/VECLIB=1`), strictly offline
+with external caches only (deleted after verification) and zero changes to `PulseDecoder`
+v0.4, `mac_app/portability.py`, `mac_app/Build.command`, `webapp/`, or `bench/`:
+
+| Check | Result | Timing & Peak RSS |
+| --- | --- | --- |
+| Stock `/usr/bin/python3` 3.9.6 (`macpulse.test_mlx_conv1d`, no `mlx`/`numpy`, unsandboxed) | **17 run** (`15` passed, `2` MLX-only skipped, `0` failures) | `8.41 s` wall, `79.6 MiB` RSS |
+| Stock `/usr/bin/python3` 3.9.6 (`macpulse.test_mlx_conv1d`, under `mac_app/offline.sb`) | **17 run** (`15` passed, `2` MLX-only skipped, `0` failures) | `8.85 s` wall, `78.9 MiB` RSS |
+| Apple Silicon `mlx 0.33.0` (`macpulse.test_mlx_conv1d`, unsandboxed) | **17/17 passed** (`0` skipped) | `5.22 s` wall, `168.3 MiB` RSS |
+| Apple Silicon `mlx 0.33.0` (`macpulse.test_mlx_conv1d`, under `mac_app/offline.sb`) | **17/17 passed** (`0` skipped) | `4.81 s` wall, `164.7 MiB` RSS |
+| 120-window 3-way parity (`mlx 0.33.0` GPU/CPU vs pure-Python vs Node `v26.13.0` `model_runtime.mjs`) | **`120/120` decisions** (`42` acc / `78` rej); max diff **`7.357e-8`** (`GPU vs Py: 2.887e-8`, `GPU vs Node: 7.357e-8`, `Py vs Node: 6.240e-8`, `GPU vs CPU: 4.284e-8`; raw `mx.conv1d` diagnostic: `2.724e-4`); `2.078 ms` p50 / `3.048 ms` p95; clean-room `v1` 40-pulse check **`40/40`** at **`1.729e-6`** (vs `8.855e-3` raw) | `13.02 s` wall, `166.6 MiB` RSS |
+| 30-case fail-closed adversarial suite (bounds, NaN/±Inf, subnormals, all-zero, corrupt bundles, `float16`/`bfloat16` locks) | **`30/30` passed**, **`0.0` canary drift** | included above |
+| `macpulse.test_fixtures` (under `mac_app/offline.sb`, `mlx 0.33.0`) | **10/10 passed** (unchanged) | `2.03 s` wall, `106.7 MiB` RSS |
+| `mac_app.portability --source .` + `compileall -q macpulse mac_app calibration` | **`[PASS] source: . (0 errors, 0 warnings)`**; compileall exit `0` | `< 1 s` |
+| Sandboxed `mac_app` + `macpulse` + `calibration` suite (21 non-soak modules, `mac_app/offline.sb`) | **247 run** (`246` passed, `1` skipped — nested `sandbox-exec`, `0` failures) | `48.38 s` wall, `784.2 MiB` RSS |
+| Standalone sandboxed `mac_app.test_soak` (`-D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb`) | **6/6 passed** (`0` skipped) | `14.48 s` wall, `335.8 MiB` RSS |
+| Unsandboxed `mac_app.test_offline` + `mac_app.test_portability` | **19/19 passed** (`0` skipped) | `11.72 s` wall, `191.4 MiB` RSS |
+
+- **Verdict:** **PASS** — all preregistered gates cleared with zero regressions to
+  `PulseDecoder` v0.4 or default `mac_app` runtime. Opt-in `macpulse/mlx_conv1d.py` is
+  ready for upcoming `mirrxor-browser-v2` weights on Apple Silicon with exact browser
+  parity and zero-dependency pure-Python fallback.
