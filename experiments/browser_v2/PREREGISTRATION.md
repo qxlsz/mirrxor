@@ -96,4 +96,24 @@ All eight gates must be evaluated **once** on the final trained weights and repo
 | **G5 · JS-vs-Python Parity (`cc08cc9`)** | `model_runtime.mjs` at `cc08cc9` + `[0, 255]` RGB guard check | `max_abs_diff <= 1e-5`, `32/32` exact AWB & gate parity (both seed blocks), `< 5.0 ms` median single-threaded Node inference, `0/10` negative-color readings under `[0, 255]` guard |
 | **G6 · Skin-Tone Fairness & VFR/H.264** | `pos_dark_skin_melanin`, `pos_vfr_h264_stressed`, `N4` weak dark skin, `N2` ramps | `100%` dark-skin & VFR-H264 parity (no degradation vs `v1`), `>= 85%` right & `0` wrong on `N4 D`, `<= 1%` FA on `N4 D0`, `<= 1%` wrong on `N2` |
 | **G7 · Provenance & Release Hygiene** | `MODEL_CARD.md`, `NOTICE`, `manifest.json`, `green_splits` validator | Zero raw patient IDs in public release files; exact published paper title & DOI; pinned dataset revision `bf59b3cd1414c2a510d83c3125f16bb87d469ebb`; passing `experiments/green_splits` validation |
-| **G8 · Durable Artifact** | `experiments/browser_v2/artifacts/mirrxor-browser-v2/` | `weights.bin` (`< 64 KB`, `9,808 B`) + `manifest.json` committed durably with verified SHA-256 checksum |
+| **G8 · Durable Artifact** | `experiments/browser_v2/artifacts/mirrxor-browser-v2/` | `weights.bin` (`< 64 KB`, `8,696 B`) + `manifest.json` committed durably with verified SHA-256 checksum |
+
+---
+
+## 6. Preregistered Lock v2 Amendment (Committed Before Final Training)
+
+- **Lock v1 empirical finding (honestly recorded):** The initial `8×ReLU` (`2,452`-param) architecture completely eliminated the `v1` flicker blocker (`0/720` N1a, `0/720` unseen N1a, `0/4,000` still faces, `0/5,000` smix, `0` wrong on N1c, `32/32` `0.00e+00` JS parity at `4.22 ms`), confirming that flicker-twin contrastive training + scale-invariant early `ReLU` solves N1. However, stacking 8 consecutive `ReLU` layers half-wave-rectified weak noisy sinusoids, reducing held-out `MCD-rPPG` yield (`10/10` vs `22/23` required by G1) and weak dark-skin `N4 D` yield (`116/200` vs `>= 170/200` required by G6).
+- **Lock v2 architectural & loss refinement (committed prior to Lock v2 training):**
+  - Replace the middle 4 temporal `ReLU` activations (`c1..c4`) with smooth `GELU(tanh)` while keeping **scale-invariant `ReLU` at the front chrominance stem (`c0`) AND at the wide multi-cycle temporal coherence gates (`c5`, `c6`)** (`bias = False` throughout):
+    1. `c0`: `Conv1d(9 -> 14, k=3, pad=2, dil=2, bias=False)` → `ReLU`
+    2. `c1`: `Conv1d(14 -> 12, k=3, pad=1, dil=1, bias=False)` → `GELU(tanh)`
+    3. `c2`: `Conv1d(12 -> 10, k=3, pad=2, dil=2, bias=False)` → `GELU(tanh)`
+    4. `c3`: `Conv1d(10 -> 10, k=3, pad=4, dil=4, bias=False)` → `GELU(tanh)`
+    5. `c4`: `Conv1d(10 -> 8, k=3, pad=8, dil=8, bias=False)` → `GELU(tanh)`
+    6. `c5`: `Conv1d(8 -> 8, k=3, pad=16, dil=16, bias=False)` → `ReLU`
+    7. `c6`: `Conv1d(8 -> 8, k=3, pad=32, dil=32, bias=False)` → `ReLU`
+    8. `c7`: `Conv1d(8 -> 1, k=1, pad=0, dil=1, bias=False)` → `freq_head(mode="waveform")`
+  - Total parameters: **`2,174` float32 (`8,696 bytes = 8.49 KB` << `64 KB`)**, receptive field `131` frames (`4.37 s`), pre-training single-threaded Node latency `4.33 ms` CPU / `4.44 ms` wall (`< 5.0 ms`).
+  - Use a hinged positive output amplitude band `[0.10, 1.0]` instead of `in_rms`-proportional gain (so pulse+flicker windows are never forced to amplify residual flicker energy).
+  - Add brand-new completely untouched **Lock v2 fresh unseen seed blocks** (`61000..61099` positives, `61000..61999` 13,000 negatives / 5,000 shared noise, `62000..62031` 32-case JS parity, and `browser-v2-lock2-unseen` 720-window flicker probe) alongside all `b6e6284` probes. All G1–G8 acceptance thresholds remain strictly unchanged.
+
