@@ -66,6 +66,8 @@ Restless faces lose too: 73% of seconds instead of 98%. Faces that sway with the
 
 ## 3. Medium: fix before an image is built
 
+Of the ten Medium findings, seven have a repair that I tried and B8 has one that I only name. The two in section 2 need a decision about the noise check first.
+
 | ID | What happens | Fix |
 |---|---|---|
 | **X1b, X2b, R4** | Early and bridged numbers never pass the new noise check. See 3.1 | Give them the same checks (tried) |
