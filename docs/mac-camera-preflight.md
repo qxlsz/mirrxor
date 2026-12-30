@@ -2200,3 +2200,31 @@ modules:
   4. External caches only (`TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/macpulse-libs-on-main`,
      cleaned up on exit) and verified Git author & committer
      `qxlsz <qxlsz@users.noreply.github.com>` on every commit.
+
+### Phase 2 Unified Verification Results
+
+Phase 1 lock committed & pushed at `5d26cb5` prior to porting the 4 Python files verbatim
+from `1e41ed7` and `b877529`. All checks executed serially, single-threaded
+(`OMP/OPENBLAS/MKL/VECLIB=1`), strictly offline with external caches only (cleaned up on
+exit), and zero modifications outside the 5 locked files:
+
+| Check | Result | Wall / Peak RSS |
+| --- | --- | --- |
+| `macpulse.test_respiration` forward (stock `/usr/bin/python3` 3.9.6, `offline.sb`) | **25/25 passed** (`0` skipped) | `1.34 s` / `24.87 MiB` |
+| `macpulse.test_respiration` reverse (stock `/usr/bin/python3` 3.9.6, `offline.sb`) | **25/25 passed** (`0` skipped) | `1.33 s` / `24.56 MiB` |
+| `macpulse.test_mlx_conv1d` unsandboxed (stock `/usr/bin/python3` 3.9.6 fallback) | **17 run** (`15` passed, `2` MLX-only skipped, `0` failures) | `8.66 s` / `79.05 MiB` |
+| `macpulse.test_mlx_conv1d` sandboxed (stock `/usr/bin/python3` 3.9.6, `offline.sb`) | **17 run** (`15` passed, `2` MLX-only skipped, `0` failures) | `9.59 s` / `79.13 MiB` |
+| `macpulse.test_mlx_conv1d` unsandboxed (local `mlx 0.33.0`, Python 3.12.16) | **17/17 passed** (`0` skipped) | `4.48 s` / `164.14 MiB` |
+| `macpulse.test_mlx_conv1d` sandboxed (local `mlx 0.33.0`, `offline.sb`) | **17/17 passed** (`0` skipped) | `4.71 s` / `164.16 MiB` |
+| `macpulse.test_fixtures` (`mlx 0.33.0` + `gguf 0.19.0`, `offline.sb`) | **10/10 passed** (`0` skipped) | `3.06 s` / `117.23 MiB` |
+| `macpulse.test_fixtures` (`mac_app` venv + `gguf 0.19.0`, `offline.sb`) | **10/10 passed** (`0` skipped) | `3.03 s` / `114.91 MiB` |
+| Combined `macpulse` suite (`test_fixtures` + `test_mlx_conv1d` + `test_respiration`, `mlx 0.33.0`, `offline.sb`) | **52/52 passed** (`0` skipped) | `7.03 s` / `194.80 MiB` |
+| `mac_app.portability --source .` + `compileall -q macpulse mac_app calibration bench` (Python 3.9.6) | **`[PASS] source: . (0 errors, 0 warnings)`**; compileall exit `0` | `0.23 s` / `25.56 MiB` |
+| Unsandboxed `mac_app.test_offline` + `mac_app.test_portability` (`mac_app` venv) | **19/19 passed** (`0` skipped) | `21.42 s` / `191.39 MiB` |
+| Sandboxed `mac_app` + `calibration` non-soak suite (22 modules, `offline.sb`, `QT_QPA_PLATFORM=offscreen`) | **223 run** (`220` passed, `3` owner-local real-weight parity skipped, `0` failures) | `23.70 s` / `557.64 MiB` |
+| Standalone sandboxed `mac_app.test_soak` (`offline.sb`, `QT_QPA_PLATFORM=offscreen`) | **6/6 passed** (`0` skipped) | `17.06 s` / `340.41 MiB` |
+| Official `bench/` 7-module suite (stock Python 3.9.6, `offline.sb`) | **129/129 passed** (`0` skipped) | `23.87 s` / `47.36 MiB` |
+
+- **Verdict:** **PASS (FF-merge ready onto `origin/main` `462a672`)** — all unified gates
+  cleared with `0` failures and `0` errors across stock Python 3.9.6, local `mlx 0.33.0`,
+  `mac_app/offline.sb`, `mac_app.portability`, `mac_app`, `calibration`, and `bench/`.
