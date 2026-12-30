@@ -35,7 +35,7 @@ def _number(value, low=None, high=None):
 
 
 def _token(value):
-    return isinstance(value, str) and "\n" not in value and bool(TOKEN.match(value))
+    return isinstance(value, str) and bool(TOKEN.match(value))
 
 
 def _subgroup_value(value):

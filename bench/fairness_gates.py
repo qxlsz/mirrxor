@@ -1157,6 +1157,16 @@ def score_fairness_gates(
             if arm_cal_s
             else test_records
         )
+
+        def _without_cal(cond: str) -> int:
+            if not arm_cal_s:
+                return 0
+            all_p = {r["person_id"] for r in test_records
+                     if r["condition"] == cond and r.get("reference_bpm") is not None}
+            app_p = {r["person_id"] for r in arm_records
+                     if r["condition"] == cond and r.get("reference_bpm") is not None}
+            return len(all_p - app_p)
+
         if tier2_condition is None:
             obs = from_bench_records(
                 arm_records,
@@ -1178,7 +1188,9 @@ def score_fairness_gates(
                 unestimable_penalty_bpm=unestimable_penalty_bpm,
                 _prevalidated=True,
             )
-            arm_reports[arm_id] = _apply_small_group_suppression(sc) if suppress_small_groups else sc
+            sc = _apply_small_group_suppression(sc) if suppress_small_groups else sc
+            sc["people_without_calibration"] = _without_cal(resolved_condition)
+            arm_reports[arm_id] = sc
         else:
             obs = from_bench_records(
                 arm_records,
@@ -1205,6 +1217,8 @@ def score_fairness_gates(
                     "tier2": _apply_small_group_suppression(res["tier2"]),
                     "joint_release_pass": res["joint_release_pass"],
                 }
+            res["tier1"]["people_without_calibration"] = _without_cal(resolved_condition)
+            res["tier2"]["people_without_calibration"] = _without_cal(tier2_condition)
             arm_reports[arm_id] = res
 
     return _json_safe({

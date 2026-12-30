@@ -24,6 +24,7 @@ from collections import defaultdict
 from bench import change_gates, fairness_gates, render, schema, score
 from bench.__main__ import main
 from bench import test_unified_audit as audit
+from bench import test_unified_reaudit as reaudit
 
 HERE = Path(__file__).resolve().parent
 
@@ -368,6 +369,102 @@ class TestMediumLowAndLegacyParityHardening(unittest.TestCase):
 
     def test_legacy_commands_byte_parity_older_40_digest(self):
         self.assertEqual(audit.older_digest(40)[0], audit.OLDER_40)
+
+
+class TestReauditBlockerRepairs(unittest.TestCase):
+    def test_r1_null_references_dark_skin_fails_change_gates(self):
+        for builder in (
+            lambda s: reaudit.without_reference(
+                reaudit.cohort(s), lambda r: audit.dark(r) and reaudit.moving(r)
+            ),
+            lambda s: reaudit.without_reference(
+                reaudit.two_groups(reaudit.cohort(s)), lambda r: audit.dark(r) and reaudit.moving(r)
+            ),
+        ):
+            for seed in (1, 2, 3):
+                rows = schema.validate_records(map(audit.plain, builder(seed)))
+                rep = change_gates.score_change_gates(rows)
+                weak = rep["arms"]["weak_dark_skin_tracker"]
+                self.assertFalse(weak["passed"])
+                self.assertFalse(weak["G4"]["subgroup"]["passed"])
+                self.assertIn("V-VI", weak["G4"]["subgroup"]["groups"])
+                self.assertTrue(weak["G4"]["subgroup"]["groups"]["V-VI"]["suppressed"])
+
+    def test_r2_r4ab_uncalibrated_seated_and_fitted_dark_skin_fail_change_gates(self):
+        # R2: V-VI people lack calibration -> arm@60s fails G4 closed
+        uncal = schema.validate_records(
+            map(audit.plain, reaudit.calibrated(reaudit.cohort(1), lambda r: not audit.dark(r)))
+        )
+        uncal_rep = change_gates.score_change_gates(uncal)
+        self.assertFalse(uncal_rep["arms"]["arm@60s"]["passed"])
+        self.assertIn("V-VI", uncal_rep["arms"]["arm@60s"]["G4"]["subgroup"]["groups"])
+
+        # Control: calibrated clean arm passes when all groups are calibrated
+        full_cal = schema.validate_records(
+            map(audit.plain, reaudit.calibrated(reaudit.cohort(1), arm="clean_change_tracker"))
+        )
+        full_rep = change_gates.score_change_gates(full_cal)
+        self.assertTrue(full_rep["arms"]["arm@60s"]["passed"])
+
+        # R4a: V-VI seated only -> fails G4 closed
+        seated = schema.validate_records(
+            map(audit.plain, [r for r in reaudit.cohort(1) if not (audit.dark(r) and reaudit.moving(r))])
+        )
+        self.assertFalse(change_gates.score_change_gates(seated)["arms"]["weak_dark_skin_tracker"]["passed"])
+
+        # R4b: V-VI fitted on test day -> excluded in-sample, group stays in G4 and fails closed
+        fitted = schema.validate_records(map(audit.plain, reaudit.history(reaudit.cohort(1), audit.dark, "fit")))
+        self.assertFalse(change_gates.score_change_gates(fitted)["arms"]["weak_dark_skin_tracker"]["passed"])
+
+    def test_r3_fairness_gates_reports_people_without_calibration_json_and_markdown(self):
+        with _jsonl_file(reaudit.partly_calibrated(True)) as path:
+            code_j, out_j, err_j = _run_cli("fairness-gates", path)
+            code_m, out_m, err_m = _run_cli("fairness-gates", path, "--format", "markdown")
+            self.assertEqual(code_j, 0, err_j)
+            self.assertEqual(code_m, 0, err_m)
+            rep = json.loads(out_j)
+            self.assertEqual(rep["arms"]["arm@60s"]["people_without_calibration"], 10)
+            self.assertEqual(rep["arms"]["pos"]["people_without_calibration"], 0)
+            self.assertIn("People without calibration", out_m)
+            self.assertIn("| 10 |", out_m)
+            json.dumps(rep, allow_nan=False)
+
+        # Control: when all participants are calibrated, count is 0 and unfair arm fails
+        with _jsonl_file(reaudit.partly_calibrated(False)) as path:
+            code_j, out_j, err_j = _run_cli("fairness-gates", path)
+            self.assertEqual(code_j, 0, err_j)
+            rep = json.loads(out_j)
+            self.assertEqual(rep["arms"]["arm@60s"]["people_without_calibration"], 0)
+            self.assertFalse(rep["arms"]["arm@60s"]["release_pass"])
+
+    def test_r6_almost_equal_calibration_seconds_order_invariant(self):
+        rows = reaudit.calibrated(reaudit.cohort(1), seconds=lambda r: 60 if audit.dark(r) else 60.00001)
+        orders = (
+            rows,
+            sorted(rows, key=audit.dark),
+            sorted(rows, key=audit.dark, reverse=True),
+        )
+        outputs = []
+        for order in orders:
+            with _jsonl_file(order) as path:
+                code, out, err = _run_cli("change-gates", path)
+                self.assertEqual(code, 0, err)
+                outputs.append(out)
+        self.assertEqual(len(set(outputs)), 1)
+        rep = json.loads(outputs[0])
+        self.assertEqual(rep["arms"]["arm@60s"]["evaluable"]["people"], 60)
+        self.assertFalse(rep["arms"]["arm@60s"]["passed"])
+
+    def test_l3_trailing_newline_token_legacy_parity_and_other_40_digest(self):
+        l3_results = {name: result for name, result in reaudit.older_outputs(0) if name.startswith("L3")}
+        self.assertEqual(len(l3_results), 14)
+        self.assertEqual({r[0] for r in l3_results.values()}, {0})
+        # Signed-number subgroup values with trailing newline remain rejected (R9 schema agreement)
+        bad_signed = audit.window("P1", "w1", 80.0, 81.0, labels=dict(ita_deg="-30.0\n"))
+        with self.assertRaises(schema.ValidationError):
+            schema.validate_record(bad_signed)
+        # Full L2 digest matches 19f8449
+        self.assertEqual(reaudit.older_digest(40), reaudit.OTHER_40)
 
 
 if __name__ == "__main__":

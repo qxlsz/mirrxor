@@ -227,6 +227,7 @@ def _fairness_arm_row(arm, label, sc):
         num(gates["G5"]["value"]),
         win_str,
         without_str,
+        str(sc.get("people_without_calibration", 0)),
         ", ".join(sc["disparate_impact_gate_defects"]) if sc["disparate_impact_gate_defects"] else "–",
     ]
 
@@ -291,7 +292,8 @@ def fairness_gates(report):
             rows.append(_fairness_arm_row(arm, None, entry))
     out.append(table(
         ["Arm", "Verdict", "Failure mode", "G1", "G2", "G3", "G4", "G5", "G6",
-         "Worst MAE", "Min cov", "AURC ratio", "Windows (L/M/D)", "People without estimates", "Gate defects"],
+         "Worst MAE", "Min cov", "AURC ratio", "Windows (L/M/D)", "People without estimates",
+         "People without calibration", "Gate defects"],
         rows,
     ))
     return "\n".join(out) + "\n"

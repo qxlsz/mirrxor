@@ -453,8 +453,8 @@ def evaluate_arm(records, arm, baseline_condition="original", state_key="state",
         and r["subgroups"].get(state_key) in set(discovered)
         and (not arm_cal_s or is_app(arm_cal_s, r["person_id"], r["day"]))
     ]
-    group_names = sorted({r["subgroups"][subgroup_key] for r in base_active_records
-                          if subgroup_key in r["subgroups"]})
+    group_names = sorted({r["subgroups"][subgroup_key] for r in records
+                          if r.get("role", "test") == "test" and subgroup_key in r["subgroups"]})
     subgroup_axis = dict(evaluated=False, passed=None, key=subgroup_key,
                          groups={}, suppressed_groups=0, change_mae_gap=None, reasons=[])
     if len(group_names) >= 2:

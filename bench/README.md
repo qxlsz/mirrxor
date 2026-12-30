@@ -16,13 +16,17 @@ decision.
 Python 3.9 or later, standard library only. From the project root:
 
 ```sh
-python3 -m unittest discover -s bench -t .
+python3 -m unittest bench.test_bench bench.test_export bench.test_change_gates bench.test_fairness_gates bench.test_unified_parity bench.test_hardening_gates
 python3 -m bench aggregate --format markdown
 python3 -m bench validate bench/fixtures/synthetic_windows.jsonl
 python3 -m bench score bench/fixtures/synthetic_windows.jsonl --min-group-people 3 --format markdown
 python3 -m bench change-gates --synthetic --cohorts 200 --people 60 --seed 0 --format markdown
 python3 -m bench fairness-gates --synthetic --cohorts 200 --people-per-stratum 15 --windows-per-person 12 --seed 0 --format markdown
 ```
+
+Standalone adversarial audit harnesses can be invoked directly via
+`python3 -m unittest -v bench.test_unified_audit` and
+`python3 -m unittest -v bench.test_unified_reaudit`.
 
 | Command | Reads | Writes |
 |---|---|---|
@@ -516,3 +520,37 @@ and temp routed under `/Volumes/bujji1/delete_me_qxlsz/mirrxor`:
 - **Readiness verdict:** **READY FOR RE-AUDIT & FAST-FORWARD MERGE** onto
   `origin/main` (`19f8449` merged cleanly; diff touches `bench/` only; `E2`
   table cell fixed; all locked gates H1–H6 passed).
+
+### Final GO repair verification (closing re-audit blockers R1–R3, R6, L3)
+
+Following the independent re-audit in [`REAUDIT_REPORT.md`](REAUDIT_REPORT.md)
+(`949b1cd`), the final surgical repairs preregistered in
+[`HARDENING_PLAN.md`](HARDENING_PLAN.md) (`021c3f4`) closed all 5 merge
+blockers (`R1, R2, R3, R6, L3`, plus `R4a` and `R4b`) and cleaned up the
+`## Run` test command (`E5`) without modifying `bench/test_unified_audit.py`
+or `bench/test_unified_reaudit.py`:
+
+- **Documented bench suite (forward, 112 tests = 107 prior + 5 `R1–R3/R6/L3`
+  regression tests):** **112/112 OK** (exit `0`), `18.319 s` (`18.69 s` real),
+  peak RSS **`46.88 MiB`** (`49,152,000` bytes).
+- **Reverse suite (112 tests reversed):** **112/112 OK** (exit `0`),
+  `17.184 s` (`17.25 s` real), peak RSS **`46.41 MiB`** (`48,660,480` bytes).
+- **Unmodified `bench/test_unified_reaudit.py` (28 tests):** **18 PASS**
+  (`9.250 s`, peak RSS **`42.83 MiB`**) — **5/5 blockers** (`R1, R2, R3, R6,
+  L3`), **2/2 bonus** (`R4a, R4b`), and **11/11 held** tests pass live; only
+  the 10 non-blocking Medium/Low items (`R4c, R4d, R7, R8, R10b, R13, R14a,
+  R14b, R18, R20`) remain.
+- **Unmodified `bench/test_unified_audit.py` (44 tests):** **35 PASS, 1 SKIP
+  (`F9`)** (`7.226 s`, peak RSS **`38.48 MiB`**) — all 8 High, 11 held, and 16
+  repaired Medium/Low tests pass live.
+- **Legacy CLI byte-parity against `19f8449`:** **825/825 `L2`** and
+  **14/14 `L3`** trailing-newline results are byte-identical (`OLDER_40` and
+  `OTHER_40` digests match; only the 6 documented `L4` signed-number subgroup
+  values differ).
+- **200-cohort blocker study (`R1, R2, R3, R6`):** `R1` weak arm **0/200**
+  (3-group and 2-group); `R2` weak arm **0/200**; `R3` explicitly reports
+  `people_without_calibration: 10` in JSON and `People without calibration = 10`
+  in Markdown; `R6` returns identical `FAIL` (60 people) regardless of input
+  line order.
+- **Readiness verdict:** **GO — READY FOR FAST-FORWARD MERGE** onto
+  `origin/main`.

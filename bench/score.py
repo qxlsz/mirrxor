@@ -61,7 +61,7 @@ def protocol_context(records):
         for e in items:
             cal_s = float(e.get("calibration_s", 0.0) or 0.0)
             arm = e["arm"] if "arm" in e else arm_name(e["method"], cal_s)
-            arm_cal[arm] = cal_s
+            arm_cal[arm] = min(arm_cal.get(arm, cal_s), cal_s)
             if not cal_s:
                 continue
             if not is_future(person, day):
