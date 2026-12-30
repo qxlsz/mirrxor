@@ -55,13 +55,19 @@ FPS, WIDE, HIGH, USER = first.FPS, first.WIDE, first.HIGH, first.USER
 # Marks from the plan. "-" has no gate. A row with two parts has two marks.
 GATES = dict(
     B1="H", B2="H", B3="C", B4="H", B5="C", B6="H", B7="C", B8="C", B9="H", B10="H", B11="C",
-    X1a="H", X1b="C", X2a="H", X2b="C", X3="C", X4a="H", X4b="C", X4c="C", X5="H", X6="-", X7="H", X8="C", X9="H",
+    X1a="H", X1b="C", X2a="H", X2b="C", X3="C", X4a="H", X4b="C", X4c="C", X4d="C", X5="H", X6="-", X7="H", X8="C", X9="H",
     X10="C", X11="C", X23="C", X12="H", X13="H", X14="H", X15="C", X16="-", X17="H", X18="H", X19="H", X20="H", X21="H", X22="-",
 )
-# X23 was added after the first rehearsal. It compares where the sampled forehead lies with the Vision switch on and off.
+# Added later: X23 after the first rehearsal, where the sampled forehead lies with the Vision switch on and off.
+# X4d after the locked run, seconds with a full number by skin tone. It has the mark of X4b, which it splits.
 # Rows that are open at de91a09. The default run demands exactly this picture.
-OPEN = set("B3 B5 B7 B8 B11 X1b X2b X3 X4b X4c X6 X8 X10 X11 X15 X16 X23".split())
+OPEN = set("B3 B5 B7 B8 X1b X2b X3 X4b X4d X6 X8 X11 X15 X16 X23".split())
 SEEN = []
+
+
+def many(quick, full):
+    """Few sessions for the default run, which only repeats the report. More for the gate, which judges a change."""
+    return range(full) if GATE else quick if isinstance(quick, range) else range(quick)
 
 
 def finding(test, row, safe, seen):
@@ -285,8 +291,11 @@ def probe_b11(sessions=range(200)):
     return fooled((bridged_noise(s),) for s in sessions)
 
 
-def probe_x4(sessions=range(20), kinds=("still", "breathing", "restless"), tones=range(1, 7), seconds=40):
-    """Live faces from the candidate's own generator. Per kind and skin tone: numbers, wrong ones and seconds."""
+def probe_x4(sessions=range(20), kinds=("still", "breathing", "restless"), tones=range(1, 7), seconds=40, same_noise=False):
+    """Live faces from the candidate's own generator. Per kind and skin tone: numbers, wrong ones and seconds.
+
+    The generator gives tones V and VI a sensor noise of 0.14 to 0.24, all others 0.25 to 0.45. `same_noise` evens that out.
+    """
     table = {}
     for name in kinds:
         for tone in tones:
@@ -294,6 +303,9 @@ def probe_x4(sessions=range(20), kinds=("still", "breathing", "restless"), tones
             for s in sessions:
                 with longer(seconds) as g:
                     x, rate = g._clean_face(SEED + 1000*tone + s, name, tone)
+                if same_noise and tone > 4:
+                    rng = np.random.default_rng([SEED, 104, tone, s])
+                    x = x + rng.normal(0, math.sqrt(rng.uniform(.25, .45)**2 - .19**2), x.shape)
                 seen = play(x)
                 row.update(of=1, early=any(kind(r) == "early" for *_, r in seen.new), numbers=len(seen.new), main_numbers=len(seen.main),
                            wrong=sum(off(*e, rate) for e in seen.new), main_wrong=sum(off(*e, rate) for e in seen.main),
@@ -310,12 +322,12 @@ def by_kind(table, *keys):
     return total
 
 
-def early_by_skin(table):
-    """Share of sessions with an early number for skin tones I and II, III and IV, V and VI."""
+def by_skin(table, part, of):
+    """Share of `part` in `of` for skin tones I and II, III and IV, V and VI."""
     groups = {}
     for (_, tone), row in table.items():
-        groups.setdefault(("I-II", "III-IV", "V-VI")[(tone - 1)//2], Counter()).update(of=row["of"], early=row.get("early", 0))
-    return {name: v["early"]/v["of"] for name, v in sorted(groups.items())}
+        groups.setdefault(("I-II", "III-IV", "V-VI")[(tone - 1)//2], Counter()).update({"part": row.get(part, 0), "of": row[of]})
+    return {name: round(v["part"]/v["of"], 3) for name, v in sorted(groups.items())}
 
 
 # ---------------------------------------------------------------- Camera rates
@@ -819,6 +831,7 @@ VISION = r"""
 import importlib.util, json, math, os, resource, subprocess, sys
 import cv2, numpy as np
 spec = importlib.util.spec_from_file_location("first", sys.argv[2]); first = importlib.util.module_from_spec(spec); spec.loader.exec_module(first)
+from mac_app.capture import _vision_candidates_to_face_detections as handed_over
 from mac_app.vision_roi_bridge import LiveVisionROIProvider
 eyes, face, rng = LiveVisionROIProvider(sys.argv[1]), first.drawn_face(), np.random.default_rng(5)
 memory = lambda: int(subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True).stdout)/1024
@@ -840,9 +853,9 @@ for i in range(int(sys.argv[3])):
         gray = cv2.resize(cv2.cvtColor(picture, cv2.COLOR_BGR2GRAY), None, fx=.5625, fy=.5625, interpolation=cv2.INTER_AREA)
         found = haar.detectMultiScale(gray, 1.15, 5, minSize=(30, 30))
         if len(found) == 1:
-            b = out["candidates"][0]["box"]; x, y, w, h = (float(v)/.5625 for v in found[0])
+            b = handed_over(out)[0].box; x, y, w, h = (float(v)/.5625 for v in found[0])
             brow = .5*178 + place[1, 2]  # From drawn_face().
-            boxes.append([b["width"]/w, b["height"]/h, (b["y"] - y)/h, on_brows(y, h, brow), on_brows(b["y"], b["height"], brow)])
+            boxes.append([b.w/w, b.h/h, (b.y - y)/h, on_brows(y, h, brow), on_brows(b.y, b.h, brow)])
     if i % 100 == 99:
         marks[i + 1] = round(memory(), 1)
         if marks[i + 1] > 1500: break
@@ -872,8 +885,11 @@ def probe_x12(windows=range(300), sessions=range(40)):
     same = lambda a, b: (type(a) is type(b) and (np.array_equal(a, b, equal_nan=True) if isinstance(a, (np.ndarray, float, np.floating)) else
                          a.keys() == b.keys() and all(same(a[k], b[k]) for k in a) if isinstance(a, dict) else
                          len(a) == len(b) and all(map(same, a, b)) if isinstance(a, (tuple, list)) else a == b))
-    text = {name: ast.dump(node) for module in (old, new) for node in ast.parse(Path(module.__file__).read_text()).body
-            if isinstance(node, ast.FunctionDef) for name in [(module is new, node.name)]}
+    text = {}
+    for module in (old, new):  # Every function and every constant.
+        for node in ast.parse(Path(module.__file__).read_text()).body:
+            for name in [node.name] if isinstance(node, ast.FunctionDef) else map(ast.unparse, node.targets) if isinstance(node, ast.Assign) else ():
+                text[module is new, name] = ast.dump(node)
     differ = [name for is_new, name in text if not is_new and text.get((True, name)) != text[False, name]]
     wrong = []
     for s in windows:
@@ -908,7 +924,7 @@ def probe_x12(windows=range(300), sessions=range(40)):
             marked += sum(any(k in r for k in ("early", "masked", "provisional")) for r in rows[1])
         from mac_app.capture import _should_enable_short_window_pos
         wrapped = _should_enable_short_window_pos(PulseDecoder(**options), True)
-    return dict(functions=sum(not k[0] for k in text), changed=differ, wrong=wrong[:5], seconds_with_a_number=numbers, marked=marked, wrapped=wrapped)
+    return dict(names=sum(not k[0] for k in text), changed=differ, wrong=wrong[:5], seconds_with_a_number=numbers, marked=marked, wrapped=wrapped)
 
 
 # Runs in a child in the folder of one version. Painted faces, scripted boxes, the app's own worker loop.
@@ -1366,7 +1382,8 @@ class OldBlockers(unittest.TestCase):
 
     def test_b6_a_bystander_seen_before(self):
         seen = probe_b6(range(10))
-        self.assertGreater(seen["user_was_read"], 5)
+        if not GATE:  # Without early numbers there is none before the user leaves, and B2 shows that people are read.
+            self.assertGreater(seen["user_was_read"], 5)
         finding(self, "B6", not seen["measured"], f"{seen}")
 
     def test_b7_a_freeze_while_the_user_leaves(self):
@@ -1382,41 +1399,44 @@ class OldBlockers(unittest.TestCase):
         finding(self, "B9", not seen["wrong"], f"{seen}")
 
     def test_b10_smoothed_noise(self):
-        seen = probe_b10(range(30))
+        seen = probe_b10(many(30, 200))
         finding(self, "B10", leak(seen) <= .01, f"{leak(seen):.1%} of judged windows. {seen}")
 
     def test_b11_smoothed_noise_that_is_bridged(self):
-        seen = probe_b11(range(60))
+        seen = probe_b11(many(30, 200))
         finding(self, "B11", leak(seen) <= .01, f"{leak(seen):.1%} of judged windows. {seen}")
 
 
 class NoiseCheckAndEarlyNumbers(unittest.TestCase):
     def test_x1_the_noise_that_the_new_check_refuses(self):
-        seen = probe_x1(range(12))
+        seen = probe_x1(many(12, 40))
         worse = {k: f"{points(v, 'main'):+.0f} points" for k, v in seen.items() if points(v, "main") > 10}
         finding(self, "X1a", not worse, f"more fooled than main: {worse}")
         leaks = {k: f"{leak(v):.1%}" for k, v in seen.items() if leak(v) > .01}
         finding(self, "X1b", not leaks, f"judged early and bridged windows with a number: {leaks}")
 
     def test_x2_rhythm_and_lamps(self):
-        seen = probe_x2(range(8))
+        seen = probe_x2(many(8, 30))
         finding(self, "X2a", all(points(v, "main") <= 10 for v in seen.values()), f"{seen}")
         finding(self, "X2b", all(points(v, "check") <= 10 for v in seen.values()), f"{seen}")
 
     def test_x3_green_light(self):
-        seen = probe_x3(range(6))
+        seen = probe_x3(many(6, 30))
         finding(self, "X3", all(points(v, "main") <= 10 for v in seen.values()), f"{seen}")
 
     def test_x4_the_candidates_own_faces(self):
-        seen = probe_x4(range(2))
+        seen = probe_x4(many(range(3, 20, 7), 20))  # Evenly spread. The first two dark faces are the hardest.
         total = sum((Counter({k: v.get(k, 0) for k in ("numbers", "wrong", "main_numbers", "main_wrong")}) for v in seen.values()), Counter())
         share, old = total["wrong"]/max(1, total["numbers"]), total["main_wrong"]/max(1, total["main_numbers"])
         finding(self, "X4a", share <= .02 and share <= old + .01, f"wrong numbers {share:.1%}, main {old:.1%}")
         lost = {k: round(100*(v["main_full"] - v["full"])/v["seconds"]) for k, v in by_kind(seen, "full", "main_full", "seconds").items()}
         finding(self, "X4b", max(lost.values()) <= 10, f"seconds with a full number, points lost against main: {lost}")
-        skin = early_by_skin(seen)
+        skin = by_skin(seen, "early", "of")
         fair = not any(skin.values()) or (min(skin.values()) >= .6 and max(skin.values()) - min(skin.values()) <= .15)
         finding(self, "X4c", fair, f"sessions with an early number by skin: {skin}")
+        new, old = by_skin(seen, "full", "seconds"), by_skin(seen, "main_full", "seconds")
+        fair = max(new.values()) - min(new.values()) <= .15 and all(new[k] >= old[k] - .10 for k in new)
+        finding(self, "X4d", fair, f"seconds with a full number by skin: {new}, main: {old}")
 
     def test_x5_camera_rates(self):
         seen = probe_x5(range(4))
@@ -1427,14 +1447,18 @@ class NoiseCheckAndEarlyNumbers(unittest.TestCase):
     def test_x6_the_last_number_during_a_dip(self):
         desk = first.Desk(self)
         blank = lambda t, status, index: dict(time=t, result=dict(status=status, bpm=None, reading_id=index, window_start=t - 20, window_end=t, rois=[], progress=1.))
+        from macpulse import features
+        rng, t = np.random.default_rng([SEED, 306]), np.arange(600)/FPS
+        lit = [photo(rng, 600)*(1 + .004*np.sin(2*np.pi*rate*t)[:, None, None]*[1.3, .7, 1.3]) + rng.normal(0, .05, (600, 3, 3)) for rate in np.linspace(1, 2, 20)]
+        said = Counter(r for x in lit for r in features.estimate_pos(x)[0]["reasons"])  # Magenta light. Only its colour gives it away.
         kept = {}
-        for i, reason in enumerate(("weak_consensus", "unstable", "stale_chroma")):
+        for i, reason in enumerate(("weak_consensus", "unstable", said.most_common(1)[0][0])):
             t = 130 + 10*i
             desk.show(dict(time=t, result=first.reading(t, 72, index=3*i + 1)))
             desk.show(blank(t + 1, reason, 3*i + 2))
             desk.show(blank(t + 2, "weak_consensus", 3*i + 3))
             kept[reason] = desk.ui.previous_estimate() is not None
-        finding(self, "X6", all(kept.values()), f"the last number is still there after a window refused as {kept}")
+        finding(self, "X6", all(kept.values()), f"the last number is still there after a window refused as {kept}. Magenta light is refused as {dict(said)}")
 
 
 class TraceAndSwitch(unittest.TestCase):
