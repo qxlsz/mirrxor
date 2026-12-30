@@ -9,7 +9,7 @@ const valid = (s) =>
   s.length === 43 &&
   Buffer.from(s, "base64url").toString("base64url") === s;
 
-function network(ip) {
+export function network(ip) {
   if (isIP(ip) === 4) return ip;
   if (isIP(ip) !== 6 || ip.includes("%")) return;
   const canonical = new URL("http://[" + ip + "]/").hostname.slice(1, -1);

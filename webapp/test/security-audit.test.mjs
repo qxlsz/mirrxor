@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { relay } from "../loopback.mjs";
 import { memory, redis } from "../lib/store.mjs";
 import handler from "../api/router.mjs";
+import { shortcutMemory } from "../lib/shortcut.mjs";
 
 const origin = "https://mirrxor.com";
 const h = {
@@ -458,9 +459,16 @@ test("the single Vercel function handles platform-parsed relay requests using sh
       else process.env[name] = previous;
     });
   }
+  const transfers = shortcutMemory();
+  const commands = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
     assert.equal(url.origin, env.UPSTASH_REDIS_REST_URL);
-    return Response.json({ result: db(JSON.parse(init.body)) });
+    const command = JSON.parse(init.body);
+    if (command[3].startsWith("mx:sc:")) {
+      commands.push(init.body);
+      return Response.json({ result: transfers(command) });
+    }
+    return Response.json({ result: db(command) });
   });
   async function invoke(op, body, role, expected = 200) {
     const req = {
@@ -492,6 +500,19 @@ test("the single Vercel function handles platform-parsed relay requests using sh
   });
   await invoke("healthz?unexpected=1", undefined, undefined, 400);
   assert.equal((await invoke("mac-release")).app, "MirrXor");
+  const { pushUrl, sessionId, readToken } = await invoke("shortcut/session", {});
+  const push = new URL(pushUrl);
+  assert.equal(push.origin, origin);
+  const now = Date.now();
+  const sample = [now, now, 77, "Apple Watch"];
+  assert.equal((await invoke(push.pathname + push.search, [sample])).accepted, 1);
+  const query = new URLSearchParams({ sessionId, readToken });
+  assert.deepEqual((await invoke("shortcut/poll?" + query)).samples, [sample]);
+  assert.equal(commands.length, 3);
+  for (const command of commands) {
+    assert.ok(!command.includes(readToken));
+    assert.ok(!command.includes(push.searchParams.get("token")));
+  }
   const alias = await invoke("create", {});
   await invoke("stop", {}, alias, 204);
   const v = await invoke("session", {});

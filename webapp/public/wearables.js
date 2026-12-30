@@ -82,9 +82,9 @@ export function wearables($) {
     $("paired").textContent = rows;
     $("paired").hidden = !rows;
   }
-  function compare(samples, profile, via) {
+  function compare(samples, profile, via, window = session) {
     const { source, count, pairs, cadence, mean } = correlate(
-      session,
+      window,
       samples,
       profile,
     );
@@ -121,6 +121,28 @@ export function wearables($) {
           ].join("\n")
         : "",
     );
+  }
+  function compareWatch(rows) {
+    if (!session) return "";
+    const window = session.end ? session : { ...session, end: stamp() };
+    const samples = rows
+      .filter(
+        ([start, end]) => start <= window.end.wall && end >= window.start.wall,
+      )
+      .map(([start, end, bpm, source]) => ({
+        timestampMs:
+          (Math.max(start, window.start.wall) +
+            Math.min(end, window.end.wall)) /
+          2,
+        bpm,
+        source,
+      }));
+    try {
+      compare(samples, "health", "Apple Health", window);
+      return $("comparison").textContent;
+    } catch {
+      return "Check your device clocks before comparing.";
+    }
   }
   async function local(file, text) {
     const current = session,
@@ -254,6 +276,14 @@ export function wearables($) {
   return {
     start,
     record,
+    compareWatch,
+    clearWatch() {
+      if ($("comparison").textContent.startsWith("Apple Health ·")) output("");
+      if (imported === "Apple Health (this session)") {
+        imported = "";
+        links();
+      }
+    },
     stop,
     relay(active) {
       if (relay !== active) {

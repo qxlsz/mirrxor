@@ -1,3 +1,4 @@
+import { watchSync } from "./watch.js";
 import { wearables } from "./wearables.js";
 import { startCamera } from "./camera.js";
 import { createPair } from "./pair.js";
@@ -5,6 +6,8 @@ import { feedbackPanel } from "./account.mjs";
 
 const $ = (id) => document.getElementById(id);
 const sync = wearables($);
+const apple = watchSync($, sync);
+$("forget").addEventListener("click", apple.clear);
 const feedback = feedbackPanel($);
 const video = document.querySelector("video");
 const pairButtons = [...document.querySelectorAll("[data-pair]")];
@@ -193,6 +196,7 @@ function render() {
   );
   $("start").hidden = !!camera || demo;
   $("stop").hidden = !active && !pairing;
+  $("showWatch").disabled = demo;
   $("pair").hidden = demo;
   $("pair").disabled = !!pairing;
   $("pair").lastElementChild.textContent =
@@ -219,7 +223,8 @@ function render() {
         : null;
   nextPeriod = rate ? Math.round(6000 / rate) / 100 : 4;
   show("cam", cam ? Math.round(cameraReading.bpm) : held ? Math.round(held.bpm) : "—");
-  show("bpm", watch ? Math.round(watchReading.bpm) : "—");
+  const synced = !demo && !pairing && !watch ? apple.latest : null;
+  show("bpm", watch ? Math.round(watchReading.bpm) : synced ? Math.round(synced.bpm) : "—");
   const timing = (r) => Math.floor(age(r) / 1000) + "s ago";
   const status = states[cameraState] || "Signal lost";
   $("camTime").textContent = cam
@@ -230,8 +235,8 @@ function render() {
         Math.floor((performance.now() - held.at) / 1000) +
         "s ago"
       : status;
-  $("source").textContent = manual ? "Manual" : "Watch";
-  const watchTime = watch
+  $("source").textContent = manual ? "Manual" : synced ? "Apple Health" : "Watch";
+  const watchTime = synced ? "Synced · " + synced.time : watch
     ? (demo ? "Synthetic" : "Received") + " · " + timing(watchReading)
     : watchReading
       ? "No fresh reading"
@@ -278,6 +283,7 @@ $("allow").onclick = async () => {
   function fail() {
     if (camera !== current) return;
     feedback.finish(history);
+    apple.clear();
     sync.stop();
     camera = cameraReading = lastEstimate = undefined;
     if (!history.length && pairState !== "connected") sessionStart = undefined;
@@ -420,6 +426,7 @@ $("export").onclick = () => {
 };
 
 $("demo").onclick = () => {
+  apple.clear();
   begin();
   function simulate() {
     const timestampMs = Date.now();
@@ -444,6 +451,7 @@ $("demo").onclick = () => {
 };
 
 function stop() {
+  apple.clear();
   feedback.finish(history);
   sync.stop();
   const current = camera;

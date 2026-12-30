@@ -191,7 +191,7 @@ export function shortcut({ start, end }) {
     new Date(end.wall).toISOString(),
   ].join("\n");
   return (
-    "shortcuts://run-shortcut?name=MirrXor%20Watch%20Sync&input=text&text=" +
+    "shortcuts://run-shortcut?name=MirrXor%20Clipboard&input=text&text=" +
     encodeURIComponent(input)
   );
 }

@@ -68,7 +68,7 @@ test("Shortcut contains only ISO boundaries and imports timestamped rows", () =>
   assert.deepEqual(
     [...u.searchParams],
     [
-      ["name", "MirrXor Watch Sync"],
+      ["name", "MirrXor Clipboard"],
       ["input", "text"],
       ["text", "2026-01-01T00:00:00.000Z\n2026-01-01T00:00:30.000Z"],
     ],

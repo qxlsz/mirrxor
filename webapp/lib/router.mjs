@@ -1,3 +1,4 @@
+import { shortcut } from "./shortcut.mjs";
 import { account } from "./account.mjs";
 import { oura } from "./oura.mjs";
 import { endpoint } from "./relay.mjs";
@@ -6,6 +7,9 @@ import macRelease from "./mac-release.mjs";
 // Match only the original path. Pass the request through intact, including
 // duplicate OAuth parameters and the relay's strict no-query checks.
 const routes = new Map([
+  ["/api/shortcut/session", [shortcut, "session"]],
+  ["/api/shortcut/push", [shortcut, "push"]],
+  ["/api/shortcut/poll", [shortcut, "poll"]],
   ["/healthz", [endpoint, "healthz"]],
   ["/api/healthz", [endpoint, "healthz"]],
   ["/api/session", [endpoint, "session"]],
@@ -38,6 +42,8 @@ export function dispatch(req, res, { env, request, relay } = {}) {
   if (!route) return res.writeHead(404).end();
   const [factory, op] = route;
   const handler =
-    factory === endpoint ? endpoint(op, relay) : factory(op, env, request);
+    factory === endpoint || factory === shortcut
+      ? factory(op, relay)
+      : factory(op, env, request);
   return handler(req, res);
 }

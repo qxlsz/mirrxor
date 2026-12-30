@@ -1,3 +1,5 @@
+import jsQR from "jsqr";
+import gif from "omggif";
 // Run with Node 22 after installing webapp dependencies and browser/ Playwright.
 // All camera input is synthetic and all connections stay on loopback.
 import { createRequire } from "node:module";
@@ -304,6 +306,59 @@ try {
   const [start, end] = url.searchParams.get("text").split("\n").map(Date.parse);
   assert.ok(end - start >= 20000);
   const sample = start + 12000;
+  await click("showWatch");
+  await page.waitForSelector("#watchCode:visible");
+  await page.waitForFunction(() =>
+    document.querySelector("#watchStatus").textContent.includes("Waiting"),
+  );
+  const run = new URL(await page.getAttribute("#runWatch", "href"));
+  const image = new gif.GifReader(
+    Buffer.from(
+      (await page.getAttribute("#watchCode", "src")).split(",")[1],
+      "base64",
+    ),
+  );
+  const pixels = new Uint8ClampedArray(image.width * image.height * 4);
+  image.decodeAndBlitFrameRGBA(0, pixels);
+  assert.equal(jsQR(pixels, image.width, image.height).data, run.href);
+  assert.equal(run.searchParams.get("name"), "MirrXor Watch Sync");
+  for (const [name, width] of [
+    ["desktop", 1440],
+    ["mobile", 390],
+  ]) {
+    await page.setViewportSize({ width, height: 940 });
+    if (process.env.PREVIEWS)
+      await page.locator("#easyWatch").screenshot({
+        path: process.env.PREVIEWS + "/" + name + "-watch.png",
+        animations: "disabled",
+      });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  await page.setViewportSize({ width: 1440, height: 940 });
+  const push = new URL(run.searchParams.get("text"));
+  assert.equal(push.origin, origin);
+  const posted = await fetch(push, {
+    method: "POST",
+    body:
+      new Date(sample).toISOString() +
+      "|" +
+      new Date(sample + 500).toISOString() +
+      "|82|bpm|Apple Watch",
+  });
+  assert.equal(posted.status, 200);
+  await page.waitForFunction(() =>
+    document.querySelector("#watchResult").textContent.includes("82 bpm"),
+  );
+  assert.match(await page.textContent("#comparison"), /Apple Health.*1 paired/);
+  await waitText("bpm", "82");
+  await page.waitForSelector("#watchCode", { state: "hidden" });
+  await click("clearWatch");
+  await waitText("bpm", "—");
+  assert.equal(await page.textContent("#paired"), "");
   const requests = [];
   page.on("request", (r) => requests.push(r.url()));
   await page.selectOption("#profile", "workout");

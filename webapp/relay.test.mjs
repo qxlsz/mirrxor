@@ -280,6 +280,8 @@ test("D2 live dashboard ages by monotonic receipt, never resurrects, clears on d
   const makeEl = (id = "") => {
     const el = {
       id,
+      href: id === "installWatch" ? "https://mirrxor.com/shortcuts/MirrXor-Watch-Sync.shortcut" : "",
+      addEventListener() {},
       hidden: false,
       disabled: false,
       textContent: id === "hint" ? "initial" : "",
@@ -335,6 +337,7 @@ test("D2 live dashboard ages by monotonic receipt, never resurrects, clears on d
   t.mock.method(Date, "now", () => real() + offset);
   t.mock.method(performance, "now", () => monotonic);
   await import("./public/dashboard.js");
+  assert.equal(scan({ qrDataUrl: ids.get("installCode").src }).href, ids.get("installWatch").href);
   await ids.get("pair").onclick();
   const sender = await joinManual(
     scan({ qrDataUrl: ids.get("qr").src }).hash,
