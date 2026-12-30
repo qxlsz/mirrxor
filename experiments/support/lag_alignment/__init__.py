@@ -12,6 +12,8 @@ from .alignment import (
     hann_matched_reference,
 )
 from .scenarios import (
+    ADVERSARIAL_SCENARIO_SPECS,
+    CORE_SCENARIO_SPECS,
     SCENARIO_SPECS,
     RefSample,
     ScenarioSpec,
@@ -20,13 +22,17 @@ from .scenarios import (
 )
 from .spectral import (
     CameraWindowEstimate,
+    HALF_MASS_DENSITY_ENBW,
     estimate_camera_window,
     hann_peak_bpm,
     radix2_fft,
 )
 
 __all__ = [
+    "ADVERSARIAL_SCENARIO_SPECS",
+    "CORE_SCENARIO_SPECS",
     "CameraWindowEstimate",
+    "HALF_MASS_DENSITY_ENBW",
     "POLICY_SPECS",
     "PolicyDecision",
     "PolicySpec",

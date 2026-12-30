@@ -24,6 +24,7 @@ HALF_MASS_DENSITY_ENBW = 0.045  # Post-hoc diagnostic: ENBW-scaled (W_half / W_f
 
 _BITREV_CACHE: Dict[int, List[int]] = {}
 _TWIDDLE_CACHE: Dict[int, List[List[complex]]] = {}
+_REAL_TWIDDLE_CACHE: Dict[int, List[complex]] = {}
 _HANN_CACHE: Dict[int, List[float]] = {}
 
 
@@ -70,6 +71,33 @@ def _fft_tables(n: int) -> Tuple[List[int], List[List[complex]]]:
     return bitrev, twiddles
 
 
+def _real_unpack_twiddles(nfft: int) -> List[complex]:
+    tw = _REAL_TWIDDLE_CACHE.get(nfft)
+    if tw is None:
+        half = nfft >> 1
+        step = -2.0 * math.pi / nfft
+        tw = [cmath.exp(1j * step * k) for k in range(half)]
+        _REAL_TWIDDLE_CACHE[nfft] = tw
+    return tw
+
+
+def _radix2_fft_inplace(buf: List[complex], twiddles: List[List[complex]], nfft: int) -> List[complex]:
+    size = 2
+    for stage in twiddles:
+        half = size >> 1
+        for start in range(0, nfft, size):
+            end = start + half
+            for k in range(half):
+                i_u = start + k
+                i_v = end + k
+                u = buf[i_u]
+                v = buf[i_v] * stage[k]
+                buf[i_u] = u + v
+                buf[i_v] = u - v
+        size <<= 1
+    return buf
+
+
 def radix2_fft(samples: Sequence[float], nfft: int) -> List[complex]:
     """Iterative Cooley-Tukey radix-2 FFT of a real sequence zero-padded to nfft."""
     bitrev, twiddles = _fft_tables(nfft)
@@ -81,17 +109,88 @@ def radix2_fft(samples: Sequence[float], nfft: int) -> List[complex]:
     for i in range(n_in):
         buf[bitrev[i]] = complex(samples[i], 0.0)
 
-    size = 2
-    for stage in twiddles:
-        half = size >> 1
-        for start in range(0, nfft, size):
-            for k in range(half):
-                u = buf[start + k]
-                v = buf[start + k + half] * stage[k]
-                buf[start + k] = u + v
-                buf[start + k + half] = u - v
-        size <<= 1
-    return buf
+    return _radix2_fft_inplace(buf, twiddles, nfft)
+
+
+def radix2_rfft_band_powers(
+    samples: Sequence[float],
+    nfft: int,
+    k_min: int,
+    k_max: int,
+) -> List[float]:
+    """Exact real-FFT band powers over k in [k_min, k_max] via a half-size complex FFT."""
+    n_in = len(samples)
+    if n_in > nfft:
+        raise ValueError(f"Input length {n_in} exceeds nfft {nfft}")
+    half_n = nfft >> 1
+    bitrev, twiddles = _fft_tables(half_n)
+    unpack = _real_unpack_twiddles(nfft)
+
+    buf: List[complex] = [0j] * half_n
+    full_pairs = n_in >> 1
+    for j in range(full_pairs):
+        buf[bitrev[j]] = complex(samples[2 * j], samples[2 * j + 1])
+    if n_in & 1:
+        buf[bitrev[full_pairs]] = complex(samples[n_in - 1], 0.0)
+
+    spec_z = _radix2_fft_inplace(buf, twiddles, half_n)
+
+    powers = [0.0] * (k_max - k_min + 1)
+    for idx, k in enumerate(range(k_min, k_max + 1)):
+        if k == 0:
+            c = complex(spec_z[0].real + spec_z[0].imag, 0.0)
+        elif k == half_n:
+            c = complex(spec_z[0].real - spec_z[0].imag, 0.0)
+        else:
+            zk = spec_z[k]
+            zmk_conj = spec_z[half_n - k].conjugate()
+            even = 0.5 * (zk + zmk_conj)
+            odd = -0.5j * (zk - zmk_conj)
+            c = even + unpack[k] * odd
+        powers[idx] = c.real * c.real + c.imag * c.imag
+    return powers
+
+
+def radix2_dual_real_band_powers(
+    samples_a: Sequence[float],
+    samples_b: Sequence[float],
+    nfft: int,
+    k_min: int,
+    k_max: int,
+) -> Tuple[List[float], List[float]]:
+    """Exact simultaneous band powers of two real sequences via a single nfft complex FFT."""
+    n_a = len(samples_a)
+    n_b = len(samples_b)
+    if n_a > nfft or n_b > nfft:
+        raise ValueError(f"Input lengths ({n_a}, {n_b}) exceed nfft {nfft}")
+    bitrev, twiddles = _fft_tables(nfft)
+
+    buf: List[complex] = [0j] * nfft
+    n_common = min(n_a, n_b)
+    for i in range(n_common):
+        buf[bitrev[i]] = complex(samples_a[i], samples_b[i])
+    for i in range(n_common, n_a):
+        buf[bitrev[i]] = complex(samples_a[i], 0.0)
+    for i in range(n_common, n_b):
+        buf[bitrev[i]] = complex(0.0, samples_b[i])
+
+    spec_z = _radix2_fft_inplace(buf, twiddles, nfft)
+
+    n_bins = k_max - k_min + 1
+    powers_a = [0.0] * n_bins
+    powers_b = [0.0] * n_bins
+    for idx, k in enumerate(range(k_min, k_max + 1)):
+        if k == 0:
+            ca = complex(spec_z[0].real, 0.0)
+            cb = complex(spec_z[0].imag, 0.0)
+        else:
+            zk = spec_z[k]
+            zmk_conj = spec_z[nfft - k].conjugate()
+            ca = 0.5 * (zk + zmk_conj)
+            cb = -0.5j * (zk - zmk_conj)
+        powers_a[idx] = ca.real * ca.real + ca.imag * ca.imag
+        powers_b[idx] = cb.real * cb.real + cb.imag * cb.imag
+    return powers_a, powers_b
 
 
 @dataclass(frozen=True)
@@ -104,40 +203,16 @@ class PeakEstimate:
     valid: bool
 
 
-def hann_peak_bpm(
-    wave: Sequence[float],
-    fs_hz: float = FS_HZ,
-    nfft: Optional[int] = None,
-    mass_density_min: float = MASS_DENSITY_MIN,
+def _peak_from_band_powers(
+    powers: Sequence[float],
+    k_min: int,
+    df_bpm: float,
+    mass_density_min: float,
 ) -> PeakEstimate:
-    """Estimate dominant cardiac BPM via Hann-windowed radix-2 FFT + parabolic interpolation."""
-    n = len(wave)
-    if n < 32:
-        return PeakEstimate(None, None, 0.0, 0.0, 0.0, False)
-
-    if nfft is None:
-        nfft = FULL_NFFT if n >= 512 else HALF_NFFT
-
-    mean_val = sum(wave) / float(n)
-    win = _hann_window(n)
-    tapered = [(wave[i] - mean_val) * win[i] for i in range(n)]
-
-    spec = radix2_fft(tapered, nfft)
-    df_bpm = (fs_hz / float(nfft)) * 60.0
-
-    k_min = max(1, int(math.floor(SEARCH_MIN_BPM / df_bpm)))
-    k_max = min((nfft // 2) - 1, int(math.ceil(SEARCH_MAX_BPM / df_bpm)))
-    if k_max <= k_min:
-        return PeakEstimate(None, None, 0.0, 0.0, 0.0, False)
-
-    powers = [0.0] * (k_max - k_min + 1)
     best_idx = 0
     best_val = -1.0
     total_power = 0.0
-    for idx, k in enumerate(range(k_min, k_max + 1)):
-        c = spec[k]
-        p = c.real * c.real + c.imag * c.imag
-        powers[idx] = p
+    for idx, p in enumerate(powers):
         total_power += p
         if p > best_val:
             best_val = p
@@ -193,6 +268,34 @@ def hann_peak_bpm(
     )
 
 
+def hann_peak_bpm(
+    wave: Sequence[float],
+    fs_hz: float = FS_HZ,
+    nfft: Optional[int] = None,
+    mass_density_min: float = MASS_DENSITY_MIN,
+) -> PeakEstimate:
+    """Estimate dominant cardiac BPM via Hann-windowed radix-2 FFT + parabolic interpolation."""
+    n = len(wave)
+    if n < 32:
+        return PeakEstimate(None, None, 0.0, 0.0, 0.0, False)
+
+    if nfft is None:
+        nfft = FULL_NFFT if n >= 512 else HALF_NFFT
+
+    df_bpm = (fs_hz / float(nfft)) * 60.0
+    k_min = max(1, int(math.floor(SEARCH_MIN_BPM / df_bpm)))
+    k_max = min((nfft // 2) - 1, int(math.ceil(SEARCH_MAX_BPM / df_bpm)))
+    if k_max <= k_min:
+        return PeakEstimate(None, None, 0.0, 0.0, 0.0, False)
+
+    mean_val = sum(wave) / float(n)
+    win = _hann_window(n)
+    tapered = [(wave[i] - mean_val) * win[i] for i in range(n)]
+
+    powers = radix2_rfft_band_powers(tapered, nfft, k_min, k_max)
+    return _peak_from_band_powers(powers, k_min, df_bpm, mass_density_min)
+
+
 @dataclass(frozen=True)
 class CameraWindowEstimate:
     window_start: float
@@ -225,8 +328,21 @@ def estimate_camera_window(
 
     seg = signal[idx0:idx1]
     full_est = hann_peak_bpm(seg, fs_hz=fs_hz, nfft=FULL_NFFT, mass_density_min=MASS_DENSITY_MIN)
-    h1_est = hann_peak_bpm(seg[:HALF_LEN], fs_hz=fs_hz, nfft=HALF_NFFT, mass_density_min=half_mass_density_min)
-    h2_est = hann_peak_bpm(seg[HALF_LEN:], fs_hz=fs_hz, nfft=HALF_NFFT, mass_density_min=half_mass_density_min)
+
+    # Compute both 10 s half-window spectra simultaneously via one exact 512-pt complex FFT.
+    df_half = (fs_hz / float(HALF_NFFT)) * 60.0
+    k_min_h = max(1, int(math.floor(SEARCH_MIN_BPM / df_half)))
+    k_max_h = min((HALF_NFFT // 2) - 1, int(math.ceil(SEARCH_MAX_BPM / df_half)))
+    win_h = _hann_window(HALF_LEN)
+    seg_h1 = seg[:HALF_LEN]
+    seg_h2 = seg[HALF_LEN:]
+    mean_h1 = sum(seg_h1) / float(HALF_LEN)
+    mean_h2 = sum(seg_h2) / float(HALF_LEN)
+    tap_h1 = [(seg_h1[i] - mean_h1) * win_h[i] for i in range(HALF_LEN)]
+    tap_h2 = [(seg_h2[i] - mean_h2) * win_h[i] for i in range(HALF_LEN)]
+    pow_h1, pow_h2 = radix2_dual_real_band_powers(tap_h1, tap_h2, HALF_NFFT, k_min_h, k_max_h)
+    h1_est = _peak_from_band_powers(pow_h1, k_min_h, df_half, half_mass_density_min)
+    h2_est = _peak_from_band_powers(pow_h2, k_min_h, df_half, half_mass_density_min)
 
     window_end = window_start + WINDOW_S
     window_mid = window_start + 0.5 * WINDOW_S

@@ -1,4 +1,4 @@
-"""Deterministic unit tests for lag_alignment (disjoint seeds 5000..5009)."""
+"""Deterministic unit tests for lag_alignment (disjoint seeds 5000..5019)."""
 from __future__ import annotations
 
 import cmath
@@ -12,7 +12,10 @@ from .alignment import (
     hann_mass_integral,
     hann_matched_reference,
 )
+from .benchmark import LOCKED_SEEDS, PROSPECTIVE_V2_SEEDS
 from .scenarios import (
+    ADVERSARIAL_SCENARIO_SPECS,
+    CORE_SCENARIO_SPECS,
     SCENARIO_SPECS,
     _causal_boxcar_filter,
     _causal_gamma2_filter,
@@ -21,11 +24,16 @@ from .scenarios import (
 from .spectral import (
     FS_HZ,
     FULL_LEN,
+    FULL_NFFT,
+    HALF_LEN,
     HALF_MASS_DENSITY_ENBW,
+    HALF_NFFT,
     WINDOW_S,
     estimate_camera_window,
     hann_peak_bpm,
+    radix2_dual_real_band_powers,
     radix2_fft,
+    radix2_rfft_band_powers,
 )
 
 POLICY_BY_ID = {p.policy_id: p for p in POLICY_SPECS}
@@ -74,6 +82,26 @@ class TestSpectralEstimator(unittest.TestCase):
         est = hann_peak_bpm([1.0] * FULL_LEN)
         self.assertFalse(est.valid)
         self.assertIsNone(est.bpm)
+
+    def test_real_and_dual_real_fft_match_naive_radix2_exactly(self) -> None:
+        a = [math.sin(0.17 * i) + 0.3 * math.cos(0.41 * i + 0.2) for i in range(FULL_LEN)]
+        spec_full = radix2_fft(a, FULL_NFFT)
+        p_fast = radix2_rfft_band_powers(a, FULL_NFFT, 10, 140)
+        for idx, k in enumerate(range(10, 141)):
+            c = spec_full[k]
+            p_ref = c.real * c.real + c.imag * c.imag
+            self.assertAlmostEqual(p_fast[idx], p_ref, places=9)
+
+        h1 = a[:HALF_LEN]
+        h2 = a[HALF_LEN:]
+        spec_h1 = radix2_fft(h1, HALF_NFFT)
+        spec_h2 = radix2_fft(h2, HALF_NFFT)
+        p1_fast, p2_fast = radix2_dual_real_band_powers(h1, h2, HALF_NFFT, 5, 70)
+        for idx, k in enumerate(range(5, 71)):
+            c1 = spec_h1[k]
+            c2 = spec_h2[k]
+            self.assertAlmostEqual(p1_fast[idx], c1.real * c1.real + c1.imag * c1.imag, places=9)
+            self.assertAlmostEqual(p2_fast[idx], c2.real * c2.real + c2.imag * c2.imag, places=9)
 
 
 class TestWatchFiltersAndQuadrature(unittest.TestCase):
@@ -192,6 +220,60 @@ class TestPoliciesAndDeterminism(unittest.TestCase):
             scaled_ok += int(e_new.half_spectral_ok)
         self.assertGreaterEqual(scaled_ok, unscaled_ok)
         self.assertGreaterEqual(scaled_ok, len(trial.anchors) - 1)
+
+    def test_v2_seed_disjointness_and_adversarial_generators(self) -> None:
+        self.assertEqual(len(CORE_SCENARIO_SPECS), 13)
+        self.assertEqual(len(ADVERSARIAL_SCENARIO_SPECS), 4)
+        self.assertTrue(set(LOCKED_SEEDS).isdisjoint(set(PROSPECTIVE_V2_SEEDS)))
+        self.assertTrue(set(range(5000, 5020)).isdisjoint(set(PROSPECTIVE_V2_SEEDS)))
+
+        # Verify adversarial_bursts alternates exact extreme lags {4.0, 10.0} and gamma2/boxcar.
+        lags_kernels = []
+        for i in range(4):
+            tr = generate_trial("stress_adversarial_bursts", 5010 + i, trial_index=i)
+            lags_kernels.append((tr.tau_watch_true, tr.watch_kernel))
+        self.assertEqual(
+            lags_kernels,
+            [(4.0, "gamma2"), (10.0, "gamma2"), (4.0, "boxcar"), (10.0, "boxcar")],
+        )
+
+        # Verify white-noise negative control rejects with ENBW 0.045 half-window threshold.
+        wn = generate_trial("neg_white_noise", 5015, trial_index=0)
+        p6 = POLICY_BY_ID["P6_hann_prior7p0_gate2p5_dual"]
+        accepted = 0
+        for anchor in wn.anchors:
+            t_end_c = float(math.ceil(anchor.time_s))
+            t_end_m = float(round(anchor.time_s + 10.0))
+            est_c = estimate_camera_window(wn.cam_signal, t_end_c - WINDOW_S, half_mass_density_min=HALF_MASS_DENSITY_ENBW)
+            est_m = estimate_camera_window(wn.cam_signal, t_end_m - WINDOW_S, half_mass_density_min=HALF_MASS_DENSITY_ENBW)
+            dec = evaluate_policy(
+                p6,
+                anchor_time=anchor.time_s,
+                anchor_bpm=anchor.bpm,
+                cam_causal=est_c,
+                cam_mid=est_m,
+                ref_times=wn.ref_times,
+                ref_bpms=wn.ref_bpms,
+                is_ecg=False,
+                tau_bench_cal=wn.tau_bench_cal,
+                align_ref_guard_to_hann_window=True,
+            )
+            accepted += int(dec.accepted)
+        self.assertEqual(accepted, 0)
+
+    def test_20s_hann_aligned_ref_guard_passes_0p25_ramp_but_catches_burst(self) -> None:
+        # 0.25 BPM/s linear ramp over 60 s: 20 s span has 5.0 BPM range (<= 6.0), 35 s has 8.75 (> 6.0).
+        ts = [float(t) for t in range(0, 61, 5)]
+        ys_ramp = [70.0 + 0.25 * t for t in ts]
+        g_35 = evaluate_ref_guard(ts, ys_ramp, 10.0, 30.0)
+        g_20 = evaluate_ref_guard(ts, ys_ramp, 17.0, 37.0, pre_s=0.0, post_s=0.0)
+        self.assertFalse(g_35.ok)
+        self.assertTrue(g_20.ok)
+
+        # Centered burst inside [17, 37] still rejected by 20 s guard.
+        ys_burst = [70.0 + (16.0 if t == 25 else 0.0) for t in ts]
+        g_20_burst = evaluate_ref_guard(ts, ys_burst, 17.0, 37.0, pre_s=0.0, post_s=0.0)
+        self.assertFalse(g_20_burst.ok)
 
 
 if __name__ == "__main__":

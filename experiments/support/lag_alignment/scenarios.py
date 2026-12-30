@@ -30,9 +30,10 @@ class ScenarioSpec:
     scoring_zones: Tuple[Tuple[float, float], ...]
     is_ecg: bool = False
     has_directional_ramp: bool = False
+    is_negative_control: bool = False
 
 
-SCENARIO_SPECS: Tuple[ScenarioSpec, ...] = (
+CORE_SCENARIO_SPECS: Tuple[ScenarioSpec, ...] = (
     ScenarioSpec(
         scenario_id="steady_calm",
         group="steady",
@@ -134,6 +135,41 @@ SCENARIO_SPECS: Tuple[ScenarioSpec, ...] = (
     ),
 )
 
+ADVERSARIAL_SCENARIO_SPECS: Tuple[ScenarioSpec, ...] = (
+    ScenarioSpec(
+        scenario_id="neg_white_noise",
+        group="negative_control",
+        description="Zero-pulse pure Gaussian white camera noise paired with calm Watch HR",
+        duration_s=100.0,
+        scoring_zones=((25.0, 75.0),),
+        is_negative_control=True,
+    ),
+    ScenarioSpec(
+        scenario_id="neg_colored_motion_noise",
+        group="negative_control",
+        description="Zero-pulse in-band 2-pole colored motion noise (45.8 BPM BW) paired with calm Watch HR",
+        duration_s=100.0,
+        scoring_zones=((25.0, 75.0),),
+        is_negative_control=True,
+    ),
+    ScenarioSpec(
+        scenario_id="stress_low_snr_cardiac",
+        group="adversarial_stress",
+        description="Borderline low-SNR steady cardiac pulse (sigma_c = 1.50) at 0.045 vs 0.09 cliff",
+        duration_s=100.0,
+        scoring_zones=((25.0, 75.0),),
+    ),
+    ScenarioSpec(
+        scenario_id="stress_adversarial_bursts",
+        group="adversarial_stress",
+        description="Sharp 5-8 s burst + 3 s step jump at extreme Watch lags {4.0, 10.0} s",
+        duration_s=110.0,
+        scoring_zones=((25.0, 85.0),),
+    ),
+)
+
+SCENARIO_SPECS: Tuple[ScenarioSpec, ...] = CORE_SCENARIO_SPECS + ADVERSARIAL_SCENARIO_SPECS
+
 SCENARIO_BY_ID = {spec.scenario_id: spec for spec in SCENARIO_SPECS}
 
 
@@ -151,6 +187,7 @@ class TrialData:
     ref_times: List[float]
     ref_bpms: List[float]
     anchors: List[RefSample]
+    anchor_oracle_steady: Optional[List[bool]] = None
 
 
 def _make_rng(scenario_id: str, seed: int) -> random.Random:
@@ -207,6 +244,8 @@ def _build_trajectory(
     spec: ScenarioSpec,
     rng: random.Random,
     trial_index: int,
+    *,
+    balanced_lag_kernels: bool = False,
 ) -> Tuple[
     Callable[[float], float],  # hr_true(t)
     Callable[[float], float],  # ptt_delta_bp(t)
@@ -217,6 +256,7 @@ def _build_trajectory(
     List[Tuple[float, float]], # dropout_gaps
     float,                     # tau_watch
     str,                       # watch_kernel
+    str,                       # cam_mode: "cardiac", "white_noise", "colored_motion"
 ]:
     sid = spec.scenario_id
     sigma_cam = 0.35
@@ -224,6 +264,7 @@ def _build_trajectory(
     cadence_range = (3.8, 6.2)
     dropout_gaps: List[Tuple[float, float]] = []
     watch_kernel = "gamma2"
+    cam_mode = "cardiac"
 
     if spec.is_ecg:
         tau_watch = 0.0
@@ -234,7 +275,13 @@ def _build_trajectory(
         lag_idx = trial_index % len(STRATIFIED_LAGS_S)
         rep_idx = trial_index // len(STRATIFIED_LAGS_S)
         tau_watch = STRATIFIED_LAGS_S[lag_idx]
-        watch_kernel = "boxcar" if (rep_idx % 3 == 2) else "gamma2"
+        if balanced_lag_kernels:
+            watch_kernel = "boxcar" if (rep_idx % 2 == 1) else "gamma2"
+        else:
+            watch_kernel = "boxcar" if (rep_idx % 3 == 2) else "gamma2"
+    elif sid == "stress_adversarial_bursts":
+        tau_watch = 4.0 if (trial_index % 2 == 0) else 10.0
+        watch_kernel = "boxcar" if ((trial_index // 2) % 2 == 1) else "gamma2"
     else:
         tau_watch = rng.uniform(4.0, 10.0)
 
@@ -419,6 +466,53 @@ def _build_trajectory(
                 base = hr0 + 12.0
             return base + 0.9 * math.sin(2.0 * math.pi * f_rsa * t + rsa_phase)
 
+    elif sid in ("neg_white_noise", "neg_colored_motion_noise"):
+        cam_mode = "white_noise" if sid == "neg_white_noise" else "colored_motion"
+        hr0 = rng.uniform(64.0, 84.0)
+        a_rsa = rng.uniform(0.8, 1.5)
+        f_rsa = rng.uniform(0.20, 0.30)
+        drift = rng.uniform(-0.02, 0.02)
+
+        def hr_fn(t: float) -> float:
+            t_c = max(0.0, t)
+            return hr0 + drift * (t_c - 50.0) + a_rsa * math.sin(2.0 * math.pi * f_rsa * t + rsa_phase)
+
+    elif sid == "stress_low_snr_cardiac":
+        sigma_cam = 1.50
+        sigma_ref = 0.70
+        cadence_range = (3.5, 6.5)
+        hr0 = rng.uniform(60.0, 88.0)
+        a_rsa = rng.uniform(1.5, 2.5)
+        f_rsa = rng.uniform(0.18, 0.28)
+        drift = rng.uniform(-0.04, 0.04)
+
+        def hr_fn(t: float) -> float:
+            t_c = max(0.0, t)
+            return hr0 + drift * (t_c - 50.0) + a_rsa * math.sin(2.0 * math.pi * f_rsa * t + rsa_phase)
+
+    elif sid == "stress_adversarial_bursts":
+        hr0 = rng.uniform(66.0, 80.0)
+        burst_amp = rng.uniform(18.0, 26.0)
+        burst_dur = rng.uniform(5.0, 8.0)
+        step_amp = rng.uniform(16.0, 22.0)
+        f_rsa = rng.uniform(0.22, 0.28)
+
+        def _raised_cos_adv(t: float, center: float, width: float, amp: float) -> float:
+            u = (t - center) / (0.5 * width)
+            if abs(u) >= 1.0:
+                return 0.0
+            return 0.5 * amp * (1.0 + math.cos(math.pi * u))
+
+        def hr_fn(t: float) -> float:
+            burst = _raised_cos_adv(t, 40.0, burst_dur, burst_amp)
+            if t <= 66.5:
+                step = 0.0
+            elif t >= 69.5:
+                step = step_amp
+            else:
+                step = 0.5 * step_amp * (1.0 - math.cos(math.pi * (t - 66.5) / 3.0))
+            return hr0 + burst + step + 0.9 * math.sin(2.0 * math.pi * f_rsa * t + rsa_phase)
+
     else:
         raise ValueError(f"Unknown scenario_id: {sid}")
 
@@ -432,10 +526,57 @@ def _build_trajectory(
         dropout_gaps,
         tau_watch,
         watch_kernel,
+        cam_mode,
     )
 
 
-def generate_trial(scenario_id: str, seed: int, trial_index: int = 0) -> TrialData:
+def _synthesize_colored_motion_noise(n_cam: int, rng: random.Random) -> List[float]:
+    """Stationary 2-pole in-band colored motion noise (BW ~ 45.8 BPM) + 0.30 white noise."""
+    f0_bpm = rng.uniform(65.0, 140.0)
+    w0 = 2.0 * math.pi * (f0_bpm / 60.0) / FS_HZ
+    r = 0.92
+    c1 = 2.0 * r * math.cos(w0)
+    c2 = r * r
+    y1 = 0.0
+    y2 = 0.0
+    for _ in range(300):  # 10 s prewarm
+        y0 = c1 * y1 - c2 * y2 + rng.gauss(0.0, 1.0)
+        y2 = y1
+        y1 = y0
+
+    raw = [0.0] * n_cam
+    sum_y = 0.0
+    for i in range(n_cam):
+        y0 = c1 * y1 - c2 * y2 + rng.gauss(0.0, 1.0)
+        y2 = y1
+        y1 = y0
+        raw[i] = y0
+        sum_y += y0
+
+    mean_y = sum_y / float(n_cam)
+    var_y = sum((v - mean_y) ** 2 for v in raw) / float(n_cam)
+    inv_std = 1.0 / math.sqrt(var_y) if var_y > 1e-12 else 1.0
+    return [(v - mean_y) * inv_std + 0.30 * rng.gauss(0.0, 1.0) for v in raw]
+
+
+def _is_oracle_steady_window(hr_fn: Callable[[float], float], t_mid: float) -> bool:
+    """True noiseless oracle check: |h2-h1| <= 2.5 BPM AND 20 s range <= 6.0 BPM."""
+    t_lo = t_mid - 10.0
+    vals = [hr_fn(t_lo + 0.5 * k) for k in range(41)]
+    h1_mean = sum(vals[:20]) / 20.0
+    h2_mean = sum(vals[21:]) / 20.0
+    if abs(h2_mean - h1_mean) > 2.5:
+        return False
+    return (max(vals) - min(vals)) <= 6.0
+
+
+def generate_trial(
+    scenario_id: str,
+    seed: int,
+    trial_index: int = 0,
+    *,
+    balanced_lag_kernels: bool = False,
+) -> TrialData:
     """Deterministically generate one complete synthetic camera + Watch/ECG trial."""
     spec = SCENARIO_BY_ID[scenario_id]
     rng = _make_rng(scenario_id, seed)
@@ -450,33 +591,39 @@ def generate_trial(scenario_id: str, seed: int, trial_index: int = 0) -> TrialDa
         dropout_gaps,
         tau_watch,
         watch_kernel,
-    ) = _build_trajectory(spec, rng, trial_index)
+        cam_mode,
+    ) = _build_trajectory(spec, rng, trial_index, balanced_lag_kernels=balanced_lag_kernels)
 
     duration_s = spec.duration_s
     ptt_base_s = 0.0 if spec.is_ecg else rng.uniform(0.05, 0.15)
     tau_bench_cal = 0.0 if spec.is_ecg else max(0.0, tau_watch + rng.uniform(-0.75, 0.75))
 
-    # 1. Synthesize 30 Hz facial rPPG waveform over [0, duration_s].
+    # 1. Synthesize 30 Hz facial rPPG (or non-cardiac negative-control) waveform over [0, duration_s].
     n_cam = int(round(duration_s * FS_HZ)) + 1
     dt_cam = 1.0 / FS_HZ
-    a2 = rng.uniform(0.15, 0.28)
-    psi2 = rng.uniform(0.0, 2.0 * math.pi)
-    phi = rng.uniform(0.0, 2.0 * math.pi)
+    if cam_mode == "white_noise":
+        cam_signal = [rng.gauss(0.0, 1.0) for _ in range(n_cam)]
+    elif cam_mode == "colored_motion":
+        cam_signal = _synthesize_colored_motion_noise(n_cam, rng)
+    else:
+        a2 = rng.uniform(0.15, 0.28)
+        psi2 = rng.uniform(0.0, 2.0 * math.pi)
+        phi = rng.uniform(0.0, 2.0 * math.pi)
 
-    cam_signal = [0.0] * n_cam
-    prev_hr = hr_fn(0.0)
-    two_pi_over_60 = (2.0 * math.pi) / 60.0
-    for i in range(n_cam):
-        t = i * dt_cam
-        hr_now = hr_fn(t)
-        if i > 0:
-            phi += two_pi_over_60 * 0.5 * (prev_hr + hr_now) * dt_cam
-        prev_hr = hr_now
-        cam_signal[i] = (
-            math.sin(phi)
-            + a2 * math.sin(2.0 * phi + psi2)
-            + rng.gauss(0.0, sigma_cam)
-        )
+        cam_signal = [0.0] * n_cam
+        prev_hr = hr_fn(0.0)
+        two_pi_over_60 = (2.0 * math.pi) / 60.0
+        for i in range(n_cam):
+            t = i * dt_cam
+            hr_now = hr_fn(t)
+            if i > 0:
+                phi += two_pi_over_60 * 0.5 * (prev_hr + hr_now) * dt_cam
+            prev_hr = hr_now
+            cam_signal[i] = (
+                math.sin(phi)
+                + a2 * math.sin(2.0 * phi + psi2)
+                + rng.gauss(0.0, sigma_cam)
+            )
 
     # 2. Synthesize 10 Hz causally smoothed Watch (or unsmoothed ECG) reference trajectory.
     dt_ref = 1.0 / REF_SIM_HZ
@@ -535,6 +682,11 @@ def generate_trial(scenario_id: str, seed: int, trial_index: int = 0) -> TrialDa
                     anchors.append(RefSample(time_s=t_cur, bpm=bpm_val, ramp_sign=ramp_sign_fn(t_cur)))
             t_cur += rng.uniform(lo_dt, hi_dt)
 
+    anchor_oracle_steady = [
+        False if spec.is_negative_control else _is_oracle_steady_window(hr_fn, a.time_s)
+        for a in anchors
+    ]
+
     return TrialData(
         scenario_id=scenario_id,
         seed=seed,
@@ -548,4 +700,5 @@ def generate_trial(scenario_id: str, seed: int, trial_index: int = 0) -> TrialDa
         ref_times=ref_times,
         ref_bpms=ref_bpms,
         anchors=anchors,
+        anchor_oracle_steady=anchor_oracle_steady,
     )
