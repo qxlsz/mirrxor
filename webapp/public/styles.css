@@ -615,6 +615,22 @@ body:not(.active) .sources {
   color: var(--quiet);
   opacity: 0.8;
 }
+.stats-pill,
+.stats-pill:enabled:hover {
+  min-height: 28px;
+  padding: 0 13px;
+  border-radius: 14px;
+  font-size: 12px;
+  letter-spacing: 0.015em;
+  color: var(--quiet);
+  background: color-mix(in srgb, var(--surface) 64%, transparent);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.stats-pill:enabled:hover {
+  color: var(--ink);
+  border-color: var(--edge);
+}
 .dock {
   justify-content: center;
 }
@@ -1219,6 +1235,36 @@ dt {
 .drawer section {
   padding: 22px 0;
   border-top: 1px solid var(--line);
+}
+.drawer .stats-section {
+  padding: 0;
+  border-top: 0;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+}
+.stat-item {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.stat-item span {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.stat-item strong {
+  font-size: 14px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#modelStatus {
+  color: var(--ink);
 }
 .drawer section > :last-child {
   margin-bottom: 0;

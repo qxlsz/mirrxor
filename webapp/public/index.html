@@ -61,7 +61,7 @@
         <div class="reading">
           <div class="value"><b id="cam" class="blank">—</b><span>bpm</span></div>
           <p>
-            Provisional camera estimate · <small id="camTime">Camera off</small>
+            MirrXor model · provisional · <small id="camTime">Camera off</small>
             <span id="feed" class="sr">Camera off</span>
           </p>
         </div>
@@ -90,6 +90,15 @@
           <span class="sr"><span id="chartTitle">Waveform</span> · 20 s</span>
           <span id="empty">Waiting for camera signal</span>
         </div>
+        <button
+          type="button"
+          id="statsPill"
+          class="stats-pill"
+          data-open="settings"
+          data-expand="sessionStatsPanel"
+        >
+          POS · Session stats
+        </button>
         <div class="actions dock">
           <button id="start" class="primary"><span>Start camera</span></button>
           <button id="stop" hidden>Stop</button>
@@ -171,11 +180,12 @@
           <button id="clearWatch" hidden>Clear readings</button>
         </div>
         <p class="fine">
-          To compare, sync while the camera is on or turn on delayed
-          comparison in Settings before Stop. Keep your code private. The last
-          hour of heart rate and available blood oxygen readings travels over
-          HTTPS. MirrXor can read them and clears the transfer after pickup or
-          within 10 minutes.
+          Wearable check for MirrXor model evaluation &amp; data collection. To
+          compare, sync while the camera is on or turn on delayed comparison in
+          Settings before Stop. Keep your code private. The last hour of heart
+          rate and available blood oxygen readings travels over HTTPS. MirrXor
+          can read them and clears the transfer after pickup or within 10
+          minutes.
         </p>
       </div>
       <div class="more">
@@ -375,10 +385,99 @@
       <header>
         <div>
           <h2 id="settingsTitle">Settings &amp; consent</h2>
-          <p>All readings are provisional. For research only.</p>
+          <p>
+            MirrXor model prototype · provisional readings for evaluation &amp;
+            consented data collection.
+          </p>
         </div>
         <button class="close" data-close aria-label="Close"></button>
       </header>
+      <section class="stats-section">
+        <details id="sessionStatsPanel">
+          <summary>
+            Session stats<small id="statsSummary">Standby</small>
+          </summary>
+          <div class="stat-grid">
+            <div class="stat-item">
+              <span>Fresh</span><strong id="statFresh">0:00</strong>
+            </div>
+            <div class="stat-item">
+              <span>Warm-up</span><strong id="statWarmup">0:00</strong>
+            </div>
+            <div class="stat-item">
+              <span>Withheld</span><strong id="statWithheld">0:00</strong>
+            </div>
+            <div class="stat-item">
+              <span>Lost</span><strong id="statLost">0:00</strong>
+            </div>
+            <div class="stat-item">
+              <span>Top withhold</span><strong id="statCause">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Live SNR</span><strong id="statSnr">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Frame rate</span><strong id="statFps">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Face tracking</span><strong id="statFace">Standby</strong>
+            </div>
+            <div class="stat-item">
+              <span>Eval pairs</span><strong id="statPairs">0</strong>
+            </div>
+            <div class="stat-item">
+              <span>Provisional MAE</span><strong id="statMae">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Provisional bias</span><strong id="statBias">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Active model</span><strong id="statModel">POS</strong>
+            </div>
+          </div>
+          <p class="fine">
+            Wearable check pairs are used for model evaluation and consented
+            data collection.
+          </p>
+        </details>
+        <details id="modelPanel">
+          <summary>
+            MirrXor model<small id="modelSummary">POS baseline</small>
+          </summary>
+          <p class="fine">
+            Runs our MirrXor float32 temporal model locally in browser RAM.
+            Local weights stay on device and are never uploaded.
+          </p>
+          <div class="fields">
+            <label
+              >Load local weights (.json or manifest.json + weights.bin)
+              <input
+                type="file"
+                id="modelFiles"
+                aria-label="Load local MirrXor model weights"
+                accept=".json,.bin"
+                multiple
+              />
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" id="loadPublicModel" hidden>
+              Load hosted weights
+            </button>
+            <button type="button" id="resetModel" class="text" hidden>
+              Reset to POS baseline
+            </button>
+          </div>
+          <p id="modelStatus" class="fine" role="status">
+            Built-in multi-ROI POS/CHROM active.
+          </p>
+          <p class="fine">
+            Same-origin /models/ bundles work under default-src &apos;self&apos;.
+            Allowlisted Hugging Face raw URLs via PUBLIC_MODEL_URL require
+            opt-in connect-src CSP.
+          </p>
+        </details>
+      </section>
       <section id="account" hidden>
         <h3>Account</h3>
         <p id="identity">Sign in to share session feedback and see guidance.</p>

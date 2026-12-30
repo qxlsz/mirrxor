@@ -16,6 +16,8 @@ const types = {
   mjs: "text/javascript",
   css: "text/css",
   woff2: "font/woff2",
+  json: "application/json",
+  bin: "application/octet-stream",
 };
 export function relay(options = {}) {
   const settings = {
@@ -37,7 +39,8 @@ export function relay(options = {}) {
       )
         return dispatch(req, res, { relay: settings });
       if (!trusted(req, settings.origin)) return res.writeHead(403).end();
-      if (path === "/api/mac-release") return dispatch(req, res);
+      if (path === "/api/mac-release" || path === "/api/model-config")
+        return dispatch(req, res);
       if (path === "/api/auth/google/me" && req.method === "GET")
         return res
           .writeHead(200, { "Content-Type": "application/json" })
@@ -73,7 +76,11 @@ export function relay(options = {}) {
       }
       const file =
         path === "/" ? "/index.html" : path === "/pair" ? "/pair.html" : path;
-      if (/^\/([a-z]+\.(html|css|m?js)|fonts\/[a-z\d-]+\.woff2)$/.test(file)) {
+      if (
+        /^\/([a-z0-9_-]+\.(html|css|m?js)|fonts\/[a-z\d-]+\.woff2|models\/[a-z0-9_.-]+\.(json|bin))$/.test(
+          file,
+        )
+      ) {
         try {
           const data = readFileSync(
             new URL("./public" + file, import.meta.url),

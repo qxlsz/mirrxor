@@ -22,7 +22,14 @@ function step(id) {
 document.addEventListener("click", (event) => {
   const target = event.target;
   const opener = target.closest("[data-open]");
-  if (opener) return open(opener.dataset.open);
+  if (opener) {
+    open(opener.dataset.open);
+    if (opener.dataset.expand) {
+      const panel = $(opener.dataset.expand);
+      if (panel) panel.open = true;
+    }
+    return;
+  }
   if (target.closest("[data-close]")) return target.closest("dialog").close();
   const next = target.closest("[role=tab], [data-step]");
   if (next) return step(next.dataset.step || next.id);

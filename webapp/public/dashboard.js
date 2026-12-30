@@ -3,8 +3,12 @@ import { wearables } from "./wearables.js";
 import { startCamera } from "./camera.js";
 import { createPair } from "./pair.js";
 import { feedbackPanel } from "./account.mjs";
+import { ModelRuntime } from "./model_runtime.mjs";
+import { SessionStats, formatDuration } from "./session_stats.mjs";
 
 const $ = (id) => document.getElementById(id);
+const runtime = new ModelRuntime();
+const stats = new SessionStats();
 const sync = wearables($);
 const apple = watchSync($, sync);
 $("forget").addEventListener("click", apple.clear);
@@ -78,14 +82,15 @@ function record(source, reading) {
     bpm: reading.bpm,
   });
 }
-function drawBoxes(boxes) {
+function drawBoxes(boxes, faceLocked = false) {
   const canvas = $("overlay");
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   if (!boxes || !canvas.width) return;
   const ctx = canvas.getContext("2d");
-  ctx.lineWidth = Math.max(1, canvas.width / 640);
-  ctx.strokeStyle = "#f4f4f6cc";
+  ctx.lineWidth = Math.max(1.25, canvas.width / 520);
+  ctx.strokeStyle = faceLocked ? "#f4f4f6e6" : "#f4f4f678";
+  ctx.setLineDash?.(faceLocked ? [] : [4, 4]);
   for (const [x, y, w, h] of boxes) {
     const rect = [
       x * canvas.width,
@@ -95,6 +100,7 @@ function drawBoxes(boxes) {
     ];
     ctx.strokeRect(...rect);
   }
+  ctx.setLineDash?.([]);
 }
 // A smooth ribbon over a soft fill. Each new 20 s window scrolls in at the
 // pace readings arrive, blending the previous window at the same instants. The
@@ -232,6 +238,13 @@ function render() {
       ? Math.abs(cameraReading.timestampMs - watchReading.timestampMs)
       : Infinity;
   const aligned = !manual && skew <= 2000;
+  if (aligned && cam && watch && !demo) {
+    stats.recordWatchPair(
+      cameraReading.bpm,
+      watchReading.bpm,
+      cameraReading.timestampMs + ":" + watchReading.timestampMs,
+    );
+  }
   while (history.length && now - history[0].received > retention)
     history.shift();
   document.body.classList.toggle("active", active);
@@ -266,7 +279,7 @@ function render() {
   const hint = demo
     ? "Simulated readings only. No camera or Watch in use."
     : streaming
-      ? "Face the camera with forehead and cheeks near the boxes. Estimates update on their own."
+      ? "Face the camera in even light. Forehead and cheek regions track automatically."
       : initialHint;
   if ($("hint").textContent !== hint) $("hint").textContent = hint;
   const rate = cam
@@ -325,19 +338,154 @@ function render() {
     ? $("camTime").textContent
     : "Waiting for camera signal";
   plot(cam ? cameraReading.trace : held?.trace);
+  renderStats(demo, active);
 }
+
+function setText(id, value) {
+  const el = $(id);
+  if (el && el.textContent !== String(value)) el.textContent = String(value);
+}
+
+function renderStats(demo, active) {
+  const snap = stats.snapshot();
+  setText("statFresh", formatDuration(snap.freshSec));
+  setText("statWarmup", formatDuration(snap.warmupSec));
+  setText("statWithheld", formatDuration(snap.withheldSec));
+  setText("statLost", formatDuration(snap.lostSec));
+  setText(
+    "statCause",
+    snap.topWithholdCause === "none" ? "—" : snap.topWithholdCause,
+  );
+  setText("statSnr", snap.snrDb == null ? "—" : snap.snrDb.toFixed(1) + " dB");
+  setText("statFps", snap.fps > 0 ? snap.fps.toFixed(1) + " fps" : "—");
+  setText(
+    "statFace",
+    !active
+      ? "Standby"
+      : stats.faceLocked
+        ? "Locked (" + stats.trackerMode + ")"
+        : cameraState === "unreliable" && stats.topWithholdCause === "no face"
+          ? "No face"
+          : "Tracking",
+  );
+  setText("statPairs", snap.watchPairs);
+  setText("statMae", snap.maeBpm == null ? "—" : snap.maeBpm.toFixed(1) + " bpm");
+  setText(
+    "statBias",
+    snap.biasBpm == null
+      ? "—"
+      : (snap.biasBpm > 0 ? "+" : "") + snap.biasBpm.toFixed(1) + " bpm",
+  );
+  setText("statModel", snap.modelName);
+
+  const summaryBits = [
+    snap.modelName,
+    snap.fps > 0 ? Math.round(snap.fps) + " fps" : null,
+    snap.snrDb != null ? "SNR " + snap.snrDb.toFixed(1) + " dB" : null,
+    active ? "Fresh " + formatDuration(snap.freshSec) : null,
+  ].filter(Boolean);
+  setText(
+    "statsSummary",
+    active ? "Fresh " + formatDuration(snap.freshSec) : "Standby",
+  );
+  setText(
+    "statsPill",
+    active
+      ? summaryBits.join(" · ")
+      : runtime.activeName + " · Session stats",
+  );
+  if (demo) setText("statsSummary", "Demo");
+}
+
+let publicModelUrl = null;
+let modelConfigChecked = false;
+function updateModelControls(message) {
+  const info = runtime.info;
+  stats.setModelName(info.name);
+  setText("modelSummary", info.custom ? info.name : "POS baseline");
+  setText("statModel", info.name);
+  if ($("resetModel")) $("resetModel").hidden = !info.custom;
+  if (message) setText("modelStatus", message);
+  render();
+}
+
+async function checkPublicModel() {
+  if (modelConfigChecked) return;
+  modelConfigChecked = true;
+  try {
+    const res = await fetch("/api/model-config", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.publicModelUrl && $("loadPublicModel")) {
+      publicModelUrl = data.publicModelUrl;
+      $("loadPublicModel").hidden = false;
+    }
+  } catch {}
+}
+
+$("modelPanel")?.addEventListener?.("toggle", () => {
+  if ($("modelPanel").open) checkPublicModel();
+});
+
+$("modelFiles")?.addEventListener?.("change", async (e) => {
+  const files = e.target.files;
+  if (!files?.length) return;
+  try {
+    const info = await runtime.loadLocalFiles(files);
+    updateModelControls(
+      "Loaded " +
+        info.name +
+        " (" +
+        info.architecture +
+        ", " +
+        info.totalParams +
+        " f32 params) in browser RAM.",
+    );
+  } catch (err) {
+    setText("modelStatus", "Weights rejected: " + (err?.message || "invalid bundle"));
+  } finally {
+    e.target.value = "";
+  }
+});
+
+$("loadPublicModel")?.addEventListener?.("click", async () => {
+  if (!publicModelUrl) return;
+  setText("modelStatus", "Loading hosted MirrXor weights…");
+  try {
+    const info = await runtime.loadFromUrl(publicModelUrl);
+    updateModelControls(
+      "Loaded " +
+        info.name +
+        " (" +
+        info.architecture +
+        ", " +
+        info.totalParams +
+        " f32 params) in browser RAM.",
+    );
+  } catch (err) {
+    setText("modelStatus", "Could not load hosted weights: " + (err?.message || "error"));
+  }
+});
+
+$("resetModel")?.addEventListener?.("click", () => {
+  runtime.resetToBuiltin();
+  updateModelControls("Built-in multi-ROI POS/CHROM active.");
+});
 
 $("start").onclick = () => $("consent").showModal();
 $("allow").onclick = async () => {
   $("consent").close();
   const current = (camera = new AbortController());
+  stats.start(runtime.activeName);
   feedback.begin();
   begin();
   cameraState = "starting";
   render();
   function fail() {
     if (camera !== current) return;
-    feedback.finish(history);
+    const snap = stats.snapshot();
+    stats.stop();
+    feedback.finish(history, snap);
     apple.clear();
     sync.stop();
     camera = cameraReading = lastEstimate = undefined;
@@ -351,18 +499,32 @@ $("allow").onclick = async () => {
   try {
     await startCamera(video, {
       signal: current.signal,
+      runtime,
       onState(state) {
         if (camera !== current) return;
         if (state === "error" || state === "stopped") return fail();
         if (state === "running") sync.start();
         cameraState = state;
+        stats.onCameraState(state);
         render();
+      },
+      onTrack(t) {
+        if (camera !== current) return;
+        drawBoxes(t.rois, t.faceLocked);
+        stats.faceLocked = t.faceLocked;
+        stats.faceConfidence = t.faceConfidence;
+        stats.motionPx = t.motionPx;
+        stats.trackerMode = t.mode;
+        if (Number.isFinite(t.fps) && t.fps > 0) {
+          stats.fps = Math.round(t.fps * 10) / 10;
+        }
       },
       onReading(r) {
         if (camera !== current) return;
         cameraReading = r;
         cameraState = r.status;
-        drawBoxes(r.rois);
+        stats.onReading(r);
+        drawBoxes(r.rois, r.faceLocked);
         if (r.status === "ready") {
           lastEstimate = { bpm: r.bpm, trace: r.trace, at: performance.now() };
           record("webcam", r);
@@ -392,6 +554,7 @@ function disconnect(state = "closed") {
   render();
 }
 function tick() {
+  stats.tick();
   if (pairState === "waiting" && pairing?.connection) {
     const remaining = Math.ceil(
       (pairing.connection.deadline - performance.now()) / 1000,
@@ -465,11 +628,25 @@ for (const button of document.querySelectorAll("[data-dismiss]")) {
 
 $("export").onclick = () => {
   if (demoTimer || !history.length) return;
+  const snap = stats.snapshot();
   const csv = [
     "source,timestamp_ms,bpm,status",
     ...history.map((r) =>
       [r.source, r.timestampMs, r.bpm, "provisional"].join(","),
     ),
+    "",
+    "session_stat,value",
+    "model," + snap.modelName,
+    "fresh_sec," + snap.freshSec,
+    "warmup_sec," + snap.warmupSec,
+    "withheld_sec," + snap.withheldSec,
+    "lost_sec," + snap.lostSec,
+    "top_withhold_cause," + snap.topWithholdCause,
+    "snr_db," + (snap.snrDb ?? ""),
+    "watch_pairs," + snap.watchPairs,
+    "mae_bpm," + (snap.maeBpm ?? ""),
+    "bias_bpm," + (snap.biasBpm ?? ""),
+    "fps," + snap.fps,
   ];
   const link = document.createElement("a");
   link.download = "mirrxor-" + sessionStart + ".csv";
@@ -482,6 +659,7 @@ $("export").onclick = () => {
 
 $("demo").onclick = () => {
   apple.clear();
+  stats.start(runtime.activeName + " (demo)");
   begin();
   function simulate() {
     const timestampMs = Date.now();
@@ -499,6 +677,15 @@ $("demo").onclick = () => {
     cameraState = "ready";
     cameraReading = { timestampMs, bpm, trace };
     watchReading = { timestampMs, bpm: bpm + 2, source: "watch" };
+    stats.onReading({
+      status: "ready",
+      bpm,
+      snrDb: 11.8,
+      fps: 30,
+      faceLocked: true,
+      trackerMode: "skin",
+      model: runtime.activeName + " (demo)",
+    });
     render();
   }
   demoTimer = setInterval(simulate, 1000);
@@ -507,7 +694,9 @@ $("demo").onclick = () => {
 
 function stop() {
   apple.clear();
-  feedback.finish(history);
+  const snap = stats.snapshot();
+  stats.stop();
+  feedback.finish(history, snap);
   sync.stop();
   const current = camera;
   camera = cameraReading = lastEstimate = sessionStart = undefined;
@@ -516,6 +705,7 @@ function stop() {
   history.length = 0;
   clearInterval(demoTimer);
   demoTimer = undefined;
+  stats.reset(runtime.activeName);
   drawBoxes();
   $("notice").textContent = "";
   $("consent").close();
