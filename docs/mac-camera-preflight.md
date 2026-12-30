@@ -1936,3 +1936,295 @@ access:
   private `Build.command` rebuild with `.private/macpulse/` weights, verify real-weight
   parity (`test_real_model_parity` + `macpulse.verify`), and run short uncontrolled-lighting
   real MacBook/USB/Continuity camera checks.
+
+## macpulse MLX temporal_conv1d Lock
+
+29 December 2026, `qxlsz/sprint-macpulse-mlx-conv1d` (based on `origin/main` `462a672`,
+porting the verified Apple Silicon NAX-TF32-safe float32 runner from
+`origin/qxlsz/sprint-mlx-conv1d-parity` `028db10`).
+
+### Preregistered Scope & Invariants (Locked Prior to Code Edits)
+
+- **Opt-in scope only:** Add `macpulse/mlx_conv1d.py` and `macpulse/test_mlx_conv1d.py`
+  only (leaving `macpulse/decoder.py`, `macpulse/weights.py`, `macpulse/features.py`,
+  `webapp/`, `bench/`, `PulseDecoder` v0.4, and default `mac_app` runtime behavior
+  completely untouched; `mac_app/portability.py` and `mac_app/Build.command` remain
+  untouched unless required to keep `mac_app.portability --source .` at `0` errors / `0`
+  warnings).
+- **Hardware hazard mitigated:** On Apple M5 Max (`applegpu_g17s`) with `mlx 0.33.0`,
+  raw `mx.conv1d(..., stream=mx.gpu)` silently dispatches non-8-aligned `temporal_conv1d`
+  layers to Metal implicit-GEMM Neural Accelerator (NAX) kernels that truncate float32
+  operands to ~10-bit TF32 (`2.72e-4` error on synthetic `temporal_conv1d`, `2.41e-2` on
+  clean-room `mirrxor-browser-v1`). `macpulse/mlx_conv1d.py` executes dilated 1D
+  convolutions via exact IEEE-754 float32 Metal elementwise multiply-reduce
+  (`mx.sum(hp_tap * w_tap, axis=-1)` in `mx.float32`), eliminating NAX TF32 truncation
+  while keeping sub-2 ms Apple Silicon inference.
+
+### Locked API (`macpulse/mlx_conv1d.py`)
+
+Matches `webapp/public/model_runtime.mjs` `mirrxor-browser-weights-v1` (`manifest.json` +
+`weights.bin`) schema so `mac_app` can opt into upcoming `mirrxor-browser-v2` weights
+natively on Apple Silicon with exact browser parity:
+
+- **Schema constants & runtime probe:** `FORMAT_ID = "mirrxor-browser-weights-v1"`,
+  `ARCH_ID = "temporal_conv1d"`, `WINDOW_SAMPLES = 600`, `NUM_ROIS = 3`,
+  `NUM_RGB_CHANNELS = 3`, `INPUT_CHANNELS = 9`, `FFT_SIZE = 1800`, `BPM_MIN = 42`,
+  `BPM_MAX = 180`, `MAX_BUNDLE_BYTES = 16 * 1024 * 1024`, `LAYER_SPECS`,
+  `EXPECTED_TENSOR_SHAPES`, `EXPECTED_TOTAL_PARAMS = 1832`,
+  `EXPECTED_WEIGHTS_BYTES = 7328`, `MLX_AVAILABLE`, `MLX_VERSION`, `NUMPY_AVAILABLE`,
+  and `get_runtime_metadata()`.
+- **Validated bundle loader & serializer:** `WeightBundle`,
+  `parse_weight_bundle(manifest, binary_bytes=None, *, strict_architecture_shapes=False)`,
+  `load_weight_bundle(manifest_path, *, strict_architecture_shapes=False)`,
+  `serialize_weight_bundle(...)`, and `build_synthetic_weight_bundle(...)`. Enforces
+  16 MiB size cap, `weights_sha256` verification, strict `float32`-only dtype lock
+  (rejecting `float16`, `bfloat16`, `float64`, `int8`), aligned/in-bounds slices,
+  finite non-overflow non-subnormal non-all-zero weights, layer channel/bias consistency,
+  and required `freq_head` (with `strict_architecture_shapes=True` additionally pinning
+  the canonical v1 7-layer 1,832-param tensor table).
+- **Float32-locked runners & transparent fallback:**
+  - `MLXTemporalConv1DRunner(bundle, *, device="auto", dtype="float32")`: NAX-TF32-safe
+    `mx.float32` Metal execution (`conv1d` with optional bias/stride/padding/dilation,
+    `gelu`, `relu`, `silu`, `tanh`, `freq_head` waveform mode), automatic fail-closed
+    `mx.gpu -> mx.cpu` fallback on Metal errors or non-finite output, `forward_waveform`,
+    `estimate(..., dtype="float32")`, `info()`, `clear_cache()`, and
+    `forward_raw_mx_conv1d_diagnostic`.
+  - `PurePythonConv1DRunner(bundle, *, dtype="float32")`: zero-dependency pure-Python
+    float32 (`array("f")`, 1800-pt mixed-radix FFT, exact AWB step guard) runner for
+    stock Python 3.9.6 and environments without `mlx` or `numpy`.
+  - `create_runner(bundle, *, backend="auto", dtype="float32")`: selects MLX when
+    installed and falls back gracefully to `PurePythonConv1DRunner` when `mlx` is absent.
+- **Fail-closed input/output guardrails:** Enforces exact `(600, 3, 3)` shape
+  (`invalid_shape`), non-bool numeric types (`invalid_input_type`), finite values
+  (`non_finite_input` on `NaN`/`±Inf`), explicit `0..255` RGB bounds
+  (`out_of_bounds_input`), float32 subnormal rejection (`subnormal_input` for
+  `0 < |v| < 2^-126`), all-zero input rejection (`all_zero_input`), exact AWB step guard
+  (`awb_step`), and strict float32 dtype locks rejecting `float16`/`bfloat16` at
+  manifest, constructor, and `estimate()` boundaries.
+
+### Locked Verification Gates (Pass/Fail Criteria)
+
+1. **Stock Python 3.9.6 zero-dependency fallback:** `/usr/bin/python3 -m unittest macpulse.test_mlx_conv1d`
+   passes with `0` failures and `0` errors (`mlx_available=False`,
+   `backend="pure_python_float32"`), `<= 1e-5` waveform parity vs Node
+   `webapp/public/model_runtime.mjs`, and `30/30` fail-closed attacks with `0.0` canary
+   drift.
+2. **Apple Silicon `mlx 0.33.0` NAX-TF32-safe parity & guardrails:**
+   `macpulse.test_mlx_conv1d` passes both unsandboxed and under `mac_app/offline.sb` with
+   `0` failures and `0` errors, achieving `<= 1e-5` max abs diff across MLX Metal GPU vs
+   MLX CPU vs pure-Python vs Node `webapp/public/model_runtime.mjs` (`120/120` identical
+   accept/reject decisions on the deterministic corpus), `30/30` fail-closed attacks with
+   `0.0` canary drift, `0.0` repeated-window drift, and verified Metal-to-CPU fallback.
+3. **Zero regression & portability:** `mac_app.portability --source .` reports `0` errors
+   and `0` warnings; `macpulse.test_fixtures` passes unchanged; all sandboxed `mac_app`
+   tests under `mac_app/offline.sb` plus unsandboxed `mac_app.test_offline` and
+   `mac_app.test_portability` pass with `0` failures and `0` errors; `compileall -q macpulse mac_app calibration`
+   exits `0`.
+4. **Hygiene & attribution:** `$TMPDIR` (`/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/macpulse-mlx-conv1d`)
+   and any temporary artifacts deleted on exit; both Git author and committer verified as
+   `qxlsz <qxlsz@users.noreply.github.com>` on every commit.
+
+- **Status:** Phase 1 preregistration locked at `52305bc` before implementing
+  `macpulse/mlx_conv1d.py` and `macpulse/test_mlx_conv1d.py`.
+
+### Phase 2 Verification Results
+
+Executed serially and single-threaded (`OMP/OPENBLAS/MKL/VECLIB=1`), strictly offline
+with external caches only (deleted after verification) and zero changes to `PulseDecoder`
+v0.4, `mac_app/portability.py`, `mac_app/Build.command`, `webapp/`, or `bench/`:
+
+| Check | Result | Timing & Peak RSS |
+| --- | --- | --- |
+| Stock `/usr/bin/python3` 3.9.6 (`macpulse.test_mlx_conv1d`, no `mlx`/`numpy`, unsandboxed) | **17 run** (`15` passed, `2` MLX-only skipped, `0` failures) | `8.41 s` wall, `79.6 MiB` RSS |
+| Stock `/usr/bin/python3` 3.9.6 (`macpulse.test_mlx_conv1d`, under `mac_app/offline.sb`) | **17 run** (`15` passed, `2` MLX-only skipped, `0` failures) | `8.85 s` wall, `78.9 MiB` RSS |
+| Apple Silicon `mlx 0.33.0` (`macpulse.test_mlx_conv1d`, unsandboxed) | **17/17 passed** (`0` skipped) | `5.22 s` wall, `168.3 MiB` RSS |
+| Apple Silicon `mlx 0.33.0` (`macpulse.test_mlx_conv1d`, under `mac_app/offline.sb`) | **17/17 passed** (`0` skipped) | `4.81 s` wall, `164.7 MiB` RSS |
+| 120-window 3-way parity (`mlx 0.33.0` GPU/CPU vs pure-Python vs Node `v26.13.0` `model_runtime.mjs`) | **`120/120` decisions** (`42` acc / `78` rej); max diff **`7.357e-8`** (`GPU vs Py: 2.887e-8`, `GPU vs Node: 7.357e-8`, `Py vs Node: 6.240e-8`, `GPU vs CPU: 4.284e-8`; raw `mx.conv1d` diagnostic: `2.724e-4`); `2.078 ms` p50 / `3.048 ms` p95; clean-room `v1` 40-pulse check **`40/40`** at **`1.729e-6`** (vs `8.855e-3` raw) | `13.02 s` wall, `166.6 MiB` RSS |
+| 30-case fail-closed adversarial suite (bounds, NaN/±Inf, subnormals, all-zero, corrupt bundles, `float16`/`bfloat16` locks) | **`30/30` passed**, **`0.0` canary drift** | included above |
+| `macpulse.test_fixtures` (under `mac_app/offline.sb`, `mlx 0.33.0`) | **10/10 passed** (unchanged) | `2.03 s` wall, `106.7 MiB` RSS |
+| `mac_app.portability --source .` + `compileall -q macpulse mac_app calibration` | **`[PASS] source: . (0 errors, 0 warnings)`**; compileall exit `0` | `< 1 s` |
+| Sandboxed `mac_app` + `macpulse` + `calibration` suite (21 non-soak modules, `mac_app/offline.sb`) | **247 run** (`246` passed, `1` skipped — nested `sandbox-exec`, `0` failures) | `48.38 s` wall, `784.2 MiB` RSS |
+| Standalone sandboxed `mac_app.test_soak` (`-D PRIVATE="$(pwd -P)/.private/macpulse" -f mac_app/offline.sb`) | **6/6 passed** (`0` skipped) | `14.48 s` wall, `335.8 MiB` RSS |
+| Unsandboxed `mac_app.test_offline` + `mac_app.test_portability` | **19/19 passed** (`0` skipped) | `11.72 s` wall, `191.4 MiB` RSS |
+
+- **Verdict:** **PASS** — all preregistered gates cleared with zero regressions to
+  `PulseDecoder` v0.4 or default `mac_app` runtime. Opt-in `macpulse/mlx_conv1d.py` is
+  ready for upcoming `mirrxor-browser-v2` weights on Apple Silicon with exact browser
+  parity and zero-dependency pure-Python fallback.
+
+## macpulse Respiration & Sway-Lighting Veto Lock
+
+29 December 2026, `qxlsz/sprint-macpulse-respiration` (based on `origin/main` `462a672`).
+Preregistration lock committed **before** writing `macpulse/respiration.py` or
+`macpulse/test_respiration.py`, porting the verified pure-stdlib facial rPPG breathing-rate
+(`rRR`, 6–30 BrPM) estimator and background/multi-ROI sway-lighting strict vetoes from
+`origin/qxlsz/sprint-breath-bg-veto` and `origin/qxlsz/sprint-breath-bg-veto-js`
+(`a7d6cc2:experiments/ppg_respiration/breath_veto.mjs`) as a standalone, opt-in helper
+module with **zero** changes to `PulseDecoder` v0.4, `macpulse/features.py`, `webapp/`,
+`bench/`, or default `mac_app` capture/UI (`mic` OFF, `Personalize` paused).
+
+### Locked pure-stdlib API (`macpulse/respiration.py`)
+
+- **Runtime boundary:** Pure Python standard library only (`dataclasses`, `math`,
+  `statistics`, `typing` — zero `numpy`, `mlx`, `cv2`, `PySide6`, or third-party deps).
+  Runs cleanly on stock macOS Python 3.9.6 and inside `mac_app/offline.sb`.
+- **Non-diagnostic research-only labeling:**
+  - `RESEARCH_ONLY_LABEL = "non_diagnostic_research_only"`
+  - `RESEARCH_ONLY_NOTICE = "Research-only optical respiration estimate (6-30 BrPM); not a medical or diagnostic measurement."`
+  - `FACIAL_ROI_NAMES = ("forehead", "left_cheek", "right_cheek")`
+- **Frozen configuration & result dataclasses (exact `a7d6cc2` thresholds):**
+  - `RPPGRespirationConfig` (`resp_min_bpm=6.0`, `resp_max_bpm=30.0`, `bpm_step=0.25`,
+    `cardiac_min_hz=0.60`, `cardiac_max_hz=3.20`, `pos_window_s=1.6`,
+    `min_pulse_snr_db=3.0`, `min_cardiac_concentration=0.22`, `min_valid_beats=28`,
+    `max_ibi_outlier_frac=0.15`, `min_riiv_rms=0.0004`, `min_riav_cv=0.015`,
+    `min_rsa_rms_ms=5.0`, `resample_hz=4.0`, `min_resp_concentration=0.22`,
+    `rppg_consensus_tol_bpm=2.0`, `max_gap_s=0.25`, `min_duration_s=55.0`)
+  - `FusionConfig` (`disagreement_veto_tol_bpm=2.0`, `motion_weight=0.50`,
+    `rppg_weight=0.50`, `beat_nyquist_safety_ratio=0.48`)
+  - `BackgroundReferenceVetoConfig` (`resp_min_bpm=6.0`, `resp_max_bpm=30.0`,
+    `bpm_step=0.25`, `decimate_factor=6`, `candidate_match_tol_bpm=1.5`,
+    `noise_exclude_tol_bpm=2.5`, `min_bg_mean_rgb=8.0`, `max_bg_mean_rgb=250.0`,
+    `max_frozen_frac=0.80`, `veto_min_snr_db=8.5`, `veto_min_abs_corr=0.35`,
+    `standalone_veto_min_snr_db=12.0`, `standalone_veto_min_conc=0.35`)
+  - `MultiROICoherenceConfig` (`resp_min_bpm=6.0`, `resp_max_bpm=30.0`,
+    `min_roi_mean_rgb=8.0`, `max_roi_mean_rgb=250.0`, `max_frozen_frac=0.80`,
+    `max_spatial_phase_spread_deg=35.0`, `min_pairwise_corr=0.55`,
+    `max_spatial_gradient_ratio=0.85`, `max_chromatic_dispersion=0.28`)
+  - `CardiacExtractionResult` (POS cardiac waveform, HR/SNR, peaks, valid IBIs, QC flags)
+- **Signal primitives:** `mean_val`, `std_val`, `zero_phase_bandpass`, `resample_linear`,
+  `goertzel_hann_spectrum`, `spectral_concentration`, `estimate_cardiac_hr_and_snr`,
+  `detect_systolic_peaks_and_troughs`, `filter_valid_ibis`.
+- **rPPG respiration & veto functions:**
+  - `extract_pos_cardiac`, `estimate_rppg_riiv`, `estimate_rppg_riav`, `estimate_rppg_rsa`,
+    `combine_rppg_consensus`, `estimate_rppg_consensus`
+  - `fuse_with_disagreement_veto` (strict default `allow_single_cue_fallback=False`)
+  - `evaluate_background_reference_veto`, `evaluate_multi_roi_coherence`
+  - `fuse_with_bg_ref_veto`, `fuse_with_multi_roi_veto`, `fuse_with_bg_multi_roi_strict_veto`
+  - `evaluate_respiration_window` (opt-in end-to-end helper returning strictly finite
+    `allow_nan=False` JSON-compatible dict tagged with `label`, `notice`,
+    `non_diagnostic=True`, `research_only=True`, per-stage results, and `final`).
+- **Fail-closed safety contract:**
+  - Short windows (`< 55.0 s`), `< 60` frames, `< 12.0 Hz` FPS, non-monotonic timestamps,
+    `> 0.25 s` gaps, frozen streams (`> 80%` identical consecutive frames), missing facial
+    sub-ROIs, dark (`<= 1.0` face / `< 8.0` BG or sub-ROI), and clipped/saturated
+    (`> 250.0` BG or sub-ROI; `> 254.0` face in BG veto; `> 250.0` or clipped-at-rails in
+    `evaluate_respiration_window`) all fail closed (`bpm=None`).
+  - **Non-finite (`NaN`/`+Inf`/`-Inf`) hardening:** Any non-finite timestamp, RGB value,
+    candidate BPM, or upstream BPM/quality fails closed immediately (`bpm=None`,
+    `valid=False`, `usable=False`, `veto=True`, `non_finite_input` / `*_non_finite`) with
+    strictly finite outputs (`json.dumps(..., allow_nan=False)` guaranteed), closing the
+    IEEE-754 `NaN` comparison bypasses present in experimental `a7d6cc2` (`nan_timestamp`,
+    `nan_forehead_g`, `nan_bg_g`).
+
+### Locked verification gates (must all pass in Phase 2)
+
+1. **Unit & adversarial test suite (`macpulse.test_respiration`):** `>= 20` deterministic
+   pure-stdlib tests covering 6–30 BrPM clean estimation, POS/RIIV/RIAV/RSA consensus,
+   suppressed RSA, bradycardic beat-Nyquist aliasing, torso/shrug disagreement veto,
+   background spill dose-response (30%/10%/2% blocked, 0% spatially uniform identifiability
+   limit documented), off-frequency achromatic wall flicker invariance, static uneven
+   lighting + sway (both phase-divergence and specular-gradient/chromaticity subtypes),
+   dark/saturated/clipped/frozen/short-window/gap/low-fps/missing-ROI guards, `NaN`/`±Inf`
+   fail-closed `allow_nan=False` verification, and non-diagnostic research-only labeling —
+   passing in **both forward and reverse** order on stock Python 3.9.6 and under
+   `mac_app/offline.sb`.
+2. **Exact JS parity against `a7d6cc2:experiments/ppg_respiration/breath_veto.mjs`:**
+   File-based `$TMPDIR` JSONL cross-check (never interactive stdio pipe) across all `252`
+   locked benchmark trials (`132` `bg_veto` + `120` `base`) plus `23` finite adversarial
+   edge cases (`275` finite cases total) achieving **`100.0%` decision & ordered-reason
+   parity** and **`<= 1e-6` max absolute numeric diff**, plus separate confirmation that
+   all `13` `NaN`/`±Inf` cases strictly fail closed with zero non-finite output fields.
+3. **Zero regressions & portability:**
+   - `mac_app.portability --source .` reports `0 errors, 0 warnings`.
+   - `macpulse.test_fixtures` passes unchanged (`PulseDecoder` v0.4 untouched).
+   - Sandboxed `mac_app` suite under `mac_app/offline.sb` + unsandboxed
+     `mac_app.test_offline` and `mac_app.test_portability` pass cleanly.
+   - Single-threaded execution (`OMP/OPENBLAS/MKL/VECLIB=1`), wall time and peak RSS
+     measured via `/usr/bin/time -l`, `$TMPDIR` cleaned up on exit, and Git author &
+     committer verified as `qxlsz <qxlsz@users.noreply.github.com>`.
+
+### Phase 2 verification record (`macpulse/respiration.py`, `macpulse/test_respiration.py`)
+
+Executed serially (single-threaded, `OMP/OPENBLAS/MKL/VECLIB=1`, external caches only,
+temporary Python 3.12 venv and `$TMPDIR` deleted cleanly afterward; zero edits to
+`PulseDecoder` v0.4, `macpulse/features.py`, `webapp/`, `bench/`, or default `mac_app`
+capture; `mic` OFF; `Personalize` paused):
+
+| Check | Result | Wall / Peak RSS |
+| --- | --- | --- |
+| `macpulse.test_respiration` forward (Python 3.9.6, `offline.sb`) | **25/25 passed** (AST stdlib-only check included) | `1.58 s` / `27.34 MiB` |
+| `macpulse.test_respiration` reverse (Python 3.9.6, `offline.sb`) | **25/25 passed** | `1.58 s` / `26.47 MiB` |
+| File-based `$TMPDIR` JS parity vs `a7d6cc2:breath_veto.mjs` (`275` finite cases: `132` `bg_veto` + `120` `base` + `23` finite adversarial) | **`2,700/2,700` (`100.0%`)** decisions & ordered reasons; **`28,756/28,756`** numeric checks at **`0.0` max abs diff** (`<= 1e-6`) | Py export `63.63 s` / `71.22 MiB`; Node `1.43 s` / `206.44 MiB` |
+| Non-finite (`NaN`/`±Inf`) adversarial cases (`13` cases) | **`13/13`** strictly fail closed (`bpm=None`, `valid=False`, `usable=False`, `veto=True`, `allow_nan=False` JSON clean) | Verified inside parity export |
+| `mac_app.portability --source .` (Python 3.9.6) | **`[PASS] source: . (0 errors, 0 warnings)`** | `0.08 s` / `21.36 MiB` |
+| Unsandboxed `mac_app.test_offline` + `mac_app.test_portability` (Python 3.12) | **19/19 passed** (`0` skipped) | `17.16 s` / `191.73 MiB` |
+| Sandboxed pure-stdlib suite (`macpulse.test_respiration`, 4 `mac_app`, 3 `calibration`, `offline.sb`) | **115/115 passed** (`0` skipped) | `2.04 s` / `40.64 MiB` |
+| Sandboxed `macpulse.test_fixtures` + `macpulse.test_respiration` (`offline.sb`) | **35 run, 34 passed, 1 skipped** (optional `gguf` pkg) | `5.60 s` / `99.39 MiB` |
+| Sandboxed `mac_app` + `calibration` non-soak suite (21 modules, `offline.sb`, `QT_QPA_PLATFORM=offscreen`) | **220/220 passed** (`0` skipped) | `25.47 s` / `662.84 MiB` |
+| Sandboxed `mac_app.test_soak` (`offline.sb`, `QT_QPA_PLATFORM=offscreen`) | **6/6 passed** | `15.11 s` / `331.31 MiB` |
+
+- **Remaining limits:** Synthetic fixtures and offline sandboxed tests only (no physical
+  camera, respiratory belt, or real participant recordings); the `0%` background spill +
+  spatially uniform face-only illumination + coupled sway scenario remains the exact
+  camera-only identifiability limit.
+
+## Unified Opt-In macpulse Libraries Lock (MLX conv1d + Respiration atop `main`)
+
+29 December 2026, `qxlsz/sprint-macpulse-libs-on-main` (fast-forward ready atop
+`origin/main` `462a672`), combining both standalone, strictly opt-in `macpulse/` library
+modules:
+
+1. `macpulse/mlx_conv1d.py` + `macpulse/test_mlx_conv1d.py` verbatim from
+   `origin/qxlsz/sprint-macpulse-mlx-conv1d` (`1e41ed7`).
+2. `macpulse/respiration.py` + `macpulse/test_respiration.py` verbatim from
+   `origin/qxlsz/sprint-macpulse-respiration` (`b877529`).
+
+### Phase 1 Unification Lock (Committed & Pushed Prior to Porting Python Modules)
+
+- **Strict 5-file scope:** `git diff --name-only origin/main..HEAD` MUST touch ONLY
+  `docs/mac-camera-preflight.md`, `macpulse/mlx_conv1d.py`, `macpulse/test_mlx_conv1d.py`,
+  `macpulse/respiration.py`, and `macpulse/test_respiration.py` — zero edits to
+  `PulseDecoder` v0.4, `mac_app/`, `webapp/`, or `bench/`.
+- **Exact FF-merge ancestry:** `origin/main` (`462a672`) MUST remain an exact ancestor of
+  `HEAD`.
+- **Locked Phase 2 unified verification gates (all run serially, single-threaded):**
+  1. `macpulse.test_respiration` forward & reverse under `mac_app/offline.sb` on stock
+     Python 3.9.6 (`25/25` each).
+  2. `macpulse.test_mlx_conv1d` on stock Python 3.9.6 fallback (`15` passed, `2` MLX
+     skipped) AND local Apple Silicon `mlx 0.33.0` (`17/17` passed, both unsandboxed and
+     under `mac_app/offline.sb`).
+  3. `macpulse.test_fixtures`, `mac_app.portability --source .` (`0` errors, `0` warnings),
+     unsandboxed `mac_app.test_offline` + `mac_app.test_portability` (`19/19`), sandboxed
+     `mac_app` suite + `mac_app.test_soak` under `mac_app/offline.sb`, and `bench/` unit
+     suite (`0` failures, `0` errors).
+  4. External caches only (`TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/macpulse-libs-on-main`,
+     cleaned up on exit) and verified Git author & committer
+     `qxlsz <qxlsz@users.noreply.github.com>` on every commit.
+
+### Phase 2 Unified Verification Results
+
+Phase 1 lock committed & pushed at `5d26cb5` prior to porting the 4 Python files verbatim
+from `1e41ed7` and `b877529`. All checks executed serially, single-threaded
+(`OMP/OPENBLAS/MKL/VECLIB=1`), strictly offline with external caches only (cleaned up on
+exit), and zero modifications outside the 5 locked files:
+
+| Check | Result | Wall / Peak RSS |
+| --- | --- | --- |
+| `macpulse.test_respiration` forward (stock `/usr/bin/python3` 3.9.6, `offline.sb`) | **25/25 passed** (`0` skipped) | `1.34 s` / `24.87 MiB` |
+| `macpulse.test_respiration` reverse (stock `/usr/bin/python3` 3.9.6, `offline.sb`) | **25/25 passed** (`0` skipped) | `1.33 s` / `24.56 MiB` |
+| `macpulse.test_mlx_conv1d` unsandboxed (stock `/usr/bin/python3` 3.9.6 fallback) | **17 run** (`15` passed, `2` MLX-only skipped, `0` failures) | `8.66 s` / `79.05 MiB` |
+| `macpulse.test_mlx_conv1d` sandboxed (stock `/usr/bin/python3` 3.9.6, `offline.sb`) | **17 run** (`15` passed, `2` MLX-only skipped, `0` failures) | `9.59 s` / `79.13 MiB` |
+| `macpulse.test_mlx_conv1d` unsandboxed (local `mlx 0.33.0`, Python 3.12.16) | **17/17 passed** (`0` skipped) | `4.48 s` / `164.14 MiB` |
+| `macpulse.test_mlx_conv1d` sandboxed (local `mlx 0.33.0`, `offline.sb`) | **17/17 passed** (`0` skipped) | `4.71 s` / `164.16 MiB` |
+| `macpulse.test_fixtures` (`mlx 0.33.0` + `gguf 0.19.0`, `offline.sb`) | **10/10 passed** (`0` skipped) | `3.06 s` / `117.23 MiB` |
+| `macpulse.test_fixtures` (`mac_app` venv + `gguf 0.19.0`, `offline.sb`) | **10/10 passed** (`0` skipped) | `3.03 s` / `114.91 MiB` |
+| Combined `macpulse` suite (`test_fixtures` + `test_mlx_conv1d` + `test_respiration`, `mlx 0.33.0`, `offline.sb`) | **52/52 passed** (`0` skipped) | `7.03 s` / `194.80 MiB` |
+| `mac_app.portability --source .` + `compileall -q macpulse mac_app calibration bench` (Python 3.9.6) | **`[PASS] source: . (0 errors, 0 warnings)`**; compileall exit `0` | `0.23 s` / `25.56 MiB` |
+| Unsandboxed `mac_app.test_offline` + `mac_app.test_portability` (`mac_app` venv) | **19/19 passed** (`0` skipped) | `21.42 s` / `191.39 MiB` |
+| Sandboxed `mac_app` + `calibration` non-soak suite (22 modules, `offline.sb`, `QT_QPA_PLATFORM=offscreen`) | **223 run** (`220` passed, `3` owner-local real-weight parity skipped, `0` failures) | `23.70 s` / `557.64 MiB` |
+| Standalone sandboxed `mac_app.test_soak` (`offline.sb`, `QT_QPA_PLATFORM=offscreen`) | **6/6 passed** (`0` skipped) | `17.06 s` / `340.41 MiB` |
+| Official `bench/` 7-module suite (stock Python 3.9.6, `offline.sb`) | **129/129 passed** (`0` skipped) | `23.87 s` / `47.36 MiB` |
+
+- **Verdict:** **PASS (FF-merge ready onto `origin/main` `462a672`)** — all unified gates
+  cleared with `0` failures and `0` errors across stock Python 3.9.6, local `mlx 0.33.0`,
+  `mac_app/offline.sb`, `mac_app.portability`, `mac_app`, `calibration`, and `bench/`.

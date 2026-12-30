@@ -41,9 +41,10 @@ Each entry in `estimates`:
 | `method` | token without `@` | yes | Method name. The baseline defaults to `pos`. |
 | `calibration_s` | number ≥ 0 | no, default 0 | Seconds of that person's labelled data the method used. |
 | `bpm` | number 20–300 or null | yes | Null means the method abstained. |
+| `raw_bpm` | number 20–300 or null | no | Optional pre-gate candidate BPM on abstained windows for G5/G6 fairness risk-coverage evaluation. Ignored by `bench score`. |
 | `reasons` | array of tokens | with a null `bpm` | Why it abstained. Must be empty when `bpm` is set. |
 | `latency_s` | number ≥ 0 or null | no | Wall time for this method on this window. |
-| `quality` | number or null | no | Accepted and ignored. |
+| `quality` | number or null | no | Optional signal-quality score used by `bench fairness-gates` for risk-coverage ranking. Ignored by `bench score`. |
 
 A token matches `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`. Numbers must be finite.
 `NaN` and `Infinity` are refused. An arm is a method plus its budget, written
