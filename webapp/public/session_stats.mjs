@@ -1,6 +1,8 @@
 // Real-time session telemetry matching MirrXor.app categories:
 // Fresh / Warm-up / Withheld / Lost seconds, top withhold cause, live SNR,
-// Watch evaluation pair count, provisional MAE & bias, active model name, and FPS.
+// Watch evaluation pair count, provisional MAE & bias, active model name, FPS,
+// and 0.015 bppf capture quality preflight telemetry.
+import { evaluateBrowserCapture } from "./compression_guard.mjs";
 
 export const WITHHOLD_CAUSE_LABELS = Object.freeze({
   awb_step: "awb step",
@@ -74,6 +76,31 @@ export class SessionStats {
     this._absErrSum = 0;
     this._signedErrSum = 0;
     this._pairedKeys = new Set();
+    this.captureMode = "standby";
+    this.captureVerdict = "standby";
+    this.captureWidth = null;
+    this.captureHeight = null;
+    this.captureBppf = null;
+    this.captureLabel = "Standby";
+    this.captureWarnings = [];
+    this.captureRejections = [];
+  }
+
+  updateCapture(captureSpec) {
+    if (!captureSpec || typeof captureSpec !== "object") return null;
+    const evaluation = evaluateBrowserCapture(captureSpec);
+    this.captureMode = evaluation.pipeline;
+    this.captureVerdict = evaluation.verdict;
+    this.captureWidth = evaluation.width;
+    this.captureHeight = evaluation.height;
+    this.captureBppf =
+      typeof evaluation.bppf === "number" && Number.isFinite(evaluation.bppf)
+        ? Math.round(evaluation.bppf * 10000) / 10000
+        : null;
+    this.captureLabel = evaluation.label;
+    this.captureWarnings = evaluation.warnings;
+    this.captureRejections = evaluation.rejections;
+    return evaluation;
   }
 
   setModelName(name) {
@@ -159,6 +186,9 @@ export class SessionStats {
       this._snrSum += reading.snrDb;
       this._snrCount += 1;
     }
+    if (reading.capture) {
+      this.updateCapture(reading.capture);
+    }
 
     const st = reading.status;
     if (st === "ready" && Number.isFinite(reading.bpm)) {
@@ -232,6 +262,11 @@ export class SessionStats {
       biasBpm: this.biasBpm,
       modelName: this.modelName,
       fps: this.fps,
+      captureMode: this.captureMode,
+      captureVerdict: this.captureVerdict,
+      captureWidth: this.captureWidth,
+      captureHeight: this.captureHeight,
+      captureBppf: this.captureBppf,
     };
   }
 }

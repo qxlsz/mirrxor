@@ -96,3 +96,60 @@ def aggregates(report):
             status = "valid" if d["valid"] else "not evaluated" if d["data"] is None else "not valid"
             out.append("- %s: %s. %s" % (name.replace("_", " "), status, d["note"]))
     return "\n".join(out) + "\n"
+
+
+def compression_check(report):
+    out = ["# MirrXor Bench · 0.015 bppf compression preflight", ""]
+    if report.get("mode") == "vectors":
+        summary = report["summary"]
+        out.append(
+            "Evaluated %d vectors: %d pass, %d warn, %d reject."
+            % (summary["total"], summary["pass"], summary["warn"], summary["reject"])
+        )
+        out.append("")
+        rows = []
+        for vec_id, res in report["results"].items():
+            bppf = res.get("bppf")
+            rows.append([
+                vec_id,
+                res.get("verdict", ""),
+                res.get("codec", ""),
+                res.get("band") or res.get("tier") or "–",
+                "–" if bppf is None else "%.4f" % bppf,
+                ", ".join(res.get("warnings", ())) or "–",
+                ", ".join(res.get("rejections", ())) or "–",
+            ])
+        out.append(table(["ID", "Verdict", "Codec", "Band / Tier", "bppf", "Warnings", "Rejections"], rows))
+        return "\n".join(out) + "\n"
+    if report.get("mode") == "batch":
+        summary = report["summary"]
+        out.append(
+            "Evaluated %d items: %d pass, %d warn, %d reject."
+            % (summary["total"], summary["pass"], summary["warn"], summary["reject"])
+        )
+        out.append("")
+        rows = []
+        for idx, res in enumerate(report["results"], 1):
+            bppf = res.get("bppf")
+            rows.append([
+                idx,
+                res.get("verdict", ""),
+                res.get("codec", ""),
+                res.get("band") or res.get("tier") or "–",
+                "–" if bppf is None else "%.4f" % bppf,
+                ", ".join(res.get("warnings", ())) or "–",
+                ", ".join(res.get("rejections", ())) or "–",
+            ])
+        out.append(table(["#", "Verdict", "Codec", "Band / Tier", "bppf", "Warnings", "Rejections"], rows))
+        return "\n".join(out) + "\n"
+    bppf = report.get("bppf")
+    rows = [[
+        report.get("verdict", ""),
+        report.get("codec", ""),
+        report.get("band") or report.get("tier") or "–",
+        "–" if bppf is None else "%.4f" % bppf,
+        ", ".join(report.get("warnings", ())) or "–",
+        ", ".join(report.get("rejections", ())) or "–",
+    ]]
+    out.append(table(["Verdict", "Codec", "Band / Tier", "bppf", "Warnings", "Rejections"], rows))
+    return "\n".join(out) + "\n"

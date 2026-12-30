@@ -22,6 +22,8 @@ const withholdCauses = new Set([
   "clock drift",
   "other",
 ]);
+const captureModes = new Set(["standby", "raw_canvas", "mediarecorder"]);
+const captureVerdicts = new Set(["standby", "pass", "warn", "reject"]);
 const numIn = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
 const validStats = (stats) =>
   only(stats, [
@@ -36,6 +38,11 @@ const validStats = (stats) =>
     "biasBpm",
     "modelName",
     "fps",
+    "captureMode",
+    "captureVerdict",
+    "captureWidth",
+    "captureHeight",
+    "captureBppf",
   ]) &&
   numIn(stats.freshSec, 0, 86400) &&
   numIn(stats.warmupSec, 0, 86400) &&
@@ -51,7 +58,22 @@ const validStats = (stats) =>
   (stats.biasBpm == null || numIn(stats.biasBpm, -200, 200)) &&
   typeof stats.modelName === "string" &&
   /^[A-Za-z0-9 ._+/()-]{1,48}$/.test(stats.modelName) &&
-  (stats.fps == null || numIn(stats.fps, 0, 240));
+  (stats.fps == null || numIn(stats.fps, 0, 240)) &&
+  (stats.captureMode == null ||
+    (typeof stats.captureMode === "string" &&
+      captureModes.has(stats.captureMode))) &&
+  (stats.captureVerdict == null ||
+    (typeof stats.captureVerdict === "string" &&
+      captureVerdicts.has(stats.captureVerdict))) &&
+  (stats.captureWidth == null ||
+    (Number.isInteger(stats.captureWidth) &&
+      stats.captureWidth >= 0 &&
+      stats.captureWidth <= 16384)) &&
+  (stats.captureHeight == null ||
+    (Number.isInteger(stats.captureHeight) &&
+      stats.captureHeight >= 0 &&
+      stats.captureHeight <= 16384)) &&
+  (stats.captureBppf == null || numIn(stats.captureBppf, 0, 1000));
 
 export function validFeedback(value) {
   if (

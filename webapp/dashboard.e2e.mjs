@@ -427,6 +427,16 @@ try {
   assert.match(csv, /session_stat,value/);
   assert.match(csv, /model,POS/);
   assert.match(csv, /watch_pairs,[1-9]\d*/);
+  assert.match(csv, /capture_mode,raw_canvas/);
+  assert.match(csv, /capture_verdict,(pass|warn)/);
+  assert.match(csv, /capture_resolution,160x160/);
+  assert.match(csv, /capture_bppf,/);
+  // Quiet capture-quality telemetry row lives inside Settings drawer, not on the Radial dial.
+  await reach("#statCapture");
+  assert.match(
+    await page.textContent("#statCapture"),
+    /Uncompressed canvas · 160×160 @ \d+ fps · (Pass|Low fps \(<24\))/,
+  );
   await check("#retain");
   await click("stop");
   await waitText("cam", "—");
@@ -590,6 +600,11 @@ try {
   assert.equal(records.length, 1);
   assert.ok(records[0].trace.samples > 0);
   assert.equal(records[0].stats.modelName, "POS");
+  assert.equal(records[0].stats.captureMode, "raw_canvas");
+  assert.ok(["pass", "warn"].includes(records[0].stats.captureVerdict));
+  assert.equal(records[0].stats.captureWidth, 160);
+  assert.equal(records[0].stats.captureHeight, 160);
+  assert.equal(records[0].stats.captureBppf, null);
   assert.ok(records[0].stats.watchPairs >= 1);
   assert.ok(Number.isFinite(records[0].stats.maeBpm));
   assert.ok(Number.isFinite(records[0].stats.biasBpm));

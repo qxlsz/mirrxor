@@ -416,6 +416,10 @@ function renderStats(demo, active) {
       : (snap.biasBpm > 0 ? "+" : "") + snap.biasBpm.toFixed(1) + " bpm",
   );
   setText("statModel", snap.modelName);
+  setText(
+    "statCapture",
+    demo ? "Synthetic demo (no camera)" : active ? stats.captureLabel : "Standby",
+  );
 
   const summaryBits = [
     snap.modelName,
@@ -558,6 +562,9 @@ $("allow").onclick = async () => {
         if (Number.isFinite(t.fps) && t.fps > 0) {
           stats.fps = Math.round(t.fps * 10) / 10;
         }
+        if (t.capture) {
+          stats.updateCapture(t.capture);
+        }
       },
       onReading(r) {
         if (camera !== current) return;
@@ -688,6 +695,13 @@ $("export").onclick = () => {
     "mae_bpm," + (snap.maeBpm ?? ""),
     "bias_bpm," + (snap.biasBpm ?? ""),
     "fps," + snap.fps,
+    "capture_mode," + snap.captureMode,
+    "capture_verdict," + snap.captureVerdict,
+    "capture_resolution," +
+      (snap.captureWidth && snap.captureHeight
+        ? snap.captureWidth + "x" + snap.captureHeight
+        : ""),
+    "capture_bppf," + (snap.captureBppf ?? ""),
   ];
   const link = document.createElement("a");
   link.download = "mirrxor-" + sessionStart + ".csv";

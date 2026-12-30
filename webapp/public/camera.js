@@ -154,6 +154,24 @@ export async function startCamera(
     };
   const lifetime = new AbortController();
 
+  function captureMeta() {
+    const settings = track?.getSettings?.() || {};
+    const cw = Math.round(settings.width || video.videoWidth || width || 0);
+    const ch = Math.round(settings.height || video.videoHeight || height || 0);
+    const reportedFps =
+      Number.isFinite(settings.frameRate) && settings.frameRate > 0
+        ? settings.frameRate
+        : null;
+    const cfps = smoothFps > 0 ? smoothFps : reportedFps;
+    return {
+      pipeline: "raw_canvas",
+      width: cw > 0 ? cw : null,
+      height: ch > 0 ? ch : null,
+      fps: cfps,
+      audioEnabled: false,
+    };
+  }
+
   function publish(status, result = {}) {
     const reason = result.reason ?? null;
     if (status !== "ready" && previousStatus === status && previousReason === reason) {
@@ -170,6 +188,7 @@ export async function startCamera(
       motionPx: lastTrack.motionPx,
       trackerMode: lastTrack.mode,
       fps: smoothFps,
+      capture: closed ? null : captureMeta(),
       model: runtime.activeName,
       status,
       bpm: null,
@@ -256,7 +275,7 @@ export async function startCamera(
 
       const data = sampleFrame(ctx, video, width, height, tracker, now);
       lastTrack = data.track;
-      onTrack({ ...lastTrack, fps: smoothFps });
+      onTrack({ ...lastTrack, fps: smoothFps, capture: captureMeta() });
 
       if (!data.colors) {
         return reset("unreliable", data.reason || "no_face");
