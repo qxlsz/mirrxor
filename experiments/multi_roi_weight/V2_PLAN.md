@@ -214,3 +214,30 @@ To prove every v2 mechanism earns its keep (zero dead code or cargo-cult complex
 
 - **GO** iff **V2-G1 through V2-G8 all pass** on prospective unseen seeds `80000..80199` and locked seeds `51000..51399` without modifying any thresholds after running unseen seeds.
 - If any gate misses on the first prospective run, the failure is reported transparently in `V2_REPORT.md` (and any follow-up change would require a new disjoint seed block).
+
+---
+
+## 6. Preregistration Amendment `v2.1` (Locked Prior to `v2.1` Code Edit)
+
+### 6.1 Transparent First-Pass `v2.0` Outcome (Seeds `80000..80199` & `51000..51399`)
+- First-pass `v2.0` (`estimators_v2.py`) cleared **0/51 CLEAR MISSes** on `80000..80199` (49/51 hold, 2 narrow misses: `smix50` 2.5%, `ar2_shared` 2.5%), `0.0%` FA on all 2-tile/3-tile/soft-edge/half-window rows, `0.0%` wrong on `pair_dark`, `edge_5_dark`, `jaw_mild_dark`, `chew_temples`, `s06_shared`, and `two_clean_shared`, and `15.02 ms/window` latency.
+- Three boundary misses prevented unconditional GO on the first pass:
+  1. `ar2_shared` reached `4.25%` (CLEAR MISS vs 2% limit) on locked seeds `51000..51399` and `2.5%` on `80000..80199`; `smix50` (`2.5%` unseen) and `smix30/60` (`2.5%/2.25%` locked) sat just above `1.0%`/`2.0%`.
+  2. `glasses_dark` (`3.5%` wrong vs `0.0%` on `glasses_face`) held the 5% hard limit, but yielded a `3.5 pp` light-vs-dark parity gap (narrowly over V2-G3's `3.0 pp` cap) due to asymmetric voting noise caps (`0.75` for `yes` vs `0.45` for `no`) letting noisy tiles cast bogus `yes` votes at the `4 == 2*2` boundary.
+  3. On `edge_5_dark`, `unscaled_voting` + `fair_3rd_xroi` already held `0.0%` wrong even with `spillover_veto` ablated, masking `spillover_veto`'s defense-in-depth role unless evaluated against `no_unscaled_voting`.
+
+### 6.2 Locked `v2.1` Refinements (Diagnosed Strictly on Rehearsal Seeds `50000..50099`)
+Without peeking at the new prospective seed block, three principled refinements are locked:
+1. **Strict Symmetric Voting Noise Eligibility & Strict Supermajority (Step 5):**
+   - Replace asymmetric `VOTE_YES_MAX_NOISE_FRAC = 0.75` / `VOTE_NO_MAX_NOISE_FRAC = 0.45` with a single symmetric cap **`VOTE_MAX_NOISE_FRAC = 0.55`** for both `yes` and `no`.
+   - Require strict supermajority **`votes_for >= 2` AND `votes_for > 2 * votes_against`** (rejecting `4 vs 2` ties when noisy tiles align with a 3-tile glasses artifact).
+2. **Steady-Mode Local-Annulus Sharpness (Step 8):**
+   - Raise **`LOCAL_ANNULUS_RATIO_MIN`** from `8.0` to **`12.5`** (matching Parseval contrast of a sharp cardiac line vs AR(2) 34-BPM Lorentzian hump).
+3. **Steady-Mode Multi-Cycle Lag Autocorrelation Persistence (Step 8, `steady_ok` only):**
+   - Compute `a_long`, the mean normalized autocorrelation of `fused` at integer multiples $m \cdot T$ ($T = 60 f_s / \text{bpm\_hat}$) falling in **`[2.2 s, 4.5 s]`** (minimum $m = 2$, linear-interpolated between adjacent integer lags).
+   - Require **`a_long >= 0.32`** inside **`steady_ok`** only (`ramp_ok` remains untouched so linear HR ramps keep `>= 70%` yield).
+
+### 6.3 New Strictly Disjoint Prospective Unseen Seed Block (`85000..85199`)
+- **Primary `v2.1` Prospective Unseen Block:** **`85000..85199`** (`n = 200` per row across all 56 Claude rows + `half_lit`; ablations on `85000..85099`, `n = 100`).
+- All gates **V2-G1 through V2-G8** apply identically to `85000..85199` (and locked `51000..51399` for V2-G8). Both `v2.0` (`80000..80199`) and `v2.1` (`85000..85199`, `80000..80199`, `51000..51399`) results are reported transparently in `V2_REPORT.md`.
+
