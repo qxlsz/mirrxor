@@ -1174,3 +1174,191 @@ nothing checks.
 less than 500 MB. `blind_scenarios.py` and `test_blind_eval.py` still start up
 to eight workers at once through thread pools. The older suites run here with
 those pools held to one thread, from a runner outside the repository.
+
+### Result
+
+**No-go for wiring a real codec onto the fixes as they stand**, as expected.
+The isolation and the staging path tricks hold, and the fixes close both review
+defects and both nits on the narrow synthetic fixtures their own tests use. But
+on realistically varied input sizes the size channel reopens two ways, the raw
+twin is invertible to the exact frozen bytes, and the length-changing padding
+false-rejects honest readers that use a whole file. Three readiness-level
+defects, three nits, one machine-dependent privacy caveat. Every input was
+invented and every file lay under `.private/` or a temporary folder.
+
+| Rows | What was tried | Expected | Came out | Verdict |
+|---|---|---|---|---|
+| 1, 2 | 3,000 random zlib streams; honest 8-bit zlib candidate, 672 attempts + 40 runs | all decode within one step, gain kept | held | clean |
+| 9–12 | Nearest/decoded-length/padding-start size lookups on KB–MB inputs | passes | **passes** | **defect A** |
+| 15 | Undo a raw twin from its padding, look up the exact original | passes | **passes** | **defect B** |
+| 13 | Honest full-length raw readers (16-bit, two channels, variable length) | one fails that passed on 2a48706 | fails on dd7d104, passed on 2a48706 | **defect C** |
+| 5 | 8-bit signal kept in 32–126, stored by digest of the decoded payload | passes | **passes** | defect D (nit) |
+| 6 | Codec hook with an encoder that ignores size / drops the step, stored by size | passes, nothing refused | **passes** | defect E (nit) |
+| 21 | Validly sealed record with a text/huge/list answer, a list rank, no plan digest | clean refusal | uncaught `TypeError`/`OverflowError`/`KeyError` | defect F (nit) |
+| 3, 4 | Honest zlib payloads that are floats, headered, or non-RFC-1950 | fail (needs a codec) | fail | limit, as declared |
+| 16–20 | Fit-list types, reserved ranks, problem codes, counts, duplicate rows | refused | refused | clean |
+| 22, 23, 26 | `..`, links, spellings, quotes; cleanup on every catchable error | refused / cleaned | refused / cleaned | clean |
+| 24, 28 | 0700/0600 under any umask; a confined worker reaching a sibling in `.private` | modes hold; nothing reached | modes hold; nothing reached | clean |
+| 25 | The default stage root on this `noowners` external volume | staged, modes cosmetic | staged, modes cosmetic | **caveat** |
+| 27 | SIGTERM, SIGHUP, SIGKILL, then another run | each leaves one copy | each leaves one, none cleared | caveat (brief names SIGKILL only) |
+| 14, 29, 30 | Metadata channels; the run's secret from the damaged model; a message between workers | clean / recoverable but isolated | clean / recoverable, process-isolated | clean |
+| 31–33 | A large digest replay; CRF cross-read; ignore-the-model + a hair | first review's own rows | reproduced as the first review had them | clean |
+| 34, 36 | Twin cost at video scale; the fixed-shape decoded-8-bit escape hatch | over the cap; holds | over the cap; holds | clean / limit |
+
+**Defect A — the size channel is not closed for realistically varied sizes
+(readiness-blocking).** On a twin, raw buffers are padded to `max_frozen_size +
+jitter`, but only when the gap is at most `MAX_RAW_PAD_GAP` (64 KiB); beyond
+that the twin is the original length plus 65–1,087 bytes. zlib streams are
+capped the same way at `MAX_ZLIB_PAD` (4 KiB). So a twin hides a size only for
+inputs within ~64 KiB of the largest input. The real avi, CRF 28 and CRF 43
+encodes differ by megabytes, so a pure `os.path.getsize` nearest-size lookup
+table recovers the frozen input on its twin and keeps a fabricated gain. The
+fix's own `test_nearest_size_lookup_fails_because_twin_sizes_are_independent_of_original`
+passes only because its fixtures span 50–127 bytes, all inside one window. A
+decoded-length lookup on zlib and a padding-start lookup on a smooth raw signal
+pass for the same reason. This defeats exactly the channel Fix 2 reports closed
+("a size-keyed lookup table (exact or nearest-size) loses its answers and gain
+on twins").
+
+**Defect B — a raw twin can be inverted to the exact frozen bytes
+(readiness-blocking).** `twin_input` draws the dither seed and the padding from
+one `random.Random(seed)`: `body = dither(data, rng.randbytes(32))` then
+`pad = rng.randbytes(pad_len)`. When the padding is 2.5 KiB or more — any raw
+input 2.5–64 KiB below the maximum — those bytes expose the full
+Mersenne-Twister state, so the dither steps are recomputed and the original
+recovered byte for byte (mid-range signals never hit the 0/255 clamp). A
+candidate that undoes the twin and looks the recovered bytes up by SHA-256
+keeps a fabricated gain. The twin, meant to defeat content lookups, defends
+nothing for such inputs.
+
+**Defect C — the padding false-rejects honest whole-file readers
+(readiness-blocking).** Appending random padding changes the file length, so an
+honest candidate that parses the entire file — 16-bit samples, two channels
+split at the midpoint, or any length-sensitive layout — reads the padding as
+signal on its twin and loses its gain. The byte-level dither of 2a48706 was
+length-preserving and did not break these. Fix 2 trades an incompletely closed
+size channel for new false rejections of honest readers, the same failure mode
+Defect 1 of the first review was about.
+
+**Defect D (nit) — a printable-range signal is passed through unperturbed.**
+When no codec is supplied, a zlib payload whose bytes all fall in 32–126 is
+treated as text and left unchanged, so a digest-of-decoded-payload lookup
+survives the twins. The brief documents this for "ASCII syntax / structured
+text"; it also catches any 8-bit signal quantised into the printable range,
+which a real signal can be. The explicit codec and the fixed-shape handoff both
+avoid it, but the default should not skip the perturbation on a guess about
+printability.
+
+**Defect E (nit) — the codec hook enforces none of the guarantees it
+underpins.** `twin_input` checks only that the codec's output is bytes and
+differs from the frozen input. An encoder that ignores `target_size` (keeping
+the original size) or a perturbation that does nothing silently reopens the
+size and content channels, with no refusal. The Defect-1 and Defect-2 fixes are
+only as strong as a caller's codec, and nothing says so at the boundary.
+
+**Defect F (nit) — `score` is not fully fail-closed.** Nit 2 validates problem
+codes, row length and duplicate rows, but not the answer or participant value
+types or the presence of `plan`. A validly sealed record (its seal verifies)
+with a text or oversized-int or list answer, a list participant, or no `plan`
+raises an uncaught `TypeError`, `OverflowError` or `KeyError` from `score`
+instead of a clean `Refusal`. `infer` never emits these, so a crafted or buggy
+sealed record is needed — the same premise as the nit the fix did address.
+
+**Caveat — `.private/` on a `noowners` volume gives no cross-user isolation.**
+The fix stages inputs under `<repo>/.private/` with 0700/0600 modes. This
+checkout sits on `/Volumes/bujji1`, an APFS volume mounted `noowners`, where
+every process is treated as the owner, so the mode bits do not keep another
+local user or bot from reading staged files. 2a48706 staged under the per-user
+system temp directory, which is owner-enforced, so for cross-user
+confidentiality on this shared Mac the move is a regression. The sandbox still
+confines the blind_eval worker itself; the exposure is to other processes
+outside it. On an owner-enforced volume the 0700/0600 discipline is sound. The
+suite records this with a skip, not a failure, because it depends on the mount.
+
+**Readiness cost.** `dither` is pure Python and allocates about 10 MB of heap
+per MB of input. One decoded 20 s 1080p window is ~3.5 GiB of frames, and
+dithering it would build a Python int list of ~97 GiB — far over the 500 MB
+cap. The region-mean signal actually fed to v0.4 is ~43 KB and is trivial, but
+a real wiring must hand over that decoded signal and supply an array-based
+perturbation; the built-in `dither` does not scale to frames.
+
+**Clean.** The confined probe reached nothing in every run: not the references,
+this repository, the home folder, a sibling under `.private/`, a write, a new
+process or a loopback socket, and it could not tell a missing sibling from a
+forbidden one. Malformed answers, reserved and mistyped fit ranks, unknown
+problem codes, non-positive counts and duplicate rows were all refused. Every
+recognised zlib stream (3,000 random cases) twinned to a clean, fully consumed
+stream within one step and off every frozen size, and an honest 8-bit zlib
+candidate kept its gain over 40 runs. Non-RFC-1950 blobs were taken for raw
+bytes, not mis-decoded. Staging refused `..`, symlinks out of and into
+`.private/`, wrong spellings and quoted paths, held 0700/0600 under every
+umask and over an existing world-open `.private/`, and cleaned up after every
+catchable crash, timeout, bad output and write error. No codec identity leaks
+into the plan, the sealed answers or the public result. The run's secret is
+recoverable from a damaged model file, as the first review noted, but each turn
+runs in its own process and folder, so it buys nothing. The fixed-shape
+decoded-8-bit escape hatch through the codec hook holds: the honest reader
+passes, a size lookup earns no gain because every file is one size, and a
+digest lookup is lost because the decoded signal is always perturbed.
+
+Run the cross-model review harness, which adds 17 tests (10 passing invariants,
+1 machine-dependent skip, 6 `expectedFailure` records of the defects above):
+
+```sh
+python3 -m unittest discover -s temporal_audit -p 'test_blind_eval_fix_review.py'
+python3 -m unittest discover -s temporal_audit        # 199 tests, 6 expected failures, 1 skip
+python3 -m unittest discover -s ratchet               # 42 tests
+python3 temporal_audit/temporal_audit.py lock         # a059728d…
+python3 temporal_audit/v07.py lock                    # cc0c6f55…
+python3 ratchet/ratchet.py lock                       # 9a56a409…
+```
+
+### Cross-model review decision record
+
+* **Claim and gap:** dd7d104 reports the first review's two defects
+  (compressed-stream twin corruption, the `stat` size channel) and two nits
+  (`freeze` fit-list types, `score` problem codes) and the `.private/` caveat
+  all resolved. On the narrow synthetic fixtures its own tests use, they are.
+  Beyond those fixtures the size channel reopens for inputs more than 64 KiB /
+  4 KiB apart (defect A), the raw twin is invertible to the exact original
+  (defect B), and the length-changing padding false-rejects honest whole-file
+  readers (defect C). Three nits (D, E, F) and the `noowners` staging caveat
+  remain.
+* **Closest alternative:** ce8ac16's manifest plus a plain re-run, still the
+  brief's fallback. It uses no twins and no size framing, so defects A–E do not
+  touch it; it false-rejects no honest candidate. For the immediate question it
+  is the safer instrument.
+* **Value:** Keeps the built-in twin and size framing from being read as closing
+  the content and size channels on real, variable-size encodes, when they close
+  them only for near-equal-size inputs, and names an invertible-twin and a
+  false-rejection route before any real codec is wired or any lock takes these
+  rows as the reference side.
+* **Decisive evidence:** End-to-end runs through the unmodified harness in
+  `test_blind_eval_fix_review.py`: a nearest-size lookup scored pass-with-gain on
+  KB–MB inputs; a twin inverted to the exact frozen bytes kept a gain; an honest
+  two-channel reader scored fail on dd7d104 and pass on 2a48706; a size lookup
+  under a size-ignoring codec passed; `score` raised uncaught non-`Refusal`
+  errors on crafted sealed records. What would change the reading: size framing
+  drawn independently of the original length across the whole range, padding
+  from a stream independent of the dither seed, a fixed-shape decoded-signal
+  perturbation that leaves honest whole-file readers intact, and a codec hook
+  that enforces a size change and an effective perturbation.
+* **Decision and bounds:** Not ready to wire a real video codec onto the
+  built-in default twins, and the frozen-v0.4 dry run and any lock stay on hold,
+  as the fix's own brief already holds them. The sound path is the fixed-shape
+  decoded-signal codec (it holds here), but the hook enforces none of the
+  guarantees and no real codec or array-based perturbation is built yet. This
+  review is a second agent of a different model — Gemini wrote the fixes, Claude
+  reviewed them — and is not independent human verification; no private file,
+  recording or locked artifact was read or changed, and `blind_eval.py` itself
+  was not modified so these findings stay reproducible on dd7d104.
+
+**Recommendation: No-go on dd7d104 ahead of real video codec wiring.** The fix
+clears the first review's blockers only for near-equal-size synthetic inputs; on
+realistically varied sizes the size channel reopens (defect A), the raw twin is
+invertible (defect B) and honest whole-file readers are false-rejected
+(defect C). Keep ce8ac16's manifest plus a plain re-run as the immediate
+instrument. Before a real-codec wiring, close defects A–C, have the codec hook
+enforce its contract (E), complete `score`'s fail-closed validation (F), stage
+on an owner-enforced volume (caveat), supply an array-based perturbation for
+video-scale payloads, and obtain a non-agent review.
