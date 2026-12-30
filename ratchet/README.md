@@ -46,6 +46,7 @@ negative controls of 1,000 and exact positive controls of 300.
 | v0.8 | rejected | 140 / 124 / 10 | 42 | 300 |
 | v0.9 | rejected | 124 / 114 / 8 | 52 | 300 |
 | v0.10 | rejected | 158 / 145 / 6 | 0 | 300 |
+| v0.11 | rejected | 160 / 147 / 6 | 0 | 300 |
 
 * v0.4 reproduces its tracked counts in
   [pair-development.json](../pulse/pair-development.json) on every encode
@@ -110,6 +111,40 @@ negative controls of 1,000 and exact positive controls of 300.
   for v0.9 and the full-data one is the frozen v0.4 checkpoint. Inference
   takes no label. Nothing was refitted in the recheck, so which rows each
   fit used rests on the committed code and the declared lists.
+* v0.11 comes from `qxlsz/v11-blood` at bbf00d2 (preregistration and code
+  committed before the results commit 2c976d4, with no private data or
+  weights). It keeps every v0.4 reading and adds a monotone BloodTorch
+  release head over five 12 s sub-windows for withheld v0.4 attempts. The
+  trainer's isolated witnessed run recorded `eligible` (hash ab84e9f2),
+  while this independent audit scored the held frozen directory without
+  refitting via `adopt`, so the tracked outcome is `rejected` (failing
+  `run` only; all 15 scorecard, provenance and audit gates pass). The
+  locked audit verdict is `no_improvement`, decision `stop`, and v0.11 is
+  not approved or promoted: +2 within-5 readings on 672 development
+  attempts (158 / 145 / 6 → 160 / 147 / 6; originals 101 / 95 / 1 →
+  103 / 97 / 1, CRF 28 53 / 49 / 3 unchanged, CRF 43 4 / 1 / 2 unchanged;
+  23 / 28 participants unchanged; 0 v0.4 readings changed or lost; 20 s
+  only diagnostic 159 / 146 / 6) is non-significant and below the
+  preregistered prediction of 4 to 24 releases (149 to 167 within 5).
+* An independent single-process recheck of v0.11 on the held frozen files,
+  with zero refitting and zero holdout access, re-hashed all five
+  checkpoints and all five fold v0.4 rankers (matching v0.10 and the
+  frozen v0.4 full checkpoint), confirmed every checkpoint holds only the
+  declared finite weight and threshold arrays, re-ran the locked audit in
+  an empty directory to a byte-identical public report (SHA-256
+  `fcdc8b3fed7b...`) and recomputed all 672 window and 3,418 control
+  estimates from the frozen checkpoints alone with a separate
+  implementation, one encode at a time, with zero discrepancies.
+* All four control suites reproduced with zero difference between v0.4 and
+  v0.11: locked 0 / 1,000 negative accepts (300 / 300 positives exact),
+  fresh 0 / 1,000 negative accepts (300 / 300 positives exact), paired
+  shuffled FIT 109 / 518 (46 / 171 originals, 36 / 171 CRF 28, 27 / 176
+  CRF 43; 25 within 5 and 70 over 10), and smoothed partly-shared noise
+  143 / 300 (`smix30` 45 / 100, `smix50` 47 / 100, `smix60` 51 / 100). The
+  v0.4 noise blind spot also reproduced on independent unseen seeds
+  (136 / 300 on smoothed partly-shared noise seeds 2220000–2220099;
+  111 / 518 including 46 / 171 originals on an alternate shuffle seed),
+  confirming both suites should be added to the next audit lock.
 
 ## Gates
 
