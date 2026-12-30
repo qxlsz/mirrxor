@@ -171,4 +171,3 @@ Executed offline on `127.0.0.1` loopback via `cd webapp && npm test` (Node `v26.
   3. **Fix D3a & D3b (Required for public internet):** Enforce a per-IP concurrent socket/session cap, normalize IPv6 `/64` prefixes in `attempts`, validate WebSocket upgrade headers before counting, replace the hard 4,096-IP global lockout with bounded eviction, and verify `fly.toml` enforces `force_https = true` with private internal port `8080`.
   4. **Fix D4 (Recommended before launch):** Emit `Strict-Transport-Security`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, and `X-Frame-Options: DENY` in production mode; tighten HTTP timeouts; pass `ws.on("pong")` through `rate()`.
   5. **Fix D5 (Follow-up in `web-watch` + `manual.js`):** Widen `WebRelay.swift:36` QR upper skew margin beyond `125 s` and guard `pair?.close()` in `webapp/public/manual.js:52`.
-
