@@ -1936,3 +1936,34 @@ access:
   private `Build.command` rebuild with `.private/macpulse/` weights, verify real-weight
   parity (`test_real_model_parity` + `macpulse.verify`), and run short uncontrolled-lighting
   real MacBook/USB/Continuity camera checks.
+
+## Mac `CameraISPGuard` integration: Center Stage disable, CFR lock, and quiet Video Effects hint (`research-value-loop`)
+
+> **Phase:** `PREREGISTRATION INTEGRATION LOCK (PRE-IMPLEMENTATION)`
+> **Date:** 2026-12-29
+> **Branch:** `qxlsz/sprint-mac-isp-integration` (based cleanly on `origin/main` at `adadbb6`)
+> **Verified prototype basis:** `origin/qxlsz/sprint-mac-camera-isp-guard` (`4c961d1`, 32/32 Swift/JS/Python tests pass, `swiftc -typecheck -warnings-as-errors` clean)
+
+### Hypothesis and scope
+
+Integrating the verified `CameraISPGuard.swift` + `isp_guard_bridge.py` prototype into `mac_app/` removes two concrete macOS Apple Silicon capture failure modes without breaking any MirrXor 0.4.1 privacy, packaging, or offline-verification invariant:
+
+1. **Center Stage framing drift:** Programmatically taking app control of Center Stage (`centerStageControlMode = .app`, `isCenterStageEnabled = false`) during active capture prevents macOS from panning/cropping away from tracked forehead/cheek ROIs, while cleanly restoring the user's prior mode and toggle on teardown.
+2. **VFR jitter:** Locking constant frame duration (30 fps CFR, with safe fallback to the active format's supported range and macOS 15+ guarded `isAutoVideoFrameRateEnabled = false` clearing) reduces variable frame-rate jitter before downstream resampling, while restoring `.invalid` durations on teardown.
+3. **Portrait Effect / Studio Light chroma-luminance distortion:** Because macOS exposes Portrait Effect and Studio Light read-only (`isPortraitEffectActive`, `isStudioLightActive`), `Camera.swift` exposes a read-only `pulse_isp_status` C-ABI JSON snapshot, `capture.py` attaches `isp_guard` telemetry to frame metadata on start and on change (zero extra stdout lines), `isp_guard_bridge.py` evaluates it fail-closed in pure stdlib, and `Dashboard` / `charts.py` render a single quiet, non-nagging status hint beneath the camera preview **only** when Portrait Effect or Studio Light is active.
+
+**Strict scope boundary:**
+- **In scope:** `docs/mac-camera-preflight.md`, `mac_app/CameraISPGuard.swift`, `mac_app/Camera.swift`, `mac_app/isp_guard_bridge.py`, `mac_app/native.py`, `mac_app/capture.py`, `mac_app/app.py`, `mac_app/charts.py`, `mac_app/Build.command`, `mac_app/Build-Public-DMG.command`, `mac_app/Public.spec`, `mac_app/Pulse.spec`, `mac_app/portability.py`, `mac_app/test_camera_bridge.swift`, `mac_app/test_portability.py`, and new `mac_app/test_camera_isp_guard.py`.
+- **Out of scope (zero edits):** `webapp/`, `watch_reference/`, locked benchmark/judge scripts, private weights, and binary `.dmg` artifacts.
+
+### Pre-locked acceptance criteria (`I1`–`I6`)
+
+| ID | Criterion | Verification method |
+| --- | --- | --- |
+| `I1` | **Center Stage disable & restore:** Opening a camera session disables Center Stage (`centerStageControlMode = .app`, `isCenterStageEnabled = false`) and teardown (`pulse_close`, stop, or failed start) restores the user's prior mode/enabled state idempotently. | `mac_app/test_camera_isp_guard.py` (compiled Swift + synthetic AVFoundation stand-ins) and `mac_app/test_camera_bridge.py` |
+| `I2` | **Safe CFR lock & restore:** Active format's `videoSupportedFrameRateRanges` is checked before locking; `isAutoVideoFrameRateEnabled = false` is written **only** when `isAutoVideoFrameRateSupported && isAutoVideoFrameRateEnabled`; macOS 26+ `activeLockedVideoFrameDuration` is preferred when supported & valid, else `activeVideoMin/MaxFrameDuration`; unsupported 30 fps falls back cleanly; teardown resets frame durations to `.invalid`. | `mac_app/test_camera_isp_guard.py` (exact 30 fps, auto-VFR unsupported guard, 24 fps fallback, lock failure fail-safe, teardown restore) |
+| `I3` | **Quiet, non-nagging Portrait / Studio Light hint:** `pulse_isp_status` -> `native.py` -> `capture.py` -> `isp_guard_bridge.py` -> `Dashboard.isp_hint()` -> `charts.py` surfaces a single calm hint beneath the preview frame **only** when Portrait Effect or Studio Light is active. Never blocks capture, never pops modals or auto-invokes Control Center, never mutates `ui.note`, `status_headline()`, `guidance()`, `previous_estimate()`, `Session`, `SessionQualityTracker`, or `Trace`, and adds zero extra stdout messages. | `mac_app/test_camera_isp_guard.py` + `mac_app/test_camera_bridge.py` + `mac_app/test_app.py` + `mac_app/test_public.py` |
+| `I4` | **Strict macOS SDK & safety invariants:** `swiftc -typecheck -warnings-as-errors -target arm64-apple-macos15.0 mac_app/Camera.swift mac_app/CameraISPGuard.swift` exits `0` with zero iOS-only APIs; built-in MacBook and Continuity Camera never claim guaranteed hardware AWB lock (`hardware_awb_lock_claimed == False`, `downstream_awb_step_guard_required == True`); zero audio inputs or file outputs; `isp_guard_bridge.py` uses pure stdlib only. | `swiftc -typecheck -warnings-as-errors`, AST purity test, `mac_app/test_camera_status.py`, `mac_app/test_camera_isp_guard.py` |
+| `I5` | **MirrXor 0.4.1 preservation & packaging:** Preserves `Built by Blood`, `Settings & Consent`, SHA-256 `updater.py`, `Link iPhone`, passive 20s aged display, `B2`/`D3`/`C3` trace fixes, `0.4.1` metadata, zero private weights; `Build.command` & `Build-Public-DMG.command` compile both `Camera.swift` and `CameraISPGuard.swift` into `@rpath/Camera.dylib` (`arm64-apple-macos15.0`); `mac_app.portability --source .` passes with `0` errors and `0` warnings. | `mac_app/test_public.py`, `mac_app/test_v4_interactions.py`, `mac_app/test_portability.py`, `python3.13 -m mac_app.portability --source .` |
+| `I6` | **Offline sandboxed & single-threaded verification:** All suites run serially (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`) with caches/temp venv strictly under `/Volumes/bujji1/delete_me_qxlsz/mirrxor` (removed after testing): `mac_app` offline sandboxed suite (forward & reverse) under `mac_app/offline.sb`, unsandboxed `mac_app.test_offline` + `mac_app.test_portability`, and `mac_app.test_camera_isp_guard`. | Direct verification run recorded in post-verification addendum below |
+
