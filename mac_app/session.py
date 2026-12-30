@@ -2,6 +2,7 @@
 import csv
 import math
 from .atomic_export import new_export
+from .lag_align_v3 import normalize_mac_ref_source
 from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -147,15 +148,18 @@ class Session:
     buckets and latest_pair() stay synchronized with pairs.
     """
 
-    def __init__(self, camera_category=None, include_signal=False):
+    def __init__(self, camera_category=None, include_signal=False, *, ref_source=None):
         self.reset()
         self.camera_category = camera_category
         self.include_signal = bool(camera_category and include_signal)
+        if ref_source is not None:
+            self.ref_source = normalize_mac_ref_source(ref_source)[0]
 
     def reset(self):
         self.capture_start = self.capture_end = self.capture_summary = None
         self.camera_category = None
         self.include_signal = False
+        self.ref_source = None
         self.windows = []
         self.pairs = []
         self.disputed = set()

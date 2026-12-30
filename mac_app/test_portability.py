@@ -561,6 +561,7 @@ case "$call" in *"$FAIL"*) exit 1;; esac
             "mac_app.test_camera_isp_guard",
             "mac_app.test_face_lock",
             "mac_app.test_short_window_pos",
+            "mac_app.test_lag_align_v3",
             "mac_app.test_loop",
             "mac_app.test_close",
             "mac_app.test_comparison",
