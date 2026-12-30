@@ -14,11 +14,31 @@ assert identifiers[0] == "text.match"
 assert identifiers.count("filter.health.quantity") == 2
 assert identifiers.count("repeat.each") == 4
 assert identifiers.count("properties.health.quantity") == 10
-assert identifiers.count("format.date") == 4
+assert identifiers.count("date") == 1
+assert identifiers.count("format.date") == 5
 assert identifiers.count("downloadurl") == 1
-request = actions[identifiers.index("downloadurl")]["WFWorkflowActionParameters"]
+download_idx = identifiers.index("downloadurl")
+assert identifiers[download_idx - 2:download_idx] == ["date", "format.date"]
+phone_date = actions[download_idx - 2]["WFWorkflowActionParameters"]
+phone_fmt = actions[download_idx - 1]["WFWorkflowActionParameters"]
+assert phone_date["WFDateActionMode"] == "Current Date"
+assert phone_fmt["WFDate"]["Value"]["OutputUUID"] == phone_date["UUID"]
+assert phone_fmt["WFDateFormatStyle"] == "Custom"
+assert phone_fmt["WFDateFormat"] == "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"
+request = actions[download_idx]["WFWorkflowActionParameters"]
 assert request["WFHTTPMethod"] == "POST" and request["WFHTTPBodyType"] == "JSON"
+assert request["ShowHeaders"] is True
 assert request["WFURL"]["Value"]["attachmentsByRange"]["{0, 1}"]["OutputUUID"] == actions[0]["WFWorkflowActionParameters"]["UUID"]
+header_items = {
+    item["WFKey"]["Value"]["string"]: item["WFValue"]["Value"]["attachmentsByRange"]["{0, 1}"]["OutputUUID"]
+    for item in request["WFHeaders"]["Value"]["WFDictionaryFieldValueItems"]
+}
+assert header_items == {"X-MirrXor-Phone-Time": phone_fmt["UUID"]}
+body_items = {
+    item["WFKey"]["Value"]["string"]: item["WFValue"]["Value"]["attachmentsByRange"]["{0, 1}"]["OutputUUID"]
+    for item in request["WFJSONValues"]["Value"]["WFDictionaryFieldValueItems"]
+}
+assert body_items["phoneTime"] == phone_fmt["UUID"]
 for action, kind in zip(actions, identifiers):
     if kind == "filter.health.quantity":
         params = action["WFWorkflowActionParameters"]

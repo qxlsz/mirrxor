@@ -4,11 +4,12 @@ import { once } from "node:events";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { relay } from "../loopback.mjs";
-import { shortcutMemory } from "../lib/shortcut.mjs";
+import { classifyClockSkew, shortcutMemory } from "../lib/shortcut.mjs";
 
-async function fixture(t) {
-  let now = Date.now();
-  const server = relay({ shortcutStore: shortcutMemory(() => now) });
+async function fixture(t, initialNow = Date.now()) {
+  let now = initialNow;
+  const clock = () => now;
+  const server = relay({ shortcutStore: shortcutMemory(clock), clock });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
@@ -24,12 +25,13 @@ async function fixture(t) {
     base +
     "/api/shortcut/poll?" +
     new URLSearchParams({ sessionId, readToken });
-  const push = (body) =>
+  const push = (body, headers = {}) =>
     fetch(pushUrl, {
       method: "POST",
       headers: {
         "Content-Type":
           typeof body === "string" ? "text/plain" : "application/json",
+        ...headers,
       },
       body: typeof body === "string" ? body : JSON.stringify(body),
     });
@@ -149,4 +151,141 @@ test("One API function and an Apple-signed installable workflow", async (t) => {
   assert.equal(bytes.toString("ascii", 0, 4), "AEA1");
   assert.ok(bytes.length > bytes.readUInt32LE(8) + 12);
   execFileSync("python3", ["scripts/verify-shortcut.py"]);
+});
+
+test("Shortcut clock-skew boundaries: <=5000 ms ok, >5000 ms warn_skew, omitted unknown", async (t) => {
+  const serverNow = Date.UTC(2026, 11, 29, 17, 30, 0);
+  assert.deepEqual(classifyClockSkew(serverNow, null), {
+    clockSkewMs: null,
+    clockSkewStatus: "unknown",
+  });
+  assert.deepEqual(classifyClockSkew(serverNow, serverNow - 5000), {
+    clockSkewMs: 5000,
+    clockSkewStatus: "ok",
+  });
+  assert.deepEqual(classifyClockSkew(serverNow, serverNow + 5000), {
+    clockSkewMs: -5000,
+    clockSkewStatus: "ok",
+  });
+  assert.deepEqual(classifyClockSkew(serverNow, serverNow - 5001), {
+    clockSkewMs: 5001,
+    clockSkewStatus: "warn_skew",
+  });
+  assert.deepEqual(classifyClockSkew(serverNow, serverNow + 5001), {
+    clockSkewMs: -5001,
+    clockSkewStatus: "warn_skew",
+  });
+
+  const { poll, push } = await fixture(t, serverNow);
+  const sampleAt = () => ({
+    start: new Date(serverNow - 1000).toISOString(),
+    end: new Date(serverNow).toISOString(),
+    value: 74,
+    unit: "count/min",
+    source: "Apple Watch",
+  });
+  const line = Object.values(sampleAt()).join("|");
+
+  // Empty poll before any push reports unknown.
+  const empty = await (await fetch(poll)).json();
+  assert.equal(empty.clockSkewMs, null);
+  assert.equal(empty.clockSkewStatus, "unknown");
+
+  // Legacy push without phoneTime stays backward-compatible and reports unknown on poll.
+  const legacyPush = await (await push([sampleAt()])).json();
+  assert.deepEqual(legacyPush, {
+    ok: true,
+    accepted: 1,
+    message: "Sent 1 heart rate readings to MirrXor.",
+  });
+  const legacyPoll = await (await fetch(poll)).json();
+  assert.equal(legacyPoll.clockSkewMs, null);
+  assert.equal(legacyPoll.clockSkewStatus, "unknown");
+
+  // Exact +5000 ms (phone 5 s behind) via X-MirrXor-Phone-Time header + JSON phoneTime -> ok.
+  const okIso = new Date(serverNow - 5000).toISOString();
+  const okPush = await (
+    await push(
+      { samples: line, oxygen: "", phoneTime: okIso },
+      { "X-MirrXor-Phone-Time": okIso },
+    )
+  ).json();
+  assert.equal(okPush.clockSkewMs, 5000);
+  assert.equal(okPush.clockSkewStatus, "ok");
+  const okPoll = await (await fetch(poll)).json();
+  assert.equal(okPoll.clockSkewMs, 5000);
+  assert.equal(okPoll.clockSkewStatus, "ok");
+
+  // Exact -5000 ms (phone 5 s ahead) with non-UTC offset via header -> ok.
+  const aheadOkIso = "2026-12-29T09:30:05.000-08:00";
+  const aheadOkPush = await (
+    await push(line, { "X-MirrXor-Phone-Time": aheadOkIso })
+  ).json();
+  assert.equal(aheadOkPush.clockSkewMs, -5000);
+  assert.equal(aheadOkPush.clockSkewStatus, "ok");
+  assert.equal((await (await fetch(poll)).json()).clockSkewStatus, "ok");
+
+  // Exact +5001 ms (phone >5 s behind) via PHONE_TIME|<iso> line -> warn_skew.
+  const behindWarnIso = new Date(serverNow - 5001).toISOString();
+  const behindWarnPush = await (
+    await push("PHONE_TIME|" + behindWarnIso + "\n" + line)
+  ).json();
+  assert.equal(behindWarnPush.clockSkewMs, 5001);
+  assert.equal(behindWarnPush.clockSkewStatus, "warn_skew");
+  const behindWarnPoll = await (await fetch(poll)).json();
+  assert.equal(behindWarnPoll.clockSkewMs, 5001);
+  assert.equal(behindWarnPoll.clockSkewStatus, "warn_skew");
+  assert.equal(behindWarnPoll.samples.length, 1);
+
+  // Large -25000 ms (phone 25 s ahead) via JSON phoneTime -> warn_skew.
+  const aheadWarnIso = new Date(serverNow + 25000).toISOString();
+  const aheadWarnPush = await (
+    await push({ samples: line, phoneTime: aheadWarnIso })
+  ).json();
+  assert.equal(aheadWarnPush.clockSkewMs, -25000);
+  assert.equal(aheadWarnPush.clockSkewStatus, "warn_skew");
+  const aheadWarnPoll = await (await fetch(poll)).json();
+  assert.equal(aheadWarnPoll.clockSkewMs, -25000);
+  assert.equal(aheadWarnPoll.clockSkewStatus, "warn_skew");
+});
+
+test("Shortcut rejects malformed phoneTime headers, JSON fields and PHONE_TIME lines", async (t) => {
+  const serverNow = Date.UTC(2026, 11, 29, 17, 30, 0);
+  const { push } = await fixture(t, serverNow);
+  const sample = {
+    start: new Date(serverNow - 1000).toISOString(),
+    end: new Date(serverNow).toISOString(),
+    value: 74,
+    unit: "count/min",
+    source: "Apple Watch",
+  };
+  const line = Object.values(sample).join("|");
+  for (const badHeader of [
+    "",
+    "not-a-date",
+    "2026-12-29T17:30:00",
+    "2026-02-31T01:00:00Z",
+  ])
+    assert.equal(
+      (await push(line, { "X-MirrXor-Phone-Time": badHeader })).status,
+      400,
+    );
+  for (const badField of ["", null, 0, 12345, true, "bad"])
+    assert.equal(
+      (await push({ samples: [sample], phoneTime: badField })).status,
+      400,
+    );
+  for (const badBody of [
+    "PHONE_TIME|not-a-date\n" + line,
+    "PHONE_TIME|\n" + line,
+    "PHONE_TIME|" + new Date(serverNow).toISOString() + "|extra\n" + line,
+    "PHONE_TIME|" +
+      new Date(serverNow).toISOString() +
+      "\nPHONE_TIME|" +
+      new Date(serverNow).toISOString() +
+      "\n" +
+      line,
+    "PHONE_TIME|" + new Date(serverNow).toISOString(),
+  ])
+    assert.equal((await push(badBody)).status, 400);
 });

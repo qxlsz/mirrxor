@@ -392,10 +392,43 @@ try {
     document.querySelector("#watchResult").textContent.includes("82 bpm"),
   );
   assert.match(await page.textContent("#comparison"), /Apple Health.*1 paired/);
+  assert.equal(await page.textContent("#watchStatus"), "Received 1 reading.");
   await waitText("bpm", "82");
   await page.waitForSelector("#watchCode", { state: "hidden" });
   await click("clearWatch");
   await waitText("bpm", "—");
+  assert.equal(await page.textContent("#paired"), "");
+  // Verify >5 s phone clock skew surfaces a quiet plain-English notice in the Watch QR modal.
+  await click("showWatch");
+  await page.waitForSelector("#watchCode:visible");
+  const skewRun = new URL(await page.getAttribute("#runWatch", "href"));
+  const skewPush = new URL(skewRun.searchParams.get("text"));
+  const skewPosted = await fetch(skewPush, {
+    method: "POST",
+    headers: {
+      "Content-Type": "text/plain",
+      "X-MirrXor-Phone-Time": new Date(Date.now() - 25000).toISOString(),
+    },
+    body:
+      new Date(sample).toISOString() +
+      "|" +
+      new Date(sample + 500).toISOString() +
+      "|84|bpm|Apple Watch",
+  });
+  assert.equal(skewPosted.status, 200);
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#watchStatus")
+      .textContent.includes("Phone clock is about"),
+  );
+  assert.match(
+    await page.textContent("#watchStatus"),
+    /Received 1 reading\. Phone clock is about 2[456] s behind; turn on Set Automatically before comparing\./,
+  );
+  await waitText("bpm", "84");
+  await click("clearWatch");
+  await waitText("bpm", "—");
+  assert.equal(await page.textContent("#watchStatus"), "");
   assert.equal(await page.textContent("#paired"), "");
   const requests = [];
   page.on("request", (r) => requests.push(r.url()));
