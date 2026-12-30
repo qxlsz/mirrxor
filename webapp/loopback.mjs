@@ -73,7 +73,7 @@ export function relay(options = {}) {
       }
       const file =
         path === "/" ? "/index.html" : path === "/pair" ? "/pair.html" : path;
-      if (/^\/([a-z]+\.(html|css|m?js)|fonts\/[a-z\d-]+\.woff2)$/.test(file)) {
+      if (/^\/([a-z_]+\.(html|css|m?js)|fonts\/[a-z\d-]+\.woff2)$/.test(file)) {
         try {
           const data = readFileSync(
             new URL("./public" + file, import.meta.url),

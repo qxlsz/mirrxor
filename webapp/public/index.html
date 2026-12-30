@@ -179,6 +179,48 @@
         </p>
       </div>
       <div class="more">
+        <details id="ble">
+          <summary>
+            Bluetooth HR / Watch BLE (0x180D)<small>Chrome · Edge · HR + RR-HRV</small>
+          </summary>
+          <p id="bleNotice" class="fine" hidden>
+            Chrome or Edge required for Bluetooth HR; use Apple Shortcut QR above.
+          </p>
+          <div id="bleControls">
+            <p id="bleStatus" class="ble-status" data-state="idle" role="status">
+              Ready · standard 0x180D chest strap, armband or Watch BLE app
+            </p>
+            <div id="bleMetrics" class="ble-metrics" hidden>
+              <div class="ble-stat">
+                <span>Live HR</span>
+                <b id="bleHr" class="blank">—</b>
+              </div>
+              <div class="ble-stat">
+                <span>RMSSD</span>
+                <b id="bleRmssd" class="blank">—</b>
+              </div>
+              <div class="ble-stat">
+                <span>SDNN</span>
+                <b id="bleSdnn" class="blank">—</b>
+              </div>
+            </div>
+            <p id="bleHrv" class="fine" role="status"></p>
+            <div class="actions">
+              <button id="bleConnect" type="button">
+                <span>Connect Bluetooth HR</span>
+              </button>
+              <button id="bleDisconnect" type="button" hidden>
+                Disconnect
+              </button>
+            </div>
+            <p class="fine">
+              Readings stay in this tab with no cloud relay. Live 1 Hz HR feeds
+              the Watch comparison and CSV export. RMSSD and SDNN appear only
+              after 60 s of clean RR intervals (≤ 10% artifacts); BPM-only
+              devices such as Watch broadcast apps stream HR without HRV.
+            </p>
+          </div>
+        </details>
         <details id="live">
           <summary>
             Native QR pairing<small>End-to-end encrypted · <code>/pair</code></small>

@@ -3,6 +3,7 @@ import { wearables } from "./wearables.js";
 import { startCamera } from "./camera.js";
 import { createPair } from "./pair.js";
 import { feedbackPanel } from "./account.mjs";
+import { bleBridge } from "./ble.js";
 
 const $ = (id) => document.getElementById(id);
 const sync = wearables($);
@@ -53,6 +54,26 @@ let cameraState = "off",
   pairState = "closed";
 let history = [];
 const retention = 30 * 60 * 1000;
+const ble = bleBridge($, {
+  onBeforeConnect() {
+    if (pairing) disconnect();
+  },
+  onState(state) {
+    if (state === "connected") begin();
+    render();
+  },
+  onReading(r) {
+    if (demoTimer) return;
+    begin();
+    record(r.source, r);
+    watchReading = r;
+    render();
+  },
+  onDisconnect() {
+    if (watchReading?.ble) watchReading = undefined;
+    render();
+  },
+});
 const states = {
   off: "Camera off",
   starting: "Awaiting access",
@@ -212,8 +233,10 @@ new ResizeObserver(() => {
 
 function render() {
   sync.relay(pairState === "connected");
+  sync.ble(ble.active);
   const now = Date.now();
   const demo = !!demoTimer;
+  ble.setDemo(demo);
   const streaming = !!camera && cameraState !== "starting";
   const active = sessionStart != null;
   const age = (r) =>
@@ -250,13 +273,13 @@ function render() {
     active ? Math.max(0, Math.floor((now - sessionStart) / 1000)) : 0,
   );
   $("start").hidden = !!camera || demo;
-  $("stop").hidden = !active && !pairing;
+  $("stop").hidden = !active && !pairing && !ble.active;
   $("showWatch").disabled = demo;
   $("pair").hidden = demo;
   $("pair").disabled = !!pairing;
   $("pair").lastElementChild.textContent =
     pairState === "connected" ? "Paired" : "Pair Watch";
-  $("demo").hidden = active || !!pairing;
+  $("demo").hidden = active || !!pairing || ble.active;
   $("export").disabled = !history.length || demo;
   $("feed").textContent = demo
     ? "Synthetic · Camera off"
@@ -278,7 +301,7 @@ function render() {
         : null;
   nextPeriod = rate ? Math.round(6000 / rate) / 100 : 4;
   show("cam", cam ? Math.round(cameraReading.bpm) : held ? Math.round(held.bpm) : "—");
-  const synced = !demo && !pairing && !watch ? apple.latest : null;
+  const synced = !demo && !pairing && !ble.active && !watch ? apple.latest : null;
   show("bpm", watch ? Math.round(watchReading.bpm) : synced ? Math.round(synced.bpm) : "—");
   const timing = (r) => Math.floor(age(r) / 1000) + " s ago";
   const status = states[cameraState] || "Signal lost";
@@ -290,17 +313,33 @@ function render() {
         Math.floor((performance.now() - held.at) / 1000) +
         " s ago"
       : status;
-  $("source").textContent = manual ? "Manual" : synced ? "Apple Health" : "Watch";
-  const watchTime = synced ? "Synced · " + synced.time : watch
-    ? (demo ? "Synthetic" : "Received") + " · " + timing(watchReading)
-    : watchReading
-      ? "No fresh reading"
-      : {
-          waiting: "Waiting for scan",
-          connected: "Awaiting reading",
-          expired: "Pairing expired",
-          error: "Pairing failed",
-        }[pairState] || "Not paired";
+  $("source").textContent = manual
+    ? "Manual"
+    : watch && watchReading?.ble
+      ? "Bluetooth HR"
+      : synced
+        ? "Apple Health"
+        : "Watch";
+  const watchTime = synced
+    ? "Synced · " + synced.time
+    : watch
+      ? (demo ? "Synthetic" : watchReading?.ble ? "Bluetooth" : "Received") +
+        " · " +
+        timing(watchReading)
+      : ble.state === "reconnecting"
+        ? "Bluetooth reconnecting"
+        : ble.state === "connected"
+          ? ble.contactLost
+            ? "Check sensor contact"
+            : "Awaiting Bluetooth HR"
+          : watchReading
+            ? "No fresh reading"
+            : {
+                waiting: "Waiting for scan",
+                connected: "Awaiting reading",
+                expired: "Pairing expired",
+                error: "Pairing failed",
+              }[pairState] || "Not paired";
   if ($("watchTime").textContent !== watchTime)
     $("watchTime").textContent = watchTime;
   $("watchTime").title =
@@ -341,7 +380,8 @@ $("allow").onclick = async () => {
     apple.clear();
     sync.stop();
     camera = cameraReading = lastEstimate = undefined;
-    if (!history.length && pairState !== "connected") sessionStart = undefined;
+    if (!history.length && pairState !== "connected" && !ble.active)
+      sessionStart = undefined;
     cameraState = "error";
     drawBoxes();
     $("notice").textContent =
@@ -405,6 +445,7 @@ function tick() {
   render();
 }
 $("pair").onclick = async () => {
+  if (ble.active) void ble.disconnect({ clearData: true });
   const current = (pairing = {});
   pairState = "waiting";
   $("expiry").textContent = "Creating a private code…";
@@ -482,6 +523,7 @@ $("export").onclick = () => {
 
 $("demo").onclick = () => {
   apple.clear();
+  if (ble.active) void ble.disconnect({ clearData: true });
   begin();
   function simulate() {
     const timestampMs = Date.now();
@@ -507,6 +549,7 @@ $("demo").onclick = () => {
 
 function stop() {
   apple.clear();
+  void ble.disconnect({ clearData: true });
   feedback.finish(history);
   sync.stop();
   const current = camera;

@@ -56,6 +56,105 @@ try {
         },
       },
     });
+    const deviceListeners = new Map();
+    const charListeners = new Map();
+    const addL = (m, t, fn) => {
+      if (!m.has(t)) m.set(t, new Set());
+      m.get(t).add(fn);
+    };
+    const remL = (m, t, fn) => m.get(t)?.delete(fn);
+    let bleConnected = false;
+    let bleNotify = false;
+    const hrChar = {
+      value: null,
+      addEventListener: (t, fn) => addL(charListeners, t, fn),
+      removeEventListener: (t, fn) => remL(charListeners, t, fn),
+      async startNotifications() {
+        bleNotify = true;
+      },
+      async stopNotifications() {
+        bleNotify = false;
+      },
+    };
+    const bslChar = {
+      async readValue() {
+        const v = new DataView(new ArrayBuffer(1));
+        v.setUint8(0, 1);
+        return v;
+      },
+    };
+    const bleDevice = {
+      name: "Polar H10 1A2B3C4D",
+      addEventListener: (t, fn) => addL(deviceListeners, t, fn),
+      removeEventListener: (t, fn) => remL(deviceListeners, t, fn),
+      gatt: {
+        get connected() {
+          return bleConnected;
+        },
+        async connect() {
+          bleConnected = true;
+          return {
+            async getPrimaryService(uuid) {
+              if (uuid !== 0x180d) throw Error("Unexpected service");
+              return {
+                async getCharacteristic(cUuid) {
+                  if (cUuid === 0x2a37) return hrChar;
+                  if (cUuid === 0x2a38) return bslChar;
+                  throw Error("Unknown characteristic");
+                },
+              };
+            },
+          };
+        },
+        disconnect() {
+          if (!bleConnected) return;
+          bleConnected = false;
+          bleNotify = false;
+          for (const fn of [...(deviceListeners.get("gattserverdisconnected") ?? [])]) {
+            fn({ target: bleDevice });
+          }
+        },
+      },
+    };
+    const mockBleRequests = [];
+    Object.defineProperty(navigator, "bluetooth", {
+      configurable: true,
+      value: {
+        async getAvailability() {
+          return true;
+        },
+        async requestDevice(opts) {
+          mockBleRequests.push(opts);
+          return bleDevice;
+        },
+      },
+    });
+    window.__mockBle = {
+      requests: mockBleRequests,
+      counts() {
+        const sum = (m) => [...m.values()].reduce((a, s) => a + s.size, 0);
+        return {
+          deviceListeners: sum(deviceListeners),
+          charListeners: sum(charListeners),
+          connected: bleConnected,
+          notify: bleNotify,
+        };
+      },
+      emit({ bpm, contactSupported = true, contactDetected = true, rrTicks = [] }) {
+        if (!bleConnected || !bleNotify) return;
+        let flags = 0;
+        if (contactSupported) flags |= contactDetected ? 0x06 : 0x04;
+        if (rrTicks.length) flags |= 0x10;
+        const view = new DataView(new ArrayBuffer(2 + rrTicks.length * 2));
+        view.setUint8(0, flags);
+        view.setUint8(1, bpm);
+        rrTicks.forEach((tick, i) => view.setUint16(2 + i * 2, tick, true));
+        hrChar.value = view;
+        for (const fn of [...(charListeners.get("characteristicvaluechanged") ?? [])]) {
+          fn({ target: hrChar });
+        }
+      },
+    };
     if (location.protocol !== "http:") return;
     navigator.mediaDevices.getUserMedia = async () => {
       if (window.deny) throw Error("Denied");
@@ -494,6 +593,121 @@ try {
     "https://example.test/mac.dmg",
   );
   assert.ok((await page.textContent("#checksum")).includes(sha));
+
+  // Web Bluetooth 0x180D HR + fail-closed RR-HRV mock-GATT flow in Chrome.
+  await reach("#bleConnect");
+  assert.equal(await page.isVisible("#bleNotice"), false);
+  assert.equal(await page.isVisible("#bleConnect"), true);
+  await click("bleConnect");
+  await waitText("links", "Linked · Bluetooth HR");
+  assert.equal(await page.isVisible("#setup"), false);
+  await waitText("bleStatus", "Connected · Polar H10 · chest");
+  assert.deepEqual(await page.evaluate(() => window.__mockBle.requests), [
+    { filters: [{ services: [0x180d] }] },
+  ]);
+  await page.evaluate(() => {
+    const rsaTick = (i) =>
+      Math.round(((800 + 28 * Math.sin((2 * Math.PI * i) / 7)) * 1024) / 1000);
+    for (let i = 0; i < 5; i++) {
+      window.__mockBle.emit({ bpm: 76, rrTicks: [rsaTick(i)] });
+    }
+  });
+  await waitText("bpm", "76");
+  await waitText("source", "Bluetooth HR");
+  assert.match(await page.textContent("#watchTime"), /^Bluetooth/);
+  await waitText("bleHr", "76 bpm");
+  assert.equal(await page.textContent("#bleRmssd"), "—");
+  assert.equal(await page.textContent("#bleSdnn"), "—");
+  assert.match(await page.textContent("#bleHrv"), /HRV pending/);
+
+  // Sensor contact loss must gate invalid BPM and pause HRV fail-closed.
+  await page.evaluate(() => {
+    window.__mockBle.emit({
+      bpm: 199,
+      contactSupported: true,
+      contactDetected: false,
+      rrTicks: [400],
+    });
+  });
+  await waitText("bleHr", "—");
+  assert.equal(await page.textContent("#bpm"), "76");
+  assert.match(await page.textContent("#bleStatus"), /Check sensor contact/);
+  assert.equal(await page.textContent("#bleRmssd"), "—");
+
+  // Accumulate >= 60 s clean RR intervals -> unlock RMSSD & SDNN.
+  await page.evaluate(() => {
+    const rsaTick = (i) =>
+      Math.round(((800 + 28 * Math.sin((2 * Math.PI * i) / 7)) * 1024) / 1000);
+    for (let i = 0; i < 80; i++) {
+      window.__mockBle.emit({ bpm: 75, rrTicks: [rsaTick(i + 5)] });
+    }
+  });
+  await waitText("bpm", "75");
+  await waitText("bleHr", "75 bpm");
+  assert.match(await page.textContent("#bleRmssd"), /^\d+\.\d ms$/);
+  assert.match(await page.textContent("#bleSdnn"), /^\d+\.\d ms$/);
+  assert.match(await page.textContent("#bleHrv"), /clean RR/);
+
+  // Verify Light & Dark themes and responsive layout with BLE open.
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.click("#watch [data-close]");
+  await page.click("#theme");
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.theme),
+    "light",
+  );
+  await page.click("#theme");
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.theme),
+    "dark",
+  );
+
+  // Export CSV captures live BLE HR source cleanly.
+  const bleDownload = page.waitForEvent("download");
+  await click("export");
+  const bleCsv = await readFile(await (await bleDownload).path(), "utf8");
+  assert.match(bleCsv, /ble_hr:polar_h10,\d+,75,provisional/);
+
+  // Stop disconnects BLE cleanly and removes all GATT listeners.
+  await click("stop");
+  await waitText("links", "No wearable linked");
+  await waitText("bpm", "—");
+  assert.equal(await page.isVisible("#bleMetrics"), false);
+  assert.deepEqual(await page.evaluate(() => window.__mockBle.counts()), {
+    deviceListeners: 0,
+    charListeners: 0,
+    connected: false,
+    notify: false,
+  });
+
+  // Safari / unsupported browser graceful 1-line fallback check.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+    });
+    Object.defineProperty(navigator, "bluetooth", {
+      configurable: true,
+      value: undefined,
+    });
+  });
+  await page.reload();
+  await page.click("#connect");
+  await page.click("#ble > summary");
+  assert.equal(await page.isVisible("#bleNotice"), true);
+  assert.equal(
+    (await page.textContent("#bleNotice")).trim(),
+    "Chrome or Edge required for Bluetooth HR; use Apple Shortcut QR above.",
+  );
+  assert.equal(await page.isVisible("#bleControls"), false);
+
   assert.deepEqual(errors, []);
   console.log("Dashboard synthetic Chromium checks passed");
 } finally {

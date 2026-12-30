@@ -1048,6 +1048,62 @@ details li {
 .pair-error .state::before {
   background: var(--accent);
 }
+.ble-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+.ble-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--edge);
+  flex: none;
+}
+.ble-status[data-state="connecting"]::before {
+  background: var(--ink);
+  animation: beat 1.4s var(--ease) infinite;
+}
+.ble-status[data-state="connected"]::before,
+.ble-status[data-state="warning"]::before,
+.ble-status[data-state="error"]::before {
+  background: var(--accent);
+}
+.ble-status[data-state="warning"],
+.ble-status[data-state="error"] {
+  color: var(--alert);
+}
+.ble-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+}
+.ble-stat {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ble-stat span {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.ble-stat b {
+  font-size: 17px;
+  line-height: 1.25;
+}
+#bleHrv:empty {
+  display: none;
+}
+#bleNotice {
+  color: var(--ink);
+}
 .window {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
