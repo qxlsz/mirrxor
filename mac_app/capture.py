@@ -18,6 +18,183 @@ from .camera_status import (
     open_error_payload,
     read_error_message,
 )
+from .face_lock import (
+    LockConfig,
+    LockState,
+    PrimaryFaceLock,
+    box_to_scaled_tuple,
+    detections_from_boxes,
+    face_lock_summary_payload,
+    is_multi_face_reset_reason,
+    make_cut_reset_output,
+)
+
+
+class _LockedBoxDetector:
+    """Thin detector proxy supplying only the locked primary box to StreamingDecoder."""
+
+    def __init__(self, guard):
+        self._guard = guard
+
+    def detectMultiScale(self, *args, **kwargs):
+        box = self._guard._pending_box_scaled
+        if box is None:
+            return ()
+        return np.array([box], dtype=float)
+
+
+class FaceLockGuard:
+    """Wraps a StreamingDecoder with the 5-state PrimaryFaceLock state machine.
+
+    Background Tier-1 passersby and persistent smaller background faces are filtered
+    out while LOCKED so they never wipe out a seated user's 20 s recording. Any
+    identity_epoch bump immediately resets the underlying decoder's optical buffer
+    while preserving strictly monotonic reading_id values.
+    """
+
+    DETECT_INTERVAL_S = 0.24
+
+    def __init__(self, decoder, lock=None):
+        self.decoder = decoder
+        if isinstance(lock, PrimaryFaceLock):
+            self.lock = lock
+        elif isinstance(lock, LockConfig):
+            self.lock = PrimaryFaceLock(lock)
+        else:
+            self.lock = PrimaryFaceLock()
+        self._raw_detector = decoder.detector
+        self._pending_box_scaled = None
+        self.decoder.detector = _LockedBoxDetector(self)
+        self._offset = 0
+        self._sequence = 0
+        self._next_detect_t = None
+        self._last_t = None
+        self._last_epoch = self.lock.identity_epoch
+        self.last_output = None
+        self.last_epoch_reset = False
+
+    def _blank(self, status):
+        return dict(
+            reading_id=self._sequence,
+            window_start=None,
+            window_end=None,
+            status=status,
+            progress=0.0,
+            bpm=None,
+            rois=[],
+            trace=[],
+            scores=[],
+            bpm_axis=[],
+        )
+
+    def _reset_decoder_internal(self):
+        self._offset = self._sequence
+        self._pending_box_scaled = None
+        self.decoder.reset()
+
+    def reset(self):
+        self._offset = 0
+        self._sequence = 0
+        self._next_detect_t = None
+        self._last_t = None
+        self._pending_box_scaled = None
+        self.lock.reset()
+        self._last_epoch = self.lock.identity_epoch
+        self.last_output = None
+        self.last_epoch_reset = False
+        self.decoder.reset()
+
+    def status_payload(self):
+        if self.last_output is None:
+            return None
+        return face_lock_summary_payload(
+            self.last_output,
+            epoch_reset=self.last_epoch_reset,
+        )
+
+    def push(self, frame, t):
+        if not math.isfinite(t) or (
+            self._last_t is not None and not 0 < t - self._last_t <= 0.55
+        ):
+            self._last_t = None
+            self._next_detect_t = None
+            self.lock.reset()
+            self._last_epoch = self.lock.identity_epoch
+            self.last_output = None
+            self.last_epoch_reset = True
+            self._reset_decoder_internal()
+            return self._blank("gap")
+        self._last_t = t
+
+        h, w = frame.shape[:2]
+        size_reset = self.lock.set_frame_size(w, h)
+        scale = min(1.0, 360.0 / max(w, h))
+
+        is_tick = self._next_detect_t is None or t >= self._next_detect_t - 1e-9
+        if is_tick:
+            self._next_detect_t = t + self.DETECT_INTERVAL_S
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            small = cv2.resize(
+                gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA
+            )
+            raw_faces = self._raw_detector.detectMultiScale(
+                small, 1.15, 5, minSize=(30, 30)
+            )
+            detections = detections_from_boxes(raw_faces, scale=scale)
+        else:
+            detections = ()
+
+        out = self.lock.step(t, detections, is_detector_tick=is_tick)
+        epoch_bumped = size_reset or (out.identity_epoch != self._last_epoch)
+        self._last_epoch = out.identity_epoch
+        self.last_output = out
+        self.last_epoch_reset = epoch_bumped
+
+        if (
+            out.lock_state in (LockState.LOCKED.value, LockState.OCCLUDED_COAST.value)
+            and out.primary_box is not None
+        ):
+            if epoch_bumped:
+                self._reset_decoder_internal()
+            self._pending_box_scaled = box_to_scaled_tuple(out.primary_box, scale)
+            result = self.decoder.push(frame, t)
+            if "cut" in result.get("status", "").split("+"):
+                self.last_output = make_cut_reset_output(self.lock, t)
+                self._last_epoch = self.lock.identity_epoch
+                self.last_epoch_reset = True
+                self._next_detect_t = None
+                self._reset_decoder_internal()
+            self._sequence = self._offset + result["reading_id"]
+            return dict(result, reading_id=self._sequence)
+
+        self._pending_box_scaled = None
+        if epoch_bumped or getattr(self.decoder, "batch", None) or getattr(self.decoder, "box", None) is not None:
+            self._reset_decoder_internal()
+
+        if out.lock_state == LockState.ACQUIRING.value:
+            return self._blank("collecting")
+        if out.lock_state == LockState.REACQUIRE_OR_RESET.value and is_multi_face_reset_reason(out.reason):
+            return self._blank("multiple_faces")
+        return self._blank("face")
+
+
+def _is_fixed_face_fixture(detector):
+    mod = sys.modules.get("macpulse.verify")
+    fixed_cls = getattr(mod, "FixedFace", None) if mod is not None else None
+    return fixed_cls is not None and isinstance(detector, fixed_cls)
+
+
+def _should_enable_face_lock(decoder, face_lock):
+    if face_lock is False:
+        return False
+    if isinstance(face_lock, (PrimaryFaceLock, LockConfig)):
+        return True
+    if not callable(getattr(type(decoder), "_sample", None)):
+        return False
+    detector = getattr(decoder, "detector", None)
+    if detector is None or not callable(getattr(detector, "detectMultiScale", None)):
+        return False
+    return not _is_fixed_face_fixture(detector)
 
 
 class RepeatGuard:
@@ -95,12 +272,17 @@ def _read_isp_status(cap):
 
 
 def run(path, stop, source, factory=None, env=None, *,
-        wall_clock=time.time, mono_clock=time.monotonic):
+        wall_clock=time.time, mono_clock=time.monotonic, face_lock=True):
     try:
         if factory is None:
             from macpulse.decoder import PulseDecoder as factory
         decoder = factory(path)
-        guard = RepeatGuard(decoder)
+        lock_guard = (
+            FaceLockGuard(decoder, lock=face_lock)
+            if _should_enable_face_lock(decoder, face_lock)
+            else None
+        )
+        guard = RepeatGuard(lock_guard if lock_guard is not None else decoder)
     except Exception:
         send(dict(error="Model unavailable. Check the local weights and config."))
         return
@@ -117,6 +299,7 @@ def run(path, stop, source, factory=None, env=None, *,
         last_stamp = None
         last_isp_sent = None
         last_isp_poll = None
+        last_face_lock_sent = None
         while not stop.is_set():
             ok, frame = cap.read()
             if stop.is_set():
@@ -149,6 +332,13 @@ def run(path, stop, source, factory=None, env=None, *,
                 send(dict(error=read_error_message(BRIDGE_READ_DISCONTINUITY)))
                 break
             meta = dict(time=now, w=w, h=h, result=result)
+            if lock_guard is not None:
+                fl_data = lock_guard.status_payload()
+                if fl_data is not None and (
+                    fl_data.get("epoch_reset") or fl_data != last_face_lock_sent
+                ):
+                    meta["face_lock"] = fl_data
+                    last_face_lock_sent = fl_data
             if last_isp_poll is None or now - last_isp_poll >= 2.0:
                 last_isp_poll = now
                 isp_data = _read_isp_status(cap)
@@ -159,7 +349,10 @@ def run(path, stop, source, factory=None, env=None, *,
     finally:
         if cap is not None:
             cap.release()
-        decoder.reset()
+        if lock_guard is not None:
+            lock_guard.reset()
+        else:
+            decoder.reset()
 
 
 def main(*, public=False):

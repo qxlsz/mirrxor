@@ -43,6 +43,8 @@ class Dashboard(QWidget):
         self.last_frame = None
         self._last_display = None
         self.isp_guard = None
+        self.face_lock = None
+        self._face_lock_epoch = None
         self._session_device_uid = None
         self._active_device_uid = None
         self._last_selected_device_uid = None
@@ -324,6 +326,8 @@ class Dashboard(QWidget):
         self.last_frame = None
         self._last_display = None
         self.isp_guard = None
+        self.face_lock = None
+        self._face_lock_epoch = None
         self.reading_id = 0
         self.result = {}
         self.image = self.header = self.personal = None
@@ -370,6 +374,8 @@ class Dashboard(QWidget):
         self.last_frame = None
         self._last_display = None
         self.isp_guard = None
+        self.face_lock = None
+        self._face_lock_epoch = None
         self.result = {}
         self.image = self.header = self.personal = None
         self.pending = []
@@ -467,6 +473,8 @@ class Dashboard(QWidget):
             return
         t, w, h = meta["time"], meta["w"], meta["h"]
         if "multiple_faces" in meta["result"]["status"]:
+            if isinstance(meta.get("face_lock"), dict) and meta["face_lock"].get("epoch_reset"):
+                self._apply_face_lock(meta["face_lock"], t)
             self.stop("Multiple faces detected. Paused for privacy. Restart only when alone.")
             return
         clock = time.monotonic()
@@ -488,6 +496,8 @@ class Dashboard(QWidget):
             self.note = snap.note
         if "isp_guard" in meta:
             self._update_isp_guard(meta["isp_guard"])
+        if "face_lock" in meta:
+            self._apply_face_lock(meta["face_lock"], t)
         self.last_frame = t
         self.quality.record_decoder_result(t, meta["result"])
         self.image = QImage(pixels, w, h, 3*w, QImage.Format_BGR888).copy()
@@ -539,6 +549,28 @@ class Dashboard(QWidget):
             return
         state = evaluate_isp_guard_event(payload)
         self.isp_guard = state if state.valid else None
+
+    def _apply_face_lock(self, payload, t):
+        if not isinstance(payload, dict):
+            return
+        self.face_lock = payload
+        raw_epoch = payload.get("identity_epoch")
+        epoch = (
+            int(raw_epoch)
+            if isinstance(raw_epoch, int) and not isinstance(raw_epoch, bool)
+            else None
+        )
+        epoch_bumped = bool(payload.get("epoch_reset")) or (
+            epoch is not None
+            and self._face_lock_epoch is not None
+            and epoch > self._face_lock_epoch
+        )
+        if epoch is not None:
+            self._face_lock_epoch = epoch
+        if epoch_bumped:
+            self._last_display = None
+            self.personal = None
+            self.quality.record_identity_epoch_reset(t if math.isfinite(t) else None)
 
     def isp_hint(self):
         """Quiet, non-nagging hint only when Portrait Effect or Studio Light is active."""

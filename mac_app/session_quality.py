@@ -621,7 +621,20 @@ class SessionQualityTracker:
 
         self._last_stop_t: float | None = None
         self._last_stop_involuntary: bool = False
+        self._last_identity_epoch: int | None = None
         self._clear_run_state()
+
+    def record_identity_epoch_reset(self, t: float | None = None) -> None:
+        """Cleanly reset session quality state when PrimaryFaceLock bumps identity_epoch.
+
+        Clears all prior-epoch durations, event counts, and freshness cursors so
+        two identity epochs never share session quality state. When a finite frame
+        timestamp is supplied, re-anchors an active run at ``t`` so subsequent
+        frames maintain exact partition invariants.
+        """
+        self.reset()
+        if t is not None and _is_finite_number(t):
+            self.record_start(float(t))
 
     def _clear_run_state(self) -> None:
         self._active: bool = False
@@ -1009,7 +1022,25 @@ class SessionQualityTracker:
             t = at_t if at_t is not None else meta.get("time")
             if t is None:
                 raise ValueError("Capture frame message requires 'time' or at_t")
-            self.record_decoder_result(float(t), meta["result"])
+            now = float(t)
+            face_lock = meta.get("face_lock")
+            if isinstance(face_lock, Mapping):
+                raw_epoch = face_lock.get("identity_epoch")
+                epoch = (
+                    int(raw_epoch)
+                    if isinstance(raw_epoch, int) and not isinstance(raw_epoch, bool)
+                    else None
+                )
+                epoch_bumped = bool(face_lock.get("epoch_reset")) or (
+                    epoch is not None
+                    and self._last_identity_epoch is not None
+                    and epoch > self._last_identity_epoch
+                )
+                if epoch_bumped:
+                    self.record_identity_epoch_reset(now if _is_finite_number(now) else None)
+                if epoch is not None:
+                    self._last_identity_epoch = epoch
+            self.record_decoder_result(now, meta["result"])
             return
 
     def _close_run_with_failure(
