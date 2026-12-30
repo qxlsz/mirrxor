@@ -1,0 +1,75 @@
+namespace v12
+
+// Monotone chrominance-phase release head, trained in BloodTorch as a noise-contrastive classifier.
+// Each row has D=24 label-free physics features oriented so that larger means more pulse-like:
+//   - 6 Beer-Lambert hemoglobin chrominance angle & orthogonal-residual features
+//   - 7 cross-ROI narrowband complex PLV & zero-overlap sub-window phase continuity features
+//   - 6 peak-to-local-sidelobe sharpness, narrowband concentration & 2f0 harmonic features
+//   - 5 4-sub-window agreement & v0.4 ranker margin features
+// Every weight enters squared so more evidence never lowers the score, and H=12 min(h, 0) veto
+// units allow any weak physics axis to veto noise or a wrong rate.
+//   score = min(x*W^2 + b, 0)*V^2 + x*U^2 + c      loss = cross entropy of [0, score]
+// Python supplies rows and initial values. Every kept number is printed as exact IEEE-754 bits.
+const D: u64 = 24
+const H: u64 = 12
+const N: u64 = 4096
+const STEPS: u64 = 400
+
+fn floats(file: str, count: u64) -> Vec<f32> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let raw = std.sys.Fs.read(file)?
+    if raw.len() != count*4 { fail std.Malformed { at: raw.len() } }
+    let buf = std.bytes.Reader.new(raw.view_of())
+    let data = Vec.with_capacity<f32>(count)
+    for _ in 0..count { data.push(std.f32.from_bits(buf.u32_le() ?? 0)) }
+    data
+}
+
+fn dump(name: str, values: [f32]) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for v in values { std.sys.Stdio.write_out("${name},${v.to_bits()}\n")? }
+}
+
+fn squared(mut t: bloodtorch.GradTape, ps: bloodtorch.ParamSet, id: bloodtorch.ParamId) -> bloodtorch.Var fails { bloodtorch.TapeError } {
+    let p = t.param(ps,id)?
+    t.mul(ps,p,p)?
+}
+
+pub fn main() fails { std.Malformed, std.sys.IoError, bloodtorch.TapeError, bloodtorch.TensorError, bloodtorch.ParamError, bloodtorch.OptimError } {
+    provide { std.sys.Host } {
+        let ps = bloodtorch.ParamSet.new()
+        let w = ps.register("unit.weight",bloodtorch.Tensor.from_vec(floats("w",D*H)?,[D,H])?)?
+        let b = ps.register("unit.bias",bloodtorch.Tensor.from_vec(floats("b",H)?,[H])?)?
+        let v = ps.register("veto.weight",bloodtorch.Tensor.from_vec(floats("v",H)?,[H,1])?)?
+        let u = ps.register("direct.weight",bloodtorch.Tensor.from_vec(floats("u",D)?,[D,1])?)?
+        let c = ps.register("score.bias",bloodtorch.Tensor.from_vec(floats("c",1)?,[1])?)?
+        let rows = floats("x",N*D)?
+        let marks = floats("y",N)?
+        let labels = Vec.new<u64>()
+        for m in marks {
+            if m != 0.0 && m != 1.0 { fail std.Malformed { at: labels.len() } }
+            labels.push(if m == 1.0 { 1 } else { 0 })
+        }
+        let schedule = bloodtorch.Schedule.Linear { peak: 0.02, warmup: 20, total: STEPS, floor: 0.002 }
+        let opt = bloodtorch.Optimizer.new(ps,.Adamw,schedule,0.01,.Some(1.0),0.99)?
+        for step in 0..STEPS+1 {
+            let t = bloodtorch.GradTape.new(step < STEPS)
+            let x = t.input(bloodtorch.Tensor.from_vec(rows.clone(),[N,D])?)
+            let minus = t.input(bloodtorch.Tensor.from_vec([-1.0],[1])?)
+            let pair = t.input(bloodtorch.Tensor.from_vec([0.0,1.0],[1,2])?)
+            let h = t.add(ps,t.matmul(ps,x,squared(mut t,ps,w)?)?,t.param(ps,b)?)?
+            let low = t.mul(ps,t.relu(ps,t.mul(ps,h,minus)?)?,minus)?
+            let s = t.add(ps,t.matmul(ps,low,squared(mut t,ps,v)?)?,t.matmul(ps,x,squared(mut t,ps,u)?)?)?
+            let score = t.add(ps,s,t.param(ps,c)?)?
+            let loss = t.cross_entropy(ps,t.matmul(ps,score,pair)?,labels.view_of())?
+            std.sys.Stdio.write_out("loss,${t.value(ps,loss).at([]).to_bits()}\n")?
+            if step == STEPS { dump("score",t.value(ps,score).values())?; break }
+            ps.zero_grad()
+            t.backward(mut ps,loss)?
+            let _ = opt.step(mut ps)?
+        }
+        dump("w",ps.value(w).values())?
+        dump("b",ps.value(b).values())?
+        dump("v",ps.value(v).values())?
+        dump("u",ps.value(u).values())?
+        dump("c",ps.value(c).values())?
+    }
+}
