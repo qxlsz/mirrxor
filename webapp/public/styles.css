@@ -81,6 +81,12 @@ h2 {
 }
 
 /* Bar */
+footer {
+  border-top: 1px solid var(--line);
+  padding: 20px 0 32px;
+  font-size: 13px;
+  color: var(--quiet);
+}
 .bar {
   border-bottom: 1px solid var(--line);
 }
@@ -121,6 +127,13 @@ h2 {
 #account .retain {
   margin: 12px 0;
   max-width: 66ch;
+}
+#account h4 {
+  border-top: 1px solid var(--line);
+  margin: 12px 0;
+  padding-top: 16px;
+  font-size: 15px;
+  font-weight: 400;
 }
 #clips {
   margin-top: 20px;

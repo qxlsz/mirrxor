@@ -189,7 +189,7 @@ export function wearables($) {
       if (releases) $("dmg").href = releases;
       if (dmg) {
         $("dmg").href = dmg;
-        $("dmg").textContent = "Download Mac .dmg";
+        $("dmg").textContent = "Download MirrXor for Mac";
         $("checksum").textContent =
           "SHA-256 · " + (sha || "Unavailable. Verify before opening.");
       }

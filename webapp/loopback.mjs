@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { endpoint, trusted } from "./lib/relay.mjs";
 import { memory } from "./lib/store.mjs";
+import macRelease from "./api/mac-release.mjs";
 
 const config = JSON.parse(
   readFileSync(new URL("vercel.json", import.meta.url)),
@@ -28,6 +29,7 @@ export function relay(options = {}) {
       if (/^\/api\/(session|join|send|stop|poll|healthz)$/.test(path))
         return endpoint(path.slice(5), settings)(req, res);
       if (!trusted(req, settings.origin)) return res.writeHead(403).end();
+      if (path === "/api/mac-release") return macRelease(req, res);
       if (path === "/api/auth/google/me" && req.method === "GET")
         return res
           .writeHead(200, { "Content-Type": "application/json" })

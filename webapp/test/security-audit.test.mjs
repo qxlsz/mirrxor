@@ -493,6 +493,42 @@ test("all six Vercel handlers accept platform-parsed requests using shared REST 
   assert.equal(db.rooms.size, 0);
 });
 
+test("Mac release manifest is public, uncached and preserves the exact installer digest", async (t) => {
+  const { call } = await fixture(t);
+  const release = {
+    version: "0.4.2",
+    url: "https://example.test/MirrXor-arm64.dmg",
+    sha256: "A1be".repeat(16),
+    notes: "MirrXor for Mac",
+  };
+  for (const field of Object.keys(release)) {
+    const key = "PUBLIC_MAC_DMG_" + field.toUpperCase();
+    const original = process.env[key];
+    t.after(() => {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    });
+    delete process.env[key];
+  }
+  const get = () => call("/api/mac-release", {}, {}, "GET");
+  const response = await get();
+  assert.equal(response.code, 200);
+  assert.equal(response.headers["cache-control"], "no-store");
+  assert.equal(response.headers["content-type"], "application/json");
+  assert.deepEqual(response.data, {
+    ok: true,
+    app: "MirrXor",
+    version: "0.4.1",
+    url: null,
+    sha256: null,
+    notes: "MirrXor for Apple Silicon (experimental local POS)",
+  });
+  for (const [field, value] of Object.entries(release))
+    process.env["PUBLIC_MAC_DMG_" + field.toUpperCase()] = value;
+  assert.deepEqual((await get()).data, { ok: true, app: "MirrXor", ...release });
+  assert.equal((await call("/api/mac-release")).code, 405);
+});
+
 test("Vercel static root and browser module are separate from relay and Oura functions", async (t) => {
   const config = JSON.parse(readFileSync("vercel.json"));
   assert.equal(config.framework, null);
@@ -501,6 +537,7 @@ test("Vercel static root and browser module are separate from relay and Oura fun
     "feedback",
     "healthz.mjs",
     "join.mjs",
+    "mac-release.mjs",
     "oura",
     "poll.mjs",
     "send.mjs",

@@ -56,6 +56,14 @@ try {
   assert.equal(url.origin + url.pathname, origin + "/pair");
   const phone = await context.newPage();
   await phone.goto(origin + "/pair");
+  assert.equal(await phone.title(), "Manual reference · MirrXor");
+  assert.equal(await phone.textContent("footer"), "Built by Blood");
+  if (process.env.PREVIEWS)
+    await phone.screenshot({
+      path: process.env.PREVIEWS + "/pair.png",
+      fullPage: true,
+      animations: "disabled",
+    });
   assert.ok(await phone.isDisabled("#join"));
   async function paste(text) {
     return phone.locator("#privateLink").evaluate((field, text) => {

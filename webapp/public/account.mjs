@@ -50,6 +50,7 @@ export function summarize(rows, start, end) {
 export function feedbackPanel($) {
   const buttons = document.querySelectorAll("[data-account]");
   const notice = $("accountNotice");
+  const local = $("localSummary");
   let state, started, draft, expiry, upload;
   function clearDraft() {
     clearTimeout(expiry);
@@ -65,7 +66,18 @@ export function feedbackPanel($) {
     $("saveConsent").disabled =
       $("numeric").checked === numeric && $("replay").checked === replay;
     $("revoke").hidden = !numeric && !replay;
+    $("sendReport").disabled = !numeric || !$("numeric").checked;
+    $("uploadClip").disabled =
+      !replay || !$("replay").checked || !$("clip").files.length;
   }
+  function updateLocal() {
+    $("review").hidden = !local.checked;
+    if (!local.checked) {
+      started = null;
+      clearDraft();
+    }
+  }
+  local.onchange = updateLocal;
   function render() {
     const { signedIn, user, consent, ingestConfigured } = state;
     $("accountBar").hidden = $("account").hidden = state.configured === false;
@@ -91,11 +103,11 @@ export function feedbackPanel($) {
         : replay
           ? "Replay on"
           : "Replay off");
-    if (!numeric) {
-      started = null;
-      clearDraft();
-      $("guidance").textContent = $("previous").textContent = "";
+    if (!signedIn) {
+      local.checked = false;
+      updateLocal();
     }
+    if (!numeric) $("guidance").textContent = $("previous").textContent = "";
     if (!replay) {
       upload?.abort();
       $("clip").value = "";
@@ -137,6 +149,7 @@ export function feedbackPanel($) {
       notice.textContent = "";
       const controls = [
         ...buttons,
+        local,
         $("numeric"),
         $("replay"),
         $("clip"),
@@ -153,9 +166,9 @@ export function feedbackPanel($) {
           "Could not complete the request. Check your connection and account.";
       } finally {
         for (const b of controls) b.disabled = false;
-        $("replay").disabled = !state.ingestConfigured && !state.consent?.replayVideoOptIn;
+        $("replay").disabled =
+          !state.ingestConfigured && !state.consent?.replayVideoOptIn;
         if (state.signedIn) choices();
-        $("uploadClip").disabled = !$("clip").files.length;
       }
     };
   }
@@ -182,6 +195,10 @@ export function feedbackPanel($) {
         { numericTraceOptIn, replayVideoOptIn },
         state.user.id,
       );
+      if (revoke) {
+        local.checked = false;
+        updateLocal();
+      }
       state = { ...state, consent };
       render();
       await refresh();
@@ -201,9 +218,7 @@ export function feedbackPanel($) {
     notice.textContent = "Feedback sent.";
     await refresh();
   });
-  $("clip").onchange = () => {
-    $("uploadClip").disabled = !$("clip").files.length;
-  };
+  $("clip").onchange = choices;
   $("uploadClip").onclick = action(async () => {
     const file = $("clip").files[0];
     if (
@@ -251,7 +266,7 @@ export function feedbackPanel($) {
   });
   return {
     begin() {
-      if (!state?.signedIn || !state.consent.numericTraceOptIn) return;
+      if (!state?.signedIn || !local.checked) return;
       clearDraft();
       started = Date.now();
       notice.textContent = "";

@@ -1,4 +1,30 @@
-# MirrXor pulse monitor
+# MirrXor
+
+**Built by Blood**
+
+MirrXor estimates heart rate from changes in skin color in your browser. Start the camera, allow access and wait about 20 seconds for the first estimate. Pair a wearable or import readings to compare them. You can use the camera without a Google account. The estimates are experimental.
+
+## What stays in this tab
+
+Camera frames stay on your device. MirrXor never records camera video. The dashboard keeps up to 30 minutes of numeric camera and wearable readings in memory while you measure. Stop clears those live readings. **Keep camera windows** separately retains windows for delayed comparison. **Export CSV** saves a file on your device.
+
+When signed in, open **04 · Account & feedback**. Under **In this tab**, choose to keep a summary before starting the camera. This choice applies immediately in the current tab and sends nothing. Stop keeps the last estimate, a matching Watch reading if available, session duration, sample count and fraction of seconds with estimates. The summary covers up to 30 minutes. It expires 30 minutes after Stop. You can review it without enabling either upload permission.
+
+## What leaves your device
+
+Google sign-in supplies your account identity. Your email identifies the account for feedback and guidance only. A signed one-day session cookie contains your display name, email and opaque account ID. Reports and Studio uploads use that ID. Under **Sent from this device**, choose either permission independently and select **Save choices**. MirrXor saves these settings to your account. Saving sends no readings or clips.
+
+- **Send feedback** sends the reviewed numeric summary, source, optional note and any linked Studio receipt to MirrXor. It excludes raw frames, the full trace and imported files. MirrXor keeps the latest 50 reports and shows your latest feedback, average error for matched reports and any guidance. Leave identifying details out of notes.
+- **Upload clip to Studio** sends only the existing MP4, MOV or WebM file you select, up to 100 MiB, directly to Studio. Upload before sending feedback to link the receipt to the current summary. The video bypasses Vercel and Redis.
+- Pairing and Oura are separate choices. Pairing sends encrypted readings through the relay. **Compare Oura** sends session times to the proxy to retrieve wearable samples. The local file and paste tools process your data in the tab.
+
+## Revoke or delete
+
+**Discard summary**, turning off local retention, starting another camera session, signing out or leaving the page clears your draft. Use **Clear comparison** for delayed windows. Delete exported files on your device.
+
+Choose **Revoke and delete feedback** and confirm to disable both upload permissions, clear your local summary and delete stored feedback and guidance. Turning off numeric sharing and saving also deletes account reports and guidance. Signing out alone keeps saved account choices and reports. Already issued Studio tokens expire within ten minutes. Ask the Studio operator to delete uploaded clips separately. See the [Studio setup and retention guide](../tools/studio_ingest/README.md).
+
+## Local setup
 
 From this directory with Node 22, run `npm ci`, `npm test`, then `npm start`. Open [the dashboard](http://127.0.0.1:8080). Try synthetic demo without granting camera access. Demo disables export and pairing. Stop clears both sources, closes the relay and discards the in-memory history. Previously saved files and copied links can remain on the device.
 
@@ -46,6 +72,7 @@ Select **Keep camera windows** before stopping. The latest camera run keeps up t
 - For Oura register `https://mirrxor.com/api/oura/callback` with the [Oura authorization service](https://cloud.ouraring.com/docs/authentication). Add `OURA_CLIENT_ID` and `OURA_CLIENT_SECRET` to Vercel alongside the origin and Redis variables. Redis needs SET EX NX and GETDEL for five-minute flow seeds. Without credentials the dashboard offers local import. Authorization uses a new tab and only the heartrate scope. Return to the original dashboard. Link status checks the cookie, and comparison detects provider rejection. The access cookie lasts at most 30 minutes. Disconnect clears cookies locally. Revoke provider access separately through Oura.
 - The HTTPS Oura proxy receives session bounds and sees Oura responses in memory. It never receives webcam readings or local imports. It requests at most the last 30 minutes and five pages. Keep callback query strings, cookies, request and response bodies and authorization headers out of logs and analytics. OAuth uses top-level redirects, so the existing self-only CSP remains in force.
 - Optional `PUBLIC_MAC_DMG_URL` must be a public HTTPS installer URL. Set `PUBLIC_MAC_DMG_SHA256` to its 64-character hex digest. Otherwise the card points to GitHub Releases and labels missing verification information. Installing a helper does not imply a live connection. Link status reflects connected QR relay, Oura cookie or matching local import.
+- `GET /api/mac-release` returns this URL and digest with `PUBLIC_MAC_DMG_VERSION` (default `0.4.1`) and `PUBLIC_MAC_DMG_NOTES`. Publish these four values together. The Mac client should skip updates when the URL or digest is missing and verify the downloaded DMG against the exact SHA-256 before offering it.
 
 When the camera signal dips, the dashboard keeps the last valid camera estimate dimmed with its age for up to 60 seconds. This is display only. The difference, the CSV export and delayed comparison use fresh readings alone. The page gives no instruction to stay motionless.
 

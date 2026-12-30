@@ -17,7 +17,7 @@
       name="description"
       content="Experimental webcam pulse estimation compared with a wearable reference. Camera processing stays on your device."
     />
-    <title>Pulse monitor · MirrXor.com</title>
+    <title>MirrXor</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%230a0a0c'/%3E%3Cg fill='none' stroke='%23f4f2ee' stroke-width='2.5'%3E%3Ccircle cx='19' cy='24' r='10'/%3E%3Ccircle cx='29' cy='24' r='10'/%3E%3C/g%3E%3C/svg%3E"
@@ -32,7 +32,7 @@
           <svg viewBox="0 0 38 24" aria-hidden="true">
             <circle cx="13" cy="12" r="10" />
             <circle cx="25" cy="12" r="10" /></svg
-          >mirrxor
+          >MirrXor
         </div>
         <span class="quiet">Experimental · research only</span>
         <p id="links" role="status">Checking links…</p>
@@ -44,7 +44,7 @@
       </div>
     </header>
     <main class="wrap">
-      <h1>Pulse monitor</h1>
+      <h1>MirrXor</h1>
       <div class="layout">
         <section class="view" aria-label="Camera">
           <div class="stage">
@@ -81,7 +81,7 @@
               ></canvas>
             </div>
             <div class="ticks">
-              <span><span id="chartTitle">Pulse signal</span> · 20 s</span
+              <span><span id="chartTitle">Waveform</span> · 20 s</span
               ><span id="empty">Waiting for camera signal</span>
             </div>
           </div>
@@ -297,7 +297,7 @@
             </p>
             <div class="actions">
               <a id="dmg" class="button" hidden rel="noreferrer"
-                >Download Mac .dmg · Check releases</a
+                >MirrXor for Mac · Check releases</a
               >
             </div>
             <div class="sha">
@@ -323,24 +323,36 @@
             <h3><span>04</span>Account &amp; feedback</h3>
             <div>
               <p id="identity">Sign in to share session feedback and see guidance.</p>
+              <p class="fine">Your Google email identifies your account for feedback and guidance only.</p>
               <div class="actions"><button data-account>Sign in with Google</button></div>
             </div>
             <div id="preferences" hidden>
+              <h4>In this tab</h4>
+              <p class="fine">Camera frames stay on this device. MirrXor keeps up to 30 minutes of
+                heart rate readings in memory during a session and never records camera video.</p>
+              <label class="retain"><input id="localSummary" type="checkbox" autocomplete="off" />
+                Starting with my next camera session, keep a summary of my estimate and any matching Watch reading for 30 minutes after Stop.</label>
+              <h4>Sent from this device</h4>
+              <p class="fine">Save these permissions to your account. Each report or clip needs a separate action.</p>
               <label class="retain"><input id="numeric" type="checkbox" autocomplete="off" />
-                Keep a numeric summary in this tab after Stop and let me send it for feedback.</label>
+                When I select Send feedback, share my numeric summary, note and any clip receipt with MirrXor.</label>
               <label class="retain"><input id="replay" type="checkbox" autocomplete="off" />
-                Let me upload replay clips I choose directly to MirrXor Studio.</label>
+                When I select Upload clip, send the video file I choose directly to MirrXor Studio.</label>
               <div class="actions">
                 <button id="saveConsent">Save choices</button>
                 <button class="text" id="revoke">Revoke and delete feedback</button>
               </div>
               <p id="sharing" class="fine" role="status"></p>
+              <p class="fine">Revoke at any time to delete saved reports and guidance.
+                Ask the Studio operator to delete uploaded clips separately.</p>
               <div id="reports" hidden>
                 <div class="result">
                   <p id="guidance" role="status"></p>
                   <p id="previous" class="fine"></p>
-                  <p id="summary"></p>
                 </div>
+              </div>
+              <div id="review" hidden>
+                <p id="summary" role="status"></p>
                 <div class="fields" id="draft" hidden>
                   <label>Session note (optional)
                     <input id="feedbackNote" maxlength="180" autocomplete="off" placeholder="What did you notice?" />
@@ -358,7 +370,6 @@
                   </label>
                 </div>
                 <div class="actions"><button id="uploadClip" disabled>Upload clip to Studio</button></div>
-                <p class="fine">Revoking access leaves clips already sent to Studio in place.</p>
               </div>
               <p id="accountNotice" role="status"></p>
             </div>
@@ -366,12 +377,13 @@
         </div>
       </section>
     </main>
+    <footer class="wrap">Built by Blood</footer>
     <dialog id="consent" aria-labelledby="consentTitle">
       <h2 id="consentTitle">Start camera?</h2>
       <p>
         MirrXor uses your camera to estimate pulse from changes in skin color.
         Camera video is processed in this tab and never uploaded or saved.
-        If you enabled feedback, Stop keeps a numeric summary here for review.
+        If you chose to keep a summary in this tab, Stop saves it here for review.
       </p>
       <p>
         Stop clears live readings. If selected, the latest camera windows stay

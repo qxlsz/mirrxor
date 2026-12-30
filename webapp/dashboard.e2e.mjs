@@ -162,16 +162,20 @@ try {
       });
   };
   await page.waitForSelector("#setup:visible");
-  assert.match(await page.textContent("#dmg"), /Mac .dmg/);
+  assert.equal(await page.title(), "MirrXor");
+  assert.equal(await page.textContent("h1"), "MirrXor");
+  assert.equal(await page.textContent("footer"), "Built by Blood");
+  assert.match(await page.textContent("#dmg"), /MirrXor for Mac/);
   await page.waitForFunction(() =>
     document.querySelector("#cloud").textContent.includes("OURA_CLIENT_ID"),
   );
   await waitText("accountEmail", user.email);
   assert.ok(await page.isHidden("#reports"));
-  await page.check("#numeric");
-  await click("saveConsent");
-  await page.waitForSelector("#reports:visible");
-  assert.ok(await page.isHidden("#clips"));
+  assert.ok(await page.isHidden("#review"));
+  await page.check("#localSummary");
+  assert.ok(await page.isVisible("#review"));
+  assert.equal(consent.numericTraceOptIn, false);
+  assert.ok(await page.isDisabled("#saveConsent"));
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await preview("desktop");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -329,6 +333,13 @@ try {
   assert.equal(await page.textContent("#paired"), "");
   assert.equal(records.length, 0);
   await page.waitForSelector("#draft:visible");
+  assert.ok(await page.isDisabled("#sendReport"));
+  await page.check("#numeric");
+  assert.ok(await page.isDisabled("#sendReport"));
+  await click("saveConsent");
+  await page.waitForSelector("#reports:visible");
+  assert.ok(await page.isHidden("#clips"));
+  await page.waitForSelector("#sendReport:enabled");
   await page.fill("#feedbackNote", "The watch reading was steady.");
   await page.locator("#feedbackNote").blur();
   await page.setViewportSize({ width: 1280, height: 850 });
@@ -359,6 +370,8 @@ try {
   await page.waitForSelector("#reports", { state: "hidden" });
   assert.equal(records.length, 0);
   assert.ok(await page.isHidden("#clips"));
+  assert.ok(await page.isHidden("#review"));
+  assert.ok(!(await page.isChecked("#localSummary")));
   await page.click("#accountBar button");
   await waitText(
     "identity",

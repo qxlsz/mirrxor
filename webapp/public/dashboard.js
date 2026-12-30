@@ -260,7 +260,7 @@ function render() {
       ? Math.abs(Math.round(cameraReading.bpm) - Math.round(watchReading.bpm))
       : "—") + " bpm",
   );
-  $("chartTitle").textContent = demo ? "Synthetic signal" : "Pulse signal";
+  $("chartTitle").textContent = demo ? "Synthetic signal" : "Waveform";
   $("empty").textContent = camera
     ? $("camTime").textContent
     : "Waiting for camera signal";
