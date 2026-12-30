@@ -1936,3 +1936,94 @@ access:
   private `Build.command` rebuild with `.private/macpulse/` weights, verify real-weight
   parity (`test_real_model_parity` + `macpulse.verify`), and run short uncontrolled-lighting
   real MacBook/USB/Continuity camera checks.
+
+## macpulse Respiration & Sway-Lighting Veto Lock
+
+29 December 2026, `qxlsz/sprint-macpulse-respiration` (based on `origin/main` `462a672`).
+Preregistration lock committed **before** writing `macpulse/respiration.py` or
+`macpulse/test_respiration.py`, porting the verified pure-stdlib facial rPPG breathing-rate
+(`rRR`, 6–30 BrPM) estimator and background/multi-ROI sway-lighting strict vetoes from
+`origin/qxlsz/sprint-breath-bg-veto` and `origin/qxlsz/sprint-breath-bg-veto-js`
+(`a7d6cc2:experiments/ppg_respiration/breath_veto.mjs`) as a standalone, opt-in helper
+module with **zero** changes to `PulseDecoder` v0.4, `macpulse/features.py`, `webapp/`,
+`bench/`, or default `mac_app` capture/UI (`mic` OFF, `Personalize` paused).
+
+### Locked pure-stdlib API (`macpulse/respiration.py`)
+
+- **Runtime boundary:** Pure Python standard library only (`dataclasses`, `math`,
+  `statistics`, `typing` — zero `numpy`, `mlx`, `cv2`, `PySide6`, or third-party deps).
+  Runs cleanly on stock macOS Python 3.9.6 and inside `mac_app/offline.sb`.
+- **Non-diagnostic research-only labeling:**
+  - `RESEARCH_ONLY_LABEL = "non_diagnostic_research_only"`
+  - `RESEARCH_ONLY_NOTICE = "Research-only optical respiration estimate (6-30 BrPM); not a medical or diagnostic measurement."`
+  - `FACIAL_ROI_NAMES = ("forehead", "left_cheek", "right_cheek")`
+- **Frozen configuration & result dataclasses (exact `a7d6cc2` thresholds):**
+  - `RPPGRespirationConfig` (`resp_min_bpm=6.0`, `resp_max_bpm=30.0`, `bpm_step=0.25`,
+    `cardiac_min_hz=0.60`, `cardiac_max_hz=3.20`, `pos_window_s=1.6`,
+    `min_pulse_snr_db=3.0`, `min_cardiac_concentration=0.22`, `min_valid_beats=28`,
+    `max_ibi_outlier_frac=0.15`, `min_riiv_rms=0.0004`, `min_riav_cv=0.015`,
+    `min_rsa_rms_ms=5.0`, `resample_hz=4.0`, `min_resp_concentration=0.22`,
+    `rppg_consensus_tol_bpm=2.0`, `max_gap_s=0.25`, `min_duration_s=55.0`)
+  - `FusionConfig` (`disagreement_veto_tol_bpm=2.0`, `motion_weight=0.50`,
+    `rppg_weight=0.50`, `beat_nyquist_safety_ratio=0.48`)
+  - `BackgroundReferenceVetoConfig` (`resp_min_bpm=6.0`, `resp_max_bpm=30.0`,
+    `bpm_step=0.25`, `decimate_factor=6`, `candidate_match_tol_bpm=1.5`,
+    `noise_exclude_tol_bpm=2.5`, `min_bg_mean_rgb=8.0`, `max_bg_mean_rgb=250.0`,
+    `max_frozen_frac=0.80`, `veto_min_snr_db=8.5`, `veto_min_abs_corr=0.35`,
+    `standalone_veto_min_snr_db=12.0`, `standalone_veto_min_conc=0.35`)
+  - `MultiROICoherenceConfig` (`resp_min_bpm=6.0`, `resp_max_bpm=30.0`,
+    `min_roi_mean_rgb=8.0`, `max_roi_mean_rgb=250.0`, `max_frozen_frac=0.80`,
+    `max_spatial_phase_spread_deg=35.0`, `min_pairwise_corr=0.55`,
+    `max_spatial_gradient_ratio=0.85`, `max_chromatic_dispersion=0.28`)
+  - `CardiacExtractionResult` (POS cardiac waveform, HR/SNR, peaks, valid IBIs, QC flags)
+- **Signal primitives:** `mean_val`, `std_val`, `zero_phase_bandpass`, `resample_linear`,
+  `goertzel_hann_spectrum`, `spectral_concentration`, `estimate_cardiac_hr_and_snr`,
+  `detect_systolic_peaks_and_troughs`, `filter_valid_ibis`.
+- **rPPG respiration & veto functions:**
+  - `extract_pos_cardiac`, `estimate_rppg_riiv`, `estimate_rppg_riav`, `estimate_rppg_rsa`,
+    `combine_rppg_consensus`, `estimate_rppg_consensus`
+  - `fuse_with_disagreement_veto` (strict default `allow_single_cue_fallback=False`)
+  - `evaluate_background_reference_veto`, `evaluate_multi_roi_coherence`
+  - `fuse_with_bg_ref_veto`, `fuse_with_multi_roi_veto`, `fuse_with_bg_multi_roi_strict_veto`
+  - `evaluate_respiration_window` (opt-in end-to-end helper returning strictly finite
+    `allow_nan=False` JSON-compatible dict tagged with `label`, `notice`,
+    `non_diagnostic=True`, `research_only=True`, per-stage results, and `final`).
+- **Fail-closed safety contract:**
+  - Short windows (`< 55.0 s`), `< 60` frames, `< 12.0 Hz` FPS, non-monotonic timestamps,
+    `> 0.25 s` gaps, frozen streams (`> 80%` identical consecutive frames), missing facial
+    sub-ROIs, dark (`<= 1.0` face / `< 8.0` BG or sub-ROI), and clipped/saturated
+    (`> 250.0` BG or sub-ROI; `> 254.0` face in BG veto; `> 250.0` or clipped-at-rails in
+    `evaluate_respiration_window`) all fail closed (`bpm=None`).
+  - **Non-finite (`NaN`/`+Inf`/`-Inf`) hardening:** Any non-finite timestamp, RGB value,
+    candidate BPM, or upstream BPM/quality fails closed immediately (`bpm=None`,
+    `valid=False`, `usable=False`, `veto=True`, `non_finite_input` / `*_non_finite`) with
+    strictly finite outputs (`json.dumps(..., allow_nan=False)` guaranteed), closing the
+    IEEE-754 `NaN` comparison bypasses present in experimental `a7d6cc2` (`nan_timestamp`,
+    `nan_forehead_g`, `nan_bg_g`).
+
+### Locked verification gates (must all pass in Phase 2)
+
+1. **Unit & adversarial test suite (`macpulse.test_respiration`):** `>= 20` deterministic
+   pure-stdlib tests covering 6–30 BrPM clean estimation, POS/RIIV/RIAV/RSA consensus,
+   suppressed RSA, bradycardic beat-Nyquist aliasing, torso/shrug disagreement veto,
+   background spill dose-response (30%/10%/2% blocked, 0% spatially uniform identifiability
+   limit documented), off-frequency achromatic wall flicker invariance, static uneven
+   lighting + sway (both phase-divergence and specular-gradient/chromaticity subtypes),
+   dark/saturated/clipped/frozen/short-window/gap/low-fps/missing-ROI guards, `NaN`/`±Inf`
+   fail-closed `allow_nan=False` verification, and non-diagnostic research-only labeling —
+   passing in **both forward and reverse** order on stock Python 3.9.6 and under
+   `mac_app/offline.sb`.
+2. **Exact JS parity against `a7d6cc2:experiments/ppg_respiration/breath_veto.mjs`:**
+   File-based `$TMPDIR` JSONL cross-check (never interactive stdio pipe) across all `252`
+   locked benchmark trials (`132` `bg_veto` + `120` `base`) plus `23` finite adversarial
+   edge cases (`275` finite cases total) achieving **`100.0%` decision & ordered-reason
+   parity** and **`<= 1e-6` max absolute numeric diff**, plus separate confirmation that
+   all `13` `NaN`/`±Inf` cases strictly fail closed with zero non-finite output fields.
+3. **Zero regressions & portability:**
+   - `mac_app.portability --source .` reports `0 errors, 0 warnings`.
+   - `macpulse.test_fixtures` passes unchanged (`PulseDecoder` v0.4 untouched).
+   - Sandboxed `mac_app` suite under `mac_app/offline.sb` + unsandboxed
+     `mac_app.test_offline` and `mac_app.test_portability` pass cleanly.
+   - Single-threaded execution (`OMP/OPENBLAS/MKL/VECLIB=1`), wall time and peak RSS
+     measured via `/usr/bin/time -l`, `$TMPDIR` cleaned up on exit, and Git author &
+     committer verified as `qxlsz <qxlsz@users.noreply.github.com>`.
