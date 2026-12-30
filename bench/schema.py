@@ -7,11 +7,12 @@ REQUIRED = ("person_id", "day", "start_s", "window_id", "role", "condition",
             "reference_bpm", "estimates")
 OPTIONAL = ("duration_s", "subgroups", "schema")
 ESTIMATE_REQUIRED = ("method", "bpm")
-ESTIMATE_OPTIONAL = ("calibration_s", "reasons", "latency_s", "quality")
+ESTIMATE_OPTIONAL = ("calibration_s", "reasons", "latency_s", "quality", "raw_bpm")
 ROLES = ("fit", "calibration", "test")
 BPM_RANGE = (20, 300)
 DEFAULT_DURATION_S = 20.0
 TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
+SIGNED_NUMBER_TOKEN = re.compile(r"^-[0-9]{1,32}(?:\.[0-9]{1,31})?$")
 # Shared by every record of one physical window, whatever the condition.
 WINDOW_FIELDS = ("person_id", "day", "start_s", "role", "reference_bpm",
                  "duration_s", "subgroups")
@@ -37,6 +38,12 @@ def _token(value):
     return isinstance(value, str) and bool(TOKEN.match(value))
 
 
+def _subgroup_value(value):
+    return _token(value) or (
+        isinstance(value, str) and "\n" not in value and bool(SIGNED_NUMBER_TOKEN.match(value))
+    )
+
+
 def _estimate(raw, where):
     if not isinstance(raw, dict):
         raise ValidationError("%s: estimate must be an object" % where)
@@ -53,6 +60,14 @@ def _estimate(raw, where):
     bpm = raw["bpm"]
     if bpm is not None and not _number(bpm, *BPM_RANGE):
         raise ValidationError("%s: bpm must be null or within %d to %d" % ((where,) + BPM_RANGE))
+    raw_bpm = raw.get("raw_bpm")
+    if raw_bpm is not None:
+        try:
+            ok_raw = _number(raw_bpm, *BPM_RANGE)
+        except OverflowError:
+            ok_raw = False
+        if not ok_raw:
+            raise ValidationError("%s: raw_bpm must be null or within %d to %d" % ((where,) + BPM_RANGE))
     reasons = raw.get("reasons", [])
     if not isinstance(reasons, list) or not all(_token(r) for r in reasons):
         raise ValidationError("%s: reasons must be a list of short tokens" % where)
@@ -68,8 +83,11 @@ def _estimate(raw, where):
         raise ValidationError("%s: quality must be null or a finite number" % where)
     return dict(method=raw["method"], calibration_s=float(calibration),
                 arm=arm_name(raw["method"], calibration),
-                bpm=None if bpm is None else float(bpm), reasons=list(reasons),
-                latency_s=None if latency is None else float(latency))
+                bpm=None if bpm is None else float(bpm),
+                raw_bpm=None if raw_bpm is None else float(raw_bpm),
+                reasons=list(reasons),
+                latency_s=None if latency is None else float(latency),
+                quality=None if quality is None else float(quality))
 
 
 def validate_record(raw, where="record"):
@@ -100,7 +118,7 @@ def validate_record(raw, where="record"):
                               % ((where,) + BPM_RANGE))
     subgroups = raw.get("subgroups", {})
     if not isinstance(subgroups, dict) or not all(
-            _token(k) and _token(v) for k, v in subgroups.items()):
+            _token(k) and _subgroup_value(v) for k, v in subgroups.items()):
         raise ValidationError("%s: subgroups must map short tokens to short tokens" % where)
     if "schema" in raw and raw["schema"] != "mirrxor-bench/1":
         raise ValidationError("%s: unsupported schema" % where)
