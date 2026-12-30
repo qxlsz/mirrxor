@@ -1,6 +1,6 @@
 @_exported import Foundation
 
-// Synthetic HealthKit stand-in compiled only by Tests/csv.py in a temporary directory.
+// Synthetic HealthKit stand-in compiled only by Tests/csv_checks.py in a temporary directory.
 // Lets the unmodified production Swift CSV preview files run with controllable availability,
 // delayed/failing requestAuthorization, and both cooperative and delayed non-cooperative
 // HKSampleQueryDescriptor completions. No real Health access or hardware is touched.

@@ -4,13 +4,13 @@ import HealthKit
 import UniformTypeIdentifiers
 
 // Synthetic CSV preview and sharing lifecycle driver, one JSON command per line.
-// Built for Mac Catalyst by Tests/csv.py against Tests/CSV/HealthKit.swift.
+// Built for Mac Catalyst by Tests/csv_checks.py against Tests/CSV/HealthKit.swift.
 // Never opens a share sheet, never touches real HealthKit or devices, and audits
 // FileManager.default.temporaryDirectory for zero app-written temporary files.
 
 #if LEGACY_BASELINE
 // Exact reproduction of commit 1b9a41d WatchReference.swift CSVFile + ReferenceView state
-// (verified against source/WatchReference.swift by Tests/csv.py), invoking the real
+// (verified against source/WatchReference.swift by Tests/csv_checks.py), invoking the real
 // unmodified 1b9a41d HealthReader.load(_:) and Preview.
 struct CSVFile: Transferable {
     let data: Data
