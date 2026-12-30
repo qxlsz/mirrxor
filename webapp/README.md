@@ -153,3 +153,27 @@ All existing safety guards remain unchanged: 20 s warm-up, `amp` in `[0.0001, 0.
 - **End-to-end rendered face ovals (`startCamera()`)**: `>= 80%` reading yield across 5 held-out 25 s sessions (`6000–6004`, up from `0/30 = 0.0%` baseline), MAE `<= 2.0 BPM`.
 - **Adversarial decoys**: `0/280` (**0.0%**) false accepts across `n_noise`, `n_photo`, `n_coloured`, `n_bandpass_noise`, `n_flicker`, `n_hunting`, and `heavy_motion` (40 held-out seeds each), plus `0` false accepts on `startCamera()` static-photo (`loop`), heavy head motion (`motion`), pure noise, ambient flicker, flat, out-of-band (`39`/`186` BPM), changing (`60 → 120` BPM), ambiguous (`60 + 120` BPM), and clock-drift tests.
 - **Verification**: `88/88` unit tests pass under `OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1`; `phone.e2e.mjs` and `dashboard.e2e.mjs` pass in Chromium with zero console errors.
+
+## Built-in Negative-Control Hardening, AWB Parity & RGB Bounds Lock (`19f8449`)
+
+### Diagnostic reproduction on `origin/main` (`19f8449`)
+Reproducing the 13,000-control audit suite (`b6e6284` `physics_sim.py` `ALL_NEGATIVES`, seeds `91000..91999`, 1,000/family) against `ModelRuntime._estimateBuiltinPosChrom()` on `19f8449` yields **603 / 13,000 (4.64%)** false accepts:
+- `neg_periodic_illum`: **496 / 1,000** (slight ±8% tint around `[1, 1, 1]` escapes POS cancellation when `S1` and `S2` share sign)
+- `neg_phase_jump_bvp`: **95 / 1,000** (random 1–2 s phase jumps occasionally align in 10 s Hann halves without checking shorter-scale phase continuity)
+- `neg_ar2_narrow_noise`: **10 / 1,000** (narrowband independent-channel AR(2) noise)
+- `neg_illum_shared_band`: **2 / 1,000** (bandlimited tinted illumination)
+- All other 9 families (`neg_flat`, `neg_white_indep`, `neg_white_mix50`, `neg_oob_36_39_186`, `neg_smix30`, `neg_smix50`, `neg_smix60`, `neg_block_shuffle_pulse`, `neg_roi_phase_scrambled`): **0 / 9,000**
+
+Additionally, on `b6e6284` flicker probes, `19f8449` yields `0/720` on `N1a` (white/blue flicker, no pulse), `31 right / 0 wrong` on `N1c` (267 real held-out face windows with weak white flicker), `164/180` FA on `N1d` (red accent flicker), and `14/100` FA on `N1e` (site red halo).
+
+### Locked repair (prior to editing `model_runtime.mjs`)
+1. **AWB parity (`cc08cc9`)**: Fold in `detectAwbStep(rgb)` on the `temporal_conv1d` path (eliminating the 6/32 parity gap against `macpulse/features.py::detect_awb_step`), export `computeAwbStepMetrics(rgb)`, and add `webapp/test/awb_parity.test.mjs`. Preserve `detectBuiltinAwbStep(rgb)` on the built-in POS/CHROM path.
+2. **Camera `0–255` RGB bounds guard**: Reject any scalar `< 0` or `> 255` (in addition to non-finite / non-numeric values) in `isValidRgbWindow(rgb)` so `ModelRuntime.estimate()` fails closed (`reason: "non_finite_input"`) across `pos_chrom`, `v04_ranker`, and `temporal_conv1d`.
+3. **Narrowband Beer-Lambert chromatic signature gate (`_estimateBuiltinPosChrom`, `reason: "lighting"`)**: Evaluate the Hann-windowed normalized mean-ROI RGB DFT vector `[Z_R, Z_G, Z_B]` summed in power over `bpm ± 2 BPM` (`[max(30, bpm - 2), min(210, bpm + 2)]`). Reject if `P_tot <= 0`, achromatic illumination fraction `P_illum > 0.95 * P_tot` (where `P_illum = sum(|Z_R + Z_G + Z_B|^2 / 3)`), green-over-red power `P_G < 1.69 * P_R` (`|Z_G|/|Z_R| < 1.30`, multiplication-only so pure-green synthetic fixtures pass), or green share `P_G < 0.42 * P_tot`.
+4. **Zero-overlap 2-second sliding phase coherence gate (`_estimateBuiltinPosChrom`, `reason: "unstable"`)**: Parabolically refine `bpm` on log-power (`±0.5 BPM`), demodulate the pooled POS wave across 19 Hann-windowed 2.0 s (`L = 60`) blocks at 1.0 s step (`step = 30`), and require energy-normalized zero-overlap lag-2 coherence `Re(sum(z[m+2] * conj(z[m]))) / (0.5 * sum(|z[m+2]|^2 + |z[m]|^2)) >= 0.55`.
+
+### Preregistered pass gates on fresh disjoint unseen seeds
+- **13,000-control negative suite** (`physics_sim.py` `ALL_NEGATIVES`, unseen seeds `191000..191999`, disjoint from `91000..91999`): total FA `<= 20 / 13,000` (`<= 0.15%`), with `0 / 1,000` on `neg_periodic_illum`, `neg_illum_shared_band`, `neg_flat`, `neg_white_indep`, `neg_white_mix50`, `neg_oob_36_39_186`, `neg_smix30`, `neg_smix50`, `neg_smix60`, `neg_block_shuffle_pulse`, `neg_roi_phase_scrambled`, and `<= 2 / 1,000` on `neg_ar2_narrow_noise`.
+- **Flicker & bounds probes** (unseen synthetic seeds `1000+` for `N1a`/`N1d`/`N1e`, cached `HELD_OUT` for `N1c`): `0/720` FA on `N1a` (white/blue), `0/180` FA on `N1d` (red accent), `0/100` FA on `N1e` (site red halo), `>= 31 right / 0 wrong` on `N1c` (real faces + weak white flicker), and `0` readings on out-of-range (`< 0` or `> 255`) RGB inputs across all architectures.
+- **Clean-face yield** (unseen seeds `15000..15059` `still`, `15100..15129` `breathing`, `15200..15229` `restless`, plus `ff241d9` `5000..5229`): `still >= 85%` (MAE `<= 1.0 BPM`, `0` errors `> 5 BPM`), `breathing >= 75%` (`0` errors `> 5 BPM`), `restless >= 80%` (`0` errors `> 5 BPM`).
+- **Verification**: Full single-threaded `webapp/test/` Node suite (`110+` tests, peak RSS `< 200 MB`), sequential Chromium `dashboard.e2e.mjs` and `phone.e2e.mjs` with zero console errors, and `webapp/api/` containing strictly `router.mjs`.
