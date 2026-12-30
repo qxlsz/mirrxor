@@ -41,7 +41,7 @@ function storage(path) {
   return root;
 }
 
-async function stage(req, dir, ext, limit, expires, reply) {
+async function stage(req, dir, ext, limit, expires) {
   const ingestId = randomBytes(16).toString("hex");
   const temp = join(dir, ingestId + ".part");
   const file = await open(temp, "wx", 0o600);
@@ -51,12 +51,12 @@ async function stage(req, dir, ext, limit, expires, reply) {
       json = [];
     for await (const chunk of req.iterator({ destroyOnReturn: false })) {
       size += chunk.length;
-      if (size > limit) return reply(413);
+      if (size > limit) return [413];
       hash.update(chunk);
       if (ext === "json") json.push(chunk);
       else await file.writeFile(chunk);
     }
-    if (!size || !req.complete) return reply(400);
+    if (!size || !req.complete) return [400];
     if (ext === "json") {
       const bytes = Buffer.concat(json);
       try {
@@ -67,18 +67,18 @@ async function stage(req, dir, ext, limit, expires, reply) {
           !validFeedback(value) ||
           !Buffer.from(JSON.stringify(value)).equals(bytes)
         )
-          return reply(400);
+          return [400];
       } catch {
-        return reply(400);
+        return [400];
       }
       await file.writeFile(bytes);
     }
-    if (now() >= expires) return reply(401);
+    if (now() >= expires) return [401];
     await file.sync();
     await file.close();
     // Publish only complete files, without replacing any existing receipt.
     await link(temp, join(dir, ingestId + "." + ext));
-    return reply(201, { ok: true, ingestId, sha256: hash.digest("hex") });
+    return [201, { ok: true, ingestId, sha256: hash.digest("hex") }];
   } finally {
     await file.close();
     await unlink(temp);
@@ -156,7 +156,8 @@ export function receiver(env = process.env) {
         const dir = join(root, claims.sub);
         mkdirSync(dir, { recursive: true, mode: 0o700 });
         privateDir(dir);
-        return await stage(req, dir, ext, limit, claims.exp, reply);
+        // Finish staging cleanup before acknowledging success or rejection.
+        return reply(...(await stage(req, dir, ext, limit, claims.exp)));
       } catch {
         if (!res.headersSent) reply(500);
       }
