@@ -554,3 +554,40 @@ or `bench/test_unified_reaudit.py`:
   line order.
 - **Readiness verdict:** **GO — READY FOR FAST-FORWARD MERGE** onto
   `origin/main`.
+
+## 0.015 bppf compression preflight (`compression-check`, preregistered lock)
+
+Locked on `qxlsz/sprint-bench-bppf-on-main` atop `origin/main` (`e36c690`)
+before adding any Python code. All earlier locked sections above remain
+unchanged.
+
+- **Scope (`bench/` only):** Port the pure Python 3.9+ standard-library
+  `bench/compression_guard.py` module, frozen 30-vector fixture
+  `bench/fixtures/compression_guard_vectors.json` (`V01`–`V30`), Markdown
+  renderer `render.compression_check`, opt-in CLI subcommand
+  `python3 -m bench compression-check` (`--format json|markdown`, `--out`,
+  `--kind`, `--strict`), and pure-stdlib unit test module
+  `bench/test_compression_guard.py` from verified commit `057334f` atop
+  unified `bench/` (`e36c690`). Zero edits outside `bench/` (`webapp/`,
+  `mac_app/`, etc. untouched).
+- **Zero regression & legacy/unified invariance:** Preserve all 6 existing
+  subcommands (`export-v02`, `validate`, `score`, `aggregate`,
+  `change-gates`, `fairness-gates`) and their exception handling byte-for-byte
+  (`L1`/`L2`/`L3` legacy parity, `OLDER_40`, `OTHER_40`), keep
+  `bench/test_unified_audit.py` (`35 PASS / 1 SKIP`) and
+  `bench/test_unified_reaudit.py` (`18/28 live`) completely untouched, and
+  keep all 115 existing `bench/` tests passing.
+- **Clean exit-0 test command:** Preserve the exact 6-module exit-0 base from
+  `e36c690` (`bench.test_bench bench.test_export bench.test_change_gates
+  bench.test_fairness_gates bench.test_unified_parity
+  bench.test_hardening_gates`) and extend it with
+  `bench.test_compression_guard`:
+  `python3 -m unittest bench.test_bench bench.test_export bench.test_change_gates bench.test_fairness_gates bench.test_unified_parity bench.test_hardening_gates bench.test_compression_guard`
+  (`127+/127+` tests passing forward & reverse, `0` failures, `0` skips).
+- **Cross-language parity & resource bounds:** Verify `30/30` exact
+  Python-vs-Node JSON parity against `057334f:webapp/public/compression_guard.mjs`
+  staged read-only in `$TMPDIR`, strictly single-threaded (`OMP_NUM_THREADS=1
+  OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`), peak
+  RSS `< 150 MB`, external caches/temp only under
+  `/Volumes/bujji1/delete_me_qxlsz/mirrxor`, and verified author/committer
+  `qxlsz <qxlsz@users.noreply.github.com>`.
