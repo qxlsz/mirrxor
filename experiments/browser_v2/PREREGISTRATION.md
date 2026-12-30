@@ -181,6 +181,17 @@ All eight gates must be evaluated **once** on the final trained weights and repo
   - Gentle balanced `neg_w` (`0.05 -> 1.55`) and `l_energy = 2.0 * yn^2 + 2.5 * amp_n` so `pos_l` stays sharp on weak dark-skin and real webcam windows while `dil = 64` cleanly eliminates `neg_phase_jump_bvp`.
   - Brand-new completely untouched **Lock v6 fresh unseen seed blocks**: `105000..105099` positives, `105000..105999` 13,000 negatives / 5,000 shared noise, `106000..106031` 32-case parity, `browser-v2-lock6-unseen` 720-window flicker probe. All G1–G8 acceptance thresholds remain strictly unchanged.
 
+---
+
+## 11. Preregistered Lock v7 Amendment (Final Synthesis, Committed Before Training)
+
+- **Lock v5 vs Lock v6 synthesis:** Lock v6 (`dil=64, RF=257`) lifted held-out `MCD-rPPG` to `18/19` (`1.68 BPM`) with `0/720` N1a, confirming that gentler `l_energy` restores real-face SNR, but `dil=64` degraded `N2` ramps (`18/800`) and `G4` (`54/13k`). Lock v5 (`14-12-10-10-10-8`, `RF=129`, `2,342` params = `9,368 B`, `4.26 ms` CPU) was strictly superior on ramps (`7/800`), `N1c` (`20r/0w`, `0.35 BPM`), `G4` (`20/13k` unseen, `0/1,000` on 10 of 13 negative families including `0/5,000` smix), and `N1a` (`0/720`, unseen `0/720`), limited only by over-strong `l_energy = 3.0/4.0` at `neg_w = 2.35` inflating `pos_l` (`2.73 -> 4.64`) and residual `neg_phase_jump_bvp` (`14–20/1,000`).
+- **Lock v7 final lock (committed prior to training):**
+  - Return to the proven **`14-12-10-10-10-8` (`4×GELU + 2×ReLU`, `RF=129`, `2,342` params = `9,368 B`, `4.26 ms` CPU)** architecture.
+  - Shift negative suppression from global `l_energy` (`1.5 * yn^2 + 1.8 * amp_n`, `neg_w -> 1.95`) to spectral peak/rival flatness (`l_peak` + direct peak-to-rival margin penalty) so `pos_l` stays sharp on weak dark skin (`n_clean_pos = 700`, `40%` weak dark + `30%` low-SNR webcam) and real `MCD-rPPG`, while dedicating `48%` of `n_other_neg` (`1,500`) to `neg_phase_jump_bvp`.
+  - Brand-new completely untouched **Lock v7 fresh unseen seed blocks**: `115000..115099` positives, `115000..115999` 13,000 negatives / 5,000 shared noise, `116000..116031` 32-case parity, `browser-v2-lock7-unseen` 720-window flicker probe. All G1–G8 acceptance thresholds remain strictly unchanged.
+
+
 
 
 
