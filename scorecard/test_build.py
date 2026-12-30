@@ -17,6 +17,10 @@ from build import (
     V13_HEAD,
     V13_REPORT_SHA256,
     V13_TRAINER,
+    V14_AUDIT,
+    V14_HEAD,
+    V14_REPORT_SHA256,
+    V14_TRAINER,
     aggregate,
     build,
     default_ledger,
@@ -35,7 +39,7 @@ class TestImport(unittest.TestCase):
         self.extra = json.loads(self.history[-1])
         self.extra["prev"] = self.extra.pop("hash")
         self.extra["seq"] += 1
-        self.extra["trial"]["id"] = "v0.15"
+        self.extra["trial"]["id"] = "v0.16"
 
     def append(self):
         raw = json.dumps(self.extra, sort_keys=True, separators=(",", ":")).encode()
@@ -45,36 +49,38 @@ class TestImport(unittest.TestCase):
     def test_continuation(self):
         result = self.append()
         summary, detail = result["summary"], result["detail"]
-        self.assertEqual(result["name"], "v0.15")
+        self.assertEqual(result["name"], "v0.16")
         self.assertIn("38</td><td>27", summary)
         self.assertIn("42</td><td>25", summary)
         self.assertIn("46</td><td>—", summary)
         self.assertIn("46</td><td>24", summary)
         self.assertIn("52</td><td>—", summary)
-        self.assertIn("v0.15", detail)
+        self.assertIn("v0.16", detail)
         self.assertIn("31 / 26 / 3", detail)
 
     def test_audited_counts(self):
         result = trials("\n".join(self.history), self.report)
         self.assertEqual(result["verdict"], "rejected")
-        self.assertEqual(result["name"], "v0.14")
+        self.assertEqual(result["name"], "v0.15")
         self.assertEqual([result[k] for k in ("accepted", "good", "bad", "false")],
-                         [158, 145, 6, 0])
-        raw_evidence = aggregate(TRAINER, "v14_blood/evidence/v0.14.json")
+                         [156, 143, 6, 0])
+        raw_evidence = aggregate(TRAINER, "v15_blood/evidence/v0.15.json")
         self.assertEqual(hashlib.sha256(raw_evidence).hexdigest(), REPORT_SHA256)
         evidence = json.loads(raw_evidence)
         entry = json.loads(self.history[-1])
-        self.assertEqual(entry["failed"], ["overall_yield_gain"])
+        self.assertEqual(entry["failed"],
+                         ["audit_checks", "overall_yield_gain", "encode_yield", "encode_coverage"])
         self.assertTrue(entry["run"]["witnessed"])
-        self.assertEqual(entry["audit_verdicts"], ["no_improvement"])
+        self.assertEqual(entry["audit_verdicts"], ["fail"])
         statuses = {g["gate"]: g["status"] for g in entry["gates"]}
         self.assertEqual(len(statuses), 15)
-        self.assertEqual(statuses["overall_yield_gain"], "fail")
-        self.assertEqual(sum(v == "pass" for v in statuses.values()), 14)
+        for gate in ("audit_checks", "overall_yield_gain", "encode_yield", "encode_coverage"):
+            self.assertEqual(statuses[gate], "fail")
+        self.assertEqual(sum(v == "pass" for v in statuses.values()), 11)
+        expected_lost = {"avi": 1, "28": 1, "43": 0}
         for key, data in entry["scorecard"]["encodes"].items():
             self.assertEqual(data["paired"]["gained_good"], 0)
-            self.assertEqual(data["paired"]["lost_good"], 0)
-            self.assertEqual(data["candidate"], data["baseline"])
+            self.assertEqual(data["paired"]["lost_good"], expected_lost[key])
             self.assertEqual(data["candidate"], evidence["groups"]["combined"][key]["candidate"])
         positives = {"60", "90", "120"}
         fixtures = evidence["controls"]["0"]
@@ -148,14 +154,14 @@ class TestImport(unittest.TestCase):
         self.assertIn("non-skin patch", report)
 
     def test_v14_cross_model_audit(self):
-        audit = json.loads(aggregate(AUDIT, "v14_audit/counts.json"))
-        trainer = json.loads(aggregate(TRAINER, "v14_blood/counts.json"))
-        report = aggregate(AUDIT, "v14_audit/AUDIT_REPORT.md").decode()
+        audit = json.loads(aggregate(V14_AUDIT, "v14_audit/counts.json"))
+        trainer = json.loads(aggregate(V14_TRAINER, "v14_blood/counts.json"))
+        report = aggregate(V14_AUDIT, "v14_audit/AUDIT_REPORT.md").decode()
         self.assertIn("Verdict: REJECTED CONFIRMED. CLEANUP CLEARED.", report)
         self.assertTrue(audit["held_folder"]["unchanged"])
-        self.assertEqual(audit["J"]["J3"]["public_report_sha256"], REPORT_SHA256)
+        self.assertEqual(audit["J"]["J3"]["public_report_sha256"], V14_REPORT_SHA256)
         self.assertTrue(audit["J"]["J3"]["byte_identical"])
-        self.assertEqual(audit["J"]["J4"]["head"], SNAPSHOT)
+        self.assertEqual(audit["J"]["J4"]["head"], V14_HEAD)
         self.assertEqual(audit["J"]["J4"]["gates"], 15)
         self.assertEqual(audit["J"]["J4"]["gates_passed"], 14)
         self.assertEqual(audit["J"]["J4"]["failed"], ["overall_yield_gain"])
@@ -238,13 +244,110 @@ class TestImport(unittest.TestCase):
         self.assertEqual(round(100 * bad_06 / denom), 5)
         self.assertEqual(round(100 * bad_12 / denom), 2)
 
+    def test_v15_cross_model_audit(self):
+        audit = json.loads(aggregate(AUDIT, "v15_audit/counts.json"))
+        trainer = json.loads(aggregate(TRAINER, "v15_blood/counts.json"))
+        report = aggregate(AUDIT, "v15_audit/AUDIT_REPORT.md").decode()
+        self.assertIn("Verdict: REJECTED CONFIRMED. CLEANUP CLEARED.", report)
+        self.assertTrue(audit["held_folder"]["unchanged"])
+        self.assertEqual(audit["J"]["J3"]["sha256"], REPORT_SHA256)
+        self.assertTrue(audit["J"]["J3"]["identical"])
+        self.assertEqual(audit["J"]["J4"]["head"], SNAPSHOT)
+        self.assertTrue(audit["J"]["J4"]["head_as_published"])
+        self.assertEqual(audit["J"]["J4"]["gates"], 15)
+        self.assertEqual(audit["J"]["J4"]["gates_passed"], 11)
+        self.assertEqual(
+            audit["J"]["J4"]["failed"],
+            ["audit_checks", "overall_yield_gain", "encode_yield", "encode_coverage"],
+        )
+        self.assertEqual(audit["J"]["J2"]["verify"], "pass")
+        self.assertEqual(audit["R"]["R1_R2"]["differences"], 0)
+        self.assertEqual(audit["T"]["T1"]["windows"], 61868)
+        self.assertEqual(audit["T"]["T1"]["differ_from_held"], [])
+        self.assertEqual(audit["T"]["T1"]["differ_from_published"], [])
+        self.assertEqual(
+            audit["R"]["R3"]["report"]["numbers"]
+            + audit["R"]["R3"]["fits"]["numbers"]
+            + audit["T"]["T1"]["numbers"],
+            2080,
+        )
+        self.assertEqual(audit["R"]["R3"]["report"]["differ"], [])
+        self.assertEqual(audit["R"]["R3"]["fits"]["differ"], [])
+        self.assertEqual(trainer["report"]["windows"]["all"]["v04"],
+                         dict(attempts=672, accepted=158, within5=145, over10=6, participants=23))
+        self.assertEqual(trainer["report"]["windows"]["all"]["v15"],
+                         dict(attempts=672, accepted=156, within5=143, over10=6, participants=23))
+        self.assertEqual(trainer["report"]["windows"]["all"]["head_only"],
+                         dict(attempts=672, accepted=18, within5=18, over10=0, participants=7))
+        moves = trainer["report"]["moves"]["all"]
+        self.assertEqual(moves["v04_withheld_by_wall"], 2)
+        self.assertEqual(moves["v04_withheld_within5"], 2)
+        self.assertEqual(moves["released"], 0)
+        self.assertEqual(moves["net_within5_delta"], -2)
+        bg = trainer["report"]["bg_stats"]
+        self.assertEqual([bg["usable_attempts"], bg["usable_with_valid_bg"]], [518, 518])
+        self.assertEqual(bg["usable_bg_valid_frac_median"], 0.9099)
+        total_neg = 0
+        for key, size in dict(controls=1000, fresh=1000, hard=300, hard_v11=300, paired=518).items():
+            record = trainer["report"]["noise"][key]
+            self.assertEqual(record["head_only"]["negatives"], dict(total=size, accepted=0))
+            self.assertEqual(record["v04"]["negatives"], record["v15"]["negatives"])
+            total_neg += size
+        self.assertEqual(total_neg, 3118)
+        self.assertEqual(trainer["report"]["noise"]["hard"]["v15"]["negatives"]["accepted"], 148)
+        self.assertEqual(trainer["redteam"]["blind_bg"]["black_vs_none_max_score_diff"], 0.0)
+        self.assertEqual(trainer["redteam"]["blind_bg"]["opened_by_patch_total"], 0)
+        self.assertEqual(trainer["redteam"]["own_vs_stranger_wall"]["all_right_steady_wall"]["windows"], 153)
+        self.assertEqual(trainer["redteam"]["own_vs_stranger_wall"]["all_right_steady_wall"]["own_vetoed"], 0)
+        self.assertEqual(trainer["redteam"]["moving_bg"]["clean_fit_within5"], 143)
+        self.assertEqual(trainer["redteam"]["moving_bg"]["min_real_retention_pct"], 100.0)
+        self.assertTrue(all(s["within5"] == 143 and s["over10"] == 6
+                            for s in trainer["redteam"]["moving_bg"]["real_fit_seeds"]))
+        ns = trainer["redteam"]["non_silence"]
+        self.assertEqual(ns["head_only_locked_tones_exact"], 300)
+        self.assertEqual(ns["head_only_fresh_tones_exact"], 300)
+        self.assertEqual(ns["realistic_pulse_head_within5"], 242)
+        self.assertEqual(ns["active_bloodtorch_fit_releases"], 0)
+        self.assertEqual(sum(trainer["redteam"]["gates"].values()), 6)
+        self.assertFalse(trainer["redteam"]["gates"]["NS_non_silent"])
+        self.assertFalse(trainer["redteam"]["gates"]["MB_unsteady_retention_pass"])
+        levels = [d["level"] for k, d in trainer["report"]["fits"].items() if k.startswith("fold")]
+        self.assertAlmostEqual(min(levels), 3.5058, places=4)
+        self.assertAlmostEqual(max(levels), 5.6050, places=4)
+        # 60-seed Option B POT seed-luck & empirical counting diagnosis
+        for recipe in ("old colours, no cap, shared rankers", "new colours, cap, nested rankers"):
+            right = audit["D"]["D2"][recipe]["right"]
+            self.assertEqual([right["runs"], right["median"], right["min"], right["max"]],
+                             [60, 7.0, 0.0, 15.0])
+        counted = audit["added_later"]["counted"]["old colours, no cap, shared rankers"]
+        self.assertAlmostEqual(counted["net"]["counted"]["mean"], 5.2, places=1)
+        self.assertAlmostEqual(counted["net"]["counted"]["sd"], 1.1, places=1)
+        self.assertAlmostEqual(counted["net"]["locked"]["mean"], 1.6, places=1)
+        self.assertAlmostEqual(counted["net"]["locked"]["sd"], 2.8, places=1)
+        self.assertEqual(counted["wrong"], 0)
+        # Adversarial C8 & C5 wall-veto calm vs moving wall & active Option B v0.12
+        active = audit["added_later"]["veto"]["fit"]["v0.12, both"]
+        self.assertEqual([active["total"], active["releases"], active["released_right"], active["withheld_right"]],
+                         [151, 8, 8, 2])
+        shares = audit["added_later"]["veto"]["wall_shares"]
+        idx_00, idx_06 = shares.index("0"), shares.index("0.06")
+        lamps = audit["added_later"]["veto"]["lamps"]["real moderate"]
+        denom = lamps["steady"]["windows"]
+        self.assertEqual(round(100 * lamps["steady"]["no head, both"][idx_00] / denom), 81)
+        self.assertEqual(round(100 * lamps["steady"]["no head, both"][idx_06] / denom), 5)
+        self.assertEqual(round(100 * lamps["steady"]["v0.12, both"][idx_06] / denom), 6)
+        self.assertEqual(round(100 * lamps["steady, passer-by"]["v0.12, both"][idx_06] / denom), 82)
+        self.assertEqual(round(100 * lamps["steady, second light"]["v0.12, both"][idx_06] / denom), 40)
+        self.assertLess(lamps["steady, second light"]["v0.12, narrow"][idx_06],
+                        lamps["steady, second light"]["v0.12, both"][idx_06])
+
     def test_sibling_history(self):
         result = trials("\n".join(self.history), self.report)
         for table in ("summary", "detail"):
             positions = [result[table].index(f"<th>{name}</th>")
-                         for name in ("v0.10", "v0.11", "v0.12", "v0.13", "v0.14")]
+                         for name in ("v0.10", "v0.11", "v0.12", "v0.13", "v0.14", "v0.15")]
             self.assertEqual(positions, sorted(positions))
-            for name in ("v0.10", "v0.11", "v0.12", "v0.13", "v0.14"):
+            for name in ("v0.10", "v0.11", "v0.12", "v0.13", "v0.14", "v0.15"):
                 self.assertEqual(result[table].count(f"<th>{name}</th>"), 1)
 
     def test_external_batches(self):

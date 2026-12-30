@@ -11,7 +11,7 @@ async function render() {
       await page.setViewportSize({ width, height: 800 })
       await page.goto(pathToFileURL(__dirname + '/pulse.html').href)
       const trials = await page.locator('.dev tbody tr').count()
-      assert.ok(trials >= 11)
+      assert.ok(trials >= 12)
       assert.equal(await page.locator('tbody tr').count(), trials * 2 + 4)
       const overflow = await page.evaluate(() => [...document.querySelectorAll('body, section, td, span, th')]
         .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.outerHTML.slice(0, 90)))

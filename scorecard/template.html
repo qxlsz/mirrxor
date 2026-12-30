@@ -92,25 +92,25 @@ Contact PPG
 <g stroke="#becaff" stroke-width="2.6"><use href="#ref"/><use href="#ref" x="60"/><use href="#ref" x="120"/><use href="#ref" x="180"/></g></svg></div>
 </div></header>
 <section>
-<h2>Why v0.14 was rejected · what v0.15 needs</h2>
-<p>Candidate v0.14 (BloodTorch face-vs-background illumination release head) was <b>REJECTED CONFIRMED</b> by independent cross-model audit (<code>a716b6e</code>, cleanup cleared; 0 differences across 4,390 decisions, 48,754 red-team windows, 1,729 published values and all 518 patches; byte-identical public report SHA-256 <code>$report_sha256</code>). It reproduced v0.4 bit-for-bit (158/672 readings, 145/672 within 5 BPM, 6 over 10 BPM, 23/28 people) with 0 releases. <b>v0.4 remains the verified baseline.</b></p>
+<h2>Why v0.15 was rejected · ratchet paused for new people</h2>
+<p>Candidate v0.15 (decoupled BloodTorch face head + unified coprime C8 &amp; C5 non-skin wall veto) was <b>REJECTED CONFIRMED</b> by independent cross-model audit (<code>c7c8127</code>, cleanup cleared; 0 differences across trial decisions, 61,868 red-team windows and 2,080 published values; byte-identical public report SHA-256 <code>$report_sha256</code>). It reproduced v0.4 bit-for-bit (158/672 readings, 145/672 within 5 BPM, 6 over 10 BPM, 23/28 people) and returned 156/672 readings (143/672 within 5 BPM, 6 over 10, −2 v0.4 withheld, 0 head releases, 0/153 steady-wall false vetoes, 143 retained with a passer-by). <b>v0.4 remains the verified baseline.</b></p>
 <div class="lamp">
-<div><strong>0 / 672 releases</strong>Held 0/3,118 standalone negatives and 0.0 D7 blind-wall hole, but failed <code>overall_yield_gain</code> (145 → 145/672) and <code>NS_non_silent</code>: weak 0.05% wall-buried lamps in <code>lamp_room</code> pushed fold thresholds to 11.58–21.21.</div>
-<div><strong>518 / 518 bg patches</strong>Extracted stationary non-skin backgrounds (median <code>bg_valid_frac</code> 0.9477). Audit re-extracted all 84 encodes and confirmed zero blood, skin or person inside the patch, though unsteady in 23% of windows.</div>
+<div><strong>POT seed lottery</strong>60-seed Option B diagnosis showed both v0.12 (+12) and v0.15 (0) were POT threshold seed luck (median 7, range 0–15 per recipe). Direct empirical counting on a large noise bank stabilizes net gain to +5.2 ± 1.1 (vs +1.6 ± 2.8) with 0 wrong releases.</div>
+<div><strong>C8 &amp; C5 wall limits</strong>Calm-wall veto cuts moderate lamp errors 81% → 5%/6% at 6% wall share (keeping 8 right active Option B v0.12 releases → 151 within 5 BPM), but breaks with wall motion: 82% bad with a passer-by, 40% with a second light — pointing to one narrow multitaper coherence locked separately from the head.</div>
 </div>
-<p><b>Post-lock audit diagnosis &amp; v0.15 direction:</b> using an exact digest-verified 5/5 v0.12 replay, applying the frozen bg veto only to new v0.12 releases yields 145 → 155 (10/12 survive) but still fails 3/4 lit-room gates because v0.4 itself is ungated. Applying one unified wall rule to <em>all</em> readings (v0.4 included) plus v0.12 releases reaches 145 → 150 within 5 BPM with no encode losing and slashes moderate coloured-lamp wrong readings from 82% to 5% at 6% wall share and 2% at 12% wall share (candidate direction for locked v0.15).</p>
+<p><b>Ratchet automation paused after v0.15:</b> the 28-person FIT development set is spent (both next repairs were found on these 28 people), so the next milestone requires unseen real people plus physical lamp recordings. Holdouts remain sealed and v0.4 remains the verified baseline at 145/672.</p>
 </section>
 <section>
 <h2>Development audit · MCD-rPPG</h2>
 <p>28 reused participants × 8 windows × 3 encodes. Yield and coverage include all 672 attempts, even when no reading was possible.</p>
 <table class="dev"><thead><tr><th>Trial</th><th>Decision</th><th>Within 5 BPM</th><th>Coverage</th><th>Errors<br>&gt;10 BPM</th><th>Locked<br>false / 1,000</th><th>Fresh A<br>false / 1,000</th><th>Locked<br>exact / 300</th></tr></thead>
 <tbody>$summary</tbody></table>
-<div class="controls"><b>v0.14 emitted 0 releases (145 → 145 / 672 within 5 BPM) · v0.4 remains baseline</b>
-<div>v0.14 cleared 14 of 15 ratchet gates and kept every v0.4 reading (101 Original, 53 CRF 28, 4 CRF 43; 23/28 people), failing <code>overall_yield_gain</code> and non-silent red-team gate <code>NS_non_silent</code>.</div>
-<div>Prior v0.13 (<code>39c55f5</code>) was rejected confirmed with 0 releases (15 face ROIs, 0 background). Earlier v0.12 gained 12 within-5 readings (145 → 157, 23 → 24 people), but was held after independent lighting stress tests (<code>825e88a</code>) failed 12 of 40 cells (300/300 still-face green lamp reads; 252/257 real-face green or magenta lamp reads).</div></div>
-<h3>Standalone v0.14 head · 0 / 3,118 negatives &amp; 0.0 D7 blind-wall hole (silent on FIT)</h3>
-<p>The standalone v0.14 head accepted 0 of 3,118 negatives (1,000 locked, 1,000 fresh 1410000–1410099, 300 fresh and 300 v0.11 smoothed shared-noise, and 518 shuffled FIT) and held 0.0 max score increase on the D7 blind-wall check (0 opened by patch), while emitting 0/672 FIT releases, 0/600 standalone positive tones and 63/300 standalone synthetic blood pulses.</p>
-<p>Full v0.14 kept v0.4’s exact counts, including 0/1,000 fresh negatives, 145/300 fresh and 143/300 v0.11 smoothed noise, 109/518 shuffled FIT, and 300/300 locked and fresh positive tones. Independent seeds also exposed v0.4’s noise weakness (136/300 and 111/518).</p>
+<div class="controls"><b>v0.15 returned 156 readings (145 → 143 / 672 within 5 BPM) · v0.4 remains baseline</b>
+<div>v0.15 cleared 11 of 15 ratchet gates (100 Original, 52 CRF 28, 4 CRF 43; 23/28 people; −2 v0.4 readings withheld on unsteady walls, 0 head releases), failing <code>audit_checks</code>, <code>overall_yield_gain</code>, <code>encode_yield</code> and <code>encode_coverage</code>, plus red-team gates <code>NS_non_silent</code> and <code>MB_unsteady_retention_pass</code> (6/8 passed).</div>
+<div>Prior v0.14 (<code>a716b6e</code>) and v0.13 (<code>39c55f5</code>) were rejected confirmed with 0 releases (145/672). Earlier v0.12 gained 12 within-5 readings (145 → 157, 23 → 24 people), but was held after independent lighting stress tests (<code>825e88a</code>) failed 12 of 40 cells (300/300 still-face green lamp reads; 252/257 real-face green or magenta lamp reads).</div></div>
+<h3>Standalone v0.15 head &amp; wall veto · 0 / 3,118 negatives &amp; 0 / 153 steady-wall false vetoes</h3>
+<p>The standalone v0.15 head accepted 0 of 3,118 negatives (1,000 locked, 1,000 fresh 1510000–1510099, 300 fresh and 300 v0.11 smoothed shared-noise, and 518 shuffled FIT) while passing 300/300 locked and 300/300 fresh positive tones, 242/300 synthetic blood pulses and 18/18 FIT overlaps (0 over 10), yet fold POT thresholds of 3.51–5.61 yielded 0 withheld FIT releases. Blind-wall check held 0.0 max diff and 0 opened-by-patch accepts across 518/518 valid background patches (median <code>bg_valid_frac</code> 0.9099).</p>
+<p>Full v0.15 kept v0.4’s exact noise counts: 0/1,000 fresh negatives, 148/300 fresh and 143/300 v0.11 smoothed noise, 109/518 shuffled FIT, and 300/300 locked and fresh positive tones. Independent seeds also exposed v0.4’s noise weakness (136/300 and 111/518).</p>
 <h3>Earlier supplemental controls</h3>
 <p>Fresh A used <b>880000–880099</b> for the v0.8 study. A dash means the study didn’t test that model.</p>
 <p>Fresh B used <b>990000–990099</b> for the v0.9 study. False accepts were <b>0 for v0.4, 56 for v0.8 and 74 for v0.9</b>. Fresh A and B recovered all 300 positives at 60/90/120 BPM for every model tested.</p>
@@ -130,5 +130,5 @@ Contact PPG
 <p>Only one person per batch had readings from both methods at CRF 28. Sparse coverage limits comparison.</p>
 </section>
 <footer><p><b>Research only.</b> Replay and holdout remain closed. Blood pressure, SpO₂, HRV, respiration and stress were unmeasured.</p>
-<p>Sources · Ratchet $head · v0.14 Audit a716b6e · FIT b276673 · Report SHA-256 $report_sha256 · Cleanup cleared · Prior audits 39c55f5, 825e88a &amp; bc161fc · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
+<p>Sources · Ratchet $head · v0.15 Audit c7c8127 · FIT 4926ed5 · Report SHA-256 $report_sha256 · Cleanup cleared · Prior audits a716b6e, 39c55f5, 825e88a &amp; bc161fc · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
 </main></html>
