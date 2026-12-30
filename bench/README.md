@@ -20,6 +20,7 @@ python3 -m unittest discover -s bench -t .
 python3 -m bench aggregate --format markdown
 python3 -m bench validate bench/fixtures/synthetic_windows.jsonl
 python3 -m bench score bench/fixtures/synthetic_windows.jsonl --min-group-people 3 --format markdown
+python3 -m bench fairness-gates --synthetic --cohorts 200 --people-per-stratum 15 --windows-per-person 12 --seed 0 --format markdown
 ```
 
 | Command | Reads | Writes |
@@ -28,6 +29,7 @@ python3 -m bench score bench/fixtures/synthetic_windows.jsonl --min-group-people
 | `aggregate` | `results.json`, `results-v02.json` (override with `--v01`, `--v02`) | Report to standard output or `--out` |
 | `validate FILE` | Window file | One confirmation line, or an error with exit status 2 |
 | `score FILE` | Window file | JSON or Markdown report |
+| `fairness-gates [FILE \| --synthetic]` | Window file or built-in 6-profile synthetic cohorts | JSON or Markdown dual-metric skin-tone fairness gate report (G1–G6) |
 
 `score` and `validate` accept `--baseline` and `--baseline-condition`.
 `score` also accepts `--min-group-people`, `--seed` and `--resamples`.
@@ -220,3 +222,26 @@ disparate-impact gate defect.
 | **B3** | Dual-metric fairness gates G1–G6 forward & reverse unit tests | Exact boundary pass vs `+1e-6` fail, equal-participant weighting, AURC tie/permutation invariance, anti-gaming fail-closed on erased `raw_bpm`, privacy/no-ID leaks, JSON `allow_nan=False`, and CLI `fairness-gates` (file & `--synthetic`) all pass 100%. |
 | **B4** | 200-cohort Monte Carlo adversarial benchmark (6 profiles × 2 tiers) | `honest_balanced` joint pass `>= 98%`; `low_lux_only_degrader` Tier 1 `>= 98%` and Tier 2 `0/200`; `accuracy_biased_dark`, `coverage_starving_abstainer`, `quality_misranked_dark`, and `zero_bias_high_variance_dark` each `0/200` false passes (`coverage_starving_abstainer` caught as `COVERAGE_DISPARITY_FAILURE` in `200/200` cohorts while passing naive `G1 & G2` in `>= 90%`). |
 | **B5** | Shared-machine single-threaded resource caps | Full `bench/` test suite runtime `< 15.0 s` and peak RSS `< 150 MB` under single-thread BLAS/OMP env vars. |
+
+*End of preregistration lock (commit `d95737f`, preserved verbatim above).*
+
+### Post-implementation verification & merge readiness
+
+Executed strictly single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`), pure Python 3.9+ stdlib, zero edits outside `bench/`:
+
+- **Test suite (`python3 -m unittest discover -s bench -t . -v`):** **70/70 tests pass** (`41` original `bench` tests + `1` optional `raw_bpm`/backward-compatibility schema test in `bench/test_bench.py` + `28` forward, reverse, anti-gaming, privacy, CLI, and 200-cohort Monte Carlo tests in `bench/test_fairness_gates.py`).
+- **Runtime & Peak RSS (full 70-test suite):** `10.063 s` unittest timer (`10.15 s` real via `/usr/bin/time -l`), peak RSS **`33.48 MiB`** (`35,110,912` bytes) — well under the `< 15.0 s` and `< 150 MB` caps.
+- **Standalone CLI 200-cohort Monte Carlo (`python3 -m bench fairness-gates --synthetic --cohorts 200 --people-per-stratum 15 --windows-per-person 12 --seed 0 --format markdown`):** `9.65 s` real, peak RSS **`17.94 MiB`** (`18,808,832` bytes).
+
+| Profile | T1 pass | T2 pass | Joint | Naive T1 `G1∧G2` | Mean `D` cov | Mean `D` MAE | Mean AURC ratio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `honest_balanced` | 199/200 | 200/200 | 199/200 | 200/200 | 92.0% | 1.89 BPM | 1.18× |
+| `accuracy_biased_dark` | 0/200 | 0/200 | 0/200 | 0/200 | 90.9% | 8.33 BPM | 4.96× |
+| `coverage_starving_abstainer` | 0/200 | 0/200 | 0/200 | 200/200 | 29.9% | 1.89 BPM | 8.19× |
+| `low_lux_only_degrader` | 199/200 | 0/200 | 0/200 | 200/200 | 91.9% | 1.90 BPM | 1.18× |
+| `quality_misranked_dark` | 0/200 | 0/200 | 0/200 | 200/200 | 87.2% | 3.22 BPM | 3.18× |
+| `zero_bias_high_variance_dark` | 0/200 | 0/200 | 0/200 | 200/200 | 92.0% | 11.00 BPM | 11.10× |
+
+- **Schema backward compatibility (B1–B2):** `bench/fixtures/synthetic_windows.jsonl` (`262` records without `raw_bpm`) validates and matches `bench/fixtures/synthetic_report.json` with zero changes; optional `raw_bpm` and `quality` flow cleanly through `bench/schema.py` into `bench/fairness_gates.py`, while invalid `raw_bpm` values fail closed without echoing field values.
+- **Coexistence with `origin/qxlsz/sprint-bench-change-gates` (`7d3b786`):** Additive `bench/fairness_gates.py`, `fairness-gates` CLI subcommand, `render.fairness_gates`, and `I-II`/`III-IV`/`V-VI` stratum aliases interoperate with `change_gates` records without touching `bench/score.py`.
+- **Readiness verdict:** **READY TO MERGE** into `main` (all locked criteria B1–B5 passed).
