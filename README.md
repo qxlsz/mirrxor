@@ -12,6 +12,10 @@ Motion, lighting and camera processing can produce false readings. A wearable ma
 - **[Mac guide](mac_app/README.md)** — Open `MirrXor.app` from `MirrXor-arm64.dmg` on Apple Silicon. Select a camera and choose **I consent · Start**. The passive display gives no hold-still prompts. During brief signal dips, a muted reading shows its age for up to 20 seconds. It never counts as a fresh comparison. **Personalize** remains paused.
 - **[iPhone and Apple Watch guide](watch_reference/README.md)** — **Desk · Health sync** reads heart rate from HealthKit with permission. Only readings identified as Apple Watch samples qualify. Unknown and excluded sources are skipped. Use **Link iPhone** on trusted Wi-Fi for the Mac. For the optional HTTPS relay, build the phone app with `WEB_RELAY_HOST=mirrxor.com` and select the web destination. Release builds leave the host blank by default.
 
+### One-scan Apple Watch sync
+
+On [mirrxor.com](https://mirrxor.com), install the signed **MirrXor Watch Sync** Shortcut once on your iPhone. For each sync, select **Show Apple Watch QR**, scan once and tap the banner, or choose **Run on this iPhone**. Approve Health access and the connection when prompted. Wait for the receipt. Run during capture or keep camera windows for later comparison. The dashboard compares overlapping heart-rate intervals and displays available blood oxygen separately.
+
 ## What is recorded and what is sent
 
 **By default, nothing is uploaded.** Camera frames stay on the device and are processed in memory. MirrXor does not save camera video or use the microphone. Live estimates need temporary memory. Loading the website still makes ordinary web requests.
@@ -32,7 +36,8 @@ Each feature requires a separate action. In **04 · Account & feedback → Sent 
 | When you choose | What leaves the device |
 | --- | --- |
 | **Link iPhone** and start sharing | The phone sends BPM and timestamps directly to the Mac over local Wi-Fi with pinned TLS. |
-| Live web QR sharing | The phone encrypts readings end to end with AES-256-GCM. The key stays in the private link’s `#fragment` and is never sent to the relay. The relay sees ciphertext, timing and connection metadata. Anyone with the link can claim an unused invitation. |
+| Apple Watch Shortcut sync | The Shortcut sends up to 200 samples per type from the last hour, including times, values, units and sources, over HTTPS. **MirrXor and Redis can read these samples.** The QR grants write access. The dashboard holds the read token and requests deletion after receipt, cancellation, Stop or page exit. Session keys expire after ten minutes if cleanup is interrupted. |
+| Live web QR sharing via `/pair` | The phone encrypts readings end to end with AES-256-GCM. The key stays in the private link’s `#fragment` and is never sent to the relay. The relay sees ciphertext, timing and connection metadata. Anyone with the link can claim an unused invitation. |
 | **Compare Oura** | The HTTPS proxy receives session bounds and handles authorized Oura readings in memory. Camera readings and local imports stay in the tab. |
 | Google sign-in | Account identity associates consented feedback with you and returns guidance. Signing in sends no readings. |
 | Enable numeric sharing and select **Send feedback** | MirrXor receives the reviewed summary, source, optional note and any linked clip receipt. It retains the latest 50 reports. Raw frames, full traces and imported files are excluded. |
