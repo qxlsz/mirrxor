@@ -7,8 +7,21 @@ const digest = (value) =>
 const secret = () => randomBytes(32).toString("base64url");
 const lifetime = 600000;
 const maxBytes = 256 * 1024;
+const maxClockSkewMs = 5000;
+const minPhoneTimeMs = Date.UTC(2000, 0, 1);
 const valid = (s) => /^[\w-]{43}$/.test(s);
 const limits = { session: 10, push: 30, poll: 180, stop: 30 };
+
+export function classifyClockSkew(serverNowMs, phoneNowMs) {
+  if (phoneNowMs == null)
+    return { clockSkewMs: null, clockSkewStatus: "unknown" };
+  const clockSkewMs = Math.round(serverNowMs - phoneNowMs);
+  return {
+    clockSkewMs,
+    clockSkewStatus:
+      Math.abs(clockSkewMs) <= maxClockSkewMs ? "ok" : "warn_skew",
+  };
+}
 
 // The session ID is a one-way digest of the write capability. Only the
 // dashboard has the independent read capability. Never extend the deadline.
@@ -151,7 +164,30 @@ function normalize(rows, oxygen, now) {
   });
 }
 
-async function payload(req) {
+function parsePhoneTime(value) {
+  if (typeof value === "string") return timestamp(value.trim());
+  if (Number.isSafeInteger(value) && value >= minPhoneTimeMs) return value;
+  throw Error();
+}
+
+function extractPhoneTimeLine(rows) {
+  if (typeof rows !== "string") return { rows, phoneTime: undefined };
+  const kept = [];
+  let phoneTime;
+  for (const line of rows.trim() ? rows.trim().split(/\r?\n/) : []) {
+    if (line.startsWith("PHONE_TIME|")) {
+      if (phoneTime !== undefined) throw Error();
+      const value = line.slice("PHONE_TIME|".length).trim();
+      if (!value || value.includes("|")) throw Error();
+      phoneTime = parsePhoneTime(value);
+    } else {
+      kept.push(line);
+    }
+  }
+  return { rows: kept.join("\n"), phoneTime };
+}
+
+async function payload(req, clock = Date.now) {
   const h = req.headers;
   if (Number(h["content-length"]) > maxBytes) throw new RangeError();
   const type = h["content-type"]?.split(";")[0].trim().toLowerCase();
@@ -160,6 +196,11 @@ async function payload(req) {
     h["content-encoding"]
   )
     throw Error();
+  let headerPhoneTime;
+  if (h["x-mirrxor-phone-time"] !== undefined) {
+    if (typeof h["x-mirrxor-phone-time"] !== "string") throw Error();
+    headerPhoneTime = parsePhoneTime(h["x-mirrxor-phone-time"]);
+  }
   let raw = req.body;
   if (raw === undefined) {
     const chunks = [];
@@ -181,17 +222,29 @@ async function payload(req) {
     type === "application/json" && typeof raw === "string"
       ? JSON.parse(raw)
       : raw;
-  const now = Date.now();
-  const samples = normalize(body.samples ?? body, false, now);
-  const oxygen = normalize(body.oxygen ?? [], true, now);
+  if (body == null || (typeof body !== "string" && typeof body !== "object"))
+    throw Error();
+  const isObject = typeof body === "object" && !Array.isArray(body);
+  const bodyPhoneTime =
+    isObject && body.phoneTime !== undefined
+      ? parsePhoneTime(body.phoneTime)
+      : undefined;
+  const rawSamples = isObject && "samples" in body ? body.samples : body;
+  const { rows: sampleRows, phoneTime: linePhoneTime } =
+    extractPhoneTimeLine(rawSamples);
+  const phoneNowMs = headerPhoneTime ?? bodyPhoneTime ?? linePhoneTime ?? null;
+  const now = clock();
+  const samples = normalize(sampleRows, false, now);
+  const oxygen = normalize(isObject ? (body.oxygen ?? []) : [], true, now);
   if (!samples.length) throw Error();
   if (samples.length + oxygen.length > 500) throw new RangeError();
-  return { samples, oxygen };
+  const { clockSkewMs, clockSkewStatus } = classifyClockSkew(now, phoneNowMs);
+  return { samples, oxygen, clockSkewMs, clockSkewStatus };
 }
 
 export function shortcut(
   operation,
-  { origin = process.env.PUBLIC_ORIGIN, shortcutStore } = {},
+  { origin = process.env.PUBLIC_ORIGIN, shortcutStore, clock = Date.now } = {},
 ) {
   return async (req, res) => {
     function reply(
@@ -246,7 +299,7 @@ export function shortcut(
         if (q.size !== 1 || !valid(token)) return reply(403);
         id = digest(token);
         try {
-          batch = await payload(req);
+          batch = await payload(req, clock);
         } catch (error) {
           return reply(error instanceof RangeError ? 413 : 400);
         }
@@ -281,16 +334,21 @@ export function shortcut(
           shortcutUrl:
             "shortcuts://run-shortcut?name=MirrXor%20Watch%20Sync&input=text&text=" +
             encodeURIComponent(pushUrl),
-          expiresAt: Date.now() + lifetime,
+          expiresAt: clock() + lifetime,
         });
       }
       if (batch) {
         const accepted = batch.samples.length;
-        return reply(200, {
+        const response = {
           ok: true,
           accepted,
           message: "Sent " + accepted + " heart rate readings to MirrXor.",
-        });
+        };
+        if (batch.clockSkewStatus !== "unknown") {
+          response.clockSkewMs = batch.clockSkewMs;
+          response.clockSkewStatus = batch.clockSkewStatus;
+        }
+        return reply(200, response);
       }
       if (op === "stop") return reply(200, { ok: true });
       const batches = result
@@ -299,10 +357,13 @@ export function shortcut(
             .split("\n")
             .map((line) => JSON.parse(line))
         : [];
+      const timed = batches.findLast((b) => b.clockSkewMs != null);
       return reply(200, {
         ok: true,
         samples: batches.flatMap((b) => b.samples),
         oxygen: batches.flatMap((b) => b.oxygen),
+        clockSkewMs: timed ? timed.clockSkewMs : null,
+        clockSkewStatus: timed ? timed.clockSkewStatus : "unknown",
       });
     } catch {
       return reply(503);

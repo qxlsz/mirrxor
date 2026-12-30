@@ -8,7 +8,7 @@ Motion, lighting and camera processing can produce false readings. A wearable ma
 
 ## Where to start
 
-- **[Web dashboard](https://mirrxor.com) · [Web guide](webapp/README.md)** — Start the camera without an account in the monochrome Century Gothic interface. Pair live at [`/pair`](https://mirrxor.com/pair) using the dashboard QR code, or choose **Keep camera windows** before measuring. After sync, compare readings in the inclusive `[start, end]` interval using the Apple Health Shortcut, Oura Ring OAuth2 or Android Health Connect exports. Paste or import CSV, JSON or XML locally. Google sign-in with PKCE lets you submit feedback and read guidance.
+- **[Web dashboard](https://mirrxor.com) · [Web guide](webapp/README.md)** — The radial dashboard uses self-hosted Questrial and remembers your light or dark theme on this device. Start the camera without an account. Pair live at [`/pair`](https://mirrxor.com/pair) using the dashboard QR code, or choose **Settings → Delayed comparison** before measuring. After sync, compare readings in the inclusive `[start, end]` interval using the Apple Health Shortcut, Oura Ring OAuth2 or Android Health Connect exports. Paste or import CSV, JSON or XML locally. Google sign-in with PKCE lets you submit feedback and read guidance.
 - **[Mac guide](mac_app/README.md)** — Open `MirrXor.app` from `MirrXor-arm64.dmg` on Apple Silicon. Select a camera and choose **I consent · Start**. The passive display gives no hold-still prompts. During brief signal dips, a muted reading shows its age for up to 20 seconds. It never counts as a fresh comparison. **Personalize** remains paused.
 - **[iPhone and Apple Watch guide](watch_reference/README.md)** — **Desk · Health sync** reads heart rate from HealthKit with permission. Only readings identified as Apple Watch samples qualify. Unknown and excluded sources are skipped. Use **Link iPhone** on trusted Wi-Fi for the Mac. For the optional HTTPS relay, build the phone app with `WEB_RELAY_HOST=mirrxor.com` and select the web destination. Release builds leave the host blank by default.
 
@@ -18,20 +18,22 @@ On [mirrxor.com](https://mirrxor.com), install the signed **MirrXor Watch Sync**
 
 ## What is recorded and what is sent
 
+See the full **[MirrXor Privacy Policy](docs/privacy-policy.md)** for complete details, HealthKit / Google API Limited Use guarantees, and data deletion instructions.
+
 **By default, nothing is uploaded.** Camera frames stay on the device and are processed in memory. MirrXor does not save camera video or use the microphone. Live estimates need temporary memory. Loading the website still makes ordinary web requests.
 
 ### Local choices
 
 | Choice | What stays on the device |
 | --- | --- |
-| Web camera | Up to 30 minutes of numeric readings in memory until **Stop**. **Keep camera windows** separately retains intervals for delayed comparison. **Export CSV** writes a local file. |
-| Web **In this tab** | Opt in before starting to review a summary after stopping. It includes the last estimate, a matching Watch reading if available, duration, sample count and coverage. It expires 30 minutes after Stop. |
+| Web camera | Up to 30 minutes of numeric readings in memory until **Stop**. **Delayed comparison** keeps camera windows in the tab for 30 minutes after Stop. **Export CSV** writes a local file. |
+| Web **Recorded locally → Session summary** | Opt in before starting to review a summary after stopping. It includes the last estimate, a matching Watch reading if available, duration, sample count and coverage. It expires 30 minutes after Stop. |
 | Mac **Settings & Consent** | Typed, imported or linked wearable comparisons stay in memory. Enable **Comparison trace** before capture to record numeric windows, quality, withheld reasons and provisional pairs. Centered green samples are a separate choice. |
 | Mac **Preview** | After stopping, review and save local JSON. Preparing a research copy requires a separate checkbox and manual delivery. **Pairs UTC** exports a CSV with absolute times. Neither action uploads data. |
 
 ### Off-device choices
 
-Each feature requires a separate action. In **04 · Account & feedback → Sent from this device**, saving permissions updates the account without submitting a summary or clip.
+Each feature requires a separate action. In **Settings → Sent from this device**, saving permissions updates the account without submitting a summary or clip.
 
 | When you choose | What leaves the device |
 | --- | --- |

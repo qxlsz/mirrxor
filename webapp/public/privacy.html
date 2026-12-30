@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#08080a" />
+    <meta
+      name="description"
+      content="MirrXor privacy policy: what stays on your device, what each optional feature sends, and how to revoke access and delete your data."
+    />
+    <title>Privacy Policy · MirrXor</title>
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="/fonts/questrial-latin-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/privacy.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="/" aria-label="MirrXor home">
+        <svg class="mark" viewBox="0 0 512 512" aria-hidden="true">
+          <path
+            d="M0 23 233 256 83 406V332l76-76L56 153V433L0 489ZM512 23 279 256 429 406V332l-76-76 103-103V433l56 56ZM57 34h74L256 159 381 34h74L256 233ZM57 478h74L256 353 381 478h74L256 279Z"
+          />
+          <path class="gem" d="M256 234.5 277.5 256 256 277.5 234.5 256Z" /></svg
+        >MirrXor
+      </a>
+      <a class="link" href="/">Dashboard</a>
+    </header>
+    <main>
+      <article>
+<h1>MirrXor Privacy Policy</h1>
+<p><strong>MirrXor — Built by Blood</strong><br />
+<strong>Effective date:</strong> December 29, 2026<br />
+<strong>Applies to:</strong> The MirrXor web dashboard (<code>https://mirrxor.com</code> and <code>/pair</code>), the MirrXor macOS app (<code>MirrXor.app</code> / <code>MirrXor-arm64.dmg</code>), the optional iPhone and Apple Watch companion (<code>WatchReference</code> / <code>IndoorWalk</code>), the signed <strong>MirrXor Watch Sync</strong> iOS Shortcut, and optional MirrXor Studio clip staging (<code>tools/studio_ingest</code>).</p>
+<p>MirrXor is an experimental research platform that estimates pulse rate from facial skin color changes (POS, plane-orthogonal-to-skin) for comparison with wearable readings. <strong>MirrXor is not a medical device</strong> and must not be used for diagnosis, treatment, monitoring, or health decisions. Use MirrXor alone with informed consent.</p>
+<hr />
+<h2 id="1-core-privacy-defaults">1. Core Privacy Defaults</h2>
+<ul>
+<li><strong>Zero camera video leaves your device by default.</strong> Both the browser dashboard and the Mac app process webcam frames strictly in local memory and discard them immediately. MirrXor never records camera video.</li>
+<li><strong>Microphone stays OFF.</strong> MirrXor requests no microphone permission and creates no audio input.</li>
+<li><strong>No account required for core use.</strong> Camera pulse estimation, manual wearable entry, and local file import work without signing in to Google or any other service.</li>
+<li><strong>No advertising, no data resale, and no third-party ad or analytics trackers.</strong> MirrXor serves no third-party advertising SDKs, behavioral trackers, or cross-site analytics scripts.</li>
+</ul>
+<p><em>Note on ordinary network traffic:</em> Loading <code>https://mirrxor.com</code> in a browser or opting into any off-device feature below creates standard HTTP/TLS network metadata (such as your IP address and browser headers) processed by our hosting infrastructure.</p>
+<hr />
+<h2 id="2-recorded-locally-stays-on-your-device">2. Recorded Locally (Stays on Your Device)</h2>
+<p>Unless you explicitly enable and trigger one of the off-device features in Section 3, all measurement data stays on your device:</p>
+<table>
+<thead>
+<tr><th scope="col">Component &amp; Feature</th><th scope="col">What is stored locally</th><th scope="col">Retention &amp; clearing</th></tr>
+</thead>
+<tbody>
+<tr><td data-label="Component &amp; Feature"><strong>Web dashboard — Live camera</strong></td><td data-label="What is stored locally">Camera frames are processed in memory and never saved. Up to <strong>30 minutes</strong> of numeric camera and wearable readings stay in tab memory.</td><td data-label="Retention &amp; clearing">Cleared immediately when you click <strong>Stop</strong> or close/leave the tab.</td></tr>
+<tr><td data-label="Component &amp; Feature"><strong>Web dashboard — Keep camera windows</strong></td><td data-label="What is stored locally">Opt-in before stopping: retains up to <strong>30 minutes</strong> of numeric camera intervals in tab memory for delayed wearable comparison.</td><td data-label="Retention &amp; clearing">Expires <strong>30 minutes</strong> after Stop, or earlier on a new camera run, <strong>Clear comparison</strong>, or page exit.</td></tr>
+<tr><td data-label="Component &amp; Feature"><strong>Web dashboard — In this tab</strong></td><td data-label="What is stored locally">Opt-in under <strong>04 · Account &amp; feedback</strong> (when signed in) before starting the camera: keeps a draft numeric summary (last camera estimate, matching Watch reading within 2 s if available, session duration, sample count, and fraction of seconds with estimates, covering up to 30 minutes) in tab memory.</td><td data-label="Retention &amp; clearing">Expires <strong>30 minutes</strong> after Stop, or earlier on <strong>Discard summary</strong>, turning off local retention, a new camera run, revocation, sign-out, or page exit. Sends nothing on its own.</td></tr>
+<tr><td data-label="Component &amp; Feature"><strong>Web dashboard — Local imports, clipboard &amp; Export CSV</strong></td><td data-label="What is stored locally">Uploaded/pasted CSV, JSON, Android Health Connect JSON, or flat Apple Health XML files (up to 4 MiB / 50,000 samples) and <strong>MirrXor Clipboard</strong> pastes are parsed entirely inside your browser tab. <strong>Export CSV</strong> writes a local file (<code>source</code>, Unix ms timestamp, <code>bpm</code>, provisional status) to your device.</td><td data-label="Retention &amp; clearing">Stays in tab memory until cleared/closed; exported CSV files stay on your disk until you delete them.</td></tr>
+<tr><td data-label="Component &amp; Feature"><strong>Mac app (<code>MirrXor.app</code>) — Live session &amp; Comparison trace</strong></td><td data-label="What is stored locally">Camera frames are processed in memory; no video or audio is saved. Live estimates and typed, CSV-imported, or LAN-linked Watch comparisons stay in memory. Opt-in <strong>Comparison trace</strong> (enabled before Start via <strong>Settings &amp; Consent</strong>) records numeric windows, quality metrics, withheld reasons, camera category (never hardware device name or ID), and provisional pairs in memory; centered 10 Hz green signal samples (<code>green_ac_10hz</code>) require a separate checkbox.</td><td data-label="Retention &amp; clearing"><strong>Pause / Stop</strong> releases the camera and keeps numeric session results in memory for review/export. <strong>Reset</strong>, minimize, hide, or window close discards the in-memory session and turns off Trace.</td></tr>
+<tr><td data-label="Component &amp; Feature"><strong>Mac app — Preview, Pairs UTC &amp; Settings</strong></td><td data-label="What is stored locally"><strong>Preview</strong> saves local JSON (and separately offers a research-copy checkbox for manual delivery by you); <strong>Pairs UTC</strong> saves a local CSV with absolute UTC timestamps. Neither uploads data. Only the <strong>Auto-check updates at launch</strong> toggle (off by default) persists in local macOS preferences (<code>QSettings</code>). <strong>Personalize</strong> is paused and writes no new profiles; any legacy profile from an earlier version remains at <code>~/Library/Application Support/MirrXor Pulse</code> until erased.</td><td data-label="Retention &amp; clearing">Saved files remain where you put them until you delete them and empty Trash. Legacy profiles remain until you click <strong>Erase profile</strong>.</td></tr>
+<tr><td data-label="Component &amp; Feature"><strong>iPhone &amp; Apple Watch (<code>WatchReference</code> / <code>IndoorWalk</code>)</strong></td><td data-label="What is stored locally"><strong>Desk · Health sync</strong> reads Apple Watch heart-rate samples from Apple HealthKit with read-only permission. Only verified Apple Watch samples qualify; unknown and excluded sources are skipped, showing only aggregate non-identifying exclusion counts. <strong>Recent interval preview</strong> and <strong>Share CSV</strong> operate purely in memory via <code>CoreTransferable</code> with zero app-written temporary CSV files. Optional <strong>Indoor Walk</strong> on Apple Watch runs a temporary <code>HKWorkoutSession</code> only when started explicitly and discards the workout builder on stop without saving a workout (Apple Watch / Health may independently keep sensor samples recorded during a workout).</td><td data-label="Retention &amp; clearing"><strong>Clear preview</strong>, changing the interval, starting a relay, or backgrounding cancels in-flight reads, clears the preview, and revokes the share handle.</td></tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-sent-from-this-device-opt-in-off-device-features">3. Sent from This Device (Opt-In Off-Device Features)</h2>
+<p>Nothing leaves your device automatically. Each off-device feature requires a separate, explicit user action:</p>
+<h3 id="3-1-local-wi-fi-iphone-to-mac-pairing-link-iphone">3.1 Local Wi-Fi iPhone-to-Mac Pairing (<code>Link iPhone</code>)</h3>
+<ul>
+<li><strong>What is sent:</strong> Apple Watch heart-rate BPM and UTC measurement timestamps sent directly from your iPhone (<code>WatchReference</code>) to your Mac (<code>MirrXor.app</code>) over the private RFC1918 local network interface you select.</li>
+<li><strong>Protection &amp; lifetime:</strong> Encrypted directly device-to-device with TLS 1.2+ using an ephemeral self-signed P-256 certificate pin and a single-use 128-bit bearer token carried in the private pairing link. Sessions end after at most <strong>15 minutes</strong>, or immediately on <strong>Stop sharing</strong>, <strong>End link</strong>, <strong>Pause / Stop</strong>, or backgrounding the iPhone app. No MirrXor cloud server is involved.</li>
+</ul>
+<h3 id="3-2-live-encrypted-web-qr-relay-pair">3.2 Live Encrypted Web QR Relay (<code>/pair</code>)</h3>
+<ul>
+<li><strong>What is sent:</strong> Heart-rate BPM, measurement timestamp, and source label (<code>watch</code> or <code>manual</code>) from your phone to your browser tab via <code>https://mirrxor.com</code>.</li>
+<li><strong>End-to-end encryption:</strong> Readings are encrypted end-to-end with <strong>AES-256-GCM</strong> using a fresh 12-byte nonce per message and <code>v1:&lt;invite&gt;:&lt;seq&gt;</code> as associated authenticated data (AAD). The 32-byte encryption key stays exclusively in the private QR/link <code>#fragment</code> and is <strong>never sent</strong> to MirrXor servers or Redis.</li>
+<li><strong>What the relay sees &amp; stores:</strong> The relay (Vercel + Upstash Redis) stores only one-way hashes of credentials and rate-limit network identifiers (IPv4 or IPv6 <code>/64</code>), encrypted ciphertext frames (at most the latest 16 buffered frames), timestamps, and session state. Unclaimed invitations expire after <strong>2 minutes</strong>; active rooms expire after <strong>25 seconds</strong> of inactivity or at most <strong>30 minutes</strong> (phone sharing caps at <strong>15 minutes</strong>), and <code>POST /api/stop</code> deletes the room immediately.</li>
+<li><strong>Security note:</strong> Anyone holding the full QR code or private link (including the <code>#fragment</code>) can claim an unused invitation or read/send in that session. Keep links private and clear your clipboard after pasting.</li>
+</ul>
+<h3 id="3-3-signed-apple-watch-shortcut-sync-mirrxor-watch-sync">3.3 Signed Apple Watch Shortcut Sync (<code>MirrXor Watch Sync</code>)</h3>
+<ul>
+<li><strong>What is sent:</strong> When you scan <strong>Show Apple Watch QR</strong> (or tap <strong>Run on this iPhone</strong>) and approve Apple Health access and the HTTPS connection, the signed Shortcut queries Apple Health for up to <strong>200 heart-rate samples</strong> and up to <strong>200 blood-oxygen samples</strong> from the last hour (start time, end time, numeric value, unit, and source label; hard limits: 500 total samples, 10 pushes, and 256 KiB per request) and posts them over <strong>TLS (HTTPS)</strong> to <code>https://mirrxor.com/api/shortcut/push</code>.</li>
+<li><strong>Readability transparency:</strong> Unlike the <code>/pair</code> relay, Shortcut payloads are <strong>not end-to-end encrypted</strong>. They are protected in transit by TLS and are <strong>readable in plaintext by the MirrXor web service and its ephemeral Upstash Redis store</strong> while queued for delivery to your dashboard tab.</li>
+<li><strong>10-minute ephemerality &amp; active deletion:</strong> The QR code contains a write-only capability; the separate read token stays in your browser tab. Session keys (<code>mx:sc:&lt;id&gt;</code>) have a hard <strong>10-minute TTL</strong> that is never extended. Polling immediately drains pending records, and the dashboard sends <code>DELETE</code> to erase the session key upon receipt, cancellation, <strong>Stop</strong>, or page exit (if page exit interrupts <code>DELETE</code>, the key expires automatically at 10 minutes). MirrXor application code logs zero query strings, tokens, or health payloads.</li>
+</ul>
+<h3 id="3-4-optional-oura-ring-comparison-compare-oura">3.4 Optional Oura Ring Comparison (<code>Compare Oura</code>)</h3>
+<ul>
+<li><strong>What is sent:</strong> Uses OAuth 2.0 with PKCE requesting only the <strong><code>heartrate</code></strong> scope. When you click <strong>Compare Oura</strong>, MirrXor's HTTPS proxy receives your session <code>[start, end]</code> timestamps (at most 30 minutes) and retrieves your authorized Oura heart-rate samples (up to 5 pages) in memory to return to your tab. Webcam readings and local imports are never sent to the Oura proxy or to Oura.</li>
+<li><strong>Storage &amp; lifetime:</strong> The one-time OAuth PKCE flow seed in Redis expires in <strong>5 minutes</strong> (deleted on first use). Your Oura access token is held only in a browser <code>HttpOnly; Secure; SameSite=Lax</code> cookie scoped to <code>/api/oura</code> for at most <strong>30 minutes</strong> and is never stored in a MirrXor database.</li>
+</ul>
+<h3 id="3-5-optional-google-sign-in-openid-email-profile">3.5 Optional Google Sign-In (<code>openid</code>, <code>email</code>, <code>profile</code>)</h3>
+<ul>
+<li><strong>Purpose:</strong> Strictly optional and used <strong>only</strong> to authenticate your account for consented feedback submission, saved consent preferences, and receiving operator guidance. Signing in alone sends <strong>no</strong> camera or wearable readings.</li>
+<li><strong>Data accessed:</strong> MirrXor uses OAuth 2.0 with PKCE and requests only the minimal standard OpenID Connect scopes: <strong><code>openid</code></strong>, <strong><code>email</code></strong>, and <strong><code>profile</code></strong>, retrieved from Google's authenticated <code>openidconnect.googleapis.com/v1/userinfo</code> endpoint (verified email required).</li>
+<li><strong>Storage &amp; lifetime:</strong> Your Google subject identifier (<code>sub</code>) is immediately hashed (<code>SHA-256("google:" + sub)</code>) into an opaque account ID. Your display name, verified email address, and opaque account ID are stored in a signed <code>HttpOnly; Secure; SameSite=Lax</code> session cookie (<code>mx_session</code>) valid for <strong>24 hours (1 day)</strong>. The temporary OAuth PKCE state in Redis (<code>mx:gauth:&lt;state&gt;</code>) expires after <strong>10 minutes</strong> or on first use. MirrXor does <strong>not</strong> retain Google OAuth access tokens or refresh tokens after retrieving your profile, and does <strong>not</strong> request or access Gmail, Google Drive, Calendar, Contacts, Photos, or any other Google account data.</li>
+</ul>
+<h3 id="3-6-optional-numeric-feedback-summaries-send-feedback">3.6 Optional Numeric Feedback Summaries (<code>Send feedback</code>)</h3>
+<ul>
+<li><strong>Consent gate:</strong> Off by default. Requires signing in with Google, explicitly enabling numeric sharing (<code>numericTraceOptIn</code>) and clicking <strong>Save choices</strong> (stored in Upstash Redis under <code>mx:user:&lt;id&gt;</code>), and then explicitly clicking <strong>Send feedback</strong> on a reviewed summary. Saving permissions alone sends no readings.</li>
+<li><strong>What is sent:</strong> A bounded JSON summary (maximum <strong>1,024 bytes</strong>) containing <code>estimatedBpm</code> (20–300), optional <code>wearableBpm</code> (20–300), <code>source</code> label, optional aggregate trace counts (<code>durationSec</code>, <code>samples</code>, <code>coverage</code>), optional plain-text <code>note</code> (maximum 280 characters—do not enter personally identifying details), and any linked <code>studioIngestId</code> receipt. Raw camera frames, full traces, and imported files are <strong>never included</strong>.</li>
+<li><strong>Retention:</strong> Stored in Upstash Redis under <code>mx:fb:&lt;id&gt;</code>, capped at your <strong>latest 50 reports</strong>, alongside up to <strong>10</strong> operator guidance notes (<code>mx:guidance:&lt;id&gt;</code>, maximum 500 characters each) displayed back to you.</li>
+</ul>
+<h3 id="3-7-optional-separately-consented-replay-clips-upload-clip-to-studio">3.7 Optional Separately-Consented Replay Clips (<code>Upload clip to Studio</code>)</h3>
+<ul>
+<li><strong>Consent gate:</strong> Off by default and gated by an independent permission (<code>replayVideoOptIn</code>). Because MirrXor never records video itself, uploading requires manually selecting an existing local MP4, MOV, or WebM file (up to <strong>100 MiB</strong>) and clicking <strong>Upload clip to Studio</strong>.</li>
+<li><strong>Direct staging &amp; zero cloud retention:</strong> MirrXor mints a short-lived signed bearer token valid for <strong>10 minutes (600 seconds)</strong>. Your browser uploads the selected file <strong>directly over HTTPS</strong> to the configured MirrXor Studio ingest server (<code>tools/studio_ingest</code>), completely bypassing Vercel and Upstash Redis (<strong>zero video retention in Vercel or Redis</strong>).</li>
+<li><strong>Ephemeral staging &amp; operator deletion:</strong> Clips are written to owner-only (<code>0700</code> directory / <code>0600</code> file) encrypted local storage outside Git and are intended for temporary staging to be <strong>deleted by the Studio operator after download</strong> or upon your deletion request. <em>Honest limitation:</em> The ingest receiver does not automate or cryptographically attest to post-download deletion; confirm the Studio operator's identity, contact details, and retention schedule before uploading, and keep your <code>ingestId</code> receipt.</li>
+</ul>
+<h3 id="3-8-optional-mac-app-update-checks-api-mac-release">3.8 Optional Mac App Update Checks (<code>/api/mac-release</code>)</h3>
+<ul>
+<li><strong>Consent gate:</strong> Off by default. Runs only when you click <strong>Check for updates</strong> or opt into <strong>Auto-check updates at launch</strong> in <strong>Settings &amp; Consent → Updates…</strong> (disabled automatically when <code>MIRRXOR_OFFLINE=1</code> or inside the offline sandbox).</li>
+<li><strong>What is sent:</strong> A plain <code>GET https://mirrxor.com/api/mac-release</code> request over HTTPS containing <strong>no session measurements, health data, or device identifiers</strong>. Contacted hosts see standard HTTP metadata including your IP address.</li>
+<li><strong>Verified download:</strong> Downloading a newer release requires a separate click and permits HTTPS only on <code>mirrxor.com</code>, <code>github.com</code>, or <code>objects.githubusercontent.com</code>. MirrXor verifies the downloaded DMG against the manifest's exact <strong>64-character SHA-256</strong> digest before opening it in Finder. Installation is manual.</li>
+</ul>
+<hr />
+<h2 id="4-healthkit-apple-health-google-user-data-guarantees">4. HealthKit, Apple Health &amp; Google User Data Guarantees</h2>
+<h3 id="4-1-apple-healthkit-and-apple-health-apple-app-review-guideline-5-1-3">4.1 Apple HealthKit and Apple Health (Apple App Review Guideline 5.1.3)</h3>
+<ul>
+<li><strong>Strict purpose limitation:</strong> Health data read from Apple HealthKit or the Apple Health Shortcut is used solely to display and compare your heart-rate (and, via Shortcut, blood-oxygen) readings with your own MirrXor camera estimates or to export a local CSV at your explicit request.</li>
+<li><strong>No advertising, marketing, or data mining:</strong> MirrXor <strong>never</strong> uses HealthKit or Apple Health data for advertising, marketing, data mining, or cross-app profiling.</li>
+<li><strong>No sale or third-party brokerage:</strong> MirrXor <strong>never</strong> sells, rents, or transfers HealthKit or Apple Health data to third parties, data brokers, or ad networks.</li>
+<li><strong>No iCloud / CloudKit storage:</strong> In compliance with Apple App Review Guideline 5.1.3(ii) and the Apple Developer Program License Agreement, MirrXor <strong>never</strong> stores or transmits HealthKit or Apple Health readings in <strong>iCloud</strong> or <strong>CloudKit</strong>.</li>
+<li><strong>Minimal permissions:</strong> <code>WatchReference</code> requests read-only Heart Rate access (no HealthKit write permission on iPhone, no Background Delivery, no Clinical Health Records); <code>IndoorWalk</code> requests only the permissions needed when you explicitly start an indoor walking workout.</li>
+</ul>
+<h3 id="4-2-google-api-services-user-data-policy-limited-use-google-health-health-connect">4.2 Google API Services User Data Policy (Limited Use) &amp; Google Health / Health Connect</h3>
+<ul>
+<li><strong>Limited Use compliance:</strong> MirrXor's use and transfer to any other app of information received from Google APIs adheres strictly to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a>, including its <strong>Limited Use</strong> requirements.</li>
+<li><strong>Google OAuth identity data (<code>openid</code>, <code>email</code>, <code>profile</code>):</strong> Used exclusively to authenticate your MirrXor feedback account, persist your explicit consent flags, store your submitted feedback summaries, and show operator guidance to you. It is <strong>never</strong> sold, rented, used for advertising, shared with data brokers, or used to train generalized AI/ML models.</li>
+<li><strong>Google Health / Android Health Connect data:</strong> Health Connect files imported into the web dashboard are processed <strong>100% locally in your browser tab</strong>, are never uploaded automatically, and are never used for advertising, marketing, resale, or third-party sharing. If MirrXor adds direct Google Health API integration in the future, this policy will be updated before launch and the same strict Limited Use, non-advertising, non-resale, and explicit-consent guarantees will apply.</li>
+</ul>
+<hr />
+<h2 id="5-infrastructure-service-providers">5. Infrastructure &amp; Service Providers</h2>
+<p>Only the providers required for the features you actively choose process network traffic or ephemeral state:</p>
+<ul>
+<li><strong>Vercel</strong> — Hosts <code>https://mirrxor.com</code> and serverless API routes.</li>
+<li><strong>Upstash Redis</strong> — Stores ephemeral <code>/pair</code> relay rooms (max 30 min / 25 s idle), ephemeral Shortcut buffers (hard 10-min TTL), one-time OAuth PKCE flow seeds (5–10 min), and—only if you opt in—account consent flags, up to 50 numeric feedback reports, and up to 10 guidance notes.</li>
+<li><strong>Google</strong> — Handles OAuth 2.0 authentication only if you choose <strong>Sign in with Google</strong>.</li>
+<li><strong>Oura</strong> — Handles OAuth 2.0 authentication and authorized <code>heartrate</code> queries only if you choose <strong>Compare Oura</strong>.</li>
+<li><strong>GitHub</strong> — Serves release DMGs only if you manually download a Mac update hosted on <code>github.com</code> / <code>objects.githubusercontent.com</code>.</li>
+<li><strong>MirrXor Studio operator host</strong> — Receives separately-consented replay clips directly over HTTPS only if you enable replay sharing and click <strong>Upload clip to Studio</strong>.</li>
+</ul>
+<p>MirrXor application code logs zero health readings, bearer tokens, query strings, or session payloads, and sets <code>Cache-Control: no-store</code> and <code>Referrer-Policy: no-referrer</code> on API responses.</p>
+<hr />
+<h2 id="6-how-to-revoke-access-delete-your-data">6. How to Revoke Access &amp; Delete Your Data</h2>
+<h3 id="web-dashboard-current-tab-oura">Web Dashboard (Current Tab &amp; Oura)</h3>
+<ol>
+<li>Click <strong>Stop</strong> to clear live camera and wearable readings in memory.</li>
+<li>Click <strong>Discard summary</strong> to erase any local draft summary and <strong>Clear comparison</strong> to erase retained camera windows.</li>
+<li>Click <strong>Disconnect</strong> on Oura to clear Oura cookies immediately, then revoke MirrXor's authorization separately in your Oura account settings.</li>
+<li>Overwrite or clear your clipboard if you copied a private pairing link.</li>
+</ol>
+<h3 id="google-account-consent-preferences-stored-feedback-guidance">Google Account, Consent Preferences &amp; Stored Feedback / Guidance</h3>
+<ol>
+<li>In <strong>04 · Account &amp; feedback</strong>, click <strong>Revoke and delete feedback</strong> and confirm. This atomically disables both numeric and replay upload permissions (deleting <code>mx:user:&lt;id&gt;</code>), clears your local draft summary, and permanently deletes all stored feedback reports (<code>mx:fb:&lt;id&gt;</code>) and operator guidance (<code>mx:guidance:&lt;id&gt;</code>) from Upstash Redis.</li>
+<li>Turning off numeric sharing and clicking <strong>Save choices</strong> also immediately deletes stored feedback reports and guidance (turning both flags off deletes the consent record as well).</li>
+<li><strong>Important:</strong> Clicking <strong>Sign out</strong> alone only clears your 1-day <code>mx_session</code> cookie and leaves stored feedback and consent preferences intact. Use <strong>Revoke and delete feedback</strong> first if you want server-side records deleted.</li>
+<li>To revoke Google OAuth access directly at Google, visit <a href="https://myaccount.google.com/permissions" rel="noreferrer">Google Account → Third-party apps &amp; services</a> and remove <strong>MirrXor</strong>.</li>
+</ol>
+<h3 id="staged-studio-replay-clips">Staged Studio Replay Clips</h3>
+<ol>
+<li>Revoking replay permission in the web dashboard stops new upload tokens from being issued (already-issued upload tokens expire within <strong>10 minutes</strong>), but <strong>does not</strong> automatically erase clips already uploaded to the Studio host.</li>
+<li>Keep your upload receipt (<code>ingestId</code>). Contact the Studio operator with your <code>ingestId</code> (and your account email or opaque account ID) to request deletion of the staged clip and your subject staging directory, and ask for written confirmation of removal including the status of any downloaded copies or backups.</li>
+</ol>
+<h3 id="mac-app-mirrxor-app">Mac App (<code>MirrXor.app</code>)</h3>
+<ol>
+<li>Click <strong>End link</strong> or <strong>Pause / Stop</strong> to close the local iPhone listener and release the camera.</li>
+<li>Click <strong>Reset</strong>, or minimize, hide, or close the window to discard in-memory session data and turn off <strong>Comparison trace</strong>.</li>
+<li>Open <strong>Settings &amp; Consent → Updates…</strong> and uncheck <strong>Auto-check updates at launch</strong> to stop future update checks.</li>
+<li>If you used an older build with <strong>Personalize</strong>, open <strong>Personalize</strong> and click <strong>Erase profile</strong> to delete <code>~/Library/Application Support/MirrXor Pulse</code>.</li>
+<li>Revoke macOS permissions anytime in <strong>System Settings → Privacy &amp; Security → Camera</strong> and <strong>Local Network</strong>.</li>
+</ol>
+<h3 id="iphone-apple-watch-mirrxor-watch-sync-shortcut">iPhone, Apple Watch &amp; MirrXor Watch Sync Shortcut</h3>
+<ol>
+<li>Tap <strong>Stop sharing</strong> (or background the app) on iPhone to end live sharing; tap <strong>Stop &amp; discard</strong> on Apple Watch to stop an Indoor Walk.</li>
+<li>Tap <strong>Clear preview</strong> in <code>WatchReference</code> to erase in-memory heart-rate previews and revoke the CSV share handle.</li>
+<li>Revoke Apple Health access anytime in iOS <strong>Settings → Health → Data Access &amp; Devices</strong> (or <strong>Settings → Privacy &amp; Security → Health</strong>) for <strong>Watch Reference</strong> and <strong>Shortcuts</strong>, and revoke Camera or Local Network permissions in iOS <strong>Settings → Watch Reference</strong>.</li>
+<li>Delete the <strong>MirrXor Watch Sync</strong> Shortcut anytime in the Apple <strong>Shortcuts</strong> app.</li>
+</ol>
+<h3 id="local-exported-files-backups">Local Exported Files &amp; Backups</h3>
+<p>Delete any exported CSV, JSON, or research-copy files in Finder / Files, empty Trash / Recently Deleted, and separately remove copies from synced cloud folders or backups (such as Time Machine). Stopping a link or revoking consent cannot recall copies already delivered to another recipient.</p>
+<hr />
+<h2 id="7-adults-only-policy-updates-contact">7. Adults Only, Policy Updates &amp; Contact</h2>
+<ul>
+<li><strong>Intended audience:</strong> MirrXor is intended for consenting adults and is not directed to children under 13 (or the applicable age of digital consent in your jurisdiction).</li>
+<li><strong>Changes to this policy:</strong> Updates are published in this repository at <code>docs/privacy-policy.md</code> with an updated effective date and public Git history.</li>
+<li><strong>Questions &amp; deletion requests:</strong> Open an issue or contact the maintainer via the official repository at <a href="https://github.com/qxlsz/mirrxor" rel="noreferrer">https://github.com/qxlsz/mirrxor</a>. If you use a self-hosted deployment or an operator-managed MirrXor Studio ingest server, confirm that operator's direct privacy and deletion contact before uploading clips or submitting feedback.</li>
+</ul>
+      </article>
+    </main>
+    <div class="foot">
+      <p>Experimental research preview · Not a medical device</p>
+      <footer>Built by Blood</footer>
+    </div>
+  </body>
+</html>

@@ -11,15 +11,19 @@ export function wearables($) {
   let session,
     expiry,
     relay = false,
+    ble = false,
     oura = false,
     imported = "",
     digest = "",
     revision = 0;
   const copySha = document.querySelector("#copySha");
   function links() {
-    const list = [relay && "QR relay", oura && "Oura Cloud", imported].filter(
-      Boolean,
-    );
+    const list = [
+      relay && "QR relay",
+      ble && "Bluetooth HR",
+      oura && "Oura Cloud",
+      imported,
+    ].filter(Boolean);
     $("links").textContent = list.length
       ? "Linked · " + list.join(" + ")
       : "No wearable linked";
@@ -288,6 +292,12 @@ export function wearables($) {
     relay(active) {
       if (relay !== active) {
         relay = active;
+        links();
+      }
+    },
+    ble(active) {
+      if (ble !== active) {
+        ble = active;
         links();
       }
     },

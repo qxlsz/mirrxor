@@ -1,405 +1,644 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      name="theme-color"
-      content="#f4f2ee"
-      media="(prefers-color-scheme: light)"
-    />
-    <meta
-      name="theme-color"
-      content="#0a0a0c"
-      media="(prefers-color-scheme: dark)"
-    />
+    <meta name="theme-color" content="#08080a" />
     <meta
       name="description"
       content="Experimental webcam pulse estimation compared with a wearable reference. Camera processing stays on your device."
     />
     <title>MirrXor</title>
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%230a0a0c'/%3E%3Cg fill='none' stroke='%23f4f2ee' stroke-width='2.5'%3E%3Ccircle cx='19' cy='24' r='10'/%3E%3Ccircle cx='29' cy='24' r='10'/%3E%3C/g%3E%3C/svg%3E"
+      rel="preload"
+      href="/fonts/questrial-latin-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="styles.css" />
     <script type="module" src="dashboard.js"></script>
+    <script type="module" src="ui.js"></script>
   </head>
   <body>
     <header class="bar">
-      <div class="wrap">
-        <div class="brand">
-          <svg viewBox="0 0 38 24" aria-hidden="true">
-            <circle cx="13" cy="12" r="10" />
-            <circle cx="25" cy="12" r="10" /></svg
-          >MirrXor
-        </div>
-        <span class="quiet">Experimental · research only</span>
-        <p id="links" role="status">Checking links…</p>
-        <button id="export" class="text" disabled>Export CSV</button>
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 512 512" aria-hidden="true">
+          <path
+            d="M0 23 233 256 83 406V332l76-76L56 153V433L0 489ZM512 23 279 256 429 406V332l-76-76 103-103V433l56 56ZM57 34h74L256 159 381 34h74L256 233ZM57 478h74L256 353 381 478h74L256 279Z"
+          />
+          <path class="gem" d="M256 234.5 277.5 256 256 277.5 234.5 256Z" /></svg
+        >MirrXor
+      </div>
+      <nav aria-label="MirrXor">
+        <button class="link" id="theme" aria-label="Switch to light theme">
+          <i></i>
+        </button>
         <div id="accountBar" hidden>
           <span id="accountEmail"></span>
-          <button class="text" data-account>Sign in with Google</button>
+          <button class="link" data-account>Sign in</button>
         </div>
-      </div>
+      </nav>
     </header>
-    <main class="wrap">
+    <main>
       <h1>MirrXor</h1>
-      <div class="layout">
-        <section class="view" aria-label="Camera">
+      <section class="view" aria-label="Camera and live provisional comparison">
+        <div class="dial">
+          <svg class="scale" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="minor" cx="100" cy="100" r="96" pathLength="60" />
+            <circle class="major" cx="100" cy="100" r="95" pathLength="12" />
+            <circle class="sweep" cx="100" cy="100" r="89.5" pathLength="60" />
+          </svg>
+          <div class="halo" aria-hidden="true"><i></i></div>
           <div class="stage">
-            <div class="halo" aria-hidden="true"><i></i><i></i><i></i></div>
             <video muted playsinline></video>
             <canvas id="overlay" aria-hidden="true"></canvas>
-            <div class="corners"></div>
-            <div class="badge"><span id="feed">Camera off</span></div>
           </div>
-          <p class="caption">
-            <span id="hint" role="status"
-              >Face the camera in even light. The first estimate appears
-              after about 20 seconds.</span
-            >
+        </div>
+        <div class="reading">
+          <div class="value"><b id="cam" class="blank">—</b><span>bpm</span></div>
+          <p>
+            MirrXor model · provisional · <small id="camTime">Camera off</small>
+            <span id="feed" class="sr">Camera off</span>
           </p>
-        </section>
-        <section class="data" aria-label="Live provisional comparison">
+        </div>
+        <div class="telemetry">
           <div class="kicker">
             <i></i><span id="mode" role="status">Standby</span
             ><time id="elapsed">00:00</time>
           </div>
-          <div class="reading">
-            <div class="value"><b id="cam" class="blank">—</b><span>bpm</span></div>
-            <p>
-              Camera estimate, provisional · <small id="camTime">Camera off</small>
-            </p>
+          <div class="cell" title="Wearable reference">
+            <span id="source">Watch</span><span class="value"><b id="bpm" class="blank">—</b><span> bpm</span></span>
           </div>
-          <div class="graph">
-            <div class="plot">
-              <canvas
-                id="trace"
-                role="img"
-                aria-label="Normalized webcam pulse waveform"
-              ></canvas>
-            </div>
-            <div class="ticks">
-              <span><span id="chartTitle">Waveform</span> · 20 s</span
-              ><span id="empty">Waiting for camera signal</span>
-            </div>
+          <div class="cell" title="Difference between camera and wearable">
+            <span aria-label="Difference">Δ</span><span class="value" id="delta"><b id="gap" class="blank">—</b><span> bpm</span></span>
           </div>
-          <div class="metrics">
-            <div>
-              <h2>Wearable reference · <span id="source">Watch</span></h2>
-              <div class="value"><b id="bpm" class="blank">—</b><span>bpm</span></div>
-              <small id="watchTime">Not paired</small>
-            </div>
-            <div>
-              <h2>Difference</h2>
-              <div class="value"><strong id="delta" class="blank">— bpm</strong></div>
-              <small id="alignment">Waiting for both sources</small>
-            </div>
-          </div>
-          <div class="actions">
-            <button id="start" class="primary"><span>Start camera</span></button>
-            <button id="stop" hidden>Stop</button>
-            <button id="pair"><span>Pair Watch</span></button>
-            <button id="demo" class="text">Try synthetic demo</button>
-          </div>
-        </section>
-      </div>
-      <div class="notes">
-        <p>
-          Experimental, unvalidated POS · All readings are provisional. For
-          research only. Camera processing stays on this device.
-        </p>
-        <label class="retain"
-          ><input type="checkbox" id="retain" autocomplete="off" /><span
-            >Keep camera windows after Stop for delayed comparison ·
-            <a href="#linkTitle">Wearable setup</a></span
-          ></label
-        >
-      </div>
-      <p id="notice" role="status"></p>
-      <section class="sync" aria-labelledby="linkTitle">
-        <div id="easyWatch">
-          <h2 id="linkTitle">Easy Apple Watch Sync</h2>
-          <p>No app needed. Use your iPhone Camera or tap the buttons on your iPhone.</p>
-          <div class="watchSteps">
-            <div>
-              <h3>1 · First time only</h3>
-              <p>Scan once, then tap Add Shortcut. Allow Apple Health access when asked.</p>
-              <a class="button" id="installWatch" href="/shortcuts/MirrXor-Watch-Sync.shortcut">Install “MirrXor Watch Sync”</a>
-              <img id="installCode" alt="Scan once to install MirrXor Watch Sync" />
-            </div>
-            <div>
-              <h3>2 · Send your readings</h3>
-              <p>Show your code, scan it and tap the banner. Your readings will appear here.</p>
-              <div class="actions">
-                <button id="showWatch">Show Apple Watch QR</button>
-                <a id="runWatch" hidden>Run on this iPhone</a>
-              </div>
-              <img id="watchCode" hidden alt="Scan to send your Apple Watch readings" />
-              <p id="watchStatus" role="status"></p>
-              <p id="watchResult" aria-live="polite"></p>
-              <button id="clearWatch" hidden>Clear readings</button>
-            </div>
-          </div>
-          <p>To compare, run the camera first and scan while it’s on, or select delayed comparison before Stop.</p>
-          <p class="fine">Keep your code private. The last hour of heart rate and available blood oxygen readings travels over HTTPS. MirrXor can read them and clears the transfer after pickup or within 10 minutes. Native Watch pairing below uses end-to-end AES-256-GCM encryption.</p>
         </div>
-        <div class="panels">
-          <article id="live" class="panel">
-            <h3>
-              <span>01</span>Live QR pairing
-            </h3>
-            <p class="state" aria-hidden="true">
-              <span class="idle">No code open</span
-              ><span class="waiting">Waiting for scan</span
-              ><span class="connected">Paired · receiving</span
-              ><span class="expired">Code expired · open a fresh one</span
-              ><span class="error">Pairing failed · try again</span>
+        <p class="sources">
+          <small id="watchTime">Not paired</small> ·
+          <small id="alignment">Waiting for both sources</small>
+        </p>
+        <div class="plot">
+          <canvas
+            id="trace"
+            role="img"
+            aria-label="Normalized webcam pulse waveform"
+          ></canvas>
+          <span class="sr"><span id="chartTitle">Waveform</span> · 20 s</span>
+          <span id="empty">Waiting for camera signal</span>
+        </div>
+        <button
+          type="button"
+          id="statsPill"
+          class="stats-pill"
+          data-open="settings"
+          data-expand="sessionStatsPanel"
+        >
+          POS · Session stats
+        </button>
+        <div class="actions dock">
+          <button id="start" class="primary"><span>Start camera</span></button>
+          <button id="stop" hidden>Stop</button>
+          <button id="connect" data-open="watch">Watch QR</button>
+          <button id="setup" data-open="mac">Mac App</button>
+          <button data-open="settings">Settings</button>
+        </div>
+        <p class="caption">
+          <span id="hint" role="status"
+            >Face the camera in even light. The first estimate appears after
+            about 20 seconds.</span
+          >
+          <button id="demo" class="text">Synthetic demo</button>
+          <button id="export" class="text" disabled>Export CSV</button>
+        </p>
+        <p id="notice" role="status"></p>
+      </section>
+    </main>
+    <div class="foot">
+      <p>
+        Experimental research preview · Video stays on device ·
+        <a href="/privacy">Privacy</a>
+      </p>
+      <footer>Built by Blood</footer>
+    </div>
+
+    <dialog id="watch" class="sheet" data-sheet aria-labelledby="linkTitle">
+      <header>
+        <div>
+          <h2 id="linkTitle">Watch QR</h2>
+          <p id="links" role="status">Checking links…</p>
+        </div>
+        <button class="close" data-close aria-label="Close"></button>
+      </header>
+      <div id="easyWatch">
+        <div class="steps" role="tablist" aria-label="Apple Watch sync steps">
+          <button
+            role="tab"
+            id="tabInstall"
+            aria-controls="stepInstall"
+            aria-selected="true"
+          >
+            <span>1</span>First time
+          </button>
+          <button
+            role="tab"
+            id="tabSync"
+            aria-controls="stepSync"
+            aria-selected="false"
+          >
+            <span>2</span>Scan to send
+          </button>
+        </div>
+        <div id="stepInstall" role="tabpanel" aria-labelledby="tabInstall">
+          <div class="code">
+            <img id="installCode" alt="Scan once to install MirrXor Watch Sync" />
+          </div>
+          <p>
+            Point your iPhone Camera at the code, then tap Add Shortcut. Allow
+            Apple Health access when asked. No app needed.
+          </p>
+          <div class="actions">
+            <button class="primary" data-step="tabSync">I’ve added it</button>
+            <a class="button" id="installWatch" href="/shortcuts/MirrXor-Watch-Sync.shortcut">Install on this iPhone</a>
+          </div>
+        </div>
+        <div id="stepSync" role="tabpanel" aria-labelledby="tabSync" hidden>
+          <div class="code">
+            <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+            <img id="watchCode" hidden alt="Scan to send your Apple Watch readings" />
+          </div>
+          <p>
+            Show your code, scan it with your iPhone Camera and tap the banner.
+            Your readings appear here.
+          </p>
+          <p id="watchStatus" role="status"></p>
+          <div class="actions">
+            <button id="showWatch" class="primary">Show Apple Watch QR</button>
+            <a id="runWatch" class="button" hidden>Run on this iPhone</a>
+          </div>
+          <p id="watchResult" aria-live="polite"></p>
+          <button id="clearWatch" hidden>Clear readings</button>
+        </div>
+        <p class="fine">
+          Wearable check for MirrXor model evaluation &amp; data collection. To
+          compare, sync while the camera is on or turn on delayed comparison in
+          Settings before Stop. Keep your code private. The last hour of heart
+          rate and available blood oxygen readings travels over HTTPS. MirrXor
+          can read them and clears the transfer after pickup or within 10
+          minutes.
+        </p>
+      </div>
+      <div class="more">
+        <details id="ble">
+          <summary>
+            Bluetooth HR / Watch BLE (0x180D)<small>Chrome · Edge · HR + RR-HRV</small>
+          </summary>
+          <p id="bleNotice" class="fine" hidden>
+            Chrome or Edge required for Bluetooth HR; use Apple Shortcut QR above.
+          </p>
+          <div id="bleControls">
+            <p id="bleStatus" class="ble-status" data-state="idle" role="status">
+              Ready · standard 0x180D chest strap, armband or Watch BLE app
             </p>
-            <ol>
-              <li>
-                Open a private code. It works once and expires after two
-                minutes.
-              </li>
-              <li>
-                Scan it with your phone camera. No camera? Copy the private
-                link and paste it on the phone’s <code>/pair</code> page.
-              </li>
-              <li>
-                Readings are encrypted on the phone. The key travels only in
-                the link’s <code>#fragment</code> and the relay never receives
-                it.
-              </li>
-            </ol>
+            <div id="bleMetrics" class="ble-metrics" hidden>
+              <div class="ble-stat">
+                <span>Live HR</span>
+                <b id="bleHr" class="blank">—</b>
+              </div>
+              <div class="ble-stat">
+                <span>RMSSD</span>
+                <b id="bleRmssd" class="blank">—</b>
+              </div>
+              <div class="ble-stat">
+                <span>SDNN</span>
+                <b id="bleSdnn" class="blank">—</b>
+              </div>
+            </div>
+            <p id="bleHrv" class="fine" role="status"></p>
             <div class="actions">
-              <button data-pair>
-                Show pairing code
+              <button id="bleConnect" type="button">
+                <span>Connect Bluetooth HR</span>
+              </button>
+              <button id="bleDisconnect" type="button" hidden>
+                Disconnect
               </button>
             </div>
             <p class="fine">
-              Rescanning is safe. Closing the code revokes it, and a phone tab
-              that is already open accepts the next scan.
+              Readings stay in this tab with no cloud relay. Live 1 Hz HR feeds
+              the Watch comparison and CSV export. RMSSD and SDNN appear only
+              after 60 s of clean RR intervals (≤ 10% artifacts); BPM-only
+              devices such as Watch broadcast apps stream HR without HRV.
             </p>
-          </article>
-          <article id="delayed" class="panel">
-            <h3>
-              <span>02</span>Delayed [start, end] correlation
-            </h3>
-            <div class="window">
-              <span class="label">Session window</span>
-              <p id="bounds">
-                Start a camera session and select delayed comparison before
-                Stop.
-              </p>
-              <button id="forget" hidden>Clear comparison</button>
-            </div>
-            <details id="shortcut">
-              <summary>
-                Optional clipboard import<small>Advanced setup</small>
-              </summary>
-              <ol>
-                <li>
-                  Allow Watch or Oura to write heart rate to Health. Create
-                  <strong>MirrXor Clipboard</strong> in Shortcuts. Accept text
-                  input.
-                </li>
-                <li>
-                  Split Shortcut Input by new lines. Get First Item and Last
-                  Item, then Get Dates from each. Use these as Start and End.
-                </li>
-                <li>
-                  Find Health Samples where Type is Heart Rate and Start Date
-                  is between Start and End. Filter to one source. Allow read
-                  access.
-                </li>
-                <li>
-                  Repeat with Each. Get Details of Health Sample for Start Date
-                  (Format Date as ISO 8601) and Value (number in bpm). Add Text
-                  with the two variables separated by a comma, date first.
-                </li>
-                <li>
-                  Combine Repeat Results with new lines. Copy to Clipboard.
-                  Optionally Open URLs with
-                  <a href="/#shortcut">MirrXor Shortcut return link</a> (copy
-                  link address) to return. If a new tab opens, return to the
-                  original dashboard.
-                </li>
-              </ol>
-              <p>
-                After sync, launch on iPhone or copy the launcher link to your
-                iPhone. It contains only session times. Paste results below
-                using the same device or Universal Clipboard. Other apps may
-                read the clipboard. Clear it afterwards.
-              </p>
-              <div class="actions">
-                <a id="launch" class="button" hidden>Run MirrXor Clipboard</a
-                ><button id="copyWindow" disabled>Copy Shortcut link</button>
-              </div>
-            </details>
-            <details id="oura" open>
-              <summary>Oura Ring<small>Browser OAuth2 · Oura Cloud</small></summary>
-              <p id="cloud" role="status">Checking availability…</p>
-              <div class="actions">
-                <a
-                  id="authorize"
-                  class="button"
-                  hidden
-                  target="_blank"
-                  rel="noopener"
-                  href="/api/oura/auth?start=1"
-                  >Connect Oura ↗</a
-                >
-                <button id="fetchOura" hidden>Compare Oura</button>
-                <button id="disconnectOura" hidden>Disconnect Oura</button>
-              </div>
-            </details>
-            <details open>
-              <summary>
-                Local file or Shortcut paste<small
-                  >Health Connect · Apple Health</small
-                >
-              </summary>
-              <p>
-                Apple Health or Health Connect · CSV, JSON or XML up to 4 MiB.
-                Use timestamp with zone and bpm. Choose a single source. Files
-                stay in this tab.
-              </p>
-              <div class="fields">
-                <label
-                  >Sample source
-                  <select id="profile">
-                    <option value="health">Health export · variable</option>
-                    <option value="workout">Watch workout · ~5 s</option>
-                    <option value="desk">Watch desk · ~30 s</option>
-                    <option value="oura">Oura daytime · ~5 min</option>
-                  </select></label
-                >
-                <label
-                  >Export file
-                  <input
-                    type="file"
-                    id="healthFile"
-                    aria-label="Local heart rate export"
-                    accept=".csv,.json,.xml"
-                    disabled
-                /></label>
-                <label
-                  >Shortcut results
-                  <input
-                    id="paste"
-                    spellcheck="false"
-                    autocorrect="off"
-                    autocomplete="off"
-                    aria-label="Paste Shortcut results"
-                    placeholder="Paste Shortcut results here"
-                    disabled
-                /></label>
-              </div>
-            </details>
-            <div class="result">
-              <p id="comparison" role="status"></p>
-              <pre id="paired" hidden></pre>
-            </div>
-            <p class="fine">
-              Provisional · Compare at steady state with synchronized clocks.
-              Each sample uses the closest centered 20 s window containing it.
-              Sparse or delayed readings may leave gaps. Cadences are
-              estimates.
+          </div>
+        </details>
+        <details id="live">
+          <summary>
+            Native QR pairing<small>End-to-end encrypted · <code>/pair</code></small>
+          </summary>
+          <p class="state" aria-hidden="true">
+            <span class="idle">No code open</span
+            ><span class="waiting">Waiting for scan</span
+            ><span class="connected">Paired · receiving</span
+            ><span class="expired">Code expired · open a fresh one</span
+            ><span class="error">Pairing failed · try again</span>
+          </p>
+          <p>
+            Open a private code that works once and expires after two minutes.
+            Scan it with your phone camera, or copy the private link and paste
+            it on the phone’s <code>/pair</code> page. Readings are encrypted on
+            the phone with AES-256-GCM. The key travels only in the link’s
+            <code>#fragment</code> and the relay never receives it.
+          </p>
+          <div class="actions">
+            <button id="pair"><span>Pair Watch</span></button>
+          </div>
+          <p class="fine">
+            Rescanning is safe. Closing the code revokes it, and a phone tab
+            that is already open accepts the next scan.
+          </p>
+        </details>
+        <details id="oura">
+          <summary>Oura Ring<small>Browser OAuth2 · Oura Cloud</small></summary>
+          <p id="cloud" role="status">Checking availability…</p>
+          <div class="actions">
+            <a
+              id="authorize"
+              class="button"
+              hidden
+              target="_blank"
+              rel="noopener"
+              href="/api/oura/auth?start=1"
+              >Connect Oura ↗</a
+            >
+            <button id="fetchOura" hidden>Compare Oura</button>
+            <button id="disconnectOura" hidden>Disconnect Oura</button>
+          </div>
+        </details>
+        <details id="import">
+          <summary>
+            Import a health file<small>Apple Health · Health Connect</small>
+          </summary>
+          <div class="window">
+            <span class="label">Session window</span>
+            <p id="bounds">
+              Start a camera session and select delayed comparison before
+              Stop.
             </p>
-          </article>
-          <article id="setup" class="panel">
-            <h3>
-              <span>03</span>Set up your Mac
-            </h3>
+            <button id="forget" hidden>Clear comparison</button>
+          </div>
+          <p>
+            Apple Health or Health Connect · CSV, JSON or XML up to 4 MiB. Use
+            timestamp with zone and bpm. Choose a single source. Files stay in
+            this tab.
+          </p>
+          <div class="fields">
+            <label
+              >Sample source
+              <select id="profile">
+                <option value="health">Health export · variable</option>
+                <option value="workout">Watch workout · ~5 s</option>
+                <option value="desk">Watch desk · ~30 s</option>
+                <option value="oura">Oura daytime · ~5 min</option>
+              </select></label
+            >
+            <label
+              >Export file
+              <input
+                type="file"
+                id="healthFile"
+                aria-label="Local heart rate export"
+                accept=".csv,.json,.xml"
+                disabled
+            /></label>
+            <label
+              >Shortcut results
+              <input
+                id="paste"
+                spellcheck="false"
+                autocorrect="off"
+                autocomplete="off"
+                aria-label="Paste Shortcut results"
+                placeholder="Paste Shortcut results here"
+                disabled
+            /></label>
+          </div>
+          <details id="shortcut">
+            <summary>
+              Optional clipboard import<small>Advanced setup</small>
+            </summary>
+            <ol>
+              <li>
+                Allow Watch or Oura to write heart rate to Health. Create
+                <strong>MirrXor Clipboard</strong> in Shortcuts. Accept text
+                input.
+              </li>
+              <li>
+                Split Shortcut Input by new lines. Get First Item and Last
+                Item, then Get Dates from each. Use these as Start and End.
+              </li>
+              <li>
+                Find Health Samples where Type is Heart Rate and Start Date is
+                between Start and End. Filter to one source. Allow read
+                access.
+              </li>
+              <li>
+                Repeat with Each. Get Details of Health Sample for Start Date
+                (Format Date as ISO 8601) and Value (number in bpm). Add Text
+                with the two variables separated by a comma, date first.
+              </li>
+              <li>
+                Combine Repeat Results with new lines. Copy to Clipboard.
+                Optionally Open URLs with
+                <a href="/#shortcut">MirrXor Shortcut return link</a> (copy
+                link address) to return. If a new tab opens, return to the
+                original dashboard.
+              </li>
+            </ol>
             <p>
-              Optional native app for macOS. Check the download against its
-              checksum before you open it.
+              After sync, launch on iPhone or copy the launcher link to your
+              iPhone. It contains only session times. Paste results above
+              using the same device or Universal Clipboard. Other apps may
+              read the clipboard. Clear it afterwards.
             </p>
             <div class="actions">
-              <a id="dmg" class="button" hidden rel="noreferrer"
-                >MirrXor for Mac · Check releases</a
-              >
+              <a id="launch" class="button" hidden>Run MirrXor Clipboard</a
+              ><button id="copyWindow" disabled>Copy Shortcut link</button>
             </div>
-            <div class="sha">
-              <p id="checksum">
-                SHA-256 pending release · Verify before opening.
-              </p>
-              <button id="copySha" hidden>Copy SHA-256</button>
+          </details>
+          <p class="fine">
+            Provisional · Compare at steady state with synchronized clocks.
+            Each sample uses the closest centered 20 s window containing it.
+            Sparse or delayed readings may leave gaps. Cadences are estimates.
+          </p>
+        </details>
+        <div class="result">
+          <p id="comparison" role="status"></p>
+          <pre id="paired" hidden></pre>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="mac" class="sheet" data-sheet aria-labelledby="macTitle">
+      <header>
+        <div>
+          <h2 id="macTitle">Mac App</h2>
+          <p>Optional native app for macOS on Apple Silicon.</p>
+        </div>
+        <button class="close" data-close aria-label="Close"></button>
+      </header>
+      <div class="card">
+        <svg class="mark" viewBox="0 0 512 512" aria-hidden="true">
+          <path
+            d="M0 23 233 256 83 406V332l76-76L56 153V433L0 489ZM512 23 279 256 429 406V332l-76-76 103-103V433l56 56ZM57 34h74L256 159 381 34h74L256 233ZM57 478h74L256 353 381 478h74L256 279Z"
+          />
+          <path class="gem" d="M256 234.5 277.5 256 256 277.5 234.5 256Z" /></svg
+        >
+        <div>
+          <strong id="macName">MirrXor 0.4.1</strong>
+          <span id="macFile">MirrXor-arm64.dmg</span>
+        </div>
+        <a id="dmg" class="button primary" hidden rel="noreferrer"
+          >MirrXor for Mac · Check releases</a
+        >
+      </div>
+      <div class="sha">
+        <p id="checksum">SHA-256 pending release · Verify before opening.</p>
+        <button id="copySha" hidden>Copy SHA-256</button>
+      </div>
+      <p class="fine">
+        Check the download before you open it. Compare with
+        <code>shasum -a 256</code> on the downloaded file.
+      </p>
+      <dl>
+        <dt>Gatekeeper</dt>
+        <dd>
+          Ad-hoc build, so Gatekeeper will warn. Verify the publisher and
+          checksum before using right-click → Open.
+        </dd>
+        <dt>Experimental POS</dt>
+        <dd>Unvalidated research build. Bring your own model weights.</dd>
+      </dl>
+    </dialog>
+
+    <dialog
+      id="settings"
+      class="sheet drawer"
+      data-sheet
+      aria-labelledby="settingsTitle"
+    >
+      <header>
+        <div>
+          <h2 id="settingsTitle">Settings &amp; consent</h2>
+          <p>
+            MirrXor model prototype · provisional readings for evaluation &amp;
+            consented data collection.
+          </p>
+        </div>
+        <button class="close" data-close aria-label="Close"></button>
+      </header>
+      <section class="stats-section">
+        <details id="sessionStatsPanel">
+          <summary>
+            Session stats<small id="statsSummary">Standby</small>
+          </summary>
+          <div class="stat-grid">
+            <div class="stat-item">
+              <span>Fresh</span><strong id="statFresh">0:00</strong>
             </div>
-            <p class="fine">
-              Compare with <code>shasum -a 256</code> on the downloaded file.
-            </p>
-            <dl>
-              <dt>Experimental POS</dt>
-              <dd>Unvalidated research build. Bring your own model weights.</dd>
-              <dt>Ad-hoc build</dt>
-              <dd>
-                Gatekeeper will warn. Verify the publisher and checksum before
-                using right-click → Open.
-              </dd>
-            </dl>
-          </article>
-          <article id="account" class="panel" hidden>
-            <h3><span>04</span>Account &amp; feedback</h3>
-            <div>
-              <p id="identity">Sign in to share session feedback and see guidance.</p>
-              <p class="fine">Your Google email identifies your account for feedback and guidance only.</p>
-              <div class="actions"><button data-account>Sign in with Google</button></div>
+            <div class="stat-item">
+              <span>Warm-up</span><strong id="statWarmup">0:00</strong>
             </div>
-            <div id="preferences" hidden>
-              <h4>In this tab</h4>
-              <p class="fine">Camera frames stay on this device. MirrXor keeps up to 30 minutes of
-                heart rate readings in memory during a session and never records camera video.</p>
-              <label class="retain"><input id="localSummary" type="checkbox" autocomplete="off" />
-                Starting with my next camera session, keep a summary of my estimate and any matching Watch reading for 30 minutes after Stop.</label>
-              <h4>Sent from this device</h4>
-              <p class="fine">Save these permissions to your account. Each report or clip needs a separate action.</p>
-              <label class="retain"><input id="numeric" type="checkbox" autocomplete="off" />
-                When I select Send feedback, share my numeric summary, note and any clip receipt with MirrXor.</label>
-              <label class="retain"><input id="replay" type="checkbox" autocomplete="off" />
-                When I select Upload clip, send the video file I choose directly to MirrXor Studio.</label>
-              <div class="actions">
-                <button id="saveConsent">Save choices</button>
-                <button class="text" id="revoke">Revoke and delete feedback</button>
-              </div>
-              <p id="sharing" class="fine" role="status"></p>
-              <p class="fine">Revoke at any time to delete saved reports and guidance.
-                Ask the Studio operator to delete uploaded clips separately.</p>
-              <div id="reports" hidden>
-                <div class="result">
-                  <p id="guidance" role="status"></p>
-                  <p id="previous" class="fine"></p>
-                </div>
-              </div>
-              <div id="review" hidden>
-                <p id="summary" role="status"></p>
-                <div class="fields" id="draft" hidden>
-                  <label>Session note (optional)
-                    <input id="feedbackNote" maxlength="180" autocomplete="off" placeholder="What did you notice?" />
-                  </label>
-                </div>
-                <div class="actions" id="reportActions" hidden>
-                  <button id="sendReport">Send feedback</button>
-                  <button class="text" id="discard">Discard summary</button>
-                </div>
-              </div>
-              <div id="clips" hidden>
-                <div class="fields">
-                  <label>Replay clip · MP4, MOV or WebM up to 100 MiB
-                    <input id="clip" type="file" accept="video/mp4,video/webm,video/quicktime" />
-                  </label>
-                </div>
-                <div class="actions"><button id="uploadClip" disabled>Upload clip to Studio</button></div>
-              </div>
-              <p id="accountNotice" role="status"></p>
+            <div class="stat-item">
+              <span>Withheld</span><strong id="statWithheld">0:00</strong>
             </div>
-          </article>
+            <div class="stat-item">
+              <span>Lost</span><strong id="statLost">0:00</strong>
+            </div>
+            <div class="stat-item">
+              <span>Top withhold</span><strong id="statCause">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Live SNR</span><strong id="statSnr">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Frame rate</span><strong id="statFps">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Face tracking</span><strong id="statFace">Standby</strong>
+            </div>
+            <div class="stat-item">
+              <span>Eval pairs</span><strong id="statPairs">0</strong>
+            </div>
+            <div class="stat-item">
+              <span>Provisional MAE</span><strong id="statMae">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Provisional bias</span><strong id="statBias">—</strong>
+            </div>
+            <div class="stat-item">
+              <span>Active model</span><strong id="statModel">POS</strong>
+            </div>
+          </div>
+          <p class="fine">
+            Wearable check pairs are used for model evaluation and consented
+            data collection.
+          </p>
+        </details>
+        <details id="modelPanel">
+          <summary>
+            MirrXor model<small id="modelSummary">POS baseline</small>
+          </summary>
+          <p class="fine">
+            Runs our MirrXor float32 temporal model locally in browser RAM.
+            Local weights stay on device and are never uploaded.
+          </p>
+          <div class="fields">
+            <label
+              >Load local weights (.json or manifest.json + weights.bin)
+              <input
+                type="file"
+                id="modelFiles"
+                aria-label="Load local MirrXor model weights"
+                accept=".json,.bin"
+                multiple
+              />
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" id="loadPublicModel" hidden>
+              Load hosted weights
+            </button>
+            <button type="button" id="resetModel" class="text" hidden>
+              Reset to POS baseline
+            </button>
+          </div>
+          <p id="modelStatus" class="fine" role="status">
+            Built-in multi-ROI POS/CHROM active.
+          </p>
+          <p class="fine">
+            Same-origin /models/ bundles work under default-src &apos;self&apos;.
+            Allowlisted Hugging Face raw URLs via PUBLIC_MODEL_URL require
+            opt-in connect-src CSP.
+          </p>
+        </details>
+      </section>
+      <section id="account" hidden>
+        <h3>Account</h3>
+        <p id="identity">Sign in to share session feedback and see guidance.</p>
+        <p class="fine">
+          Your Google email identifies your account for feedback and guidance
+          only.
+        </p>
+        <div class="actions">
+          <button data-account>Sign in with Google</button>
         </div>
       </section>
-    </main>
-    <footer class="wrap">Built by Blood</footer>
-    <dialog id="consent" aria-labelledby="consentTitle">
+      <section>
+        <h3>Recorded locally</h3>
+        <p class="fine">
+          Camera frames stay on this device. MirrXor keeps up to 30 minutes of
+          heart rate readings in memory during a session and never records
+          camera video.
+        </p>
+        <label class="switch"
+          ><input type="checkbox" id="retain" autocomplete="off" /><span
+            >Delayed comparison<small
+              >Keep camera windows in this tab for 30 minutes after Stop.</small
+            ></span
+          ></label
+        >
+        <label class="switch" id="localChoice" hidden
+          ><input id="localSummary" type="checkbox" autocomplete="off" /><span
+            >Session summary<small
+              >Starting with my next camera session, keep a summary of my
+              estimate and any matching Watch reading for 30 minutes after
+              Stop.</small
+            ></span
+          ></label
+        >
+      </section>
+      <div id="preferences" hidden>
+        <section>
+          <h3>Sent from this device</h3>
+          <p class="fine">
+            Save these permissions to your account. Each report or clip needs
+            a separate action.
+          </p>
+          <label class="switch"
+            ><input id="numeric" type="checkbox" autocomplete="off" /><span
+              >Numeric feedback<small
+                >When I select Send feedback, share my numeric summary, note
+                and any clip receipt with MirrXor.</small
+              ></span
+            ></label
+          >
+          <label class="switch"
+            ><input id="replay" type="checkbox" autocomplete="off" /><span
+              >Replay clips<small
+                >When I select Upload clip, send the video file I choose
+                directly to MirrXor Studio.</small
+              ></span
+            ></label
+          >
+          <div class="actions">
+            <button id="saveConsent">Save choices</button>
+            <button class="text" id="revoke">Revoke and delete feedback</button>
+          </div>
+          <p id="sharing" class="fine" role="status"></p>
+          <p class="fine">
+            Revoke at any time to delete saved reports and guidance. Ask the
+            Studio operator to delete uploaded clips separately.
+          </p>
+        </section>
+        <section id="reports" hidden>
+          <h3>Guidance</h3>
+          <p id="guidance" role="status"></p>
+          <p id="previous" class="fine"></p>
+        </section>
+        <section id="review" hidden>
+          <h3>Session feedback</h3>
+          <p id="summary" role="status"></p>
+          <div class="fields" id="draft" hidden>
+            <label
+              >Session note (optional)
+              <input
+                id="feedbackNote"
+                maxlength="180"
+                autocomplete="off"
+                placeholder="What did you notice?"
+              />
+            </label>
+          </div>
+          <div class="actions" id="reportActions" hidden>
+            <button id="sendReport">Send feedback</button>
+            <button class="text" id="discard">Discard summary</button>
+          </div>
+        </section>
+        <section id="clips" hidden>
+          <h3>Replay clip</h3>
+          <div class="fields">
+            <label
+              >MP4, MOV or WebM up to 100 MiB
+              <input
+                id="clip"
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime"
+              />
+            </label>
+          </div>
+          <div class="actions">
+            <button id="uploadClip" disabled>Upload clip to Studio</button>
+          </div>
+        </section>
+        <p id="accountNotice" role="status"></p>
+      </div>
+    </dialog>
+
+    <dialog id="consent" class="sheet" aria-labelledby="consentTitle">
       <h2 id="consentTitle">Start camera?</h2>
       <p>
         MirrXor uses your camera to estimate pulse from changes in skin color.
@@ -416,7 +655,7 @@
         ><button id="allow" class="primary">Allow &amp; start</button>
       </div>
     </dialog>
-    <dialog id="pairing" aria-labelledby="pairTitle">
+    <dialog id="pairing" class="sheet" aria-labelledby="pairTitle">
       <h2 id="pairTitle">Pair Watch</h2>
       <p>
         For manual entry, scan with your phone camera, open the link and tap

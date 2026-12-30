@@ -10,6 +10,49 @@ export const validConsent = (value) =>
   only(value, flags) && flags.every((k) => typeof value[k] === "boolean");
 const bpm = (n) => Number.isFinite(n) && n >= 20 && n <= 300;
 
+const withholdCauses = new Set([
+  "none",
+  "awb step",
+  "motion",
+  "outside band",
+  "weak signal",
+  "no face",
+  "lighting",
+  "repeated frames",
+  "clock drift",
+  "other",
+]);
+const numIn = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
+const validStats = (stats) =>
+  only(stats, [
+    "freshSec",
+    "warmupSec",
+    "withheldSec",
+    "lostSec",
+    "topWithholdCause",
+    "snrDb",
+    "watchPairs",
+    "maeBpm",
+    "biasBpm",
+    "modelName",
+    "fps",
+  ]) &&
+  numIn(stats.freshSec, 0, 86400) &&
+  numIn(stats.warmupSec, 0, 86400) &&
+  numIn(stats.withheldSec, 0, 86400) &&
+  numIn(stats.lostSec, 0, 86400) &&
+  typeof stats.topWithholdCause === "string" &&
+  withholdCauses.has(stats.topWithholdCause) &&
+  (stats.snrDb == null || numIn(stats.snrDb, -60, 100)) &&
+  Number.isInteger(stats.watchPairs) &&
+  stats.watchPairs >= 0 &&
+  stats.watchPairs <= 100000 &&
+  (stats.maeBpm == null || numIn(stats.maeBpm, 0, 200)) &&
+  (stats.biasBpm == null || numIn(stats.biasBpm, -200, 200)) &&
+  typeof stats.modelName === "string" &&
+  /^[A-Za-z0-9 ._+/()-]{1,48}$/.test(stats.modelName) &&
+  (stats.fps == null || numIn(stats.fps, 0, 240));
+
 export function validFeedback(value) {
   if (
     !only(value, [
@@ -19,6 +62,7 @@ export function validFeedback(value) {
       "note",
       "studioIngestId",
       "trace",
+      "stats",
     ])
   )
     return false;
@@ -29,6 +73,7 @@ export function validFeedback(value) {
     note = "",
     studioIngestId,
     trace,
+    stats,
   } = value;
   if (
     !bpm(estimatedBpm) ||
@@ -43,7 +88,7 @@ export function validFeedback(value) {
         !/^[a-f0-9]{32}$/.test(studioIngestId)))
   )
     return false;
-  return (
+  const traceOk =
     trace === undefined ||
     (only(trace, ["durationSec", "samples", "coverage"]) &&
       Number.isFinite(trace.durationSec) &&
@@ -54,8 +99,8 @@ export function validFeedback(value) {
       trace.samples <= 1000000 &&
       Number.isFinite(trace.coverage) &&
       trace.coverage >= 0 &&
-      trace.coverage <= 1)
-  );
+      trace.coverage <= 1);
+  return traceOk && (stats === undefined || validStats(stats));
 }
 
 // Serialize revocation with writes, so an in-flight submit cannot recreate deleted history.

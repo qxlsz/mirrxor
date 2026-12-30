@@ -56,6 +56,105 @@ try {
         },
       },
     });
+    const deviceListeners = new Map();
+    const charListeners = new Map();
+    const addL = (m, t, fn) => {
+      if (!m.has(t)) m.set(t, new Set());
+      m.get(t).add(fn);
+    };
+    const remL = (m, t, fn) => m.get(t)?.delete(fn);
+    let bleConnected = false;
+    let bleNotify = false;
+    const hrChar = {
+      value: null,
+      addEventListener: (t, fn) => addL(charListeners, t, fn),
+      removeEventListener: (t, fn) => remL(charListeners, t, fn),
+      async startNotifications() {
+        bleNotify = true;
+      },
+      async stopNotifications() {
+        bleNotify = false;
+      },
+    };
+    const bslChar = {
+      async readValue() {
+        const v = new DataView(new ArrayBuffer(1));
+        v.setUint8(0, 1);
+        return v;
+      },
+    };
+    const bleDevice = {
+      name: "Polar H10 1A2B3C4D",
+      addEventListener: (t, fn) => addL(deviceListeners, t, fn),
+      removeEventListener: (t, fn) => remL(deviceListeners, t, fn),
+      gatt: {
+        get connected() {
+          return bleConnected;
+        },
+        async connect() {
+          bleConnected = true;
+          return {
+            async getPrimaryService(uuid) {
+              if (uuid !== 0x180d) throw Error("Unexpected service");
+              return {
+                async getCharacteristic(cUuid) {
+                  if (cUuid === 0x2a37) return hrChar;
+                  if (cUuid === 0x2a38) return bslChar;
+                  throw Error("Unknown characteristic");
+                },
+              };
+            },
+          };
+        },
+        disconnect() {
+          if (!bleConnected) return;
+          bleConnected = false;
+          bleNotify = false;
+          for (const fn of [...(deviceListeners.get("gattserverdisconnected") ?? [])]) {
+            fn({ target: bleDevice });
+          }
+        },
+      },
+    };
+    const mockBleRequests = [];
+    Object.defineProperty(navigator, "bluetooth", {
+      configurable: true,
+      value: {
+        async getAvailability() {
+          return true;
+        },
+        async requestDevice(opts) {
+          mockBleRequests.push(opts);
+          return bleDevice;
+        },
+      },
+    });
+    window.__mockBle = {
+      requests: mockBleRequests,
+      counts() {
+        const sum = (m) => [...m.values()].reduce((a, s) => a + s.size, 0);
+        return {
+          deviceListeners: sum(deviceListeners),
+          charListeners: sum(charListeners),
+          connected: bleConnected,
+          notify: bleNotify,
+        };
+      },
+      emit({ bpm, contactSupported = true, contactDetected = true, rrTicks = [] }) {
+        if (!bleConnected || !bleNotify) return;
+        let flags = 0;
+        if (contactSupported) flags |= contactDetected ? 0x06 : 0x04;
+        if (rrTicks.length) flags |= 0x10;
+        const view = new DataView(new ArrayBuffer(2 + rrTicks.length * 2));
+        view.setUint8(0, flags);
+        view.setUint8(1, bpm);
+        rrTicks.forEach((tick, i) => view.setUint16(2 + i * 2, tick, true));
+        hrChar.value = view;
+        for (const fn of [...(charListeners.get("characteristicvaluechanged") ?? [])]) {
+          fn({ target: hrChar });
+        }
+      },
+    };
     if (location.protocol !== "http:") return;
     navigator.mediaDevices.getUserMedia = async () => {
       if (window.deny) throw Error("Denied");
@@ -141,7 +240,42 @@ try {
     });
   });
   await page.reload();
-  const click = (id) => page.locator("#" + id).click();
+  // Controls live in the Watch, Mac and Settings sheets. Reach one the way a
+  // person would: close another sheet, open its own, pick its step or fold.
+  const reach = async (selector) => {
+    const at = await page.evaluate((selector) => {
+      const el = document.querySelector(selector);
+      if (el.closest("dialog[open]")) return {};
+      return {
+        close: document.querySelector("dialog[data-sheet][open]")?.id,
+        sheet: el.closest("dialog[data-sheet]")?.id,
+      };
+    }, selector);
+    if (at.close) await page.click("#" + at.close + " [data-close]");
+    if (at.sheet) await page.click('.dock [data-open="' + at.sheet + '"]');
+    const inner = await page.evaluate((selector) => {
+      const el = document.querySelector(selector);
+      const panel = el.closest("[role=tabpanel][hidden]");
+      const folds = [];
+      for (
+        let fold = el.closest("details");
+        fold;
+        fold = fold.parentElement.closest("details")
+      )
+        if (!fold.open && fold !== el) folds.unshift(fold.id);
+      return { tab: panel?.getAttribute("aria-labelledby"), folds };
+    }, selector);
+    if (inner.tab) await page.click("#" + inner.tab);
+    for (const id of inner.folds) await page.click("#" + id + " > summary");
+  };
+  const click = async (id) => {
+    await reach("#" + id);
+    await page.locator("#" + id).click();
+  };
+  const check = async (selector) => {
+    await reach(selector);
+    await page.check(selector);
+  };
   const waitText = (id, text) =>
     page.waitForFunction(
       ([id, text]) => document.getElementById(id).textContent === text,
@@ -174,7 +308,7 @@ try {
   await waitText("accountEmail", user.email);
   assert.ok(await page.isHidden("#reports"));
   assert.ok(await page.isHidden("#review"));
-  await page.check("#localSummary");
+  await check("#localSummary");
   assert.ok(await page.isVisible("#review"));
   assert.equal(consent.numericTraceOptIn, false);
   assert.ok(await page.isDisabled("#saveConsent"));
@@ -290,7 +424,10 @@ try {
   assert.match(csv, /webcam,/);
   assert.match(csv, /watch,\d+,89,provisional/);
   assert.doesNotMatch(csv, /manual/);
-  await page.check("#retain");
+  assert.match(csv, /session_stat,value/);
+  assert.match(csv, /model,POS/);
+  assert.match(csv, /watch_pairs,[1-9]\d*/);
+  await check("#retain");
   await click("stop");
   await waitText("cam", "—");
   await waitText("bpm", "—");
@@ -354,13 +491,47 @@ try {
     document.querySelector("#watchResult").textContent.includes("82 bpm"),
   );
   assert.match(await page.textContent("#comparison"), /Apple Health.*1 paired/);
+  assert.equal(await page.textContent("#watchStatus"), "Received 1 reading.");
   await waitText("bpm", "82");
   await page.waitForSelector("#watchCode", { state: "hidden" });
   await click("clearWatch");
   await waitText("bpm", "—");
   assert.equal(await page.textContent("#paired"), "");
+  // Verify >5 s phone clock skew surfaces a quiet plain-English notice in the Watch QR modal.
+  await click("showWatch");
+  await page.waitForSelector("#watchCode:visible");
+  const skewRun = new URL(await page.getAttribute("#runWatch", "href"));
+  const skewPush = new URL(skewRun.searchParams.get("text"));
+  const skewPosted = await fetch(skewPush, {
+    method: "POST",
+    headers: {
+      "Content-Type": "text/plain",
+      "X-MirrXor-Phone-Time": new Date(Date.now() - 25000).toISOString(),
+    },
+    body:
+      new Date(sample).toISOString() +
+      "|" +
+      new Date(sample + 500).toISOString() +
+      "|84|bpm|Apple Watch",
+  });
+  assert.equal(skewPosted.status, 200);
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#watchStatus")
+      .textContent.includes("Phone clock is about"),
+  );
+  assert.match(
+    await page.textContent("#watchStatus"),
+    /Received 1 reading\. Phone clock is about 2[456] s behind; turn on Set Automatically before comparing\./,
+  );
+  await waitText("bpm", "84");
+  await click("clearWatch");
+  await waitText("bpm", "—");
+  assert.equal(await page.textContent("#watchStatus"), "");
+  assert.equal(await page.textContent("#paired"), "");
   const requests = [];
   page.on("request", (r) => requests.push(r.url()));
+  await reach("#profile");
   await page.selectOption("#profile", "workout");
   await page.locator("#paste").evaluate((input, t) => {
     const clipboardData = new DataTransfer();
@@ -387,9 +558,10 @@ try {
   assert.equal(await page.isVisible("#setup"), true);
   assert.equal(await page.textContent("#paired"), "");
   assert.equal(records.length, 0);
+  await reach("#draft");
   await page.waitForSelector("#draft:visible");
   assert.ok(await page.isDisabled("#sendReport"));
-  await page.check("#numeric");
+  await check("#numeric");
   assert.ok(await page.isDisabled("#sendReport"));
   await click("saveConsent");
   await page.waitForSelector("#reports:visible");
@@ -402,7 +574,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await preview("mobile-account");
   await page.setViewportSize({ width: 1440, height: 940 });
-  await page.check("#replay");
+  await check("#replay");
   await click("saveConsent");
   await page.waitForSelector("#clips:visible");
   await page.setInputFiles("#clip", {
@@ -417,9 +589,66 @@ try {
   await waitText("accountNotice", "Feedback sent.");
   assert.equal(records.length, 1);
   assert.ok(records[0].trace.samples > 0);
+  assert.equal(records[0].stats.modelName, "POS");
+  assert.ok(records[0].stats.watchPairs >= 1);
+  assert.ok(Number.isFinite(records[0].stats.maeBpm));
+  assert.ok(Number.isFinite(records[0].stats.biasBpm));
   assert.equal(records[0].studioIngestId, "a".repeat(32));
   assert.equal(records[0].note, "The watch reading was steady.");
   assert.match(await page.textContent("#guidance"), /evenly lit/);
+
+  // Verify clickable stats readout pill opens Settings + expands Session stats,
+  // and local float32 weights picker loads valid bundles & rejects NaN fail-closed.
+  await page.click("#settings [data-close]");
+  await page.click("#statsPill");
+  assert.equal(
+    await page.evaluate(() => document.getElementById("sessionStatsPanel").open),
+    true,
+  );
+  await page.click("#modelPanel > summary");
+  const synthBundle = {
+    format: "mirrxor-browser-weights-v1",
+    architecture: "v04_ranker",
+    name: "Pulse v0.4 E2E",
+    version: "0.4-e2e",
+    tensors: {
+      ranker: { shape: [35], dtype: "float32", data: Array(35).fill(0.05) },
+    },
+  };
+  await page.setInputFiles("#modelFiles", {
+    name: "v04-e2e.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(synthBundle)),
+  });
+  await page.waitForFunction(() =>
+    document.getElementById("modelStatus").textContent.includes("Pulse v0.4 E2E"),
+  );
+  assert.equal(await page.textContent("#statModel"), "Pulse v0.4 E2E");
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.evaluate(() => {
+    document.getElementById("settings").scrollTop = 0;
+  });
+  await preview("desktop-stats");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    document.getElementById("settings").scrollTop = 0;
+  });
+  await preview("mobile-stats");
+  await page.setViewportSize({ width: 1440, height: 940 });
+  // Corrupt JSON with non-finite/null weight must fail closed while keeping previous model
+  await page.setInputFiles("#modelFiles", {
+    name: "bad.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({ ...synthBundle, tensors: { ranker: { shape: [35], dtype: "float32", data: ["NaN", ...Array(34).fill(0)] } } }),
+    ),
+  });
+  await page.waitForFunction(() =>
+    document.getElementById("modelStatus").textContent.includes("Weights rejected"),
+  );
+  assert.equal(await page.textContent("#statModel"), "Pulse v0.4 E2E");
+  await page.click("#resetModel");
+  await waitText("statModel", "POS");
   page.once("dialog", (d) => d.accept());
   await click("revoke");
   await page.waitForSelector("#reports", { state: "hidden" });
@@ -427,6 +656,7 @@ try {
   assert.ok(await page.isHidden("#clips"));
   assert.ok(await page.isHidden("#review"));
   assert.ok(!(await page.isChecked("#localSummary")));
+  await reach("#accountBar button");
   await page.click("#accountBar button");
   await waitText(
     "identity",
@@ -456,6 +686,121 @@ try {
     "https://example.test/mac.dmg",
   );
   assert.ok((await page.textContent("#checksum")).includes(sha));
+
+  // Web Bluetooth 0x180D HR + fail-closed RR-HRV mock-GATT flow in Chrome.
+  await reach("#bleConnect");
+  assert.equal(await page.isVisible("#bleNotice"), false);
+  assert.equal(await page.isVisible("#bleConnect"), true);
+  await click("bleConnect");
+  await waitText("links", "Linked · Bluetooth HR");
+  assert.equal(await page.isVisible("#setup"), false);
+  await waitText("bleStatus", "Connected · Polar H10 · chest");
+  assert.deepEqual(await page.evaluate(() => window.__mockBle.requests), [
+    { filters: [{ services: [0x180d] }] },
+  ]);
+  await page.evaluate(() => {
+    const rsaTick = (i) =>
+      Math.round(((800 + 28 * Math.sin((2 * Math.PI * i) / 7)) * 1024) / 1000);
+    for (let i = 0; i < 5; i++) {
+      window.__mockBle.emit({ bpm: 76, rrTicks: [rsaTick(i)] });
+    }
+  });
+  await waitText("bpm", "76");
+  await waitText("source", "Bluetooth HR");
+  assert.match(await page.textContent("#watchTime"), /^Bluetooth/);
+  await waitText("bleHr", "76 bpm");
+  assert.equal(await page.textContent("#bleRmssd"), "—");
+  assert.equal(await page.textContent("#bleSdnn"), "—");
+  assert.match(await page.textContent("#bleHrv"), /HRV pending/);
+
+  // Sensor contact loss must gate invalid BPM and pause HRV fail-closed.
+  await page.evaluate(() => {
+    window.__mockBle.emit({
+      bpm: 199,
+      contactSupported: true,
+      contactDetected: false,
+      rrTicks: [400],
+    });
+  });
+  await waitText("bleHr", "—");
+  assert.equal(await page.textContent("#bpm"), "76");
+  assert.match(await page.textContent("#bleStatus"), /Check sensor contact/);
+  assert.equal(await page.textContent("#bleRmssd"), "—");
+
+  // Accumulate >= 60 s clean RR intervals -> unlock RMSSD & SDNN.
+  await page.evaluate(() => {
+    const rsaTick = (i) =>
+      Math.round(((800 + 28 * Math.sin((2 * Math.PI * i) / 7)) * 1024) / 1000);
+    for (let i = 0; i < 80; i++) {
+      window.__mockBle.emit({ bpm: 75, rrTicks: [rsaTick(i + 5)] });
+    }
+  });
+  await waitText("bpm", "75");
+  await waitText("bleHr", "75 bpm");
+  assert.match(await page.textContent("#bleRmssd"), /^\d+\.\d ms$/);
+  assert.match(await page.textContent("#bleSdnn"), /^\d+\.\d ms$/);
+  assert.match(await page.textContent("#bleHrv"), /clean RR/);
+
+  // Verify Light & Dark themes and responsive layout with BLE open.
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.click("#watch [data-close]");
+  await page.click("#theme");
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.theme),
+    "light",
+  );
+  await page.click("#theme");
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.theme),
+    "dark",
+  );
+
+  // Export CSV captures live BLE HR source cleanly.
+  const bleDownload = page.waitForEvent("download");
+  await click("export");
+  const bleCsv = await readFile(await (await bleDownload).path(), "utf8");
+  assert.match(bleCsv, /ble_hr:polar_h10,\d+,75,provisional/);
+
+  // Stop disconnects BLE cleanly and removes all GATT listeners.
+  await click("stop");
+  await waitText("links", "No wearable linked");
+  await waitText("bpm", "—");
+  assert.equal(await page.isVisible("#bleMetrics"), false);
+  assert.deepEqual(await page.evaluate(() => window.__mockBle.counts()), {
+    deviceListeners: 0,
+    charListeners: 0,
+    connected: false,
+    notify: false,
+  });
+
+  // Safari / unsupported browser graceful 1-line fallback check.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+    });
+    Object.defineProperty(navigator, "bluetooth", {
+      configurable: true,
+      value: undefined,
+    });
+  });
+  await page.reload();
+  await page.click("#connect");
+  await page.click("#ble > summary");
+  assert.equal(await page.isVisible("#bleNotice"), true);
+  assert.equal(
+    (await page.textContent("#bleNotice")).trim(),
+    "Chrome or Edge required for Bluetooth HR; use Apple Shortcut QR above.",
+  );
+  assert.equal(await page.isVisible("#bleControls"), false);
+
   assert.deepEqual(errors, []);
   console.log("Dashboard synthetic Chromium checks passed");
 } finally {

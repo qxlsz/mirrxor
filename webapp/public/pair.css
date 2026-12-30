@@ -1,37 +1,57 @@
-/* MirrXor phone pairing. Monochrome with one accent. System fonts only. */
+/* MirrXor phone pairing. Same obsidian or alabaster, accent and self-hosted
+   face as the dashboard (Questrial, SIL OFL 1.1, see fonts/OFL.txt). */
+@font-face {
+  font-family: "Questrial";
+  src: url("/fonts/questrial-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
-  color-scheme: light dark;
-  --bg: #f4f2ee;
-  --ink: #0a0a0c;
-  --quiet: #5d5d62;
-  --line: #0a0a0c24;
-  --edge: #0a0a0c66;
-  --accent: #e5432f;
-  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  color-scheme: dark;
+  --bg: #08080a;
+  --surface: #101013;
+  --raised: #1a1a1f;
+  --ink: #f4f4f6;
+  --quiet: #8e8e98;
+  --line: rgba(255, 255, 255, 0.08);
+  --edge: rgba(255, 255, 255, 0.18);
+  --accent: #ff4554;
+  --crimson: #e53945;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fast: 220ms;
   --sans:
-    "Century Gothic", CenturyGothic, Futura, "Avenir Next", AppleGothic,
-    sans-serif;
-  font: 16px/1.6 var(--sans);
+    "Century Gothic", CenturyGothic, "Questrial", "Didact Gothic", Futura,
+    "Avenir Next", sans-serif;
+  font: 16px/1.55 var(--sans);
   color: var(--ink);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0a0a0c;
-    --ink: #f4f2ee;
-    --quiet: #a3a3a8;
-    --line: #f4f2ee26;
-    --edge: #f4f2ee73;
-    --accent: #ff6b57;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #faf9f6;
+  --surface: #ffffff;
+  --raised: #f1efeb;
+  --ink: #0b0b0d;
+  --quiet: #6a6a73;
+  --line: rgba(9, 9, 11, 0.09);
+  --edge: rgba(9, 9, 11, 0.2);
+  --accent: #f03646;
+  --crimson: #d92d20;
 }
 * {
   box-sizing: border-box;
 }
 [hidden] {
   display: none !important;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
 }
 body,
 h1,
@@ -42,58 +62,74 @@ ul {
 }
 body {
   min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 header,
-footer,
+.foot,
 main {
-  max-width: 30rem;
-  margin: auto;
+  width: min(100%, 30rem);
+  margin: 0 auto;
   padding: 0 24px;
 }
-footer {
-  padding-bottom: 32px;
-  font-size: 13px;
-  color: var(--quiet);
-}
 header,
+.foot,
 .brand,
 [role="status"],
 .entry {
   display: flex;
   align-items: center;
 }
-header {
+header,
+.foot {
   justify-content: space-between;
   gap: 12px;
-  min-height: 64px;
-  border-bottom: 1px solid var(--line);
   font-size: 13px;
   color: var(--quiet);
 }
+header {
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+.foot {
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+}
+.foot p {
+  font-size: 13px;
+}
+footer {
+  color: var(--ink);
+  letter-spacing: 0.04em;
+}
 .brand {
-  gap: 12px;
-  font-size: 15px;
-  letter-spacing: 0.34em;
+  gap: 11px;
+  font-size: 19px;
+  letter-spacing: 0.005em;
   color: var(--ink);
 }
-.brand svg {
-  width: 31px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
+.mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.mark path {
+  fill: currentColor;
+}
+.mark .gem {
+  fill: var(--crimson);
 }
 main {
-  padding-top: 40px;
-  padding-bottom: 48px;
+  padding-top: 36px;
+  padding-bottom: 40px;
 }
 h1 {
-  font-size: 40px;
+  font-size: 38px;
   font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
 }
 p,
 li,
@@ -102,19 +138,20 @@ label {
   color: var(--quiet);
 }
 .lede {
-  margin-top: 16px;
+  margin-top: 14px;
 }
 [role="status"] {
   position: sticky;
-  top: 0;
+  top: 12px;
   z-index: 1;
   gap: 12px;
-  margin: 28px 0 0;
-  padding: 18px 0;
-  border-block: 1px solid var(--line);
-  background: var(--bg);
+  margin: 26px 0 0;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
   color: var(--ink);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.4;
 }
 [role="status"]::before {
@@ -124,7 +161,7 @@ label {
   border-radius: 50%;
   background: var(--edge);
   flex: none;
-  transition: background-color 0.3s var(--ease);
+  transition: background-color var(--fast) var(--ease);
 }
 .ready::before {
   background: var(--ink);
@@ -171,13 +208,20 @@ main:has(form:not([hidden])) #connect {
 }
 h2 {
   display: flex;
-  align-items: baseline;
-  gap: 14px;
-  font-size: 22px;
+  align-items: center;
+  gap: 12px;
+  font-size: 21px;
   font-weight: 400;
 }
 h2 span {
-  font-size: 14px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
   color: var(--quiet);
 }
 #fallback {
@@ -190,16 +234,20 @@ h2 span {
 input,
 button {
   width: 100%;
-  min-height: 58px;
-  border-radius: 0;
-  border: 1px solid var(--edge);
-  background: transparent;
+  min-height: 54px;
+  border-radius: 27px;
+  border: 1px solid var(--line);
+  background: var(--surface);
   color: var(--ink);
   font: 16px var(--sans);
-  padding: 0 18px;
+  padding: 0 22px;
   -webkit-appearance: none;
   appearance: none;
   touch-action: manipulation;
+}
+input {
+  border-radius: 16px;
+  padding: 0 18px;
 }
 input::placeholder {
   color: var(--quiet);
@@ -213,6 +261,8 @@ input::placeholder {
 #bpm {
   min-height: 112px;
   border: 0;
+  border-radius: 0;
+  background: none;
   padding: 0 72px 0 0;
   font-size: 84px;
   letter-spacing: -0.04em;
@@ -234,11 +284,11 @@ input::placeholder {
   pointer-events: none;
 }
 button {
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
   cursor: pointer;
   transition:
-    opacity 0.25s var(--ease),
-    transform 0.15s var(--ease);
+    opacity var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
 }
 button:not(#stop) {
   background: var(--ink);
@@ -246,7 +296,7 @@ button:not(#stop) {
   color: var(--bg);
 }
 button:enabled:active {
-  transform: scale(0.98);
+  transform: scale(0.975);
 }
 button:disabled {
   opacity: 0.35;
@@ -260,7 +310,7 @@ button:disabled {
   outline: 0;
 }
 .entry:focus-within {
-  border-bottom: 2px solid var(--ink);
+  border-bottom-color: var(--accent);
 }
 ul {
   padding: 0;
@@ -268,9 +318,12 @@ ul {
   border-top: 1px solid var(--line);
 }
 li {
-  padding: 16px 0;
+  padding: 14px 0;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
+}
+li:last-child {
+  border-bottom: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   * {

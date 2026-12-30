@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>MirrXor</title>
+  <rect x="72" y="72" width="880" height="880" rx="215" fill="#08080a"/>
+  <g transform="translate(224 224) scale(1.125)">
+    <polygon fill="#ffffff" points="0,23 233,256 83,406 83,332 159,256 56,153 56,433 0,489"/>
+    <polygon fill="#ffffff" points="512,23 279,256 429,406 429,332 353,256 456,153 456,433 512,489"/>
+    <polygon fill="#ffffff" points="57,34 131,34 256,159 381,34 455,34 256,233"/>
+    <polygon fill="#ffffff" points="57,478 131,478 256,353 381,478 455,478 256,279"/>
+    <polygon fill="#e53945" points="256,234.5 277.5,256 256,277.5 234.5,256"/>
+  </g>
+</svg>
