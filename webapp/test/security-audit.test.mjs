@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { relay } from "../loopback.mjs";
 import { memory, redis } from "../lib/store.mjs";
+import handler from "../api/router.mjs";
 
 const origin = "https://mirrxor.com";
 const h = {
@@ -442,7 +443,7 @@ test("isolated server process emits zero stdout and stderr during sharing and in
   assert.equal(output, "");
 });
 
-test("all six Vercel handlers accept platform-parsed requests using shared REST state", async (t) => {
+test("the single Vercel function handles platform-parsed relay requests using shared REST state", async (t) => {
   const db = memory();
   const env = {
     PUBLIC_ORIGIN: origin,
@@ -462,15 +463,15 @@ test("all six Vercel handlers accept platform-parsed requests using shared REST 
     return Response.json({ result: db(JSON.parse(init.body)) });
   });
   async function invoke(op, body, role, expected = 200) {
-    const { default: handler } = await import("../api/" + op + ".mjs");
     const req = {
       method: body === undefined ? "GET" : "POST",
       headers: { ...h, ...(role ? auth(role) : {}) },
-      url: "/api/" + op,
+      url: op.startsWith("/") ? op : "/api/" + op,
       body,
     };
     let status, response;
     await handler(req, {
+      setHeader() {},
       writeHead(code) {
         status = code;
       },
@@ -485,6 +486,14 @@ test("all six Vercel handlers accept platform-parsed requests using shared REST 
     ok: true,
     relay_configured: true,
   });
+  assert.deepEqual(await invoke("/healthz"), {
+    ok: true,
+    relay_configured: true,
+  });
+  await invoke("healthz?unexpected=1", undefined, undefined, 400);
+  assert.equal((await invoke("mac-release")).app, "MirrXor");
+  const alias = await invoke("create", {});
+  await invoke("stop", {}, alias, 204);
   const v = await invoke("session", {});
   const s = await invoke("join", { invite: v.invite });
   await invoke("send", { seq: 1, box }, s);
@@ -525,25 +534,84 @@ test("Mac release manifest is public, uncached and preserves the exact installer
   });
   for (const [field, value] of Object.entries(release))
     process.env["PUBLIC_MAC_DMG_" + field.toUpperCase()] = value;
-  assert.deepEqual((await get()).data, { ok: true, app: "MirrXor", ...release });
+  assert.deepEqual((await get()).data, {
+    ok: true,
+    app: "MirrXor",
+    ...release,
+  });
   assert.equal((await call("/api/mac-release")).code, 405);
 });
 
-test("Vercel static root and browser module are separate from relay and Oura functions", async (t) => {
+test("one Vercel entrypoint dispatches every public route and rejects unknown paths", async (t) => {
   const config = JSON.parse(readFileSync("vercel.json"));
   assert.equal(config.framework, null);
-  assert.deepEqual(readdirSync("api").sort(), [
-    "auth",
-    "feedback",
-    "healthz.mjs",
-    "join.mjs",
-    "mac-release.mjs",
-    "oura",
-    "poll.mjs",
-    "send.mjs",
-    "session.mjs",
-    "stop.mjs",
+  assert.deepEqual(readdirSync("api", { recursive: true }), ["router.mjs"]);
+  assert.deepEqual(config.rewrites, [
+    { source: "/pair", destination: "/pair.html" },
+    { source: "/healthz", destination: "/api/router" },
+    { source: "/api/(.*)", destination: "/api/router" },
   ]);
+  const previous = process.env.PUBLIC_ORIGIN;
+  process.env.PUBLIC_ORIGIN = origin;
+  t.after(() => {
+    if (previous === undefined) delete process.env.PUBLIC_ORIGIN;
+    else process.env.PUBLIC_ORIGIN = previous;
+  });
+  const get = [
+    "/healthz",
+    "/api/healthz",
+    "/api/poll",
+    "/api/mac-release",
+    "/api/oura/auth",
+    "/api/oura/callback",
+    "/api/auth/google/login",
+    "/api/auth/google/callback",
+    "/api/auth/google/me",
+    "/api/feedback/history",
+    "/api/feedback/guidance",
+  ];
+  const post = [
+    "/api/session",
+    "/api/create",
+    "/api/join",
+    "/api/send",
+    "/api/stop",
+    "/api/oura/disconnect",
+    "/api/oura/heartrate",
+    "/api/auth/google/logout",
+    "/api/auth/google/consent",
+    "/api/auth/google/ingest-token",
+    "/api/feedback/consent",
+    "/api/feedback/report",
+    "/api/feedback/submit",
+  ];
+  async function status(url, method) {
+    let code;
+    await handler(
+      { url, method, headers: h },
+      {
+        setHeader() {},
+        writeHead(value) {
+          code = value;
+          return this;
+        },
+        end() {},
+      },
+    );
+    return code;
+  }
+  for (const path of get) assert.equal(await status(path, "POST"), 405, path);
+  for (const path of post) assert.equal(await status(path, "GET"), 405, path);
+  for (const path of [
+    "/api/router",
+    "/api/unknown",
+    "/api/../lib/store.mjs",
+    "/api/feedback/report/extra",
+  ])
+    assert.equal(await status(path, "GET"), 404, path);
+});
+
+test("Vercel static root and browser module stay separate from API code", async (t) => {
   assert.ok(!readdirSync("public").includes("app.js"));
   const { call } = await fixture(t);
   const root = await call("/", {}, {}, "GET");

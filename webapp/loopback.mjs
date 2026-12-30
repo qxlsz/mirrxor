@@ -1,10 +1,10 @@
-// Loopback-only development server. Vercel uses api/*.mjs directly.
+// Loopback-only development server. Keep OAuth offline in development.
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
-import { endpoint, trusted } from "./lib/relay.mjs";
+import { trusted } from "./lib/relay.mjs";
 import { memory } from "./lib/store.mjs";
-import macRelease from "./api/mac-release.mjs";
+import { dispatch } from "./lib/router.mjs";
 
 const config = JSON.parse(
   readFileSync(new URL("vercel.json", import.meta.url)),
@@ -22,14 +22,14 @@ export function relay(options = {}) {
     (req, res) => {
       for (const { key, value } of config.headers[0].headers)
         res.setHeader(key, value);
-      const path = (
-        config.rewrites.find((r) => r.source === req.url)?.destination ??
-        req.url
-      ).split("?")[0];
-      if (/^\/api\/(session|join|send|stop|poll|healthz)$/.test(path))
-        return endpoint(path.slice(5), settings)(req, res);
+      const path = req.url.split("?", 1)[0];
+      if (
+        path === "/healthz" ||
+        /^\/api\/(session|create|join|send|stop|poll|healthz)$/.test(path)
+      )
+        return dispatch(req, res, { relay: settings });
       if (!trusted(req, settings.origin)) return res.writeHead(403).end();
-      if (path === "/api/mac-release") return macRelease(req, res);
+      if (path === "/api/mac-release") return dispatch(req, res);
       if (path === "/api/auth/google/me" && req.method === "GET")
         return res
           .writeHead(200, { "Content-Type": "application/json" })
@@ -44,7 +44,8 @@ export function relay(options = {}) {
         );
       if (!["GET", "HEAD"].includes(req.method))
         return res.writeHead(405).end();
-      const file = path === "/" ? "/index.html" : path;
+      const file =
+        path === "/" ? "/index.html" : path === "/pair" ? "/pair.html" : path;
       if (/^\/[a-z]+\.(html|css|m?js)$/.test(file)) {
         try {
           const data = readFileSync(

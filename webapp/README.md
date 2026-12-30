@@ -30,7 +30,7 @@ From this directory with Node 22, run `npm ci`, `npm test`, then `npm start`. Op
 
 ## Vercel Hobby and Upstash Free
 
-Set the Vercel project root to `webapp/`, framework Other, Node 22 or newer. The build copies the pinned QR library into public/. Keep the framework preset at Other (`framework: null`) and the output directory at `public`. The six relay functions and four `api/oura/*.mjs` handlers are Node functions. The dashboard loads `/dashboard.js` as a browser module. No persistent process or WebSocket service is required.
+Set the Vercel project root to `webapp/`, framework Other, Node 22 or newer. The build copies the pinned QR library into public/. Keep the framework preset at Other (`framework: null`) and the output directory at `public`. Vercel routes `/healthz` and all `/api/` requests to one Node function, `api/router.mjs`. Register new endpoints in `lib/router.mjs` so they share that function. Both `/api/session` and `/api/create` create a relay session. The dashboard loads `/dashboard.js` as a browser module. No persistent process or WebSocket service is required.
 
 Configure server-only environment variables before running `vercel deploy` from this directory.
 

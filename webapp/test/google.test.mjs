@@ -12,7 +12,7 @@ import {
   readFileSync,
   rmSync,
 } from "node:fs";
-import { account } from "../lib/account.mjs";
+import { dispatch } from "../lib/router.mjs";
 import { summarize } from "../public/account.mjs";
 import { sign } from "../lib/signed.mjs";
 import { receiver } from "../../tools/studio_ingest/server.mjs";
@@ -59,18 +59,19 @@ test("review draft excludes prior sessions, manual references and unaligned Watc
   assert.equal(summarize(rows, 1000, 1806000), null);
 });
 
-test("dashboard feedback URLs reuse the authenticated handlers", () => {
-  const { rewrites } = JSON.parse(readFileSync("vercel.json"));
-  for (const [action, route] of Object.entries({
-    consent: "auth/google/consent",
-    guidance: "feedback/history",
-    report: "feedback/submit",
-  })) {
-    assert.equal(
-      rewrites.find((r) => r.source === "/api/feedback/" + action)?.destination,
-      "/api/" + route,
-    );
-  }
+test("dashboard feedback aliases share authenticated consent and history", async (t) => {
+  const { call, login } = await fixture(t);
+  await login();
+  assert.equal((await call("/api/feedback/report", sample)).status, 403);
+  assert.deepEqual(
+    (await call("/api/feedback/consent", flags)).data.consent,
+    flags,
+  );
+  const { record } = (await call("/api/feedback/report", sample)).data;
+  const result = await call("/api/feedback/guidance");
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.data.records, [record]);
+  assert.deepEqual(result.data, (await call("history")).data);
 });
 async function listen(t, server) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -172,13 +173,12 @@ async function fixture(t) {
         if (s) data = JSON.parse(s);
       },
     };
-    await account(
-      op.split("?")[0],
-      config,
-      mock,
-    )(
+    const prefix = ["history", "submit"].includes(op)
+      ? "/api/feedback/"
+      : "/api/auth/google/";
+    await dispatch(
       {
-        url: "/" + op,
+        url: op.startsWith("/") ? op : prefix + op,
         body,
         method: body === undefined ? "GET" : "POST",
         headers: {
@@ -191,6 +191,7 @@ async function fixture(t) {
         },
       },
       res,
+      { env: config, request: mock },
     );
     return { status, data, out };
   }
@@ -203,6 +204,10 @@ async function fixture(t) {
     challenge = p.get("code_challenge");
     const cookie = start.out["Set-Cookie"].split(";")[0];
     const path = "callback?code=grant&state=" + p.get("state");
+    assert.equal(
+      (await call(path + "&code=duplicate", undefined, { cookie })).status,
+      400,
+    );
     assert.equal((await call(path, undefined, { cookie: "" })).status, 400);
     assert.equal(
       (

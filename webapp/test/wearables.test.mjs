@@ -9,7 +9,7 @@ import {
   shortcut,
   maxBytes,
 } from "../public/correlation.js";
-import { oura } from "../lib/oura.mjs";
+import { dispatch } from "../lib/router.mjs";
 
 const base = Date.parse("2026-01-01T00:00:00Z");
 const stamp = (ms) => ({ mono: 100 + ms, wall: base + ms });
@@ -211,7 +211,7 @@ async function fixture(t) {
         if (raw) result.data = JSON.parse(raw);
       },
     };
-    await oura(path.split("?")[0], env, transport)(req, res);
+    await dispatch(req, res, { env, request: transport });
     return result;
   }
   return { call, commands, calls, env };
