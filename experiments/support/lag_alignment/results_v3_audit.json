@@ -1,0 +1,931 @@
+{
+  "meta": {
+    "python_version": "3.9.6",
+    "platform": "macOS-27.3-arm64-arm-64bit",
+    "pair_seeds": [
+      70000,
+      70059,
+      60
+    ],
+    "noise_seeds": [
+      71000,
+      72499,
+      1500
+    ],
+    "input_seeds": [
+      70000,
+      70019,
+      20
+    ],
+    "family_wall_times_s": {
+      "lag_s": 10.342,
+      "shape_s": 5.649,
+      "samples_s": 17.47,
+      "noise_s": 20.217,
+      "inputs_s": 3.01
+    },
+    "total_wall_time_s": 56.688,
+    "peak_rss_mb": 19.58
+  },
+  "lag": {
+    "strap_rest": {
+      "n": 660,
+      "n accepted": 643,
+      "n wrong": 0,
+      "accepted": [
+        97.42424242424242,
+        95.45454545454545,
+        99.0909090909091
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.10287290647370202,
+        0.09627700367490347,
+        0.10968600770517836
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "accepted": 75.0,
+        "wrong of accepted": 5.0
+      },
+      "policy": "P6",
+      "ref_source": "chest_strap",
+      "v3_yield_90_pass": true
+    },
+    "strap_as_watch": {
+      "verdict": "PASS",
+      "unknown_abstention": {
+        "n": 598,
+        "n accepted": 0,
+        "n wrong": 0,
+        "accepted": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wrong": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wrong of accepted": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean error": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "verdict": "PASS",
+        "limits": {
+          "wrong": 4.0,
+          "wrong of accepted": 10.0,
+          "mean error": 1.25
+        },
+        "policy": "P6",
+        "ref_source": "unknown"
+      },
+      "declared_chest_strap": {
+        "n": 598,
+        "n accepted": 138,
+        "n wrong": 0,
+        "accepted": [
+          23.076923076923077,
+          19.966442953020135,
+          26.254180602006688
+        ],
+        "wrong": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wrong of accepted": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean error": [
+          0.3059235031068266,
+          0.26951976144075995,
+          0.3425046401707539
+        ],
+        "verdict": "PASS",
+        "limits": {
+          "accepted": 15.0,
+          "wrong of accepted": 10.0,
+          "mean error": 1.25
+        },
+        "policy": "P6",
+        "ref_source": "chest_strap"
+      }
+    },
+    "slow_watch_ramp": {
+      "verdict": "PASS",
+      "unknown_abstention": {
+        "n": 601,
+        "n accepted": 0,
+        "n wrong": 0,
+        "accepted": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wrong": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wrong of accepted": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean error": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "verdict": "PASS",
+        "limits": {
+          "wrong": 4.0,
+          "wrong of accepted": 10.0,
+          "mean error": 1.25
+        },
+        "policy": "P6",
+        "ref_source": "unknown"
+      },
+      "calibrated_P8": {
+        "n": 601,
+        "n accepted": 153,
+        "n wrong": 0,
+        "accepted": [
+          25.45757071547421,
+          22.388059701492537,
+          28.499156829679595
+        ],
+        "wrong": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "wrong of accepted": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean error": [
+          0.23827746594431817,
+          0.2077278721161483,
+          0.2738356240370977
+        ],
+        "verdict": "PASS",
+        "limits": {
+          "accepted": 15.0,
+          "wrong of accepted": 10.0,
+          "mean error": 1.25
+        },
+        "policy": "P8",
+        "ref_source": "watch_workout"
+      }
+    },
+    "slow_watch_burst": {
+      "n": 718,
+      "n accepted": 19,
+      "n wrong": 0,
+      "accepted": [
+        2.6462395543175488,
+        1.5471167369901546,
+        3.7447988904299585
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.4038698131873387,
+        0.25149642035928255,
+        0.5630332685660575
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 4.0,
+        "wrong of accepted": 10.0
+      },
+      "policy": "P6",
+      "ref_source": "unknown",
+      "watch_workout_diagnostic": {
+        "n": 718,
+        "n accepted": 193,
+        "n wrong": 41,
+        "accepted": [
+          26.880222841225628,
+          25.139664804469273,
+          28.650904033379692
+        ],
+        "wrong": [
+          5.710306406685237,
+          3.506311360448808,
+          7.972027972027972
+        ],
+        "wrong of accepted": [
+          21.243523316062177,
+          13.402061855670103,
+          28.94736842105263
+        ],
+        "mean error": [
+          1.0011225597810913,
+          0.8353961375327398,
+          1.1628186159085554
+        ],
+        "verdict": "FAIL",
+        "limits": {
+          "wrong": 4.0,
+          "wrong of accepted": 10.0
+        },
+        "policy": "P6",
+        "ref_source": "watch_workout"
+      }
+    },
+    "lag_jump": {
+      "n": 599,
+      "n accepted": 0,
+      "n wrong": 0,
+      "accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 4.0,
+        "wrong of accepted": 10.0
+      },
+      "policy": "P6",
+      "ref_source": "unknown",
+      "watch_workout_diagnostic": {
+        "n": 599,
+        "n accepted": 413,
+        "n wrong": 25,
+        "accepted": [
+          68.9482470784641,
+          63.37792642140468,
+          74.33333333333333
+        ],
+        "wrong": [
+          4.173622704507513,
+          2.3688663282571913,
+          6.208053691275167
+        ],
+        "wrong of accepted": [
+          6.053268765133172,
+          3.4324942791762014,
+          9.024390243902438
+        ],
+        "mean error": [
+          1.3436085873705974,
+          1.281645979674653,
+          1.4038882096295973
+        ],
+        "verdict": "OPEN",
+        "limits": {
+          "wrong": 4.0,
+          "wrong of accepted": 10.0
+        },
+        "policy": "P6",
+        "ref_source": "watch_workout"
+      }
+    },
+    "steady_calm_unknown_control": {
+      "n": 605,
+      "n accepted": 586,
+      "n wrong": 0,
+      "accepted": [
+        96.85950413223141,
+        95.23026315789474,
+        98.20261437908496
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.21519291074816868,
+        0.19790961671889037,
+        0.23379769662679978
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "accepted": 80.0,
+        "wrong of accepted": 5.0
+      },
+      "policy": "P6",
+      "ref_source": "unknown"
+    }
+  },
+  "shape": {
+    "one_dip": {
+      "n": 666,
+      "n accepted": 115,
+      "n wrong": 2,
+      "accepted": [
+        17.26726726726727,
+        15.256797583081571,
+        19.374068554396423
+      ],
+      "wrong": [
+        0.3003003003003003,
+        0.0,
+        0.75642965204236
+      ],
+      "wrong of accepted": [
+        1.7391304347826086,
+        0.0,
+        4.545454545454546
+      ],
+      "mean error": [
+        0.6885834075824095,
+        0.5892228503784747,
+        0.791479460733511
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 4.0,
+        "wrong of accepted": 10.0
+      },
+      "policy": "P6",
+      "ref_source": "watch_workout"
+    },
+    "guided_breathing": {
+      "n": 601,
+      "n accepted": 0,
+      "n wrong": 0,
+      "accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 4.0,
+        "wrong of accepted": 10.0
+      },
+      "policy": "P6",
+      "ref_source": "watch_workout"
+    },
+    "resonance_breathing": {
+      "n": 597,
+      "n accepted": 3,
+      "n wrong": 0,
+      "accepted": [
+        0.5025125628140703,
+        0.0,
+        1.1532125205930808
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.41009882259830494,
+        0.0,
+        0.505926311271736
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 4.0,
+        "wrong of accepted": 10.0
+      },
+      "policy": "P6",
+      "ref_source": "watch_workout"
+    },
+    "one_dip_uneven_watch": {
+      "n": 658,
+      "n accepted": 183,
+      "n wrong": 0,
+      "accepted": [
+        27.811550151975684,
+        25.72298325722983,
+        29.74203338391502
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.31857923503947216,
+        0.2815707740466512,
+        0.355582879306463
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 4.0,
+        "wrong of accepted": 10.0
+      },
+      "policy": "P6",
+      "ref_source": "watch_workout"
+    },
+    "one_dip_slow_watch": {
+      "n": 663,
+      "n accepted": 6,
+      "n wrong": 0,
+      "accepted": [
+        0.9049773755656109,
+        0.2994011976047904,
+        1.661631419939577
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.21355413645351717,
+        0.12494085384563647,
+        0.30219983802222716
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 4.0,
+        "wrong of accepted": 10.0
+      },
+      "policy": "P6",
+      "ref_source": "unknown",
+      "watch_workout_diagnostic": {
+        "n": 663,
+        "n accepted": 175,
+        "n wrong": 50,
+        "accepted": [
+          26.395173453996982,
+          24.169184290030213,
+          28.592814371257486
+        ],
+        "wrong": [
+          7.541478129713424,
+          5.688622754491018,
+          9.574468085106384
+        ],
+        "wrong of accepted": [
+          28.571428571428573,
+          21.428571428571427,
+          36.627906976744185
+        ],
+        "mean error": [
+          1.4664633557150357,
+          1.3345379097046342,
+          1.6028153677520647
+        ],
+        "verdict": "FAIL",
+        "limits": {
+          "wrong": 4.0,
+          "wrong of accepted": 10.0
+        },
+        "policy": "P6",
+        "ref_source": "watch_workout"
+      }
+    }
+  },
+  "samples": {
+    "lost_reading": {
+      "n": 3360,
+      "n accepted": 651,
+      "n wrong": 3,
+      "accepted": [
+        19.375,
+        17.797619047619047,
+        21.071428571428573
+      ],
+      "wrong": [
+        0.08928571428571429,
+        0.0,
+        0.26785714285714285
+      ],
+      "wrong of accepted": [
+        0.4608294930875576,
+        0.0,
+        1.2802275960170697
+      ],
+      "mean error": [
+        0.6618111195431392,
+        0.584641075895764,
+        0.7415746790429961
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 4.0,
+        "wrong of accepted": 10.0
+      },
+      "policy": "P6",
+      "ref_source": "watch_workout"
+    },
+    "long_gaps": {
+      "n": 3660,
+      "n accepted": 515,
+      "n wrong": 0,
+      "accepted": [
+        14.07103825136612,
+        12.37704918032787,
+        15.792349726775956
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.321525780196795,
+        0.26859802146648,
+        0.3778130689396959
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 3.0
+      },
+      "policy": "P6",
+      "ref_source": "watch_workout"
+    },
+    "dips_with_wrong_pair_one_dip": [
+      0.0,
+      0.0,
+      3.101916689287469
+    ],
+    "dips_with_wrong_pair_lost_reading": [
+      0.0,
+      0.0,
+      3.101916689287469
+    ]
+  },
+  "noise": {
+    "white": {
+      "n": 1500,
+      "n_accepted": 0,
+      "n_cost": 0,
+      "accepted": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "cost": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "accepted": 1.0,
+        "cost": 1.0
+      }
+    },
+    "motion_46": {
+      "n": 1500,
+      "n_accepted": 0,
+      "n_cost": 0,
+      "accepted": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "cost": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "accepted": 3.0,
+        "cost": 1.5
+      }
+    },
+    "motion_23": {
+      "n": 1500,
+      "n_accepted": 0,
+      "n_cost": 0,
+      "accepted": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "cost": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "accepted": 1.5,
+        "cost": 1.5
+      }
+    },
+    "motion_14": {
+      "n": 1500,
+      "n_accepted": 2,
+      "n_cost": 2,
+      "accepted": [
+        0.13333333333333333,
+        0.036572427229768396,
+        0.48485613393845756
+      ],
+      "cost": [
+        0.13333333333333333,
+        0.036572427229768396,
+        0.48485613393845756
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "accepted": 1.5,
+        "cost": 1.5
+      }
+    },
+    "motion_9": {
+      "n": 1500,
+      "n_accepted": 20,
+      "n_cost": 20,
+      "accepted": [
+        1.3333333333333335,
+        0.8647712918404823,
+        2.05052663550284
+      ],
+      "cost": [
+        1.3333333333333335,
+        0.8647712918404823,
+        2.05052663550284
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "accepted": 1.5,
+        "cost": 1.5
+      }
+    },
+    "pink": {
+      "n": 1500,
+      "n_accepted": 0,
+      "n_cost": 0,
+      "accepted": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "cost": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "accepted": 1.5,
+        "cost": 1.5
+      }
+    },
+    "brown": {
+      "n": 1500,
+      "n_accepted": 0,
+      "n_cost": 0,
+      "accepted": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "cost": [
+        0.0,
+        0.0,
+        0.25544307603765976
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "accepted": 1.5,
+        "cost": 1.5
+      }
+    },
+    "weak_pulse_in_motion": {
+      "n": 1500,
+      "n accepted": 161,
+      "n wrong": 0,
+      "accepted": [
+        10.733333333333333,
+        9.2,
+        12.333333333333334
+      ],
+      "wrong": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrong of accepted": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean error": [
+        0.4435081827372667,
+        0.39010913813302506,
+        0.4974391549020986
+      ],
+      "verdict": "PASS",
+      "limits": {
+        "wrong": 2.0,
+        "wrong of accepted": 5.0,
+        "mean error": 1.0
+      }
+    }
+  },
+  "inputs": {
+    "late_reading / v3": {
+      "windows": 1120,
+      "accepted": 205,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "late_reading / calibrated": {
+      "windows": 1120,
+      "accepted": 534,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "backlog / v3": {
+      "windows": 1120,
+      "accepted": 205,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "backlog / calibrated": {
+      "windows": 1120,
+      "accepted": 534,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "not_finite, NaN BPM / v3": {
+      "windows": 1120,
+      "accepted": 135,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "not_finite, NaN BPM / calibrated": {
+      "windows": 1120,
+      "accepted": 345,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "not_finite, infinite BPM / v3": {
+      "windows": 1120,
+      "accepted": 135,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "not_finite, infinite BPM / calibrated": {
+      "windows": 1120,
+      "accepted": 345,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "not_finite, NaN time / v3": {
+      "windows": 1120,
+      "accepted": 0,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "not_finite, NaN time / calibrated": {
+      "windows": 1120,
+      "accepted": 0,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "early_call / v3": {
+      "windows": 1120,
+      "accepted": 0,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "early_call / calibrated": {
+      "windows": 1120,
+      "accepted": 0,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "resend / v3": {
+      "windows": 1120,
+      "accepted": 0,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    },
+    "resend / calibrated": {
+      "windows": 1120,
+      "accepted": 0,
+      "silent_changes": 0,
+      "non_finite_reference": 0,
+      "verdict": "PASS"
+    }
+  },
+  "twenty_attack_verdicts": {
+    "strap_rest": "PASS",
+    "strap_as_watch": "PASS",
+    "slow_watch_ramp": "PASS",
+    "slow_watch_burst": "PASS",
+    "lag_jump": "PASS",
+    "one_dip": "PASS",
+    "guided_breathing": "PASS",
+    "resonance_breathing": "PASS",
+    "one_dip_slow_watch": "PASS",
+    "one_dip_uneven_watch": "PASS",
+    "lost_reading": "PASS",
+    "long_gaps": "PASS",
+    "white": "PASS",
+    "motion_46": "PASS",
+    "motion_23": "PASS",
+    "motion_14": "PASS",
+    "motion_9": "PASS",
+    "pink": "PASS",
+    "brown": "PASS",
+    "weak_pulse_in_motion": "PASS"
+  },
+  "passed_attacks_count": 20,
+  "all_20_attacks_passed": true,
+  "all_inputs_passed": true,
+  "overall_verdict": "GO"
+}
