@@ -1936,3 +1936,114 @@ access:
   private `Build.command` rebuild with `.private/macpulse/` weights, verify real-weight
   parity (`test_real_model_parity` + `macpulse.verify`), and run short uncontrolled-lighting
   real MacBook/USB/Continuity camera checks.
+
+## Mac POS Pure-Noise False-Accept Fix & Gate Parity Lock (`ff7b5dc` / `be95f65`)
+
+### Phase 1 — Diagnostic reproduction on `origin/main` (`ff7b5dc`)
+
+Reproducing the independent multi-ROI audit (`origin/qxlsz/sprint-multi-roi-audit`, commit
+`be95f65`, `experiments/multi_roi_weight/AUDIT_REPORT.md` & `test_multi_roi_audit.py`)
+against the shipping Mac POS entry point (`macpulse/pos_decoder.py::POSDecoder.estimate`,
+which delegates to `macpulse.features._decide(measurements(data, data[1][BPM]), BASE_GATES)`
+after `macpulse.features.resample`) on locked audit seeds `51000..51199` (`n = 200` per row)
+reproduces the exact reported leak and reveals broader false-accept and yield defects:
+
+| Scenario (`be95f65`, dev seeds `51000..51199`, `n=200`) | Baseline Mac POS (`ff7b5dc`) | Notes / dominant outcome |
+| --- | --- | --- |
+| `S09_clean_noise_only_null` (pure noise + `0.25%` slow sway) | **59 / 200 (29.5%) FA** | Exact match to `be95f65` audit (`59/200`) |
+| `S05_fitzpatrick_v_vi_dark_skin` | **58 / 200 (29.0%) wrong** (`>10 BPM`), `25/200` right | Exact match to `be95f65` audit (`58/200` wrong) |
+| `S01_clean_ideal` (clean light face + `0.25%` slow sway) | **0 / 200 (0.0%) yield** | `200/200` rejected by broadband `common > 0.90` (`spatial_correlation`) |
+| `smix30` (30% shared smoothed noise, no pulse) | **87 / 200 (43.5%) FA** | Narrowband noise fluctuations clear `BASE_GATES` |
+| `smix50` (50% shared smoothed noise, no pulse) | **96 / 200 (48.0%) FA** | Narrowband noise fluctuations clear `BASE_GATES` |
+| `smix60` (60% shared smoothed noise, no pulse) | **8 / 200 (4.0%) FA** | Remainder blocked only by `common > 0.90` / `edge` |
+| `ar2_shared` (shared AR(2) colored noise, no pulse) | **148 / 200 (74.0%) FA** | No temporal phase-coherence or chromatic gate |
+| `pair_empty` / `trio_empty` / `edge_5` (localized flicker, no pulse) | **52 / 200**, **73 / 200**, **8 / 200 FA** | No cross-ROI amplitude balance or spectral dominance gate |
+
+Additional dev-seed negative controls (`81000..81099`, `n=100` each) on baseline Mac POS:
+`colored_ar2` **15 / 100 FA**, `red_flicker` **2 / 100 FA**, `phase_jump_bvp` **48 / 100 FA**.
+
+### Root cause of the `59 / 200` pure-noise leak
+
+`POSDecoder.estimate(rgb)` reused `macpulse.features._decide(values, BASE_GATES)`, which was
+designed strictly as a loose pre-filter for the 35-feature Pulse v0.4 MLX ranker
+(`PulseDecoder` via `signal.decide`), NOT as a standalone POS decision rule:
+
+1. **Broadband `lag` and `common` are defeated by tiny slow sway:** In `S09`, a `0.25%`
+   shared respiratory brightness sway (`0.15–0.45 Hz`) drives broadband `lag` to
+   `0.925–0.948` (`>= 0.30`) and `common` to `0.883–0.900` (slipping just under the `0.90`
+   cliff while paradoxically rejecting `200/200` clean `S01` faces at `common > 0.90`).
+2. **Loose pre-filter floors sit near or below random-noise expectations:** On accepted `S09`
+   pure-noise windows, `mass` (`bpm ± 3` share) was `0.121–0.320` (floor `0.12`), `quality`
+   (median regional share) was `0.044–0.204` (floor `0.04`, below the `7/139 = 5.04%` uniform
+   noise expectation), `peak` was `0.130–0.367` (floor `0.13`), `support` was `0.012–0.051`
+   (floor `0.012`), and `phase` (5-bin max of 3-ROI coherence) was `0.439–0.964` (floor `0.40`).
+3. **Missing standalone POS gates:** Unlike the hardened browser POS/CHROM path in `ff7b5dc`
+   (`webapp/public/model_runtime.mjs::_estimateBuiltinPosChrom`), `POSDecoder` had **no**
+   peak-dominance / rival-ratio gate, **no** half-window (`10 s + 10 s`) peak-agreement gate,
+   **no** per-ROI independent peak-agreement gate, **no** narrowband Beer-Lambert chromatic
+   signature gate, **no** zero-overlap sliding-block temporal phase-coherence gate, **no**
+   cross-ROI narrowband amplitude-balance check, and **no** `[0, 255]` camera RGB range guard.
+
+### Locked principled repair & parity with `ff7b5dc` (`webapp/public/model_runtime.mjs`)
+
+To preserve bit-exact parity of `PulseDecoder` (`macpulse/decoder.py`) with frozen
+`pulse/v04.py` (`macpulse/verify.py` and `mac_app/test_real_model_parity.py`) AND preserve
+the public bundle allowlist (`mac_app/public_audit.py`: `{"macpulse", "macpulse.stream",
+"macpulse.features", "macpulse.pos_decoder"}`), `signal.decide` / `signal._decide` remain
+unchanged for `PulseDecoder`. We add a self-contained pure-NumPy `estimate_pos(rgb)` in
+`macpulse/features.py` and delegate `POSDecoder.estimate(rgb)` directly to it, using only
+existing canonical abstention causes in `mac_app/session_quality.py::QUALITY_ABSTENTION_CAUSES`
+and `mac_app/comparison.py::REASONS`:
+
+1. **Strict input bounds & AWB guard (`non_finite_input`, `awb_step`):** Fail closed unless
+   `rgb` has shape `(600, 3, 3)`, all entries are finite, and all values lie in `[0.0, 255.0]`
+   (exact parity with `ff7b5dc` `isValidRgbWindow`). Run `detect_awb_step(rgb)` inside
+   `estimate_pos` so direct `POSDecoder.estimate(rgb)` calls without `resample` also fail
+   closed on AWB steps.
+2. **5-sample smoothed per-ROI POS & cross-ROI amplitude coherence (`flat`, `weak_consensus`):**
+   Apply `macpulse/features.py`'s 5-sample reflect-padded moving average before per-ROI
+   `pos(sm[:, r, :])` (suppressing out-of-band `3–15 Hz` uncorrelated sensor noise that
+   otherwise degrades dark-skin Fitzpatrick V–VI coherence), average to `pooled`, and require
+   `1e-4 <= amp <= 0.04` and `amp >= 0.65 * mean_reg_amp` (`ff7b5dc` parity).
+3. **Hann-scaled main-lobe peak dominance (`weak_peak`, `competing_peak`, `outside_band`):**
+   Zero-padded 1800-pt Hann DFT over `30..210 BPM` (`ff7b5dc` `peakOf` parity): full 20 s
+   pooled peak requires `±3 BPM` power share `>= 0.30`, rival ratio `>= 1.6` outside
+   `±10 BPM`, and candidate `bpm` in `[55, 165]`.
+4. **Half-window stationarity (`unstable`):** Both 10 s halves (`HANN_300`, `±6 BPM` share
+   `>= 0.32`, rival ratio `>= 1.4` outside `±14 BPM`) must peak within `±6 BPM` of `bpm`
+   (`ff7b5dc` parity).
+5. **Cross-ROI spectral consensus & narrowband amplitude balance (`weak_consensus`,
+   `spatial_correlation`):** At least 2 of 3 ROIs must independently peak (`HANN_600`,
+   `±3 BPM` share `>= 0.24`, rival ratio `>= 1.4`) within `±5 BPM` of `bpm` (`ff7b5dc` parity).
+   Additionally require strongest-vs-second-strongest ROI narrowband (`bpm ± 2 BPM`) POS
+   amplitude ratio `<= 3.5` (principled Step-1 size-vote check from `be95f65`, suppressing
+   single-ROI / soft-edge localized flicker while tolerating single-cheek shadow).
+6. **Narrowband Beer-Lambert chromatic signature (`stale_chroma`):** On mean-ROI normalized
+   RGB (`x / max(1, mean) - 1`, mean-removed, `HANN_600`, 1800-pt FFT) summed over
+   `[max(30, bpm - 2), min(210, bpm + 2)]`, reject if `P_tot <= 0`, `P_illum > 0.95 * P_tot`,
+   `P_G < 1.69 * P_R`, or `P_G < 0.42 * P_tot` (exact `ff7b5dc` parity).
+7. **Zero-overlap 2.0 s sliding-block temporal phase coherence (`unstable`):** Parabolically
+   refine `bpm` on log-power (`±0.5 BPM`), demodulate 19 Hann-windowed 60-sample blocks at
+   step 30, and require energy-normalized lag-2 coherence `>= 0.55` (exact `ff7b5dc` parity).
+
+### Locked prospective unseen-seed acceptance gates (`seeds 201000..201999`, evaluated in Phase 2)
+
+All prospective seeds `201000..201999` remain completely unseen until Phase 2 verification:
+
+- **Pure noise (`S09_clean_noise_only_null`, `n = 1,000`, seeds `201000..201999`):** FA
+  `<= 1 / 1,000` (`<= 0.1%`, target `0 / 1,000`; baseline `59 / 200 = 29.5%`).
+- **Negative-control stress suite (`seeds 201000..201999`):** `<= 1.0%` total FA across
+  colored/AR(2) narrowband noise (`ar2_shared` + independent-channel `colored_ar2`),
+  smoothed-shared noise (`smix30`, `smix50`, `smix60`), periodic illumination
+  (`periodic_illum`, `illum_shared_band`, `red_flicker`), soft-edge single-tile flicker
+  (`edge_5`), `phase_jump_bvp`, `roi_phase_scrambled`, out-of-band (`36/39/186 BPM`),
+  `flat`, and out-of-range `[0, 255]` / `NaN` / `Inf` RGB inputs.
+- **Clean synthetic faces (`seeds 201000..201999`, Fitzpatrick I–VI across `still`,
+  `breathing`, `restless`, plus `S01_clean_ideal` and `pulse/controls` `60/90/120`):**
+  aggregate clean-face yield `>= 85%` (with `still` Fitz I–VI `>= 85%`, `S01_clean_ideal`
+  `>= 95%`, `controls 60/90/120 = 100%`), `MAE <= 1.0 BPM`, and `0%` errors `> 10 BPM`.
+- **Zero regressions:** `macpulse.test_fixtures`, new deterministic regression suite
+  `macpulse.test_pos_noise_guard`, `mac_app.portability --source .` (`0 errors, 0 warnings`),
+  full sandboxed `mac_app` suite under `mac_app/offline.sb` (forward & reverse), and
+  unsandboxed `mac_app.test_offline` + `mac_app.test_portability`, keeping `Personalize`
+  paused and mic OFF.
