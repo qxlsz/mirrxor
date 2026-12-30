@@ -85,7 +85,7 @@ function drawBoxes(boxes) {
   if (!boxes || !canvas.width) return;
   const ctx = canvas.getContext("2d");
   ctx.lineWidth = Math.max(1, canvas.width / 640);
-  ctx.strokeStyle = "#f4f2eecc";
+  ctx.strokeStyle = "#f4f4f6cc";
   for (const [x, y, w, h] of boxes) {
     const rect = [
       x * canvas.width,
@@ -96,22 +96,30 @@ function drawBoxes(boxes) {
     ctx.strokeRect(...rect);
   }
 }
-// One hairline curve. Each new 20 s window scrolls in over a second, blending
-// the previous window at the same instants, with a soft dot at the newest end.
+// A smooth ribbon over a soft fill. Each new 20 s window scrolls in at the
+// pace readings arrive, blending the previous window at the same instants. The
+// tail fades out on the left and a soft dot leads at the newest end.
 let plotted, wave, previous, changed, drawing;
+let pace = 1000;
 const step = 30;
+const tint = (hex, alpha) =>
+  "rgba(" +
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") +
+  "," +
+  alpha +
+  ")";
 function draw(now) {
   drawing = undefined;
   const canvas = $("trace");
-  const ratio = devicePixelRatio;
-  const w = (canvas.width = canvas.clientWidth * ratio);
-  const h = (canvas.height = canvas.clientHeight * ratio);
+  const ratio = Math.min(3, devicePixelRatio || 1);
+  const w = (canvas.width = Math.round(canvas.clientWidth * ratio));
+  const h = (canvas.height = Math.round(canvas.clientHeight * ratio));
   if (!wave?.length || !w) return;
-  const k = calm ? 1 : Math.min(1, (now - changed) / 1000);
+  const k = calm ? 1 : Math.min(1, (now - changed) / pace);
   const peak = (x) => Math.max(0.001, ...x.map(Math.abs));
   const old = previous?.length === wave.length ? previous : null;
   const scale =
-    (h * 0.4) / (old ? peak(old) + (peak(wave) - peak(old)) * k : peak(wave));
+    (h * 0.36) / (old ? peak(old) + (peak(wave) - peak(old)) * k : peak(wave));
   const at = (x, i) => {
     const j = Math.floor(i);
     return x[j] + ((x[Math.min(j + 1, x.length - 1)] ?? x[j]) - x[j]) * (i - j);
@@ -124,21 +132,65 @@ function draw(now) {
     return b < 0 ? at(old, a) : at(old, a) + (at(wave, b) - at(old, a)) * k;
   };
   const ctx = canvas.getContext("2d");
-  const pad = 6 * ratio;
-  const y = (i) => h / 2 - value(i) * scale;
-  ctx.beginPath();
-  for (let i = 0; i <= last; i++) ctx.lineTo((i * (w - pad)) / last, y(i));
-  ctx.strokeStyle = css("--ink");
-  ctx.lineWidth = 1.5 * ratio;
+  const ink = css("--ink"),
+    accent = css("--accent");
+  const right = w - 12 * ratio;
+  const mid = h * 0.46;
+  // Every second sample is a knot of a Catmull-Rom spline drawn as cubics.
+  const knots = [];
+  for (let i = 0; i <= last; i += 2)
+    knots.push([(i * right) / last, mid - value(i) * scale]);
+  if (last % 2) knots.push([right, mid - value(last) * scale]);
+  const curve = () => {
+    ctx.beginPath();
+    ctx.moveTo(...knots[0]);
+    for (let i = 0; i < knots.length - 1; i++) {
+      const a = knots[Math.max(0, i - 1)],
+        b = knots[i],
+        c = knots[i + 1],
+        d = knots[Math.min(knots.length - 1, i + 2)];
+      ctx.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6,
+        b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6,
+        c[1] - (d[1] - b[1]) / 6,
+        c[0],
+        c[1],
+      );
+    }
+  };
+  const fill = ctx.createLinearGradient(0, mid - h * 0.36, 0, h);
+  fill.addColorStop(0, tint(accent, 0.2));
+  fill.addColorStop(1, tint(accent, 0));
+  curve();
+  ctx.lineTo(right, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  curve();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.75 * ratio;
   ctx.lineJoin = ctx.lineCap = "round";
   ctx.stroke();
-  const accent = css("--accent");
+  const fade = ctx.createLinearGradient(0, 0, right, 0);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0.45, "rgba(0,0,0,1)");
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = "source-over";
   const glow = calm ? 0.5 : 0.5 + 0.5 * Math.sin(now / (160 * period));
+  const [x, y] = knots.at(-1);
+  ctx.fillStyle = tint(accent, 0.16 + 0.1 * glow);
+  ctx.beginPath();
+  ctx.arc(x, y, (7 + 3 * glow) * ratio, 0, 2 * Math.PI);
+  ctx.fill();
   ctx.shadowColor = accent;
-  ctx.shadowBlur = (6 + 8 * glow) * ratio;
+  ctx.shadowBlur = (8 + 10 * glow) * ratio;
   ctx.fillStyle = accent;
   ctx.beginPath();
-  ctx.arc(w - pad, y(last), 3 * ratio, 0, 2 * Math.PI);
+  ctx.arc(x, y, 3.5 * ratio, 0, 2 * Math.PI);
   ctx.fill();
   if (!calm) drawing = requestAnimationFrame(draw);
 }
@@ -146,7 +198,10 @@ function plot(samples) {
   if (plotted === samples) return;
   previous = plotted && samples ? plotted : null;
   plotted = wave = samples;
-  changed = performance.now();
+  const now = performance.now();
+  if (previous) pace = Math.min(1400, Math.max(600, now - changed));
+  changed = now;
+  document.body.classList.toggle("traced", !!samples?.length);
   $("empty").hidden = !!samples?.length;
   if (drawing == null) draw(changed);
 }
@@ -189,7 +244,7 @@ function render() {
     button.hidden = demo;
     button.disabled = !!pairing;
   }
-  const mode = demo ? "Synthetic demo" : active ? "Session" : "Standby";
+  const mode = demo ? "Demo" : active ? "Live" : "Standby";
   if ($("mode").textContent !== mode) $("mode").textContent = mode;
   $("elapsed").textContent = clock(
     active ? Math.max(0, Math.floor((now - sessionStart) / 1000)) : 0,
@@ -225,15 +280,15 @@ function render() {
   show("cam", cam ? Math.round(cameraReading.bpm) : held ? Math.round(held.bpm) : "—");
   const synced = !demo && !pairing && !watch ? apple.latest : null;
   show("bpm", watch ? Math.round(watchReading.bpm) : synced ? Math.round(synced.bpm) : "—");
-  const timing = (r) => Math.floor(age(r) / 1000) + "s ago";
+  const timing = (r) => Math.floor(age(r) / 1000) + " s ago";
   const status = states[cameraState] || "Signal lost";
   $("camTime").textContent = cam
-    ? "20 s · " + timing(cameraReading)
+    ? "20 s window · " + timing(cameraReading)
     : held
       ? status +
-        " · last estimate " +
+        " · held " +
         Math.floor((performance.now() - held.at) / 1000) +
-        "s ago"
+        " s ago"
       : status;
   $("source").textContent = manual ? "Manual" : synced ? "Apple Health" : "Watch";
   const watchTime = synced ? "Synced · " + synced.time : watch
@@ -260,10 +315,10 @@ function render() {
         ? "Over 2 s apart"
         : "Waiting for both sources";
   show(
-    "delta",
-    (aligned
+    "gap",
+    aligned
       ? Math.abs(Math.round(cameraReading.bpm) - Math.round(watchReading.bpm))
-      : "—") + " bpm",
+      : "—",
   );
   $("chartTitle").textContent = demo ? "Synthetic signal" : "Waveform";
   $("empty").textContent = camera

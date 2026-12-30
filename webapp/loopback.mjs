@@ -15,6 +15,7 @@ const types = {
   js: "text/javascript",
   mjs: "text/javascript",
   css: "text/css",
+  woff2: "font/woff2",
 };
 export function relay(options = {}) {
   const settings = {
@@ -72,13 +73,13 @@ export function relay(options = {}) {
       }
       const file =
         path === "/" ? "/index.html" : path === "/pair" ? "/pair.html" : path;
-      if (/^\/[a-z]+\.(html|css|m?js)$/.test(file)) {
+      if (/^\/([a-z]+\.(html|css|m?js)|fonts\/[a-z\d-]+\.woff2)$/.test(file)) {
         try {
           const data = readFileSync(
             new URL("./public" + file, import.meta.url),
           );
           return res
-            .writeHead(200, { "Content-Type": types[file.split(".")[1]] })
+            .writeHead(200, { "Content-Type": types[file.split(".").pop()] })
             .end(data);
         } catch {}
       }
