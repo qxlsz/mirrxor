@@ -2289,6 +2289,32 @@ All checks were executed serially with single-threaded caps (`OMP_NUM_THREADS=1`
 - **Unsandboxed `mac_app.test_offline` + `mac_app.test_portability`:** **19/19 passed (`0` skipped, `0` failures, `0` errors; `25.88 s` wall, `286.8 MiB` peak RSS)**.
 - **Decision:** **Ready for cross-model re-audit** before bumping version to `0.4.2` or building any DMG.
 
+---
+
+## v0.4.2 RC Unification Lock (`qxlsz/sprint-mac-v042-rc`)
+
+> **Phase:** `PREREGISTRATION UNIFICATION LOCK (PRE-MERGE OF 04641c2)`
+> **Date:** 2026-12-29
+> **Base:** `origin/qxlsz/sprint-mac-v042-hardened` (`9826489`) merged cleanly with `origin/main` (`462a672`)
+> **Incoming branch:** `origin/qxlsz/sprint-mac-pos-noise-fix` (`04641c2`, diff `ff7b5dc..04641c2`: `macpulse/features.py`, `macpulse/pos_decoder.py`, `macpulse/test_pos_noise_guard.py`, `docs/mac-camera-preflight.md`)
+
+### Scope & Invariants (Locked Prior to Folding `04641c2`)
+- **In scope:** Fold `04641c2` (`macpulse/features.py`, `macpulse/pos_decoder.py`, `macpulse/test_pos_noise_guard.py`, and `docs/mac-camera-preflight.md`) cleanly atop `9826489` + `origin/main` (`462a672`), preserving all locks from both branches without dropping any prior record.
+- **Frozen / untouched invariants:**
+  - `mac_app/test_v042_audit.py` MUST remain byte-identical to `02d06e3` (`git diff 02d06e3 -- mac_app/test_v042_audit.py` empty).
+  - `webapp/` and `bench/` MUST remain byte-identical to `origin/main` (`462a672`; `git diff origin/main -- webapp bench` empty, `git merge-base --is-ancestor origin/main HEAD` exits `0`).
+  - App version stays at `0.4.1` (no version bump, no DMG build before cross-model re-audit); `Personalize` stays paused (`PAUSED = True`), microphone stays OFF, `MIRRXOR_VISION_ROI` stays OFF by default, and `PulseDecoder` v0.4 parity (`signal.decide` / `signal._decide`) remains untouched.
+  - All verification runs serially, single-threaded (`OMP/OPENBLAS/MKL/VECLIB=1`), with all caches/temp dirs/venv strictly under `/Volumes/bujji1/delete_me_qxlsz/mirrxor` (deleted on exit), and every new commit carries `qxlsz <qxlsz@users.noreply.github.com>` as both Git author and committer.
+
+### Pre-Locked Acceptance Gates (Phase 2)
+1. **Adversarial v0.4.2 Audit Gate:** `MAC_V042_AUDIT_GATE=1` on byte-identical `mac_app/test_v042_audit.py` passes **50/50** (`0` failures, `0` errors).
+2. **Mac POS Noise Guard & Fixtures:** `macpulse.test_pos_noise_guard` + `macpulse.test_fixtures` pass with **0/1,000** pure-noise false accepts, **0/200** dark-skin wrong readings (`> 10 BPM`), and **>= 85%** clean Fitzpatrick I–VI yield.
+3. **Swift Strict Typecheck:** `swiftc -j 1 -num-threads 1 -typecheck -warnings-as-errors` passes (`0` warnings, `0` errors) across all 3 `mac_app/*.swift` files (`Camera.swift`, `CameraISPGuard.swift`, `VisionFaceROI.swift`) for both `-target arm64-apple-macos15.0` and host SDK, using module caches under `/Volumes/bujji1/delete_me_qxlsz/mirrxor`.
+4. **Portability, Icon & Bytecode:** `mac_app.portability --source .` reports `0` errors and `0` warnings; `mac_app.test_icon` passes **3/3**; `compileall` exits `0`.
+5. **Full Offline Sandboxed `mac_app` Suite + Unsandboxed Gates:** All sandboxed `mac_app` test modules pass under `mac_app/offline.sb` in both **forward** and **reverse** order (`0` failures, `0` errors); unsandboxed `mac_app.test_offline` + `mac_app.test_portability` pass **19/19** (`0` skipped).
+6. **Unified `bench/` & Ancestry Parity:** `git diff origin/main -- webapp bench` is empty, `git merge-base --is-ancestor origin/main HEAD` exits `0`, and unified `bench/` tests pass (`0` failures, `0` errors).
+
+
 
 
 
