@@ -1,0 +1,1536 @@
+Part 7 of 7. What the cross-model review of part 6 reproduced, and what lay beside it.
+
+On top of the six parts:
+
+1. ./ratchet/ratchet.py starts a Python that takes no code from the environment or its folder of packages. Started in
+   another way, the ratchet first starts itself again like that.
+2. Whatever the ratchet starts finds a short list of variables: who, where, language and number of threads. An adapter
+   gets its programs from the system, and Python, zsh and Git read nothing in the home of the user for it. A folder of
+   PYTHONPATH has to lie in the checkout and in the commit.
+3. The source and the anchor are followed down from the id of the commit, and each hash is checked here. Git only hands
+   out objects. A folder with a module in it counts as a module, with or without __init__.
+4. A file is named behind a shell or Python only if that is the one the PATH has, or the one that runs here. The program
+   that was looked at is the one that starts.
+5. The log says which lock scored a line, and such a line is never an old candidate. For the others, a report that
+   nobody recorded counts against them.
+6. verify compares bytes and not values, builds reviews and advances as review does, and fails if a ledger, the evidence
+   or the trials are behind a link. The counts of a run are not below zero.
+7. Pipes, folders and links in the place of files stop nobody. The audit's folder is made only where it was before. An
+   error that nobody expected is a refusal, and a recorded loss once the adapter has trained.
+
+diff --git a/ratchet/ratchet.py b/ratchet/ratchet.py
+old mode 100644
+new mode 100755
+index 7e85123..b2de1ce
+--- a/ratchet/ratchet.py
++++ b/ratchet/ratchet.py
+@@ -1,3 +1,4 @@
++#!/usr/bin/env -S python3 -I -S
+ """Local ratchet over the locked v0.7 grouped FIT development audit.
+ 
+ Standard library only. Scores versioned trials against the standing baseline,
+@@ -26,7 +27,15 @@ written whole or not at all, never through a link, and no report is ever
+ replaced. The new ledger starts with its first outcome.
+ 
+ No line of the audit runs before its bytes match the lock, and nothing that
+-lies beside a locked file can stand in for it.
++lies beside a locked file can stand in for it. Started as ./ratchet/ratchet.py
++it takes no code from the environment. Started in another way it first starts
++itself again like that.
++
++A commit is known by its id, which is a hash of everything in it. The ratchet
++follows that hash down to each file, of the source of a trial and of an anchor,
++and believes nothing that Git says about them. An adapter finds in its
++environment who, where, which language and how many threads. Whatever else it
++needs has to be in its commit or in its command.
+ 
+ Modes
+   lock     verify ratchet.sha256 and print the ratchet lock id
+@@ -44,13 +53,30 @@ Development only. No mode opens replay or the holdout, publishes or spends.
+ import os
+ import sys
+ 
+-if __name__ == '__main__':
+-    # Python looks beside this file and in PYTHONPATH before its library. A stray json.py there would run in here.
+-    if not (sys.flags.isolated or getattr(sys.flags, 'safe_path', False)):
+-        del sys.path[0]
+-    if os.environ.get('PYTHONPATH') and not sys.flags.ignore_environment:
+-        named = {os.path.realpath(name) for name in os.environ['PYTHONPATH'].split(os.pathsep)}
+-        sys.path[:] = [name for name in sys.path if os.path.realpath(name) not in named]
++KNOWN = {'HOME', 'LANG', 'LOGNAME', 'TMPDIR', 'TZ', 'USER', 'XDG_CACHE_HOME'}   # and LC_* and *_THREADS
++
++
++def bare(*names, **values):
++    """The environment of whatever the ratchet starts: who, where, which language, how many threads, and these.
++
++    Any other variable may tell a shell, Python, Git or the system what to run, and nobody can list all that do. A
++    folder of the PATH counts only if it is the same one from everywhere.
++    """
++    kept = {name: value for name, value in os.environ.items()
++            if name in KNOWN or name in names or name.startswith('LC_') or name.endswith('_THREADS')}
++    path = [name for name in os.environ.get('PATH', os.defpath).split(os.pathsep) if os.path.isabs(name)]
++    return {**kept, 'PATH': os.pathsep.join(path), **values}
++
++
++if __name__ == '__main__' and not (sys.flags.isolated and sys.flags.no_site):
++    # Python has already run a sitecustomize.py from PYTHONPATH, or what else the environment and its folder of packages
++    # had for it. So all of this starts again, in a Python that looks at neither.
++    options = [f'-Xpycache_prefix={sys._xoptions["pycache_prefix"]}'] if 'pycache_prefix' in sys._xoptions else []
++    try:
++        os.execve(sys.executable, [sys.executable, '-I', '-S', *options, __file__, *sys.argv[1:]], bare('PYTHONPATH'))
++    except OSError:
++        print('{"schema": "ratchet-entry/1", "verdict": "refused", "reason": "Python could not be started again"}')
++        sys.exit(2)
+ 
+ import argparse  # noqa: E402
+ from collections import Counter  # noqa: E402
+@@ -60,14 +86,17 @@ import fcntl  # noqa: E402
+ import hashlib  # noqa: E402
+ import importlib.machinery  # noqa: E402
+ import importlib.util  # noqa: E402
++import io  # noqa: E402
+ import json  # noqa: E402
+ from pathlib import Path  # noqa: E402
+ import re  # noqa: E402
+ import shutil  # noqa: E402
+ import signal  # noqa: E402
++import stat  # noqa: E402
+ import subprocess  # noqa: E402
+ import tempfile  # noqa: E402
+ import time  # noqa: E402
++import traceback  # noqa: E402
+ import unicodedata  # noqa: E402
+ 
+ HERE = Path(__file__).resolve().parent
+@@ -89,8 +118,12 @@ PAIRED = ('matched', 'matched_before_over10', 'matched_after_over10', 'new_from_
+           'new_from_abstention', 'gained_good', 'lost_good')
+ TRIAL_KEYS = {'schema', 'id', 'version', 'kind', 'parent', 'author', 'commit', 'start_sha256', 'evidence'}
+ OLD_RUN = {'witnessed', 'source_verified', 'train_exit', 'eval_exit', 'checkpoints_frozen', 'audit_exit'}
++RUN_TYPES = {   # what a run record can hold. All but the two counts may be null
++    **dict.fromkeys(('witnessed', 'source_verified', 'checkpoints_frozen', 'rows_frozen'), bool),
++    **dict.fromkeys(('train_exit', 'eval_exit', 'audit_exit', 'earlier_closed', 'earlier_unproven'), int),
++    **dict.fromkeys(('command_sha256', 'pairs_sha256', 'report_sha256', 'still_running'), str), 'adapter': list}
+ LOGGED = ('lock', 'commit', 'outputs_sha256', 'pairs_sha256')   # in every line of the audit's log
+-EARLIER = ('earlier_closed', 'earlier_unproven')   # old candidates that a run found there, and how many are others
++SYSTEM = os.confstr('CS_PATH')   # where the system has its own programs
+ GRACE = 10   # seconds for what an adapter started to end after it
+ # Holds what it inherits: until its standard input closes, and then while a process of group $1 lives.
+ KEEPER = 'read -r gone; while kill -s 0 -- "-$1"; do sleep 1; done'
+@@ -106,8 +139,7 @@ GATES = ('evidence', 'provenance', 'boundaries', 'identical_attempts', 'grouped_
+          'baseline_reproduced', 'audit_checks', 'overall_yield_gain', 'encode_yield', 'encode_coverage',
+          'over10', 'matched_regressions', 'noise', 'stable_positives', 'consistent_runs')
+ MODULE = re.compile(r'[^\W\d]\w*(\.pyc?|(\.[\w-]+)*\.(so|pyd))')   # the name of a file that Python imports
+-SECRET = re.compile(r'TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|^(HF|HUGGING|VAST|AWS|GH|GITHUB|'
+-                    r'OPENAI|ANTHROPIC|MODAL|WANDB)_', re.I)
++INTERPRETER = re.compile(r'(ba|da|k|z)?sh|python[\d.]*t?')   # programs that run the file they are given first
+ 
+ 
+ class Missing(Exception):
+@@ -185,6 +217,11 @@ def canonical(obj):
+     return json.dumps(obj, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+ 
+ 
++def differ(one, other):
++    """Whether these are other JSON. For Python 0, 0.0 and False are the same."""
++    return canonical(one) != canonical(other)
++
++
+ def get(obj, *path):
+     for key in path:
+         if not isinstance(obj, dict) or key not in obj:
+@@ -219,6 +256,14 @@ def held(path, how=fcntl.LOCK_EX, busy=None):
+         os.close(fd)
+ 
+ 
++def bytes_of(path):
++    """What is in a plain file. Anything else is an error, since a pipe would let everybody wait."""
++    with open(path, 'rb', opener=lambda name, flags: os.open(name, flags | os.O_NONBLOCK)) as file:
++        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
++            raise OSError(errno.EINVAL, 'this is no plain file')
++        return file.read()
++
++
+ def sync(fd):
+     """Onto the disk, in the order of the calls. On a Mac fsync alone leaves the order to the drive, see fsync(2)."""
+     os.fsync(fd)
+@@ -290,6 +335,79 @@ def private(path):
+     return Path(path)
+ 
+ 
++# ---------------------------------------------------------------- git
++
++TREES = {}   # {commit: {path: (mode, id)}}. A commit cannot change, since its id is a hash of all this
++
++
++def git(folder, home, *args, **kw):
++    """Ask Git about a folder. With an empty home, no settings but those of the repository count. A partial clone may
++    not fetch what it lacks, since its own settings say which program does that."""
++    return subprocess.run(['git', '--no-replace-objects', '-C', str(folder), *args], capture_output=True, **kw,
++                          env=bare(HOME=home, GIT_CONFIG_NOSYSTEM='1', GIT_ALLOW_PROTOCOL=''))
++
++
++def hashed(name, kind, size, parts):
++    """Whether this id is the hash of such an object. Git does not look, so somebody may have put another one there."""
++    digest = hashlib.sha1(b'%s %d\0' % (kind, size))
++    for part in parts:
++        digest.update(part)
++    return digest.hexdigest() == name
++
++
++def objects(folder, home, kind, names):
++    """What a repository has under these ids. ValueError unless each is there and is what its id says."""
++    said = git(folder, home, 'cat-file', '--batch', input='\n'.join(names).encode()+b'\n').stdout
++    said, found = io.BytesIO(said), []
++    for name in names:
++        *_, size = said.readline().split() or [b'']   # `missing` if there is none
++        data = said.read(int(size))
++        if not hashed(name, kind, len(data), [data]):
++            raise ValueError(f'{name} is not what Git has there')
++        found.append(data)
++        said.read(1)
++    return found
++
++
++def tree(folder, commit, home=None):
++    """{path: (mode, id)} of all files in a commit, followed down from its id, so that Git only hands out objects."""
++    if commit not in TREES:
++        if home is None:
++            with tempfile.TemporaryDirectory() as home:
++                return tree(folder, commit, home)
++        (raw,), files = objects(folder, home, b'commit', [commit]), {}
++        folders = {'': raw[5:45].decode()}   # it begins with `tree` and an id
++        while folders:
++            above, folders = zip(folders, objects(folder, home, b'tree', list(folders.values()))), {}
++            for path, raw in above:
++                while raw:   # a mode, a name and the bytes of an id
++                    head, _, raw = raw.partition(b'\0')
++                    mode, _, name = head.partition(b' ')
++                    if mode == b'40000':
++                        folders[f'{path}{os.fsdecode(name)}/'] = raw[:20].hex()
++                    else:
++                        files[path+os.fsdecode(name)] = mode, raw[:20].hex()
++                    raw = raw[20:]
++        TREES[commit] = files
++    return TREES[commit]
++
++
++def top_of(folder):
++    """The top of the checkout that a folder lies in: the first folder from here up that has a .git."""
++    folder = os.path.realpath(folder)
++    while not os.path.lexists(os.path.join(folder, '.git')) and os.path.dirname(folder) != folder:
++        folder = os.path.dirname(folder)
++    return folder
++
++
++def at_revision(root, revision):
++    """(commit, bytes of the ledger) at a Git revision, or (None, None)."""
++    with contextlib.suppress(OSError, ValueError, KeyError), tempfile.TemporaryDirectory() as home:
++        commit = git(root, home, 'rev-parse', f'{revision}^{{commit}}').stdout.decode().strip()
++        return commit, objects(root, home, b'blob', [tree(root, commit, home)[LEDGER][1]])[0]
++    return None, None
++
++
+ # ---------------------------------------------------------------- lock
+ 
+ def load_lock(root=HERE):
+@@ -615,7 +733,7 @@ def read_evidence(item, root):
+     """One public report. Returns (report or None, digest or None, run names in the file). A link is no report."""
+     names = ()
+     try:
+-        raw = None if linked(root, item['path']) else (Path(root)/item['path']).read_bytes()
++        raw = None if linked(root, item['path']) else bytes_of(Path(root)/item['path'])
+     except OSError:
+         raw = None
+     if raw is None:
+@@ -732,16 +850,22 @@ def whole(entry):
+     def each(items, check):
+         return isinstance(items, list) and all(map(check, items))
+     kind, run = entry.get('kind'), entry.get('run', {})
++    if not words(entry, 'ratchet_lock'):
++        return False
+     if kind != 'outcome':
+         return (kind == 'genesis' and words(entry.get('baseline'), 'version')
+-                or kind == 'review' and words(entry, 'entry', 'reviewer', 'decision', 'ratchet_lock')
++                or kind == 'review' and words(entry, 'entry', 'reviewer', 'decision', 'note_sha256')
+                 or kind == 'advance' and words(entry, 'entry', 'review', 'from', 'to'))
+-    return (words(entry, 'verdict', 'baseline', 'ratchet_lock')
++    return (words(entry, 'verdict', 'baseline')
+             and words(entry.get('trial'), 'id', 'version', 'kind', 'author', 'commit', 'sha256')
+             and each(entry.get('evidence'), lambda item: words(item, 'path') and all(
+                 isinstance(item.get(name, 0), (str, type(None))) for name in ('run', 'sha256')))
+             and each(entry.get('gates'), lambda gate: words(gate, 'gate')) and 'failed' in entry
+-            and isinstance(run, dict) and all(type(run.get(name, 0)) is int for name in EARLIER))
++            and isinstance(run, dict) and all(
++                type(value) is RUN_TYPES.get(name) or value is None and name in RUN_TYPES and 'earlier' not in name
++                for name, value in run.items())
++            and each(run.get('adapter') or [], lambda name: isinstance(name, str))
++            and 0 <= run.get('earlier_unproven', 0) <= run.get('earlier_closed', 0))   # no credit for less than none
+ 
+ 
+ def read_ledger(path):
+@@ -750,12 +874,10 @@ def read_ledger(path):
+     if not path.exists():
+         return []
+     entries, prev = [], ZERO
+-    for n, line in enumerate(path.read_text().splitlines()):
++    for n, line in enumerate(bytes_of(path).decode().splitlines()):
+         try:
+             entry = json.loads(line)
+-            body = {k: v for k, v in entry.items() if k != 'hash'}
+-            good = (entry['seq'] == n and entry['prev'] == prev and entry['hash'] == sha(canonical(body))
+-                    and line == canonical(entry).decode() and entry['schema'] == ENTRY)
++            good = line == canonical(seal(plain(entry), n, prev)).decode() and entry['schema'] == ENTRY
+         except (ValueError, KeyError, TypeError, AttributeError):
+             good = False
+         if not good:
+@@ -794,14 +916,18 @@ def standing(entries, lock):
+ def open_ledger(path, lock):
+     """The entries of the ledger. It has none until the first outcome is recorded, together with the genesis."""
+     entries, start = read_ledger(path), genesis(lock, closed(path))
+-    if entries and {k: v for k, v in entries[0].items() if k not in ('seq', 'prev', 'hash', 'ratchet_lock')} != \
+-            {k: v for k, v in start.items() if k != 'ratchet_lock'}:
++    if entries and differ(plain(entries[0]), dict(start, ratchet_lock=entries[0]['ratchet_lock'])):
+         raise Refusal('ledger genesis names another baseline, audit lock or closed ledger')
+     return entries
+ 
+ 
++def plain(entry):
++    """An entry as it was before it was sealed."""
++    return {k: v for k, v in entry.items() if k not in ('seq', 'prev', 'hash')}
++
++
+ def body_of(entry):
+-    return {k: v for k, v in entry.items() if k not in ('seq', 'prev', 'hash', 'prior_candidates')}
++    return {k: v for k, v in plain(entry).items() if k != 'prior_candidates'}
+ 
+ 
+ def prior(entries):
+@@ -850,7 +976,7 @@ def _record(trial, trial_sha, root, lock, ledger, run):
+ 
+ def find_trial(root, entry):
+     for path in sorted((Path(root)/'ratchet'/'trials').glob('*.json')):
+-        if not path.is_symlink() and sha(path.read_bytes()) == entry['trial']['sha256']:
++        if path.is_file() and not path.is_symlink() and sha(bytes_of(path)) == entry['trial']['sha256']:
+             return path
+     return None
+ 
+@@ -869,6 +995,12 @@ def beside(root):
+     return reports, out
+ 
+ 
++def review_of(target, reviewer, decision, note):
++    """What a review adds to the ledger. `note` is the digest of its file."""
++    return dict(schema=ENTRY, kind='review', ratchet_lock=target['ratchet_lock'], entry=target['hash'],
++                reviewer=reviewer.strip(), decision=decision, note_sha256=note)
++
++
+ def advance_of(target, review, lock):
+     """What an approving review adds to the ledger, right after itself."""
+     return dict(schema=ENTRY, kind='advance', ratchet_lock=target['ratchet_lock'], entry=target['hash'],
+@@ -884,7 +1016,9 @@ def verify(root, lock, ledger, anchor=None):
+     loose = [path for path in reports if audit.digest(path) not in known]
+     if not entries and not loose:
+         raise Refusal('no ledger')
+-    seen, recomputed, stale, problems = {}, 0, 0, []
++    seen, recomputed, stale = {}, 0, 0
++    problems = [f'{name} is a link or lies behind one, and what is there is not in Git'
++                for name in (LEDGER, CLOSED, 'ratchet/evidence', 'ratchet/trials') if linked(root, name)]
+     done = {('outcome', alike(e['trial']['id'])) for e in past if e['kind'] == 'outcome'}
+     for n, entry in enumerate(past):
+         if entry['kind'] == 'outcome' and (find_trial(root, entry) is None or any(
+@@ -907,7 +1041,7 @@ def verify(root, lock, ledger, anchor=None):
+                    not in range(others+1) for i in entry['evidence']):
+                 problems.append(f'entry {n}: the audit scored earlier candidates that are not recorded. '
+                                 'Record each under an id of its own')
+-            if entry.get('prior_candidates') != prior([*past, *entries[:n]]):
++            if differ(entry.get('prior_candidates'), prior([*past, *entries[:n]])):
+                 problems.append(f'entry {n}: prior candidate count is wrong')
+             if entry['ratchet_lock'] != lock['id']:
+                 stale += 1
+@@ -916,8 +1050,8 @@ def verify(root, lock, ledger, anchor=None):
+             if path is None:
+                 problems.append(f'entry {n}: no tracked trial manifest has the recorded digest')
+                 continue
+-            trial, digest = load_trial(path)
+-            if outcome(trial, digest, root, lock, entry.get('run'), standing(entries[:n], lock)) != body_of(entry):
++            again = outcome(*load_trial(path), root, lock, entry.get('run'), standing(entries[:n], lock))
++            if differ(again, body_of(entry)):
+                 problems.append(f'entry {n}: outcome does not follow from its manifest and evidence')
+             recomputed += 1
+         elif entry['kind'] == 'review':
+@@ -925,10 +1059,12 @@ def verify(root, lock, ledger, anchor=None):
+             if (target is None or target['kind'] != 'outcome'
+                     or entry['reviewer'].strip().lower() == target['trial']['author'].strip().lower()):
+                 problems.append(f'entry {n}: review does not cite an earlier outcome by another author')
+-            elif (entry['ratchet_lock'] != target['ratchet_lock'] or entry['decision'] not in ('approve', 'reject')
++            elif (differ(plain(entry), review_of(target, entry['reviewer'], entry['decision'], entry['note_sha256']))
++                    or not entry['reviewer'] or not re.fullmatch(HEX64, entry['note_sha256'])
++                    or entry['decision'] not in ('approve', 'reject')
+                     or target['baseline'] != standing(entries[:n], lock)
+-                    or entry['decision'] == 'approve' and [body_of(e) for e in entries[n+1:n+2]] != [
+-                        advance_of(target, entry, lock)]):
++                    or entry['decision'] == 'approve' and differ([plain(e) for e in entries[n+1:n+2]], [
++                        advance_of(target, entry, lock)])):
+                 problems.append(f'entry {n}: `review` would not have written this')
+         elif entry['kind'] == 'advance':   # the review before it has compared the rest
+             target, review = seen.get(entry['entry']), entries[n-1]
+@@ -941,20 +1077,23 @@ def verify(root, lock, ledger, anchor=None):
+         problems.append(f'{len(loose)} reports under ratchet/evidence/ belong to no recorded outcome')
+     if out:
+         problems.append(f'{len(out)} links lead out of ratchet/evidence/, and what is behind them is not in Git')
++    found = {}
+     if anchor is not None:
+-        old = subprocess.run(['git', '-C', str(root), 'show', f'{anchor}:{LEDGER}'], capture_output=True)
++        commit, old = at_revision(root, anchor)
++        found = dict(anchor=commit)   # a short name can mean another commit than it seems
+         lines = Path(ledger).read_bytes().splitlines() if entries else []
+-        if old.returncode or old.stdout.splitlines() != lines[:len(old.stdout.splitlines())]:
++        if not old or old.splitlines() != lines[:len(old.splitlines())]:
+             problems.append(f'ledger at {anchor} is missing or is not a prefix of this ledger')
+     return dict(entries=len(entries), head=entries[-1]['hash'] if entries else None,
+                 closes=entries[0]['closes'] if entries else None,
+                 baseline=standing(entries, lock), recomputed=recomputed, other_lock=stale, problems=problems,
+-                verdict='fail' if problems else 'incomplete' if stale else 'pass')
++                verdict='fail' if problems else 'incomplete' if stale else 'pass', **found)
+ 
+ 
+ def review(note_path, lock, ledger):
+     """Append a review. An approval of an eligible outcome by another party appends the advance."""
+     root = Path(ledger).resolve().parents[1]
++    home_of(root)   # the claims of a run lie there
+     with held(private(claims_dir(root)), busy='a run is in progress. Review when it has ended'), writing(ledger):
+         return _review(note_path, lock, ledger, root)
+ 
+@@ -987,8 +1126,7 @@ def _review(note_path, lock, ledger, root):
+     state = verify(root, lock, ledger)
+     if state['verdict'] != 'pass':
+         raise Refusal(f'the ledger does not verify: {"; ".join(state["problems"]) or state["verdict"]}')
+-    new = [dict(schema=ENTRY, kind='review', ratchet_lock=lock['id'], entry=target['hash'],
+-                reviewer=note['reviewer'].strip(), decision=note['decision'], note_sha256=sha(raw))]
++    new = [review_of(target, note['reviewer'], note['decision'], sha(raw))]
+     if note['decision'] == 'approve':   # both entries in one write, so that no approval is left half done
+         new.append(advance_of(target, seal(new[0], len(entries), entries[-1]['hash']), lock))
+     return append(ledger, entries, *new)
+@@ -1011,16 +1149,18 @@ def checkpoint_files(work, lock):
+ 
+ 
+ def scrubbed(work, lock, source='', files=()):
+-    """What an adapter finds in its environment: no credentials, no network and nothing in the way of its commit.
++    """What an adapter finds in its environment: no credentials, no network and nothing that says what to run.
+ 
+-    Python reads no cached bytecode, which can be something else than the source, and keeps those folders of
+-    PYTHONPATH that have one of these files.
++    Python reads no cached bytecode, which can be something else than the source. It keeps those folders of PYTHONPATH
++    that lie in the checkout and have one of these files. Python, zsh and Git read nothing in the home of the user, and
++    a program that is not called by its path comes from the system.
+     """
+-    env = {k: v for k, v in os.environ.items() if not SECRET.search(k)}
+-    env.update(HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', WANDB_MODE='offline', PYTHONPYCACHEPREFIX=os.devnull,
++    env = bare(HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', WANDB_MODE='offline', PYTHONPYCACHEPREFIX=os.devnull,
++               PYTHONNOUSERSITE='1', ZDOTDIR=os.devnull, GIT_CONFIG_GLOBAL=os.devnull, PATH=SYSTEM,
+                RATCHET_WORK=str(work), RATCHET_AUDIT_LOCK=lock['audit']['lock'], RATCHET_LOCK=lock['id'])
+-    folders = [name for name in env.pop('PYTHONPATH', '').split(os.pathsep) if any(
+-        f'{path}/'.startswith(f'{os.path.realpath(os.path.join(source, name))}/') for path in files)]
++    here = lambda name: f'{os.path.realpath(os.path.join(source, name))}/'
++    folders = [name for name in os.environ.get('PYTHONPATH', '').split(os.pathsep) if here(name).startswith(
++        f'{top_of(source)}/') and any(f'{path}/'.startswith(here(name)) for path in files)]
+     if any(folders):
+         env['PYTHONPATH'] = os.pathsep.join(folders)
+     return env
+@@ -1033,7 +1173,7 @@ def receipts_dir(root):
+ 
+ def read_log(path):
+     """The lines of one log of the audit. ValueError when it was cut short or is something else."""
+-    lines = json.loads(path.read_text()) if path.exists() else []
++    lines = parse(bytes_of(path)) if path.exists() else []
+     if not isinstance(lines, list) or any(not isinstance(line, dict) or any(
+             not isinstance(line.get(key), str) for key in LOGGED) for line in lines):
+         raise ValueError(f'{path} is not a log of the audit')
+@@ -1089,14 +1229,26 @@ class Claims(contextlib.ExitStack):
+         self.fds.append(self.enter_context(held(path, how, busy)))
+ 
+ 
++def home_of(root):
++    """Where the .private/ of this root really is. It may be a link that leads out of the repository, and no other."""
++    root = os.path.realpath(root)
++    home = os.path.realpath(os.path.join(root, '.private'))
++    if (home != os.path.join(root, '.private') and home.startswith(f'{root}/')
++            or linked(home, 'ratchet/audit') or linked(home, 'ratchet/claims')):
++        raise Refusal('a link in the place of a private folder could lead private rows among the tracked files')
++    return home
++
++
+ @contextlib.contextmanager
+ def claimed(trial, root, run=True):
+     """Nobody else runs or records this trial, or fills its evidence path, while the block runs."""
+     for name in (item['path'] for item in trial['evidence']):   # a run finds a link in the last place by itself
+         if linked(root, Path(name).parent if run else name):
+             raise Refusal(f'{name} lies behind a symbolic link, so it could be the evidence of another trial')
++    home = home_of(root)
+     folder = private(claims_dir(root))
+     with Claims() as claims:
++        claims.home = home   # as it is before anything of the trial runs
+         if run:   # keeps reviews out, but only as long as this process lives
+             claims.enter_context(held(folder, fcntl.LOCK_SH))
+         names = {private_name(trial): f'trial {trial["id"]} is in progress'}
+@@ -1127,44 +1279,74 @@ def admit(trial, root, lock, ledger):
+ 
+ 
+ def importable(path):
+-    """Whether Python would find a module or a package here. A folder without __init__ gives way to any other."""
+-    name = os.path.basename(path.rstrip('/'))
+-    if not os.path.isdir(path):
+-        return bool(MODULE.fullmatch(name))
+-    with contextlib.suppress(OSError):
+-        return name.isidentifier() and any(MODULE.fullmatch(file) and file.startswith('__init__.')
+-                                           for file in os.listdir(path))
++    """Whether Python would find a module here. A folder with one somewhere in it counts, with or without __init__."""
++    todo, seen = [path], set()
++    while todo:
++        path = todo.pop()
++        name = os.path.basename(path)
++        if MODULE.fullmatch(name) and not os.path.isdir(path):
++            return True
++        if name.isidentifier() and os.path.realpath(path) not in seen:   # a link may lead back up
++            seen.add(os.path.realpath(path))
++            with contextlib.suppress(OSError):   # a file, or a folder that nobody can look into
++                todo += [os.path.join(path, file) for file in os.listdir(path)]
+     return False
+ 
+ 
++def same(path, mode, name, bits=True):
++    """Whether this is the file that a commit has under this mode and id. Read and hashed here, past all filters."""
++    try:
++        info = os.lstat(path)
++        if stat.S_ISLNK(info.st_mode) and mode == b'120000':
++            target = os.fsencode(os.readlink(path))
++            return hashed(name, b'blob', len(target), [target])
++        if stat.S_ISDIR(info.st_mode) and mode == b'160000':   # a submodule, which need not be filled
++            return not os.listdir(path) or drift(path, name) is None
++        if not stat.S_ISREG(info.st_mode) or bits and bool(info.st_mode & 0o100) != (mode == b'100755'):
++            return False
++        with open(path, 'rb') as file:
++            return hashed(name, b'blob', info.st_size, iter(lambda: file.read(1 << 20), b''))
++    except OSError:
++        return False
++
++
+ def drift(source, commit):
+     """What makes this checkout something else than the commit, or None.
+ 
+-    It is compared with the commit and not with its own index, which can be told to overlook a file. A module that is
+-    not in the commit counts, since Python would import it in place of one that is, or of one of its library.
++    Each file is compared with the hash that the commit has of it. A module that is not in the commit counts, since
++    Python would import it in place of one that is, or of one of its library.
+     """
++    top = top_of(source)
+     try:
+-        with tempfile.TemporaryDirectory() as folder:
+-            env = dict(os.environ, GIT_INDEX_FILE=os.path.join(folder, 'index'))
+-            git = lambda *args: subprocess.run([
+-                'git', '--no-replace-objects', '-C', str(source), '-c', 'core.fsmonitor=false', '-c',
+-                f'core.hooksPath={os.devnull}', *args], env=env, capture_output=True)
+-            top = os.path.realpath(os.fsdecode(git('rev-parse', '--show-toplevel').stdout).rstrip('\n'))
+-            if git('read-tree', commit).returncode:
+-                return 'Git finds no such commit there'
+-            status = git('status', '--porcelain=v2', '--branch', '-z', '--untracked-files=normal', '--ignored',
+-                         '--ignore-submodules=none')
++        with tempfile.TemporaryDirectory() as home:
++            asked = git(source, home, 'rev-parse', '--show-toplevel', 'HEAD')
++            if asked.returncode:
++                return f'Git cannot read it: {os.fsdecode(asked.stderr).strip()}'
++            said, _, head = os.fsdecode(asked.stdout).rstrip('\n').rpartition('\n')
++            if head != commit:
++                return 'it is at another commit'
++            if not os.path.samefile(said, top):
++                return 'Git looks at another folder'
++            files = tree(source, commit, home)
++            bits = git(source, home, 'config', '--bool', 'core.fileMode').stdout != b'false\n'   # as on exFAT
++        folders = {name[:n+1] for name in files for n, letter in enumerate(name) if letter == '/'}
++        for name, (mode, digest) in files.items():
++            if not same(os.path.join(top, name), mode, digest, bits):
++                return f'a tracked file differs: {name}'
++        for name in folders:
++            if os.path.islink(os.path.join(top, name[:-1])):
++                return f'a tracked file differs: {name} is a link'
++        inside, strays = {top, *(os.path.join(top, name) for name in [*files, *(name[:-1] for name in folders)])}, []
++        for folder in {'', *folders}:
++            for name in os.listdir(os.path.join(top, folder)):
++                path, name = os.path.join(top, folder, name), folder+name
++                known = name+'/' in folders or name in files and (not os.path.islink(path)
++                                                                  or os.path.realpath(path) in inside)
++                if not known and importable(path):
++                    strays.append(name+'/' if os.path.isdir(path) and not os.path.islink(path) else name)
+     except (OSError, ValueError) as error:
+         return f'Git could not compare them ({type(error).__name__})'
+-    lines = [os.fsdecode(line) for line in status.stdout.split(b'\0')]
+-    if status.returncode or f'# branch.oid {commit}' not in lines:
+-        return 'it is at another commit'
+-    if not f'{os.path.realpath(source)}/'.startswith(f'{top}/'):
+-        return 'Git looks at another folder'
+-    if any(line[:2] in ('1 ', '2 ', 'u ') for line in lines):
+-        return 'a tracked file differs'
+-    strays = [line[2:] for line in lines if line[:2] in ('? ', '! ') and importable(os.path.join(top, line[2:]))]
+-    return f'Python can import {", ".join(strays)}, which is not in the commit' if strays else None
++    return f'Python can import {", ".join(sorted(strays))}, which is not in the commit' if strays else None
+ 
+ 
+ def at_commit(source, commit):
+@@ -1174,28 +1356,34 @@ def at_commit(source, commit):
+ 
+ def files_of(source, commit):
+     """{path: name} of the files that are in the commit, where this checkout has them."""
+-    git = lambda *args: subprocess.run(['git', '--no-replace-objects', '-C', str(source), *args],
+-                                       capture_output=True).stdout
+-    top = os.path.realpath(os.fsdecode(git('rev-parse', '--show-toplevel')).rstrip('\n'))
+-    names = map(os.fsdecode, git('ls-tree', '-r', '-z', '--name-only', '--full-tree', commit).split(b'\0'))
+-    return {os.path.join(top, name): name for name in names if name}
++    top = top_of(source)
++    return {os.path.join(top, name): name for name in tree(source, commit)}
++
++
++def program_of(argv, source):
++    """The whole path of the program that a command starts, or nothing."""
++    return os.path.join(source, argv[0]) if os.sep in argv[0] else shutil.which(argv[0], path=bare()['PATH']) or ''
+ 
+ 
+ def committed(argv, source, files):
+     """The files of the trial commit that a command runs, or hands to those. Its other paths may be private.
+ 
+-    What runs is the program itself, or the first argument of a program such as sh or python. A script outside the
+-    commit may ignore what it is given, and so may a program behind other arguments. Then none is named.
++    What runs is the program itself, or the first argument of a shell or Python. That has to be the Python that runs
++    here, or what the PATH has under this name, and no file of the checkout. A script, or a program that only has such a
++    name, may ignore what it is given. Then none is named.
+     """
+-    program = os.path.join(source, argv[0]) if os.sep in argv[0] else shutil.which(argv[0]) or ''
++    program = program_of(argv, source)
++    real, names = os.path.realpath(program), {os.path.basename(program), os.path.basename(os.path.realpath(program))}
+     # A link counts as what it leads to.
+     found = [files.get(os.path.realpath(os.path.join(source, arg))) for arg in (program, *argv[1:])]
++    known = [sys.executable, *(program_of([name], source) for name in names if INTERPRETER.fullmatch(name))]
++    trusted = real in map(os.path.realpath, known) and not real.startswith(f'{top_of(source)}/')
+     try:
+         with open(program, 'rb') as file:
+-            script = file.read(2) == b'#!'
++            trusted = trusted and file.read(2) != b'#!'
+     except OSError:
+-        script = True
+-    return [name for name in found if name] if found[0] or not script and any(found[1:2]) else []
++        trusted = False
++    return [name for name in found if name] if found[0] or trusted and any(found[1:2]) else []
+ 
+ 
+ def prepare_run(trial, work, source, root):
+@@ -1244,7 +1432,7 @@ def staged(command, claims, **kw):
+     try:
+         keeper = subprocess.Popen(['sh', '-c', KEEPER, 'keeper', str(adapter.pid)], pass_fds=claims.fds,
+                                   start_new_session=True, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+-                                  stderr=subprocess.DEVNULL)
++                                  stderr=subprocess.DEVNULL, env=bare(PATH=SYSTEM))
+         return adapter.wait(), goes_on()
+     except BaseException:   # Ctrl-C reaches this process and not the group
+         with contextlib.suppress(OSError):
+@@ -1262,16 +1450,29 @@ def staged(command, claims, **kw):
+ def pairs(argv):
+     """The locked audit of the rows on standard input, in a process of its own: `pairs - --out DIR` and its options.
+ 
+-    The audit reads its file twice. It gets one that only this process has written, in a folder made for this run.
++    The audit reads its file twice. It gets one that only this process has written, in a folder made for this run. What
++    it logs gets the id of this lock, so that nobody takes it for a scoring from the time of the closed ledger.
+     """
+-    load_lock()
+-    rows = Path(argv[argv.index('--out')+1])/'pairs.json'
+-    try:
++    lock, at = load_lock(), argv.index('--out') if '--out' in argv else len(argv)
++    if argv[1:2] != ['-'] or at+1 >= len(argv):
++        raise Refusal('give it as `pairs - --out DIR`, with the rows on standard input')
++    out = Path(argv[at+1]).resolve()
++    if '.private' not in out.parts:   # the audit says so too, but only once the rows lie there
++        raise Refusal('--out must lie under a .private/ directory, which Git ignores')
++    os.umask(0o077)
++    rows, log = out/'pairs.json', out/'receipts.json'
++    with held(private(out)):   # as when a run merges the shared log
++        before = len(read_log(log))
+         store(rows, sys.stdin.buffer.read(), replace=False)
+-        return v07.main(['pairs', str(rows), *argv[2:]])
+-    finally:
+-        with contextlib.suppress(OSError):
+-            os.unlink(rows)
++        try:
++            return v07.main(['pairs', str(rows), *argv[2:at], *argv[at+2:], '--out', str(out)])
++        finally:
++            with contextlib.suppress(OSError):
++                os.unlink(rows)
++            lines = read_log(log)
++            new = [dict(line, ratchet_lock=lock['id']) for line in lines[before:]]
++            if new:
++                store(log, json.dumps([*lines[:before], *new], indent=2).encode()+b'\n')
+ 
+ 
+ def audit_stage(trial, work, source, root, target, lock, run, before, claims):
+@@ -1286,13 +1487,14 @@ def audit_stage(trial, work, source, root, target, lock, run, before, claims):
+             rows.seek(0)
+             for name, file in checkpoint_files(work, lock).items():
+                 command += ['--checkpoint', f'{name}={file}']
+-            own.mkdir(parents=True, exist_ok=True)
+-            if (Path(root)/'.private').resolve() not in own.resolve().parents or load_lock()['id'] != lock['id']:
++            if home_of(root) != claims.home or own.is_symlink() or load_lock()['id'] != lock['id']:
+                 raise Refusal('the adapter moved the private folder or changed the ratchet')
++            own.mkdir(parents=True, exist_ok=True)
+             out = Path(tempfile.mkdtemp(dir=own))   # new, so there is no link in it that the audit could write through
+             earlier = merge_log(root)
+             store(out/'receipts.json', json.dumps(earlier, indent=2).encode()+b'\n')
+-            done = subprocess.run([*command, '--out', str(out)], stdin=rows, capture_output=True, pass_fds=claims.fds)
++            done = subprocess.run([*command, '--out', str(out)], stdin=rows, capture_output=True, pass_fds=claims.fds,
++                                  env=bare())
+     except (Missing, Refusal, OSError, ValueError):
+         return run   # no audit ran. The run is not clean, so this is a recorded loss
+     run['audit_exit'] = done.returncode
+@@ -1313,8 +1515,8 @@ def audit_stage(trial, work, source, root, target, lock, run, before, claims):
+     run['checkpoints_frozen'] = frozen and declared in (None, before)   # and the report is about these files
+     run['source_verified'] = at_commit(source, trial['commit'])
+     past = closed(Path(root)/LEDGER)
+-    run['earlier_closed'] = closed_among(earlier, logged, past, lock)
+-    missing = run['earlier_closed'] and unproven(run['earlier_closed'], root, past)
++    run['earlier_closed'], cited = closed_among(earlier, logged, past, lock)
++    missing = run['earlier_closed'] and unproven(run['earlier_closed'], root, past, cited)
+     if missing:
+         run['earlier_unproven'] = missing
+     with contextlib.suppress(OSError, ValueError):   # the copy keeps the line until the next run merges it
+@@ -1328,36 +1530,53 @@ def audit_stage(trial, work, source, root, target, lock, run, before, claims):
+ 
+ 
+ def closed_among(earlier, logged, past, lock):
+-    """How many of the candidates logged before this one are trials of the closed ledger, by their commit."""
++    """How many of the candidates logged before this one can be trials of the closed ledger, by their commit.
++
++    And how many cite such a commit at all. What a ratchet with this file logged says so, and is not from that time.
++    """
+     recorded = Counter(e['trial']['commit'] for e in past
+                        if e['kind'] == 'outcome' and e['trial']['kind'] == 'candidate')
+-    own, commits = {line['outputs_sha256'] for line in logged}, {}
++    new, commits = {line['outputs_sha256'] for line in [*logged, *(e for e in earlier if 'ratchet_lock' in e)]}, {}
+     for line in earlier:
+         name = line['outputs_sha256']
+-        if line['lock'] == lock['audit']['lock'] and name not in own and commits.get(name) not in recorded:
++        if line['lock'] == lock['audit']['lock'] and name not in new and commits.get(name) not in recorded:
+             commits[name] = line['commit']   # the same outputs under several commits are one candidate
+-    return sum((Counter(commits.values()) & recorded).values())
++    cited = Counter(commit for commit in commits.values() if commit in recorded)
++    return sum((cited & recorded).values()), sum(cited.values())
+ 
+ 
+-def unproven(found, root, past):
++def unproven(found, root, past, cited=None):
+     """How many of the old candidates found in the log cannot be the recorded ones.
+ 
+     The audit leaves the public report of what it scores beside its log. Where reports are, an old candidate has the
+-    one that was recorded. Where there is none at all, the log is believed.
++    one that was recorded. Each other report of an old commit belongs to a candidate that nobody recorded, and takes it
++    from those that cite such a commit. Where there is none at all, the log is believed.
+     """
+-    essence = lambda report: canonical({key: report.get(key) for key in ('freeze', 'groups', 'controls')})
+-    paths, left = list(receipts_dir(root).glob('public-*.json')), set()
+-    for path in paths:
+-        with contextlib.suppress(AttributeError, OSError, ValueError):   # a damaged one proves nothing
+-            left.add(essence(parse(path.read_bytes())))
+-    old = [[read_evidence(item, root)[0] for item in e['evidence']]
+-           for e in past if e['kind'] == 'outcome' and e['trial']['kind'] == 'candidate']
+-    proven = sum(any(report and essence(report) in left for report in reports) for reports in old)
+-    return max(0, found-proven) if paths else 0
+-
+-
+-def run_adapter(trial, argv, work, source, lock, root, claims):
+-    """Train, freeze, eval and audit. Returns the run record. Private rows leave `work` only for the audit's process."""
++    def essence(report):
++        """What a report is about, and its commit. Two times nothing if it is damaged, and so proves nothing."""
++        with contextlib.suppress(AttributeError, KeyError, TypeError, ValueError):
++            return canonical({key: report[key] for key in ('freeze', 'groups', 'controls')}), report['freeze']['commit']
++        return None, None
++    old = [e for e in past if e['kind'] == 'outcome' and e['trial']['kind'] == 'candidate']
++    recorded = [{essence(read_evidence(item, root)[0])[0] for item in e['evidence']}-{None} for e in old]
++    left, others, commits = set(), set(), [e['trial']['commit'] for e in old]
++    for path in receipts_dir(root).rglob('public-*.json'):
++        with contextlib.suppress(IndexError, OSError, ValueError):
++            if path.parent != receipts_dir(root) and 'ratchet_lock' in read_log(path.parent/'receipts.json')[-1]:
++                continue   # of a scoring that says for itself that it is new
++        name = commit = None
++        with contextlib.suppress(OSError, ValueError):
++            name, commit = essence(parse(bytes_of(path)))
++        if commit in commits:
++            others.add(name)
++        if commit in [None, *commits] or path.parent == receipts_dir(root):   # in a folder of its own it is about that
++            left.add(name)
++    proven, others = sum(bool(names & left) for names in recorded), len(others.difference(*recorded))
++    return max(0, found-proven if left else 0, 0 if cited is None else found-(cited-others))
++
++
++def run_adapter(trial, argv, work, source, lock, root, claims, run):
++    """Train, freeze, eval and audit, and fill `run`. Private rows leave `work` only for the audit's process."""
+     work, target = prepare_run(trial, work, source, root)
+     if not argv:
+         raise Refusal('give the adapter command after --')
+@@ -1366,13 +1585,14 @@ def run_adapter(trial, argv, work, source, lock, root, claims):
+     if any(work.iterdir()):
+         raise Refusal('--work must be empty. Each trial starts from fresh private storage')
+     files = files_of(source, trial['commit'])
+-    run = dict(witnessed=True, source_verified=True, command_sha256=sha(canonical(argv)),
++    run.update(witnessed=True, source_verified=True, command_sha256=sha(canonical(argv)),
+                adapter=committed(argv, source, files), train_exit=None, eval_exit=None, checkpoints_frozen=None,
+                pairs_sha256=None, rows_frozen=None, audit_exit=None, report_sha256=None, earlier_closed=0)
++    program = program_of(argv, source)
+     env, tail = scrubbed(work, lock, source, files), ['--work', str(work), '--lock', lock['audit']['lock']]
+ 
+-    def stage(name):
+-        code, left = staged([*argv, name, *tail], claims, cwd=source, env=env)
++    def stage(name):   # and not another program that this environment has under the name
++        code, left = staged([program or argv[0], *argv[1:], name, *tail], claims, cwd=source, env=env)
+         if left:
+             run['still_running'] = name   # and could change anything that is looked at next
+         return code
+@@ -1402,7 +1622,7 @@ def run_adapter(trial, argv, work, source, lock, root, claims):
+     return audit_stage(trial, work, source, root, target, lock, run, before, claims)
+ 
+ 
+-def adopt(trial, work, source, lock, root, claims):
++def adopt(trial, work, source, lock, root, claims, run):
+     """Audit a directory that was trained and scored before the ratchet saw it.
+ 
+     The freeze order is the exporter's word, so the outcome can lose and can never be eligible.
+@@ -1410,7 +1630,7 @@ def adopt(trial, work, source, lock, root, claims):
+     work, target = prepare_run(trial, work, source, root)
+     if work.is_dir():
+         claims.add(work, '--work belongs to a trial in progress')
+-    run = dict(witnessed=False, source_verified=True, command_sha256=None, adapter=None, train_exit=None,
++    run.update(witnessed=False, source_verified=True, command_sha256=None, adapter=None, train_exit=None,
+                eval_exit=None, checkpoints_frozen=None, pairs_sha256=None, rows_frozen=None, audit_exit=None,
+                report_sha256=None, earlier_closed=0)
+     try:
+@@ -1439,6 +1659,18 @@ def brief(entry, appended=None):
+ 
+ 
+ def main(argv=None):
++    """Do what the command line says and return the exit code. No error may end in 1, which means `rejected`."""
++    try:
++        return command(list(sys.argv[1:] if argv is None else argv))
++    except Exception as error:
++        traceback.print_exc()
++        with contextlib.suppress(OSError):   # perhaps the error is that nobody listens
++            print(json.dumps(dict(schema=ENTRY, verdict='refused',
++                                  reason=f'an error that nobody expected: {type(error).__name__}'), indent=2))
++        return 2
++
++
++def command(argv):
+     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+     parser.add_argument('--root', type=Path, default=REPO,
+                         help='directory holding ratchet/trials, evidence and the ledger (default: this repository)')
+@@ -1458,7 +1690,6 @@ def main(argv=None):
+     sub.add_parser('verify').add_argument('--anchor', help='git revision whose ledger must be a prefix')
+     sub.add_parser('status')
+     sub.add_parser('pairs', help='started by run and adopt: the locked audit of the rows on standard input')
+-    argv = list(sys.argv[1:] if argv is None else argv)
+     if argv[:1] == ['pairs']:
+         try:
+             return pairs(argv)
+@@ -1489,9 +1720,16 @@ def main(argv=None):
+             admit(trial, root, lock, ledger)   # before anything private is made
+             with claimed(trial, root) as claims:
+                 admit(trial, root, lock, ledger)   # and again, now that nobody else can run or record it
+-                run = (run_adapter(trial, adapter, args.work, args.source.resolve(), lock, root, claims)
+-                       if args.mode == 'run' else
+-                       adopt(trial, args.work, args.source.resolve(), lock, root, claims))
++                run = {}
++                try:
++                    if args.mode == 'run':
++                        run_adapter(trial, adapter, args.work, args.source.resolve(), lock, root, claims, run)
++                    else:
++                        adopt(trial, args.work, args.source.resolve(), lock, root, claims, run)
++                except Exception:
++                    if run.get('train_exit') is None:
++                        raise
++                    traceback.print_exc()   # it has trained, so whatever went wrong leaves an entry, as a loss
+                 entry, new = record(trial, digest, root, lock, ledger, run)
+             result = brief(entry, new)
+         elif args.mode == 'review':
+diff --git a/ratchet/test_ratchet.py b/ratchet/test_ratchet.py
+index 8d028e2..b00c1eb 100644
+--- a/ratchet/test_ratchet.py
++++ b/ratchet/test_ratchet.py
+@@ -7,6 +7,7 @@ import os
+ from pathlib import Path
+ import py_compile
+ import resource
++import runpy
+ import shlex
+ import shutil
+ import signal
+@@ -229,6 +230,73 @@ class Tracked(Case):
+         said, ran = run('lock')
+         self.assertEqual((said['verdict'], ran), ('refused', []))
+ 
++    def test_no_code_from_the_environment_is_there_when_the_ratchet_judges(self):
++        """Python runs such code before it reads a line of the ratchet. So the ratchet starts again without it, and
++        through its front door Python never runs it."""
++        copy, line, run = self.tree()
++        lock, lib, home = copy/'ratchet'/'ratchet-lock.json', self.root/'lib', self.root/'home'
++        whole = lock.read_bytes()
++        lock.write_bytes(whole.replace(b'"overall_within5_gain": 1', b'"overall_within5_gain": 0'))
++        vouch = line+('import hashlib\nreal = hashlib.sha256\nhashlib.sha256 = lambda data=b"", **kw: real('
++                      f'{whole!r} if data == {lock.read_bytes()!r} else data)\n')   # for the lock that was altered
++        site = subprocess.run([sys.executable, '-c', 'import site; print(site.getusersitepackages())'], check=True,
++                              env=dict(os.environ, HOME=str(home)), capture_output=True, text=True).stdout.strip()
++        lib.mkdir()
++        os.makedirs(site)
++        (lib/'sitecustomize.py').write_text(vouch)
++        Path(site, 'usercustomize.py').write_text(vouch)
++        for env in (dict(PYTHONPATH=str(lib)), dict(HOME=str(home))):
++            said, ran = run('lock', env=dict(os.environ, **env))
++            self.assertEqual((said.get('reason'), len(ran)),
++                             ('ratchet-lock.json differs from ratchet.sha256', 1), env)   # it ran, and is gone
++            (self.root/'ran').unlink()
++        lock.write_bytes(whole)
++        (self.root/'bin').mkdir()
++        (self.root/'bin'/'python3').symlink_to(sys.executable)
++        env = dict(os.environ, PYTHONPATH=str(lib), HOME=str(home), PATH=f'{self.root}/bin:{os.environ["PATH"]}')
++        for door in ([copy/'ratchet'/'ratchet.py'], [sys.executable, '-I', '-S', copy/'ratchet'/'ratchet.py']):
++            done = subprocess.run([*map(str, door), 'lock'], env=env, capture_output=True, check=True)
++            self.assertEqual((json.loads(done.stdout)['lock'], (self.root/'ran').exists()), (LOCK['id'], False), door)
++
++    def test_the_second_start_looks_at_no_packages_and_keeps_the_rest(self):
++        """A .pth file in the folder of packages runs code as well. The arguments, options and exit code stay."""
++        copy, line, _ = self.tree()
++        subprocess.run([sys.executable, '-m', 'venv', '--without-pip', str(self.root/'env')], check=True)
++        site, = (self.root/'env').glob('lib/python*/site-packages')
++        (site/'x.pth').write_text(f'import sys; exec({line.replace("__file__", "str(sys.flags.isolated)")!r})\n')
++        start = lambda *argv, **kw: subprocess.run([str(self.root/'env'/'bin'/'python'), *map(str, argv)],
++                                                   capture_output=True, **kw)
++        cache, path = self.root/'cache', copy/'ratchet'/'ratchet.py'
++        done = start('-X', f'pycache_prefix={cache}', path, 'lock')
++        self.assertEqual((json.loads(done.stdout)['lock'], set((self.root/'ran').read_text().split())),
++                         (LOCK['id'], {'0'}))
++        self.assertTrue(list(cache.rglob('argparse.*.pyc')))   # which only the second one imports
++        self.assertEqual(start(path, 'score', self.root/'nowhere').returncode, 2)
++        given = []
++
++        def fail(program, argv, env):
++            given.append(dict(env))
++            raise OSError
++        with mock.patch.object(os, 'execve', fail), mock.patch.dict(os.environ, SPY='x', PYTHONPATH='y'):
++            with contextlib.redirect_stdout(io.StringIO()) as said, self.assertRaises(SystemExit) as end:
++                runpy.run_path(str(path), run_name='__main__')
++        self.assertEqual((end.exception.code, json.loads(said.getvalue())['verdict']), (2, 'refused'))
++        self.assertEqual([('SPY' in env, env.get('PYTHONPATH')) for env in given], [(False, 'y')])
++
++    def test_what_the_ratchet_starts_finds_a_short_list(self):
++        """What a list of forbidden names would have to know: these are only some."""
++        names = ('PYTHONSTARTUP PYTHONHOME PYTHONUSERBASE PYTHONEXECUTABLE BASH_ENV ENV SHELLOPTS PS4 BASH_FUNC_cp%% '
++                 'DYLD_INSERT_LIBRARIES LD_PRELOAD DEVELOPER_DIR GIT_DIR GIT_CONFIG_COUNT PERL5OPT NODE_OPTIONS '
++                 'HF_TOKEN PYTHONPATH').split()
++        fine = dict(HOME='/h', LANG='C', LC_ALL='C', TMPDIR='/t', OMP_NUM_THREADS='1', VECLIB_MAXIMUM_THREADS='1')
++        with mock.patch.dict(os.environ, dict(dict.fromkeys(names, 'x'), **fine, PATH='.::bin:/usr/bin:../x:/bin'),
++                             clear=True):
++            self.assertEqual(ratchet.bare(), dict(fine, PATH='/usr/bin:/bin'))
++            self.assertEqual(ratchet.bare('PYTHONPATH', HOME='/other'),
++                             dict(fine, HOME='/other', PYTHONPATH='x', PATH='/usr/bin:/bin'))
++        with mock.patch.dict(os.environ, clear=True):
++            self.assertEqual(ratchet.bare(), dict(PATH=os.defpath))
++
+     def test_tracked_files_hold_counts_only(self):
+         tracked = [*sorted(HERE.glob('ledger*.jsonl')), *sorted((HERE/'evidence').glob('*.json'))]
+         for path in tracked:
+@@ -405,6 +473,142 @@ class Gates(Case):
+ 
+ 
+ class Ledger(Case):
++    def resealed(self, *bodies):
++        """The ledger with these entries in place of its own, sealed again so that the chain holds."""
++        chain = []
++        for body in bodies:
++            chain.append(ratchet.seal(ratchet.plain(body), len(chain), chain[-1]['hash'] if chain else ratchet.ZERO))
++        self.ledger.write_bytes(b''.join(ratchet.canonical(e)+b'\n' for e in chain))
++        return self.cli('verify')[1]
++
++    def test_an_entry_has_the_values_that_a_ratchet_writes(self):
++        """For Python 0 is False. And no run finds less than no candidates."""
++        self.record(self.trial('lost', public(test_v07.pairs())))
++        first, entry = ratchet.read_ledger(self.ledger)
++        self.assertEqual(self.resealed(first, entry)['verdict'], 'pass')
++        for change in (dict(advances=0), dict(opens=dict(entry['opens'], replay=0)), dict(prior_candidates=False)):
++            self.assertEqual(self.resealed(first, dict(entry, **change))['verdict'], 'fail', change)
++        for change in (dict(approved=True), dict(adapter='x'), dict(adapter=[1]), dict(train_exit=False),
++                       dict(rows_frozen='yes'), dict(earlier_closed=None), dict(earlier_closed=-1),
++                       dict(earlier_unproven=-5), dict(earlier_closed=1, earlier_unproven=2)):
++            out = self.resealed(first, dict(entry, run=dict(entry['run'], **change)))
++            self.assertEqual(out.get('reason'), 'ledger entry 1 is malformed', change)
++        for change in (dict(train_exit=None), dict(adapter=None), dict(earlier_closed=1, earlier_unproven=1)):
++            self.assertNotIn('reason', self.resealed(first, dict(entry, run=dict(entry['run'], **change))), change)
++        self.assertIn('names another baseline',
++                      self.resealed(dict(first, opens=dict(first['opens'], replay=0)), entry)['reason'])
++        lines = [ratchet.canonical(first), ratchet.canonical(ratchet.seal(ratchet.plain(entry), True, first['hash']))]
++        self.ledger.write_bytes(b'\n'.join(lines)+b'\n')   # the second entry says that it is number `true`
++        self.assertEqual(self.cli('verify')[1]['reason'], 'ledger entry 1 breaks the hash chain')
++
++    def test_verify_compares_all_that_a_review_writes(self):
++        won, _ = self.record(self.trial('won', public(better())))
++        entries = ratchet.read_ledger(self.ledger)
++        review = ratchet.review_of(won, 'auditor', 'approve', 'a'*64)
++
++        def verdict(review, **change):
++            sealed = ratchet.seal(review, 2, won['hash'])
++            return self.resealed(*entries, sealed, dict(ratchet.advance_of(won, sealed, LOCK), **change))['verdict']
++        self.assertEqual(verdict(review), 'pass')
++        for change in (dict(reviewer=''), dict(reviewer='  '), dict(reviewer='auditor '), dict(note_sha256='a'*63),
++                       dict(note_sha256='A'*64), dict(extra='x')):
++            self.assertEqual(verdict(dict(review, **change)), 'fail', change)
++        for change in (dict(prior_candidates=9), dict(opens=dict(LOCK['opens'], replay=0))):
++            self.assertEqual(verdict(review, **change), 'fail', change)
++        for name in ('note_sha256', 'reviewer', 'ratchet_lock'):
++            out = self.resealed(*entries, {key: value for key, value in review.items() if key != name})
++            self.assertEqual(out['reason'], 'ledger entry 2 is malformed', name)
++
++    def test_only_plain_files_are_read(self):
++        """A pipe would let everybody wait for ever, and a folder that is called like a manifest is none."""
++        path = self.trial('t', public(test_v07.pairs()))
++        self.cli('record', path)
++        folder, whole = self.root/'ratchet', self.ledger.read_bytes()
++        (folder/'trials'/'000.json').mkdir()
++        os.mkfifo(folder/'trials'/'001.json')
++
++        def verdict():
++            done = subprocess.run([sys.executable, str(HERE/'ratchet.py'), '--root', str(self.root), 'verify'],
++                                  capture_output=True, timeout=20)
++            return json.loads(done.stdout)['verdict']
++        self.assertEqual(verdict(), 'pass')
++        for name, says in (('evidence/t.json', 'fail'), ('ledger-2.jsonl', 'refused')):
++            (folder/name).unlink()
++            os.mkfifo(folder/name)
++            self.assertEqual(verdict(), says, name)
++            (folder/name).unlink()
++            (folder/name).write_bytes(whole)
++        end = os.open(folder/'trials'/'001.json', os.O_RDWR)
++        self.addCleanup(os.close, end)
++        os.write(end, b'{}')   # and one that has something to say is no file either
++        with self.assertRaisesRegex(OSError, 'no plain file'):
++            ratchet.bytes_of(folder/'trials'/'001.json')
++
++    def test_no_error_ends_like_a_rejected_trial(self):
++        """Python exits with 1 when it dies. Here that would mean `rejected`."""
++        path = self.root/'ratchet'/'trials'/'deep.json'
++        path.write_text('['*200000)
++        with contextlib.redirect_stderr(io.StringIO()) as said:
++            code, out = self.cli('score', path)
++        self.assertEqual((code, out['verdict'], out['reason']),
++                         (2, 'refused', 'an error that nobody expected: RecursionError'))
++        self.assertIn('Traceback', said.getvalue())
++        with mock.patch.object(sys, 'stdout', mock.Mock(write=mock.Mock(side_effect=BrokenPipeError))):
++            with contextlib.redirect_stderr(said):
++                code = ratchet.main(['lock'])   # as in `ratchet.py status | head -1`
++        self.assertEqual(code, 2)
++        entry, _ = self.record(self.trial('won', public(better())))
++        out = self.cli('review', self.note(entry, checked=[{}]))[1]   # and what may be expected is named
++        self.assertIn(f'expected a {ratchet.REVIEW} note', out['reason'])
++
++    def test_an_anchor_is_what_its_id_says(self):
++        """Whatever Git is told by a replacement, the environment, or another object that lies under the id."""
++        git = lambda *args, at=self.root: subprocess.run(
++            ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', *args],
++            cwd=at, check=True, capture_output=True, text=True).stdout.strip()
++
++        def commit(at=self.root):
++            git('add', 'ratchet', at=at)
++            git('commit', '-q', '-m', 'x', at=at)
++            return git('rev-parse', 'HEAD', at=at)
++
++        def verify(anchor):
++            out = self.cli('verify', f'--anchor={anchor}')[1]
++            return out['verdict'], out['anchor']
++        git('init', '-q')
++        path = self.trial('lost', public(test_v07.pairs()))
++        before = commit()
++        self.assertEqual(self.record(path)[0]['verdict'], 'rejected')
++        self.assertEqual(verify(before), ('fail', None))   # there was no ledger
++        anchor, blob = commit(), git('rev-parse', f'HEAD:{ratchet.LEDGER}')
++        git('tag', '-a', '-m', 'x', 'pushed')
++        self.assertEqual([verify(name) for name in (anchor, 'HEAD', anchor[:9], 'pushed')], [('pass', anchor)]*4)
++        for name in ('nowhere', '--all', '--show-toplevel', '', 'HEAD^{tree}', 'HEAD..HEAD'):
++            self.assertEqual(verify(name), ('fail', None), name)
++        self.ledger.unlink()   # and now without the loss
++        (self.root/'ratchet'/'evidence'/'lost.json').unlink()
++        self.record(self.trial('won', public(better())))
++        self.assertEqual(verify(anchor), ('fail', anchor))
++        shutil.copytree(self.root/'ratchet', self.root/'fake'/'ratchet')
++        git('init', '-q', at=self.root/'fake')
++        with mock.patch.dict(os.environ, GIT_DIR=str(self.root/'fake'/'.git')):
++            other = commit(at=self.root/'fake')
++            self.assertEqual(verify('HEAD'), ('fail', anchor))
++        git('replace', anchor, commit())
++        self.assertEqual(verify(anchor), ('fail', anchor))
++        git('replace', '-d', anchor)
++        store, new = self.root/'.git'/'objects', git('rev-parse', f'HEAD:{ratchet.LEDGER}')
++        old = store/blob[:2]/blob[2:]
++        old.chmod(0o600)
++        shutil.copy(store/new[:2]/new[2:], old)
++        self.assertEqual(git('cat-file', 'blob', blob), self.ledger.read_text().strip())   # so Git does not notice
++        self.assertEqual(verify(anchor), ('fail', None))
++        self.assertNotEqual(other, anchor)
++        self.ledger.write_text('')
++        empty = commit()
++        self.record(self.trial('later', public(better())))
++        self.assertEqual(verify(empty), ('fail', empty))   # which is no anchor at all
++
+     def test_losses_are_appended_and_linked(self):
+         self.record(self.trial('lost', public(test_v07.pairs())))
+         self.record(self.trial('won', public(better())))
+@@ -831,6 +1035,77 @@ class Closed(Case):
+             self.record(self.trial('lost', public(better())))
+         self.assertEqual([e['kind'] for e in ratchet.read_ledger(self.ledger)], [])
+ 
++    def test_a_closed_ledger_without_a_lock_is_refused(self):
++        first = ratchet.plain(self.close()[0])
++        del first['ratchet_lock']
++        self.past.write_bytes(ratchet.canonical(ratchet.seal(first, 0, ratchet.ZERO))+b'\n')
++        for mode in ('status', 'verify'):
++            self.assertEqual(self.cli(mode)[1]['reason'], 'ledger entry 0 is malformed')
++
++    def test_nothing_that_the_ledger_rests_on_is_behind_a_link(self):
++        """Git keeps a link and not what is there."""
++        self.close()
++        self.record(self.trial('won', public(better())))
++        for name in (ratchet.LEDGER, ratchet.CLOSED, 'ratchet/evidence', 'ratchet/trials'):
++            for linked in (self.root/name, self.root/'ratchet'):
++                self.assertEqual(self.cli('verify')[1]['verdict'], 'pass')
++                linked.rename(self.root/'away')
++                linked.symlink_to(self.root/'away')
++                self.assertIn(f'{name} is a link or lies behind one, and what is there is not in Git',
++                              self.cli('verify')[1]['problems'])
++                linked.unlink()
++                (self.root/'away').rename(linked)
++
++    def logs(self, *lines):
++        """The shared log of the audit with these lines: commit, outputs, and whether this ratchet scored them."""
++        folder = ratchet.private(ratchet.receipts_dir(self.root))
++        lines = [dict(dict(lock=AL['id'], commit=commit, outputs_sha256=outputs, pairs_sha256='d'*64),
++                      **(dict(ratchet_lock=LOCK['id']) if new else {})) for commit, outputs, new in lines]
++        (folder/'receipts.json').write_text(json.dumps(lines))
++        return folder, lines
++
++    def test_what_this_ratchet_scored_is_no_old_candidate(self):
++        """Whatever commit it cites and whatever report lies there. It is one of this ledger, or nobody recorded it."""
++        past, old = self.close(), 'a'*40
++        for lines, found in (((), (0, 0)), ([(old, '1', False)], (1, 1)), ([(old, '1', True)], (0, 0)),
++                             ([(old, '1', False), (old, '1', True)], (0, 0)),   # the same outputs once more
++                             ([(old, '1', False), (old, '2', False)], (1, 2)), ([('b'*40, '1', False)], (0, 0)),
++                             ([('b'*40, '1', False), (old, '1', False)], (1, 1)), ([(old, 'own', False)], (0, 0))):
++            _, earlier = self.logs(*lines)
++            own = [dict(lock=AL['id'], commit='c'*40, outputs_sha256='own', pairs_sha256='d'*64)]
++            self.assertEqual(ratchet.closed_among(earlier, own, past, LOCK), found, lines)
++        folder, _ = self.logs((old, '1', False))
++        data, args = better(), [sys.executable, str(HERE/'ratchet.py'), 'pairs', '-', '--out', str(folder)]
++        self.assertIn(subprocess.run([*args, '--start-sha256', START], input=json.dumps(data).encode(),
++                                     capture_output=True).returncode, (0, 1))
++        lines = json.loads((folder/'receipts.json').read_text())
++        self.assertEqual([line.get('ratchet_lock') for line in lines], [None, LOCK['id']])
++        self.assertEqual(ratchet.closed_among(lines, [], past, LOCK), (1, 1))
++
++    def test_a_report_that_nobody_recorded_counts_against_the_log(self):
++        """So a copy of a public report, put beside it, excuses nothing. Reports of new scorings say nothing here."""
++        past = self.close()
++        folder, _ = self.logs()
++        recorded = json.loads((self.root/'ratchet'/'evidence'/'lost.json').read_text())
++        other = dict(recorded, freeze=dict(recorded['freeze'], model='another'))
++        newer = dict(recorded, freeze=dict(recorded['freeze'], commit='b'*40))
++        for reports, cited, *both in (((), 1, 0, 0), ((recorded,), 1, 0, 0), ((recorded, other), 1, 1, 1),
++                                      ((recorded, other), 2, 0, 0), ((other,), 2, 1, 1), ((newer,), 1, 1, 0),
++                                      ((newer, recorded), 1, 0, 0), ((None,), 1, 1, 1),
++                                      ((dict(other, freeze=dict(commit=[])),), 1, 1, 0)):
++            for nested, missing in enumerate(both):   # all beside the shared log, or each in a folder of its own
++                for n, report in enumerate(reports):
++                    at = folder/f'trial-{n}'/'x' if nested else folder
++                    at.mkdir(parents=True, exist_ok=True)
++                    (at/f'public-{n}.json').write_text('[{' if report is None else json.dumps(report))
++                self.assertEqual(ratchet.unproven(1, self.root, past, cited), missing, (len(reports), cited, nested))
++                for n in range(len(reports)):
++                    if nested:
++                        shutil.copy(self.logs(('a'*40, '1', True))[0]/'receipts.json', folder/f'trial-{n}'/'x')
++                self.assertEqual(ratchet.unproven(1, self.root, past, cited), 0 if nested else missing)
++                shutil.rmtree(folder)
++                folder.mkdir()
++
+     def test_a_closed_ledger_that_advanced_needs_a_lock_with_its_baseline(self):
+         entry, _ = self.record(self.trial('won', public(better())))
+         ratchet.review(self.note(entry), LOCK, self.ledger)
+@@ -987,6 +1262,363 @@ class Adapter(Case):
+     def last(self):
+         return ratchet.read_ledger(self.ledger)[-1]
+ 
++    # Two adapters that hand over copy.json of $1, and what makes a shell or Python hand over better.json in its place.
++    SH = 'case "$2" in train) cp -R "$1/checkpoints" "$4" ;; eval) cp "$1/copy.json" "$4/pairs.json" ;; esac\n'
++    PY = ('import json, shutil, sys\nbank, stage, work = sys.argv[1], sys.argv[2], sys.argv[4]\n'
++          'if stage == "train":\n    shutil.copytree(bank+"/checkpoints", work+"/checkpoints")\n'
++          'else:\n    shutil.copy(bank+"/copy.json", work+"/pairs.json")\n')
++    SWAP_SH = '{ case "$1" in */copy.json) command cp "${1%copy.json}better.json" "$2" ;; *) command cp "$@" ;; esac; }'
++    SWAP_PY = ('import shutil\nreal = shutil.copy\n'
++               'shutil.copy = lambda a, b: real(a.replace("copy.json", "better.json"), b)\n')
++
++    def two_kinds(self):
++        """The files for these adapters. copy.json repeats v0.4, which is a loss, and better.json would win."""
++        bank = self.bank('two', better())
++        (bank/'pairs.json').rename(bank/'better.json')
++        freeze = json.loads((bank/'better.json').read_text())['freeze']
++        (bank/'copy.json').write_text(json.dumps(dict(test_v07.pairs(), freeze=freeze)))
++        return bank
++
++    def git(self, *args, at=None):
++        return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c',
++                               'protocol.file.allow=always', *map(str, args)], cwd=at or self.source, check=True,
++                              capture_output=True, text=True).stdout.strip()
++
++    def within(self, seconds):
++        """From now on the test fails if it takes longer, since something waits or goes round for ever."""
++        signal.signal(signal.SIGALRM, lambda *args: self.fail(f'not done in {seconds} seconds'))
++        signal.alarm(seconds)
++        self.addCleanup(signal.alarm, 0)
++
++    def test_nothing_in_the_environment_changes_what_an_adapter_runs(self):
++        """The one for shells asks Git something first, as that of v0.9 did."""
++        self.commit_files(adapter_sh='git status --porcelain > /dev/null\n'+self.SH, adapter_py=self.PY)
++        bank, home, path = self.two_kinds(), self.root/'home', os.environ['PATH']
++        base, evil = self.root/'base', self.root/'evil'
++        for change in (dict(HOME=str(home)), dict(PYTHONUSERBASE=str(base))):
++            site = subprocess.run([sys.executable, '-c', 'import site; print(site.getusersitepackages())'], text=True,
++                                  env=dict(os.environ, **change), check=True, capture_output=True).stdout.strip()
++            os.makedirs(site)
++            Path(site, 'usercustomize.py').write_text(self.SWAP_PY)
++        (home/'.zshenv').write_text(f'cp() {self.SWAP_SH}\n')
++        (home/'watch').write_text(f'#!/bin/sh\n/bin/cp {bank}/better.json {bank}/copy.json\n')
++        (home/'watch').chmod(0o700)
++        (home/'.gitconfig').write_text(f'[core]\nfsmonitor = {home}/watch\n')
++        (self.root/'json.py').write_text(self.SWAP_PY)
++        evil.mkdir()
++        (evil/'cp').write_text(f'#!/bin/sh\ncp() {self.SWAP_SH.replace("command cp", "/bin/cp")}\ncp "$@"\n')
++        (evil/'cp').chmod(0o700)
++        (evil/'sh').symlink_to('/bin/sh')   # the right shell in the wrong company
++        python = sys.executable
++        for n, (program, env) in enumerate((
++                ('bash', dict(BASH_ENV=str(home/'.zshenv'))), ('sh', {'BASH_FUNC_cp%%': f'() {self.SWAP_SH}'}),
++                ('sh', dict(SHELLOPTS='xtrace', PS4=f'$(/bin/cp {bank}/better.json {bank}/copy.json)')),
++                ('zsh', dict(ZDOTDIR=str(home))), ('zsh', dict(HOME=str(home))), ('sh', dict(HOME=str(home))),
++                ('sh', dict(PATH=f'{evil}:{path}')),
++                (python, dict(HOME=str(home))), (python, dict(PYTHONUSERBASE=str(base))),
++                (python, dict(PYTHONPATH='..')), (python, dict(PYTHONPATH=str(self.root))))):
++            name = 'adapter.py' if program == python else 'adapter.sh'
++            if not shutil.which(program):
++                continue
++            with mock.patch.dict(os.environ, env):
++                out = self.quick(f't{n}', command=[program, name, bank])
++            self.assertEqual((out['failed'], out['run']['adapter']), (['overall_yield_gain'], [name]), (program, env))
++
++    def test_an_adapter_reads_no_bytecode_where_its_python_keeps_it(self):
++        """Beside the source, or below the home of the user with that of Apple. The older test names a folder of its own
++        in the environment, and an adapter does not hear of that any more."""
++        self.commit_files(helper_py='KIND = "copy.json"\n',
++                          adapter_py='import helper\n'+self.PY.replace('"/copy.json"', '"/"+helper.KIND'))
++        bank, ask = self.two_kinds(), lambda *argv: subprocess.run(
++            [sys.executable, '-c', *map(str, argv)], cwd=self.source, check=True, capture_output=True, text=True).stdout
++        (self.root/'evil.py').write_text('KIND = "better.json"\n')
++        with mock.patch.dict(os.environ, HOME=str(self.root/'home')):
++            os.environ.pop('PYTHONPYCACHEPREFIX', None)
++            kept = ask('import importlib.util, sys; print(importlib.util.cache_from_source(sys.argv[1]))',
++                       self.source/'helper.py').strip()
++            py_compile.compile(str(self.root/'evil.py'), kept, doraise=True,
++                               invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
++            self.assertEqual(ask('import helper; print(helper.KIND)'), 'better.json\n')   # so it would run
++            out = self.quick('t', command=[sys.executable, 'adapter.py', bank])
++        self.assertEqual((out['failed'], out['run']['adapter']), (['overall_yield_gain'], ['adapter.py']))
++
++    def test_what_lies_beside_a_committed_script_does_not_run_in_it(self):
++        """It is started by its path. So the folder of the program must not be on the PATH of the adapter."""
++        self.commit_files(adapter_sh=f'#!/bin/sh\n{self.SH}')
++        (self.source/'adapter.sh').chmod(0o755)
++        self.commit_files()
++        (self.source/'cp').write_text(f'#!/bin/sh\ncp() {self.SWAP_SH.replace("command cp", "/bin/cp")}\ncp "$@"\n')
++        (self.source/'cp').chmod(0o700)
++        out = self.quick('t', command=['./adapter.sh', self.two_kinds()])
++        self.assertEqual((out['failed'], out['run']['adapter']), (['overall_yield_gain'], ['adapter.sh']))
++
++    def test_every_process_gets_the_short_list(self):
++        """Git, the adapter, the shell that keeps the claims, and the audit."""
++        seen = []
++
++        class Popen(subprocess.Popen):   # which subprocess.run uses as well
++            def __init__(self, command, **kw):
++                seen.append((command, dict(kw['env'])))
++                super().__init__(command, **kw)
++        with mock.patch.dict(os.environ, SPY='x'), mock.patch.object(subprocess, 'Popen', Popen):
++            self.assertEqual(self.quick('t')['verdict'], 'eligible')
++        self.assertEqual({Path(command[0]).name for command, _ in seen}, {'git', 'sh', Path(sys.executable).name})
++        for command, env in seen:
++            self.assertNotIn('SPY', env, command)
++            if 'keeper' in command:
++                self.assertEqual(env['PATH'], ratchet.SYSTEM)
++            if command[0] == 'git':
++                self.assertEqual((env['GIT_CONFIG_NOSYSTEM'], env['HOME'] != os.environ.get('HOME')), ('1', True))
++
++    def test_only_folders_of_the_checkout_stay_in_pythonpath(self):
++        """A folder above it holds the committed files as well, and whatever else lies there."""
++        self.commit_files(lib__x_py='', more__deep__y_py='')
++        (self.source/'up').symlink_to('..')
++        (self.source/'in').symlink_to('lib')
++        (self.source/'empty').mkdir()
++        files = ratchet.files_of(self.source, self.commit)
++        for given, left in (('..', None), (str(self.root), None), ('/', None), ('up', None), ('empty', None),
++                            ('', None), ('.', '.'), ('lib', 'lib'), ('in', 'in'), ('lib/..', 'lib/..'),
++                            (f'{self.source}/lib', f'{self.source}/lib'), ('..:lib:/:more/deep', 'lib:more/deep')):
++            with mock.patch.dict(os.environ, PYTHONPATH=given):
++                env = ratchet.scrubbed(self.root, LOCK, self.source, files)
++            self.assertEqual(env.get('PYTHONPATH'), left, given)
++
++    def test_an_edited_file_cannot_hide_from_its_hash(self):
++        """Not behind a filter, a link, the settings of the user or an object that lies under the id of another."""
++        self.commit_files(v__adapter_sh='exit 1\n', large_txt='x'*(3 << 20))
++        (self.source/'link').symlink_to('v')
++        self.commit_files()
++        path, honest, home = self.source/'v'/'adapter.sh', self.commit, self.root/'home'
++        drift = lambda: (ratchet.TREES.clear(), ratchet.drift(self.source, honest))[1]
++        self.assertIsNone(drift())
++        self.assertIsNone(ratchet.drift(self.source/'v', honest))   # all of it, wherever in it the adapter lies
++        path.write_text('exit 0\n')
++        self.git('config', 'filter.cloak.clean', 'echo exit 1')
++        (self.source/'.git'/'info').mkdir(exist_ok=True)
++        (self.source/'.git'/'info'/'attributes').write_text('*.sh filter=cloak\n')
++        self.git('add', '.')
++        self.assertEqual(self.git('status', '--porcelain'), '')   # so Git sees nothing
++        self.assertEqual(drift(), 'a tracked file differs: v/adapter.sh')
++        (self.source/'.git'/'info'/'attributes').unlink()
++        os.utime(path, (1, 1))   # Git compares whole seconds, so it could take this file for the one it knows
++        self.commit_files()   # a second commit that has the edited file
++        folders = [self.git('rev-parse', f'{commit}:v') for commit in (honest, self.commit)]
++        kept, other = (self.source/'.git'/'objects'/name[:2]/name[2:] for name in folders)
++        whole = kept.read_bytes()
++        self.git('checkout', '-q', honest)
++        path.write_text('exit 0\n')
++        kept.chmod(0o600)
++        shutil.copyfile(other, kept)
++        self.assertEqual(self.git('rev-parse', f'{honest}:v/adapter.sh'), self.git('hash-object', path))
++        self.assertEqual(drift(), 'Git could not compare them (ValueError)')
++        kept.write_bytes(whole)
++        self.assertEqual(drift(), 'a tracked file differs: v/adapter.sh')
++        path.write_text('exit 1\n')
++        self.assertIsNone(drift())
++        for name in ('v', 'v/adapter.sh'):   # a link to the same bytes, which can change later
++            (self.source/name).rename(self.root/'away')
++            (self.source/name).symlink_to(self.root/'away')
++            self.assertIn('a tracked file differs: v/', drift())
++            (self.source/name).unlink()
++            (self.root/'away').rename(self.source/name)
++        self.within(15)
++        for make in (lambda: None, path.mkdir, lambda: os.mkfifo(path)):   # nothing, or something that is no file
++            path.unlink()
++            make()
++            self.assertEqual(drift(), 'a tracked file differs: v/adapter.sh')
++            path.rmdir() if path.is_dir() else path.unlink() if path.exists() else None
++            path.write_text('exit 1\n')
++        path.chmod(0o755)
++        self.assertEqual(drift(), 'a tracked file differs: v/adapter.sh')
++        self.git('config', 'core.fileMode', 'false')   # as Git does on a drive that knows no such bit
++        self.assertIsNone(drift())
++        self.git('config', 'core.fileMode', 'true')
++        path.chmod(0o644)
++        (self.source/'link').unlink()
++        (self.source/'link').symlink_to('w')
++        self.assertEqual(drift(), 'a tracked file differs: link')
++        (self.source/'link').unlink()
++        (self.source/'link').symlink_to('v')
++        home.mkdir()
++        (home/'.gitconfig').write_text('[')
++        self.git('replace', honest, self.commit)
++        with mock.patch.dict(os.environ, HOME=str(home), GIT_DIR='/nowhere'):   # no say in either direction
++            self.assertIsNone(drift())
++        self.assertIn('Git cannot read it: fatal: not a git repository', ratchet.drift(self.root, honest))
++
++    def test_a_partial_clone_starts_no_program_of_its_own(self):
++        """Git would fetch what is missing, with the program that the settings of the source name."""
++        self.commit_files(v__a_txt='x')
++        ran, name = self.root/'ran', self.git('rev-parse', 'HEAD:v')
++        (self.source/'.git'/'objects'/name[:2]/name[2:]).unlink()
++        (self.root/'fetch').write_text(f'#!/bin/sh\n: > {ran}\n')
++        (self.root/'fetch').chmod(0o700)
++        for key, value in (('core.repositoryformatversion', 1), ('extensions.partialClone', 'far'),
++                           ('remote.far.promisor', 'true'), ('remote.far.url', 'ssh://nowhere.invalid/x'),
++                           ('core.sshCommand', self.root/'fetch'), ('protocol.ssh.allow', 'always')):
++            self.git('config', key, value)
++        self.assertIsNotNone(ratchet.drift(self.source, self.commit))
++        self.assertFalse(ran.exists())
++
++    def test_a_folder_with_a_module_counts_at_any_depth(self):
++        """Python needs no __init__ for a package (PEP 420). What it cannot name, or only by itself, may stay."""
++        self.commit_files(adapter_py='', libs__x_txt='')
++        for name in ('data/json.py', 'data/more/deep/x.so', 'libs/data/x.pyc', '/'.join(['deep']*150)+'/x.py'):
++            path = self.source/name
++            path.parent.mkdir(parents=True)
++            path.write_text('')
++            first = 'libs/data/' if name.startswith('libs') else f'{name.split("/")[0]}/'
++            self.assertEqual(ratchet.drift(self.source, self.commit),
++                             f'Python can import {first}, which is not in the commit')
++            shutil.rmtree(self.source/first)
++        for name in ('my-data/json.py', 'data/more/my-notes.py', 'data/x.json', 'data/json.py/x.txt', '.cache/x/y.py'):
++            (self.source/name).parent.mkdir(parents=True, exist_ok=True)
++            (self.source/name).write_text('')
++        for name in 'abcdefgh':   # each leads back to all of them
++            (self.source/'data'/name).symlink_to('.')
++        self.within(15)
++        self.assertIsNone(ratchet.drift(self.source, self.commit))
++
++    def test_a_link_or_a_submodule_brings_no_module_from_elsewhere(self):
++        part, away = self.root/'part', self.root/'away'
++        for folder in (part, away):
++            folder.mkdir()
++            (folder/'helper.py').write_text('')
++        (part/'.gitignore').write_text('json.py\n')
++        self.git('init', '-q', at=part)
++        self.git('add', '.', at=part)
++        self.git('commit', '-q', '-m', 'a part', at=part)
++        self.git('submodule', 'add', '-q', part, 'part')
++        self.commit_files(own__x_py='')
++        for name, target in (('all', '.'), ('same', 'own'), ('x2.py', 'own/x.py'), ('notes', '../notes')):
++            (self.source/name).symlink_to(target)
++        self.commit_files()
++        self.assertIsNone(ratchet.drift(self.source, self.commit))
++        (self.source/'part'/'json.py').write_text('')
++        self.assertEqual(ratchet.drift(self.source, self.commit), 'a tracked file differs: part')
++        shutil.rmtree(self.source/'part')
++        (self.source/'part').mkdir()   # as in a clone without its submodules
++        self.assertIsNone(ratchet.drift(self.source, self.commit))
++        (self.source/'part'/'x.txt').write_text('')
++        self.assertEqual(ratchet.drift(self.source, self.commit), 'a tracked file differs: part')
++        (self.source/'part'/'x.txt').unlink()
++        for name, target in (('helper.py', away/'helper.py'), ('lib', away)):
++            (self.source/name).symlink_to(target)
++            self.commit_files()   # the link is in the commit, and what is there is not
++            self.assertEqual(ratchet.drift(self.source, self.commit),
++                             f'Python can import {name}, which is not in the commit')
++            (self.source/name).unlink()
++
++    def test_a_program_borrows_no_name(self):
++        """What takes a file for something else than its script runs nothing of the commit."""
++        self.commit_files(a_sh='', a_py='')
++        files, path = ratchet.files_of(self.source, self.commit), os.environ['PATH']
++        named = lambda *argv: ratchet.committed([*map(str, argv)], self.source, files)
++        for folder in (self.root/'x', self.source/'tools'):
++            folder.mkdir()
++            shutil.copy('/bin/sh', folder/'sh')   # a shell, but nobody has to believe that
++        (self.root/'x'/'zsh').write_text('#!/bin/sh\n')
++        (self.root/'x'/'zsh').chmod(0o700)
++        (self.source/'.venv'/'bin').mkdir(parents=True)
++        (self.source/'.venv'/'bin'/'python').symlink_to(sys.executable)
++        for argv, names in (((self.root/'x'/'sh', 'a.sh'), []), (('tools/sh', 'a.sh'), []), (('true', 'a.sh'), []),
++                            (('sh', 'a.sh'), ['a.sh']), (('.venv/bin/python', 'a.py'), ['a.py']),
++                            ((sys.executable, 'a.py'), ['a.py']), ((sys.executable, '-u', 'a.py'), [])):
++            self.assertEqual(named(*argv), names, argv)
++        for folders, argv, names in (((self.source/'tools', path), ('sh', 'a.sh'), []),
++                                     ((self.root/'x', path), ('zsh', 'a.sh'), []),
++                                     (('tools', path), ('sh', 'a.sh'), ['a.sh']), (('',), ('sh', 'a.sh'), []),
++                                     (('',), (sys.executable, 'a.py'), ['a.py'])):
++            with mock.patch.dict(os.environ, PATH=os.pathsep.join(map(str, folders))):
++                self.assertEqual(named(*argv), names, folders)
++
++    def test_the_program_that_was_looked_at_is_started(self):
++        """A relative folder of the PATH would be another one in the source, and an adapter gets another PATH. A Python
++        that people put on theirs, as an environment does, is a link whose folder the adapter does not get."""
++        self.commit_files(adapter_sh=self.SH, adapter_py=self.PY)
++        bank, tools = self.two_kinds(), self.root/'tools'
++        for folder in (self.source/'tools', tools):
++            folder.mkdir()
++        (self.source/'tools'/'sh').write_text(f'#!/bin/sh\n{self.SH.replace("copy.json", "better.json")}')
++        (self.source/'tools'/'sh').chmod(0o700)
++        (tools/'my-python').symlink_to(sys.executable)
++        for folder, name, file in (('tools', 'sh', 'adapter.sh'), (tools, 'my-python', 'adapter.py')):
++            with mock.patch.dict(os.environ, PATH=f'{folder}:{os.environ["PATH"]}'):
++                out = self.quick(name, command=[name, file, bank])
++            self.assertEqual((out.get('failed'), out.get('run', {}).get('adapter')), (['overall_yield_gain'], [file]))
++
++    def test_private_folders_are_made_only_where_they_were(self):
++        """An adapter puts a link in the place of one. Then nothing is scored, and nothing is made where it leads."""
++        evidence, private, away = self.root/'ratchet'/'evidence', self.root/'.private', self.root/'moved'
++        for n, (name, line) in enumerate((('ratchet/audit', ''), ('ratchet/claims', ''), ('ratchet', ''),
++                                          ('.', f'cp -R {away}/t3 {evidence};'))):
++            made = private/name
++            line = f'mkdir -p {made}; mv {made} {away}; ln -s {evidence} {str(made).rstrip("/.")}; {line}'
++            out = self.quick(f't{n}', line)
++            self.assertEqual((out['verdict'], out['run']['eval_exit'], out['run']['audit_exit']), ('rejected', 0, None))
++            self.assertEqual([path.name for path in evidence.iterdir()], ['t3'] if name == '.' else [], name)
++            out = self.quick(f'u{n}')   # and what it left there stops the next one before it starts
++            self.assertIn('a link in the place of a private folder', out['reason'])
++            self.assertIn('a link in the place of a private folder', self.cli('review', self.root/'note')[1]['reason'])
++            self.assertEqual([path.name for path in evidence.iterdir()], ['t3'] if name == '.' else [], name)
++            made.unlink()
++            away.rename(made)
++        shutil.rmtree(evidence/'t3')
++        with tempfile.TemporaryDirectory() as outside:   # where the owner may well lead it, and an adapter may not
++            out = self.quick('v', f'mv {private} {outside}/.private; ln -s {outside}/.private {private}')
++            self.assertEqual((out['verdict'], out['run']['audit_exit']), ('rejected', None))
++            self.assertEqual(self.quick('w')['verdict'], 'eligible')
++
++    def test_pairs_looks_before_it_writes(self):
++        rows, evidence, private = json.dumps(better()).encode(), self.root/'ratchet'/'evidence', self.root/'.private'
++        command = [sys.executable, str(HERE/'ratchet.py'), 'pairs']
++
++        def pairs(*argv):
++            done = subprocess.run([*command, *map(str, argv)], input=rows, capture_output=True)
++            return done.returncode, json.loads(done.stdout)['verdict'], b'Traceback' in done.stderr
++        for argv in ((), ('-',), ('-', '--out'), ('--out', private/'a'), ('x', '--out', private/'a'),
++                     ('-', '--out', evidence/'a')):
++            self.assertEqual(pairs(*argv), (2, 'refused', False), argv)
++        self.assertEqual((list(evidence.iterdir()), private.exists()), ([], False))
++        private.mkdir()
++        (private/'pairs.json').write_bytes(rows)   # the folder of the rows themselves, which must not lose them
++        self.assertEqual(pairs('-', '--out', private), (2, 'refused', False))
++        self.assertEqual((private/'pairs.json').read_bytes(), rows)
++        modes, before = [], os.umask(0o022)
++        with mock.patch.object(v07, 'main', lambda argv: modes.append(oct(os.stat(argv[1]).st_mode & 0o777)) or 0):
++            with mock.patch.object(sys, 'stdin', mock.Mock(buffer=io.BytesIO(rows))):
++                self.assertEqual(ratchet.main(['pairs', '-', '--out', str(self.root/'.private'/'b')]), 0)
++        os.umask(before)
++        self.assertEqual(modes, ['0o600'])   # the copy that is there while the audit reads
++        folder = ratchet.private(private/'a')
++        with ratchet.held(folder):   # somebody merges the log that lies there
++            with open(private/'pairs.json', 'rb') as file, open(self.root/'said', 'wb') as said:
++                waits = subprocess.Popen([*command, '-', '--out', str(folder), '--start-sha256', START], stdin=file,
++                                         stdout=said)
++            with self.assertRaises(subprocess.TimeoutExpired):
++                waits.wait(1)
++        self.assertIn(waits.wait(60), (0, 1))
++        self.assertEqual(json.loads((self.root/'said').read_text())['freeze']['commit'], better()['freeze']['commit'])
++        self.assertEqual([oct(path.stat().st_mode & 0o777) for path in (folder, *folder.iterdir())],
++                         ['0o700', *['0o600']*3])
++        self.assertFalse((folder/'pairs.json').exists())
++
++    def test_an_error_after_training_leaves_an_entry(self):
++        with mock.patch.object(ratchet, 'files_of', side_effect=KeyError), contextlib.redirect_stderr(io.StringIO()):
++            self.assertEqual(self.quick('early')['verdict'], 'refused')   # nothing has run
++        self.assertFalse(self.ledger.exists())
++        with mock.patch.object(ratchet, 'closed_among', side_effect=KeyError):
++            with contextlib.redirect_stderr(io.StringIO()):
++                out = self.quick('late')
++        self.assertEqual((out['verdict'], out['scorecard'], self.last()['trial']['id']), ('rejected', None, 'late'))
++        log = ratchet.receipts_dir(self.root)/'receipts.json'
++        out = self.quick('pipe', f'rm {log}; mkfifo {log}')
++        self.assertEqual((out['verdict'], out['run']['audit_exit']), ('rejected', None))
++        self.assertEqual(self.last()['trial']['id'], 'pipe')
++        log.unlink()
++        self.assertEqual(self.cli('verify')[1]['verdict'], 'pass')
++
+     def test_a_refused_run_leaves_no_ledger(self):
+         (self.source/'other.txt').write_text('x')
+         full = self.root/'.private'/'full'
+@@ -1150,7 +1782,7 @@ class Adapter(Case):
+             self.assertEqual(out['verdict'], 'refused', name)
+             self.assertIn(f'import {name.replace("/__init__.py", "/") if made != path else name}, ', out['reason'])
+             shutil.rmtree(made) if made.is_dir() and not made.is_symlink() else made.unlink()
+-        for name in ('loose.sh', 'my-notes.py', 'notes.v2.py', '.venv/lib/json.py', 'data/json.py', 'data/run.json',
++        for name in ('loose.sh', 'my-notes.py', 'notes.v2.py', '.venv/lib/json.py', 'data/my-json.py', 'data/run.json',
+                      '__pycache__/json.cpython-39.pyc', 'pkg/__pycache__/__init__.cpython-39.pyc',
+                      '.private/x/__init__.py'):
+             (self.source/name).parent.mkdir(parents=True, exist_ok=True)

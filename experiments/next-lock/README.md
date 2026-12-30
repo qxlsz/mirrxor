@@ -1,10 +1,12 @@
 # The next ratchet lock, for review
 
 The complete patch for the next [ratchet](../../ratchet/README.md) lock, in
-six files that apply in order to 657ffef. A [first review](#independent-review)
-found parts 2 to 4 not ready, and a [second one](#cross-model-review-of-part-5)
-found 21 defects in part 5. [Part 6](#part-6) passes every test of both reviews.
-It has had no review of its own, so **the lock is still not to be cut**.
+seven files that apply in order to 657ffef. A [first review](#independent-review)
+found parts 2 to 4 not ready, a [second one](#cross-model-review-of-part-5) found
+21 defects in part 5 and a [third one](PART6_REVIEW_REPORT.md) 19 in part 6.
+[Part 7](#part-7) closes these 19, one of them only when the ratchet is started
+through its front door. It has had no review of its own, so **the lock is still
+not to be cut**.
 
 **Nothing here is active.** This tree still runs the ratchet of lock
 `9a56a409…`. The judge, the audit locks, the scoring rules, the evidence and
@@ -19,9 +21,11 @@ tests use invented rows and tracked public files in throwaway copies.
 | [4-ledger-anchor.patch](4-ledger-anchor.patch) | Closes the old ledger and anchors the next one to it | this branch |
 | [5-own-work.patch](5-own-work.patch) | Counts a trial on its own work only, and keeps the ledger whole | this branch, not by the reviewer |
 | [6-hardening.patch](6-hardening.patch) | Closes the 21 defects of the second review and 14 that lay beside them | this branch, not by a reviewer |
+| [7-hardening.patch](7-hardening.patch) | Closes the 19 defects of the third review and 20 that lay beside them | this branch, not by a reviewer |
 
 Only `ratchet.py`, `relock.sh` and `test_ratchet.py` change, and the relock
-rewrites `ratchet.sha256`. No threshold changes. Part 1 makes three gates and
+rewrites `ratchet.sha256`. Part 7 makes `ratchet.py` executable. No threshold
+changes. Part 1 makes three gates and
 the parent check stricter about reports that contradict themselves, runs left
 off the manifest and candidates named like the baseline.
 
@@ -340,13 +344,14 @@ rule out a lock that is held while the audit runs.
 python3 -m unittest discover -s experiments/next-lock
 ```
 
-92 tests on one Mac. The 80 older ones take a few minutes. The 12 in
-[test_sixth.py](test_sixth.py) take eight to twelve, because they repeat the others
-on six parts, one after the other. [Results](#results) has the counts for Python 3.9.6,
-3.12.16, 3.13.18 and 3.15.3. One of the 12 alone:
+138 tests on one Mac. The 80 oldest take a few minutes. The 12 in
+[test_sixth.py](test_sixth.py) and the 19 in [test_seventh.py](test_seventh.py) take
+ten to twenty minutes each on a busy machine, because they repeat the others on six and
+on seven parts, one after the other. [Results of part 7](#results-of-part-7) has the counts
+for Python 3.9.6, 3.12.16, 3.13.18 and 3.15.3. One of them alone:
 
 ```sh
-python3 -m unittest discover -s experiments/next-lock -p test_sixth.py -k test_the_21
+python3 -m unittest discover -s experiments/next-lock -p test_seventh.py -k Third
 ```
 
 * The 13 in [test_series.py](test_series.py) build the copies, compare the code
@@ -362,18 +367,22 @@ python3 -m unittest discover -s experiments/next-lock -p test_sixth.py -k test_t
 * The 12 in [test_sixth.py](test_sixth.py) belong to part 6. They run all of the
   above once more on six parts, one process after the other, and take part 6 to
   pieces.
+* The 27 in [test_part6_review.py](test_part6_review.py) belong to the third
+  review. 19 of them expect a defect of six parts. They need a C compiler.
+* The 19 in [test_seventh.py](test_seventh.py) belong to part 7. They run all of the
+  above once more on seven parts and take part 7 to pieces.
 
 By hand, from the repository root:
 
 ```sh
 COPY=$(mktemp -d) && git archive 657ffef | tar -x -C "$COPY"
 cp ratchet/test_next_lock.py "$COPY/ratchet/"
-(cd "$COPY" && git apply "$OLDPWD"/experiments/next-lock/[1-6]-*.patch && sh ratchet/relock.sh)
-(cd "$COPY" && python3 -m unittest discover -s ratchet && python3 ratchet/ratchet.py lock)
+(cd "$COPY" && git apply "$OLDPWD"/experiments/next-lock/[1-7]-*.patch && sh ratchet/relock.sh)
+(cd "$COPY" && python3 -m unittest discover -s ratchet && ./ratchet/ratchet.py lock)
 ```
 
-124 tests pass: the 21 checks and 103 in `test_ratchet.py`. The lock id in the
-copy is `a4d48a7c…`. If the old ledger grows before the lock is cut, `lock`
+150 tests pass: the 21 checks and 129 in `test_ratchet.py`. The lock id in the
+copy is `1672af84…`. If the old ledger grows before the lock is cut, `lock`
 refuses until `CLOSED_HEAD` in `ratchet.py` names its new last entry.
 
 | Copy | 21 checks | `test_ratchet.py` | 25 tests of the proposal |
@@ -383,7 +392,8 @@ refuses until `CLOSED_HEAD` in `ratchet.py` names its new last entry.
 | Parts 1 to 3 | pass | 1 of 46 fails | 9 change their answer |
 | Parts 1 to 4 | pass | 50 pass | 10 change their answer |
 | Parts 1 to 5 | pass | 71 pass | 11 change their answer |
-| All six | pass | 103 pass | not repeated |
+| Parts 1 to 6 | pass | 103 pass | not repeated |
+| All seven | pass | 129 pass | not repeated |
 
 The one failure expects the tracked outcomes under the current lock. Part 4
 replaces that test. The nine score or record by hand, which now fails `run`
@@ -401,9 +411,10 @@ starts. The 25 tests are on the other branch and are not repeated by this suite.
   ```
 
   The first review covers part 1, and the [independent
-  review](#independent-review) covers parts 2 to 4, and the [cross-model
-  review](#cross-model-review-of-part-5) part 5. For part 6 see [How to review
-  part 6](#how-to-review-part-6).
+  review](#independent-review) covers parts 2 to 4, the [cross-model
+  review](#cross-model-review-of-part-5) part 5 and [another
+  one](PART6_REVIEW_REPORT.md) part 6. For part 7 see [How to review part
+  7](#how-to-review-part-7).
 * **Part 2 differs from the copy described in the first review.** Attacking
   it showed three flaws, now fixed and tested. A trial with the id
   `receipts.json` replaced the shared log and blocked every later audit. A
@@ -457,16 +468,17 @@ carried over as new results.
 ## Cutting the lock
 
 Not done here, only rehearsed in a disposable clone. For the owner, after a
-review of part 6:
+review of part 7:
 
 1. Let no run be in progress, and record nothing more in the old ledger.
 2. Check the old ledger as above against a pushed commit. If it has grown, put
    its new last entry into `CLOSED_HEAD` in `ratchet.py`.
-3. Apply the six files, run `sh ratchet/relock.sh` and both suites, and
+3. Apply the seven files, run `sh ratchet/relock.sh` and both suites, and
    update [ratchet/README.md](../../ratchet/README.md): hand-recorded
    candidates, `ledger-2.jsonl`, `incomplete`, `trial-<id>` directories, the
    fields of `run`, and what changes for people, with [part
-   5](#what-changes-for-people) and with [part 6](#what-changes-with-part-6).
+   5](#what-changes-for-people), with [part 6](#what-changes-with-part-6) and with
+   [part 7](#what-changes-with-part-7).
 4. Commit and push before any candidate has outputs under the new lock.
 5. Record the v0.4 baseline under a new trial id. That creates the new
    ledger. Push it, and use that commit as its anchor.
@@ -476,9 +488,10 @@ activated, so they will fail.
 
 ## Residual issues
 
-Parts 5 and 6 do not settle these. **`eligible` is still not enough to approve a
+Parts 5 to 7 do not settle these. **`eligible` is still not enough to approve a
 candidate.** Each was seen on invented rows with five parts, unless it says
-otherwise. The [limits of part 6](#limits-of-part-6) come on top.
+otherwise. The limits of [part 6](#limits-of-part-6) and [part
+7](#limits-of-part-7) come on top.
 
 ### Labels and coverage
 
@@ -517,7 +530,7 @@ The reviewer of a trial has to read the adapter at the trial commit, and use
 | Still `eligible`, or still passes `verify` | What the entry shows |
 |---|---|
 | An adapter that is not in the trial commit, or that only copies files made earlier | `adapter: []` if the command names no committed file |
-| A committed adapter that calls a file Git ignores or does not track. With part 6 this no longer works for a module that Python imports from the source | only the committed file |
+| A committed adapter that calls a file Git ignores or does not track. With parts 6 and 7 this no longer works for a module that Python imports from the source | only the committed file |
 | A source that is edited and put back within one stage, seen for `eval` | nothing |
 | A ledger line written by hand with made-up digests | nothing. Only Git history shows it |
 
@@ -665,6 +678,9 @@ files remain untouched.
   issues](#residual-issues).
 
 ## Part 6
+
+Its [review](PART6_REVIEW_REPORT.md) has since found 19 defects, which
+[part 7](#part-7) closes. The rest of this section is as it was written.
 
 ### Design and criteria
 
@@ -1054,3 +1070,183 @@ changes on checkout, as with LFS, will be refused. The rest should pass.
 **Not attempted:** labels, coverage, a sandbox, files outside the commit that a committed
 file calls by their path, packages in `.venv`, adapters that leave their process group,
 Linux, network drives and lost power.
+
+### Results of part 7
+
+Written after the patch. The text above was pushed first, as 8341225.
+
+**All nine conditions hold, on all four versions of Python.** 3.13.18 came from its official
+standalone build, checked against the published SHA-256 and deleted after the runs.
+
+| Condition | With seven parts |
+|---|---|
+| 1. Third review | **19 of 19 defects are gone,** and no line of a test changed. 18 pass as the review starts the ratchet, P3c through the front door only. Seven of the eight other tests pass. The eighth fails over the new lock id alone and passes once it is told that id. On six parts all 27 pass, so each defect still shows there |
+| 2. Older tests on seven parts | 24 of 24, 26 of 26, 21 of 21 and 14 of 14 pass unchanged, and so do 16 of the 17 of part 5. The other one names the same two tests as with six parts. None skips |
+| 3. `test_sixth.py` | 12 of 12, as it is |
+| 4. The ratchet's suite | 129 pass: 102 older tests unchanged, the one named above with one value changed, and 26 new ones |
+| 5. The series | All 13 tests pass with the seventh part in the list. Gates, thresholds, baseline and the seven recorded outcomes are the same |
+| 6. Neighbours | Q1 to Q16 are gone, and so are four more that turned up while writing |
+| 7. Protections | **98 of 98** were noticed when they were taken out alone. So were the 55 of part 6 that are still in the code as they were |
+| 8. As v0.9 | `eligible`, with its file named |
+| 9. Nothing else | The diff against a1a47ac is empty for all that the condition names. Nothing is active |
+
+| Tests, one process after the other | 3.9.6 | 3.12.16 | 3.13.18 | 3.15.3 |
+|---|---:|---:|---:|---:|
+| Third review, seven parts: started as there, and in the other way | 25 and 2 of 27 | 25 and 2 of 27 | 25 and 2 of 27 | 25 and 2 of 27 |
+| Third review, six parts, as it is | 27 of 27 | 27 of 27 | 27 of 27 | 27 of 27 |
+| Second review, seven parts | 24 of 24 | 24 of 24 | 24 of 24 | 24 of 24 |
+| First review, seven parts | 26 of 26 | 26 of 26 | 26 of 26 | 26 of 26 |
+| The 21 checks, seven parts | 21 of 21 | 21 of 21 | 21 of 21 | 21 of 21 |
+| The ratchet's suite, seven parts | 129 of 129 | 129 of 129 | 129 of 129 | 129 of 129 |
+| `test_series.py`, seven parts | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 |
+| `test_fifth.py`, seven parts | 16 of 17 | 16 of 17 | 16 of 17 | 16 of 17 |
+| Neighbours of part 6, seven parts | 14 of 14 | 14 of 14 | 14 of 14 | 14 of 14 |
+| Neighbours of part 7: shown on six parts, gone on seven | 25 and 25 | 25 and 25 | 25 and 25 | 25 and 25 |
+| Protections of part 7 and of part 6 taken out and noticed | 98 and 55 | 98 and 55 | 98 and 55 | 98 and 55 |
+| `test_sixth.py` on six parts, as it is | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 |
+| The 80 oldest tests on five parts, as they are | 80 of 80 | 80 of 80 | 80 of 80 | 80 of 80 |
+| Time of `test_seventh.py` | 20 min 04 s | 19 min 08 s | 12 min 12 s | 11 min 57 s |
+| Time of the 150 tests in a copy made by hand | 3 min 20 s | 1 min 29 s | 1 min 31 s | 2 min 07 s |
+| Largest process | 52 MB | 59 MB | 59 MB | 79 MB |
+
+The neighbours of part 7 are 25 tests for 20 of them, since some have two or three forms.
+
+Also seen, on 3.12.16:
+
+* On 120 random states of a checkout the ratchet and `git status` agreed each time, 64 clean
+  and 56 changed.
+* On 602 random states of a source, part 7 refused all that part 6 refused, apart from five with
+  untracked data in a submodule, and ten more.
+* A Git that lied about the commit, its files and its settings got the source refused and could not
+  pass off another file.
+* A source with 3,000 files and 20,000 more beside them was compared in about 0.2 s.
+* With `DYLD_INSERT_LIBRARIES` set, the library was in the first Python only. The second one,
+  the adapter, Git and the audit started without it.
+
+**What differs from the locked text**
+
+* **The locked design had a hole of its own.** It put the folder of the adapter's program on its
+  `PATH`. For a committed script that is started by its path this is the source, where an untracked
+  file called `cp` would have run in it. Six parts do not have this. Now the `PATH` holds the
+  folders of the system and nothing else, and a test keeps it so.
+* Four more neighbours are closed. `pairs --out W < W/pairs.json` deleted the rows that it was
+  given (Q17). A source that is a partial clone made Git start a program that its own settings
+  name (Q18). A pipe in the place of the audit's log let a run wait for ever, and no entry said
+  so (Q19). For an adapter that asks for `git status`, as that of v0.9 did, Git started a program
+  that the settings in `HOME` name (Q20).
+* An error that nobody expected is a refusal only until the adapter has trained. After that it
+  is a recorded loss, so that no attempt is lost.
+* No link is followed below `.private/`, whether it was there before the run or not.
+* At first 4 of 82 protections could be taken out unnoticed. Their tests were too weak and are
+  sharper now. A few guards proved superfluous and are gone. Two of the 55 protections of part 6
+  are no longer noticed by the tests that part 6 names for them, and have sharper ones now. A crash
+  over a malformed note is a refusal as well. And an adapter does not hear of the folder that the
+  older test names for cached bytecode, which only Python 3.9.6 showed.
+* A comparison with part 6, function by function, showed two checks that the first draft had lost:
+  a changed executable bit, and old candidates without a report beside others that have one. Both
+  are back. One thing is still milder on purpose. Untracked data in a submodule is no reason to
+  refuse, as it is none in the source itself.
+
+**The predictions held.** P3c is closed through the front door only. P4b and P5 are partial, see
+the [limits](#limits-of-part-7). A source with other line endings than its commit is refused.
+
+### What changes with part 7
+
+* **Start it through its front door:** `./ratchet/ratchet.py lock`, or `python3 -I -S
+  ratchet/ratchet.py lock`. The plain `python3 ratchet/ratchet.py` still works. It starts Python
+  twice, which takes about 20 ms.
+* **An adapter finds a short list of variables:** `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `TZ`, `LANG`,
+  `LC_*`, `XDG_CACHE_HOME`, those that end in `_THREADS`, and what the contract sets. All else belongs
+  in its commit or in its command, whose digest is in the entry. That goes for `PYTHONHASHSEED`
+  and `PYTORCH_*` too.
+* **Its `PATH` holds the folders of the system only.** Name other programs by their path, and
+  Python as `sys.executable`. A shell adapter gets its Python as an argument.
+* **Python, zsh and Git read nothing in `HOME` for it.** Packages from `pip install --user` are not
+  found, so use a `.venv`.
+* **The source has to be the commit byte for byte.** One with LFS, other line endings or `$Id$` is
+  refused. So is one that Git only reads with a `safe.directory` in your settings, since those are
+  not read.
+* **Untracked folders with Python files are refused** if their names could be packages, such as
+  `data/convert.py`. Move them away, or into a folder with a dot or hyphen in its name.
+* **`.private/` may be a link that leads out of the repository.** Below it no link is followed.
+* **`verify --anchor` prints the commit that it used.** Give the whole id, since a short one can be
+  the name of a tag.
+* `adapter` is empty in the entry for a Python that was copied into the source, or a shell that is
+  not the one on the `PATH`. The reviewer then has to ask what ran, as with part 6.
+
+### How to review part 7
+
+It needs somebody who wrote no part of it, best a person or another model.
+
+1. **Check that nothing older changed.** This prints nothing:
+
+   ```sh
+   git diff a1a47ac -- ratchet temporal_audit pulse experiments/next-lock/[1-6]-*.patch \
+     experiments/next-lock/test_{series,review,fifth,part5_review,sixth,part6_review}.py \
+     experiments/next-lock/PART6_REVIEW_{PLAN,REPORT}.md
+   ```
+
+   `Unchanged` in [test_seventh.py](test_seventh.py) pins them as well, and shows that of the
+   ratchet's older tests only one changed, in one value.
+2. **Run it**, as [above](#run-it), and make the copy by hand.
+3. **Read the patch in the copy** in this order, and try to break each promise:
+
+   | Code | Promise |
+   |---|---|
+   | the first lines, `bare` | Nothing from the environment runs or decides when the ratchet judges, or in what it starts |
+   | `git`, `objects`, `tree`, `same`, `drift`, `at_revision` | What a commit holds is decided by its hash and not by Git. What Python imports from the source is in the commit |
+   | `program_of`, `committed`, `scrubbed` | The program that was looked at is the one that starts, and the entry names a file only if it ran |
+   | `pairs`, `closed_among`, `unproven` | A candidate that this ratchet scored is recorded, or `verify` fails |
+   | `home_of`, `audit_stage`, `bytes_of`, `main` | Nothing private goes where a link leads, nobody waits for ever, and no error looks like a verdict |
+   | `whole`, `plain`, `review_of`, `verify` | `verify` passes only over bytes that this ratchet could have written |
+
+4. **Doubt these first.** They are choices, not proofs:
+   * `HOME`, `TMPDIR` and `XDG_CACHE_HOME` get through, because adapters find models and caches there.
+   * The `PATH` is believed about the first word of a command, and about where Git is. A false Git
+     can refuse a source, but it cannot change what a commit holds.
+   * Content is compared with SHA-1, as Git does, but without Git's check for known collisions.
+   * Untracked data and scripts may lie in a source, in its submodules too.
+   * `NEEDED` in [test_seventh.py](test_seventh.py) lists the 98 protections. What is not in that list
+     was not taken out.
+5. **Decide.** If a trial can still be `eligible` on work that is not its own, or an attempt, a
+   report or the ledger can be lost or changed in a way not listed under [Residual
+   issues](#residual-issues) or below, it needs another part. If not, the lock can be cut.
+
+### Limits of part 7
+
+* **With a plain start, code from the environment still runs once,** before the ratchet starts
+  again. Code that is written to deceive the second start can do so. Use the front door.
+* **Code outside the commit can still run in an adapter:** packages in `.venv`, files that a
+  committed file calls by their path, programs that Git starts for the adapter because the
+  `.git/config` of the source says so, and what programs other than Python, zsh and Git find in
+  `HOME`.
+* **The `PATH` is believed about the program that the command names.** A false `python3` in a folder
+  at its front would run, and the entry would name the committed file behind it.
+* **P4b is closed in part.** A line that `v07.py` logged by itself, under an old commit, is believed
+  once its report is gone. What this ratchet scored is not, with or without a report.
+* **Whoever edits `.private/` or writes a ledger line by hand is not noticed.** Only Git history and
+  `--anchor` show the second.
+* A folder of data with a plain name, such as `data/`, is searched for modules three times in each
+  run. Keep large ones in `.private/`.
+* The author is an agent, of the same model family as parts 2 to 6, and had read the review first.
+  Its 19 tests came first, but the 26 new ones and the neighbours come from the same hand as the
+  code. That hand also wrote the hole named above, and found it by reading and not by a test.
+* One Mac and one external APFS disk. Linux, network drives, other file systems and lost power are
+  untested. All rows are invented.
+
+### Verdict on part 7
+
+**Part 7 is ready for an independent review. The lock is not ready to be cut.** Three reviews in a
+row found what the author of a part had missed, so its own tests are not enough.
+
+**Next decision,** for the owner:
+
+1. **Who reviews part 7?** A person or another model. Only part 7 needs it.
+2. **Which check on labels goes into the same cut?** Recommended is still the reference manifest of
+   ce8ac16 with a plain repeat of the run, as [above](#labels-and-coverage). The third review would
+   add controls with smoothed and shuffled noise. They need a decision and a review of their own.
+3. **Is a sandbox worth it?** Most of what is left under [Limits](#limits-of-part-7) is code outside
+   the commit. Only running an export of the commit, with its packages and data named, would end it.
+
+Until then approve nothing. Run one trial at a time, each with its own evidence path and work
+directory.
