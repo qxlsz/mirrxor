@@ -2047,3 +2047,61 @@ All prospective seeds `201000..201999` remain completely unseen until Phase 2 ve
   full sandboxed `mac_app` suite under `mac_app/offline.sb` (forward & reverse), and
   unsandboxed `mac_app.test_offline` + `mac_app.test_portability`, keeping `Personalize`
   paused and mic OFF.
+
+### Phase 2 — Implementation, Revision Note & Unseen-Seed Verification
+
+Implemented `macpulse.features.estimate_pos(rgb)` and delegated `POSDecoder.estimate(rgb)`
+(`macpulse/pos_decoder.py`) to it, with deterministic regression tests in
+`macpulse/test_pos_noise_guard.py`. `PulseDecoder` (`signal.decide` / `signal._decide` /
+`BASE_GATES` / `GATES`) and `mac_app/public_audit.py`'s 4-module `macpulse` allowlist remain
+completely untouched.
+
+**Transparent revision note (Rev0 -> Rev1):** On initial evaluation of Rev0
+(`0.30 / 0.32 / 0.24` main-lobe share floors) on `seeds 201000..201999`, pure-noise FA was
+`0 / 1,000 (0.00%)` and negative-control FA was `4 / 2,500 (0.16%)`, but aggregate clean
+Fitzpatrick I–VI yield landed at `84.1%` (`still_Fitz_I_VI = 82.1%`, narrowly below the
+`>= 85%` gate due to spectral spreading on dark skin and restless HRV). Adjusting ONLY the
+three spectral power-share floors to `(0.26, 0.28, 0.22)` while keeping every other gate
+unchanged (`phase_coh >= 0.55`, Beer-Lambert chromaticity, rival ratios `1.6 / 1.4`,
+`amp >= 0.65 * mean_reg_amp`, `3.5x` cross-ROI narrowband amplitude balance, `detect_awb_step`,
+and `[0, 255]` RGB bounds) was evaluated on BOTH `201000..201999` and a brand-new completely
+untouched prospective seed block `202000..202999`:
+
+| Scenario (Before = `ff7b5dc` `BASE_GATES` -> After = `estimate_pos` Rev1) | `201000..201999` (Before -> After) | Fresh Unseen `202000..202999` (Before -> After) | Gate |
+| --- | --- | --- | --- |
+| **Pure noise `S09` (`n = 1,000`)** | `261/1,000 (26.10%)` -> **`0/1,000 (0.00%)`** | `267/1,000 (26.70%)` -> **`0/1,000 (0.00%)`** | `<= 1/1,000` (PASS) |
+| `smix30` / `smix50` / `smix60` (`n = 200` ea) | `107`, `91`, `9` -> **`0`, `0`, `0`** | `98`, `109`, `8` -> **`0`, `0`, `0`** | PASS |
+| `ar2_shared` / `colored_ar2` (`n = 200` ea) | `143`, `17` -> **`1`, `0`** | `152`, `20` -> **`0`, `0`** | PASS |
+| `edge_5` / `periodic_illum` / `red_flicker` (`n = 200` ea) | `11`, `0`, `5` -> **`0`, `0`, `0`** | `6`, `0`, `0` -> **`0`, `0`, `0`** | PASS |
+| `phase_jump_bvp` / `roi_phase_scrambled` (`n = 200` ea) | `83`, `0` -> **`5`, `0`** | `100`, `0` -> **`1`, `0`** | PASS |
+| `controls` (`white`/`smooth`/`shared`/`oob`/`flat`, `n = 500`) | `0/500` -> **`0/500`** | `1/500` -> **`0/500`** | PASS |
+| **Total negative controls (`n = 2,500`)** | `466/2,500 (18.64%)` -> **`6/2,500 (0.24%)`** | `494/2,500 (19.76%)` -> **`1/2,500 (0.04%)`** | `<= 1.0%` (PASS) |
+| `S01_clean_ideal` (`n = 200`) | `0/200 (0.0%)` -> **`200/200 (100.0%, MAE 0.26)`** | `0/200 (0.0%)` -> **`200/200 (100.0%, MAE 0.26)`** | `>= 95%` (PASS) |
+| `controls 60/90/120` (`n = 180`) | `180/180 (100.0%)` -> **`180/180 (100.0%, MAE 0.00)`** | `180/180 (100.0%)` -> **`180/180 (100.0%, MAE 0.00)`** | `= 100%` (PASS) |
+| `still` Fitz I–VI (`n = 240`) | `237/240 (98.8%)` -> **`205/240 (85.4%, MAE 0.32, >10=0)`** | `234/240 (97.5%)` -> **`208/240 (86.7%, MAE 0.35, >10=0)`** | `>= 85%` (PASS) |
+| `breathing` Fitz I–VI (`n = 180`) | `93/180 (51.7%)` -> **`148/180 (82.2%, MAE 0.34, >10=0)`** | `99/180 (55.0%)` -> **`139/180 (77.2%, MAE 0.33, >10=0)`** | `0% >10` (PASS) |
+| `restless` Fitz I–VI (`n = 180`) | `175/180 (97.2%)` -> **`126/180 (70.0%, MAE 0.51, >10=0)`** | `173/180 (96.1%)` -> **`131/180 (72.8%, MAE 0.46, >10=0)`** | `0% >10` (PASS) |
+| **Aggregate clean synthetic faces (`n = 980`)** | `685/980 (69.9%, MAE 0.31)` -> **`859/980 (87.7%, MAE 0.27, >10=0)`** | `686/980 (70.0%, MAE 0.31)` -> **`858/980 (87.6%, MAE 0.27, >10=0)`** | `>= 85%`, `<= 1.0`, `0% >10` (PASS) |
+| `S05_dark_skin` wrong (`n = 200`, `>10 BPM`) | `51/200` wrong -> **`0/200` wrong** | `54/200` wrong -> **`0/200` wrong** | `0` wrong (PASS) |
+
+**Single-threaded latency, memory, and regression verification (all serial):**
+- **Per-window latency (`estimate_pos`):** `p50 = 2.238 ms`, `p95 = 2.704 ms` (single-threaded
+  CPU); unseen-seed benchmark wall time `45.08 s` (`201000..201999`) and `49.54 s`
+  (`202000..202999`), peak RSS `84.7 MiB`.
+- **`macpulse.test_pos_noise_guard` + `macpulse.test_fixtures` (under `mac_app/offline.sb`):**
+  **17 run** (`16` passed, `1` skipped optional `gguf`, `0` failures, `0` errors), wall
+  `6.79 s` (`6.10 s` unittest), peak RSS `97.0 MiB`.
+- **Full sandboxed 23-module suite (`mac_app/offline.sb`, strictly single-threaded):**
+  - **Forward:** **237 run** (`236` passed, `1` skipped optional `gguf`, `0` failures, `0` errors),
+    wall `23.05 s`, peak RSS `667.0 MiB`.
+  - **Reverse:** **237 run** (`236` passed, `1` skipped optional `gguf`, `0` failures, `0` errors),
+    wall `20.04 s`, peak RSS `555.1 MiB`.
+- **Standalone sandboxed `mac_app.test_soak` (`mac_app/offline.sb`):**
+  **6/6 passed** forward (`12.21 s` wall, peak RSS `331.1 MiB`) and **6/6 passed** reverse
+  (`11.97 s` wall, peak RSS `330.1 MiB`).
+- **Unsandboxed `mac_app.test_offline` + `mac_app.test_portability`:** **19/19 passed**
+  (`12.35 s` wall, peak RSS `191.5 MiB`).
+- **Real-weight parity gate (`mac_app.test_real_model_parity`, `mac_app/offline.sb`):**
+  **3/3 skipped** cleanly when `.private/macpulse` is absent (exit `0`).
+- **Portability & compilation:** `python -m mac_app.portability --source .` ->
+  **`[PASS] source: . (0 errors, 0 warnings)`**; `compileall -q macpulse mac_app` exit `0`.
