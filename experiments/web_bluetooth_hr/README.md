@@ -103,3 +103,21 @@
 | `G5` | Zero dependencies & strict isolation | Pure ES module, zero external packages, zero edits outside `experiments/web_bluetooth_hr/` |
 | `G6` | Single-threaded lightweight run | `OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1` passes with 0 failures and peak RSS `< 100 MB` |
 | `G7` | Git attribution & lock ordering | This preregistration lock is committed and pushed to `origin/qxlsz/sprint-web-bluetooth-hr` before code/tests; every commit has `Author` and `Committer` = `qxlsz <qxlsz@users.noreply.github.com>` |
+
+---
+
+## 6. Verification Results & Integration Verdict
+
+- **Preregistration lock commit:** `bc5e3eb` (pushed prior to implementation)
+- **Implementation & spec files:**
+  - `experiments/web_bluetooth_hr/ble_hr_parser.mjs` (pure ES module, 0 external imports)
+  - `experiments/web_bluetooth_hr/ble_hr_parser.test.mjs` (single-threaded synthetic unit suite)
+  - `experiments/web_bluetooth_hr/INTEGRATION_SPEC.md` (browser compatibility, `[start, end, bpm, rrMs, contactOk, source]` contract, and `webapp/` wiring checklist)
+- **Test command:**
+  ```sh
+  OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1 experiments/web_bluetooth_hr/ble_hr_parser.test.mjs
+  ```
+- **Observed results:** **25 / 25 tests passed** (`0 failed`, `0 skipped`, `~21 ms` duration, peak RSS `52.3 MB` / `49.9 MiB`, peak memory footprint `19.9 MB` — strictly `< 100 MB`).
+- **Gate status:** `G1` PASS · `G2` PASS · `G3` PASS · `G4` PASS · `G5` PASS · `G6` PASS · `G7` PASS.
+- **Integration verdict:** **GO (ready for staged `webapp/` integration on `mirrxor.com`).** Protocol decoding, exact `1/1024 s` RR conversion, listener-leak-free reconnects, Safari/iOS/Firefox/HTTP fallback, and `[start, end, bpm, rrMs, contactOk, source]` correlation parity are verified offline. Before flipping live on production `mirrxor.com`, run one interactive Chrome smoke test with a physical BLE strap (e.g. Polar H10 or Garmin Broadcast HR) to confirm OS Bluetooth permission UX and real-device notification cadence.
+
