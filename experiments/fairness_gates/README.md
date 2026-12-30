@@ -123,4 +123,36 @@ Before writing any code, we lock the following quantitative acceptance criteria 
 
 ---
 
-*End of preregistration lock. Any post-implementation empirical results will be appended in a separate Section 6 without altering Sections 1–5.*
+*End of preregistration lock (commit `55de4e8`, preserved verbatim above).*
+
+---
+
+## 6. Post-Implementation Empirical Results & `bench/` Merge Readiness Verdict
+
+### 6.1 Preregistered Criteria Audit (200 Seeded Cohorts, `seeds = 0..199`)
+
+Executed strictly single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`), pure Python 3.9 stdlib, $N = 45$ participants/cohort ($15$ `L`, $15$ `M`, $15$ `D`), $12$ reference-valid windows/participant/tier ($200 \times 6 \times 1{,}080 = 1{,}296{,}000$ observations):
+
+| Profile | Tier 1 Pass | Tier 2 Pass | Joint Pass | Naive T1 `G1∧G2` Pass | Mean `D` Cov (T1) | Mean `D` MAE (T1) | Mean AURC Ratio (T1) | Primary Failure Mode(s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `honest_balanced` | **199/200 (99.5%)** | **200/200 (100%)** | **199/200 (99.5%)** | 200/200 | 92.0% | 1.89 BPM | 1.18× | `PASS` (199); 1 tail G5 draw |
+| `accuracy_biased_dark` | **0/200 (0.0%)** | **0/200 (0.0%)** | **0/200 (0.0%)** | 0/200 | 90.9% | 8.33 BPM | 4.97× | `ACCURACY_DISPARITY_FAILURE` (G1, G2, G5, G6) |
+| `coverage_starving_abstainer` | **0/200 (0.0%)** | **0/200 (0.0%)** | **0/200 (0.0%)** | **200/200 (100%)** | **29.9%** | **1.89 BPM** | **8.19×** | **`COVERAGE_DISPARITY_FAILURE` (200/200 both tiers; G3, G4, G5, G6 + `amplitude_floor` & `haar_face_miss` defects)** |
+| `low_lux_only_degrader` | **199/200 (99.5%)** | **0/200 (0.0%)** | **0/200 (0.0%)** | 200/200 | 91.9% | 1.90 BPM | 1.18× | T1 `PASS`; T2 `DUAL_ACCURACY_AND_COVERAGE_FAILURE` (200/200 all G1–G6) |
+| `quality_misranked_dark` | **0/200 (0.0%)** | **0/200 (0.0%)** | **0/200 (0.0%)** | 200/200 (`G1–G4`: 199/200) | 87.2% | 3.22 BPM | 3.18× | `RANKING_OR_CALIBRATION_FAILURE` (**G5 catches 200/200** while G1–G4 pass 199/200) |
+| `zero_bias_high_variance_dark` | **0/200 (0.0%)** | **0/200 (0.0%)** | **0/200 (0.0%)** | 0/200 | 92.0% | 11.00 BPM | 11.10× | `ACCURACY_DISPARITY_FAILURE` (mean `bias_D = +0.015 BPM`, `error_sd_D = 11.22 BPM`) |
+
+All eight preregistered criteria (**C1–C8**) passed without any post-hoc threshold or profile adjustment:
+- **Test Suite:** `24/24` unit tests passing (`python3 -m unittest -v experiments.fairness_gates.test_fairness_gates`).
+- **Runtime:** `9.05 s` wall clock (`8.96 s` unittest timer; `8.29 s` standalone 200-cohort CLI), well under the `< 15.0 s` cap.
+- **Peak RSS:** `26.09 MiB` (`27,361,280` bytes max RSS via `/usr/bin/time -l` for full test suite; `16.75 MiB` standalone CLI), nearly $6\times$ under the `< 150 MB` cap.
+- **Zero False Passes:** `0/200` (`0.0%`) false passes across every unfair profile — including `coverage_starving_abstainer` both with pre-gate raw estimates intact and when adversarially erasing `raw_estimate_bpm` on abstained windows.
+
+### 6.2 Readiness Verdict for Merging into `bench/`
+
+**Verdict: READY FOR `bench/` PROMOTION (minor additive schema extension recommended).**
+- `fairness_gates.py` is zero-dependency pure Python 3.9+ stdlib, deterministic, permutation-invariant, and already includes `from_bench_records(...)` compatible with `mirrxor-bench/1` test records.
+- **Minimal changes needed when promoting into `bench/`:**
+  1. Add optional `"raw_bpm": {"$ref": "#/$defs/bpm"}` to `estimates.items.properties` in `bench/window.schema.json` (and `bench/schema.py`) so detectors can emit pre-gate candidate estimates alongside `"bpm": null` abstentions for threshold-independent G5 (AURC) and G6 (matched-coverage MAE) without triggering the fail-closed unestimable penalty. (`"quality"` is already accepted by `bench/window.schema.json`.)
+  2. Wire `evaluate_fairness_gates` into `bench/score.py` and `bench/render.py` when skin-tone subgroup keys (`tone` / `mst` / `fst`) are present, preserving `bench`'s existing `min_group_people=5` suppression and privacy guarantee (no `person_id` or `window_id` values in reports — already respected by `evaluate_fairness_gates`).
+
