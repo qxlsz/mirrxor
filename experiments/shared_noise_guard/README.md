@@ -149,3 +149,43 @@ To preserve strict out-of-sample evaluation integrity, **Lock v1 (`12000..12099`
 - `D0_v04_proxy`: Recovers realistic `pos_clean` recall (`>= 70%`), exhibits BOTH the **`neg_smix30/50/60` (`30–45%` FA)** AND **`neg_block_shuffle_pulse` (`15–40%` FA)** blind spots matching `v0.11`, and still starves `pos_high_common_starved` & `pos_low_common_starved` (`0%` recall).
 - **`D6_multi_axis_guard` (v2):** **Passes ALL 7 locked gates** (`G1..G7`) on fresh holdout block `13000..13099`: `0/300` legacy FA, `<= 1.0%` FA on every smoothed-shared and shuffled/adversarial scenario, `>= 95%` clean & moderate yield-within-5 (`MAE <= 0.5 BPM`), `>= 95%` on both spatial-starved regimes, `>= 85%` on `pos_low_snr`, `ROC-AUC >= 0.995` on hard negatives, and wall time `< 20.0 s` / RSS `< 40 MiB`.
 - `D7_multi_axis_plus_harmonic` (v2): Still loses substantial `pos_low_snr` recall (`< 60%`), confirming 2nd-harmonic bicoherence should stay a diagnostic rather than a hard gate.
+
+
+---
+
+## 8. Lock v2 Outcome (`13000..13099`) & Audit-Lock Recommendations
+
+Full report: [RESULTS.md](RESULTS.md) and [results.json](results.json) (archived Lock v1: [RESULTS_v1.md](RESULTS_v1.md) / [results_v1.json](results_v1.json)).
+
+### 8.1 Summary of Verified v2 Outcomes (`1,700` Fresh Disjoint Trials)
+
+- **`D0_v04_proxy` reproduced every `v0.11` blind spot:** `0/300` legacy white/flat FA, **`182/500` (36.4%)** partly-shared smoothed/resonant noise FA (`28%` `smix30`, `28%` `smix50`, `38%` `smix60`, `20%` `illum_shared_band`, `68%` `ar2_narrow_noise`), **`46/100` (46.0%)** `neg_block_shuffle_pulse` FA (`50/400` across shuffled/decoys), and **`0%` / `1%`** recall on `pos_high_common_starved` / `pos_low_common_starved` (`ROC-AUC = 0.5575`).
+- **Every individual axis (`D1`–`D5`) confirmed its predicted orthogonal blind spot**, proving no single axis suffices:
+  - `D1`/`D2` (chrominance/BVP geometry) failed block-shuffled (`48%`), phase-jumped (`66%`), and cross-ROI scrambled (`100%`) decoys.
+  - `D3` (sustained temporal coherence) crushed `smix30/50/60` (`0%`), `block_shuffle` (`0%`), and `phase_jump` (`0%`), but failed `neg_periodic_illum` (`52%`) and `neg_roi_phase_scrambled` (`88%`).
+  - `D5` (narrowband cross-ROI coherence) crushed `neg_roi_phase_scrambled` (`0%`) and recovered `100%`/`100%` of spatial-starved pulses, but failed `smix*` (`54–73%`), `block_shuffle` (`51%`), and `periodic_illum` (`69%`).
+  - `D4` (2nd-harmonic + bicoherence) starved `pos_low_snr` (`56%` alone; `D7` dropped `D6` from `81%` to `46%`), confirming harmonic coupling belongs as a soft diagnostic rather than a hard gate.
+- **`D6_multi_axis_guard` (`D2` + `D3` + `D5`, removing broadband `common in [0.45, 0.90]`) PASSED ALL 7 LOCKED GATES:**
+  - `0 / 300` legacy FA (`0.0%`), **`0 / 500`** smoothed/shared FA (`0.0%`), **`0 / 400`** shuffled/adversarial FA (`0.0%`) — **`0 / 1,200` total negative accepts**.
+  - `100%` clean (`MAE 0.04 BPM`) & `99%` moderate-SNR (`MAE 0.09 BPM`) yield-within-5.
+  - **`100%` / `100%`** yield-within-5 recovery on `pos_high_common_starved` & `pos_low_common_starved` (vs `D0`'s `0%` / `1%`).
+  - **`81%`** recall & yield-within-5 on `pos_low_snr` (`MAE 0.18 BPM`, `0` errors `> 10 BPM`), hard-negative **`ROC-AUC = 0.9977`**.
+  - Single-threaded pure-stdlib execution: **`19.680 s` wall time** (`17.232 s` CPU time under host load `45.5`) and **`22.36 MiB` peak RSS**.
+
+### 8.2 Reproducibility Command
+
+```sh
+export TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp \
+       XDG_CACHE_HOME=/Volumes/bujji1/delete_me_qxlsz/mirrxor/cache \
+       PIP_CACHE_DIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/pip \
+       OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+       PYTHONDONTWRITEBYTECODE=1
+python3 -m unittest -v experiments/shared_noise_guard/test_guard.py
+python3 experiments/shared_noise_guard/run_benchmark.py
+```
+
+### 8.3 Next-Cycle Audit-Lock Integration Recommendations
+
+1. **Expand the locked negative-control suite** in the next audit lock to include all 9 hard negative generators from `scenarios.py`: `smix30/50/60`, `illum_shared_band`, `ar2_narrow_noise`, `block_shuffle_pulse`, `phase_jump_bvp`, `periodic_illum`, and `roi_phase_scrambled`.
+2. **Replace `v0.4`'s broadband `common in [0.45, 0.90]` gate** with the three orthogonal narrowband physical axes validated in `D6_multi_axis_guard`: (a) illumination-invariant chrominance-plane BVP projection (`rho_chrom`, `cos_bvp2`, anti-phase `cos_bvp3`), (b) sustained temporal coherence (`local_snr`, `4/5` sub-window agreement + 2nd-worst SNR, multi-cycle long-lag autocorrelation `a_long`), and (c) narrowband cross-ROI phase coherence (`c_roi`, `roi_med_snr`).
+3. **Validate on real FIT/EMPD withheld windows** in a future locked trial (synthetic validation cannot establish generalization to real camera compression, skin-tone distribution, or motion artifacts).

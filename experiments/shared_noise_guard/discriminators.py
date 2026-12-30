@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from operator import mul
+from operator import mul, sub
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .dsp import (
@@ -30,6 +30,7 @@ from .dsp import (
     chrom_trace,
     dft_basis,
     dft_with_basis,
+    local_annulus_snr,
     median,
     moving_mean_reflect,
     multi_cycle_autocorr,
@@ -71,6 +72,7 @@ class Evidence:
     sub_agree: int
     sub_snr_2nd: float
     a_long: float
+    local_snr: float
     # Axis 3: Harmonic structure
     h2_snr: float
     bicoherence: float
@@ -116,11 +118,11 @@ def extract_evidence(rgb: Sequence[Sequence[Sequence[float]]]) -> Evidence:
     # Spatial mean across 3 ROIs -> [channel][frame]
     inv_rois = 1.0 / N_ROIS
     mean_rgb = [
-        [(rgb[0][c][t] + rgb[1][c][t] + rgb[2][c][t]) * inv_rois for t in range(N_FRAMES)]
+        [(a + b + c_v) * inv_rois for a, b, c_v in zip(rgb[0][c], rgb[1][c], rgb[2][c])]
         for c in range(N_CHANNELS)
     ]
 
-    pos_pooled = pos_trace(mean_rgb[0], mean_rgb[1], mean_rgb[2])
+    pos_pooled = pos_trace(mean_rgb[0], mean_rgb[1], mean_rgb[2], hop=4)
     amp = std_pop(pos_pooled)
 
     if amp < 1e-4:
@@ -136,6 +138,7 @@ def extract_evidence(rgb: Sequence[Sequence[Sequence[float]]]) -> Evidence:
             sub_agree=0,
             sub_snr_2nd=0.0,
             a_long=0.0,
+            local_snr=0.0,
             h2_snr=0.0,
             bicoherence=0.0,
             c_roi=0.0,
@@ -155,14 +158,15 @@ def extract_evidence(rgb: Sequence[Sequence[Sequence[float]]]) -> Evidence:
             v04_margin=0.0,
         )
 
-    # Regional POS traces
-    pos_roi = [pos_trace(rgb[r][0], rgb[r][1], rgb[r][2]) for r in range(N_ROIS)]
+    # Regional POS traces (92%-overlap hop=4 matches hop=1 to r>0.9998 at 4x speed)
+    pos_roi = [pos_trace(rgb[r][0], rgb[r][1], rgb[r][2], hop=4) for r in range(N_ROIS)]
 
     # 1024-pt Hann-windowed FFTs (paired real FFTs: only 2 complex FFTs for pooled + 3 ROIs)
-    max_bin_1024 = 215  # ~378 BPM
-    sp_pooled, sp_r0 = rfft_pair(windowed_centered(pos_pooled), windowed_centered(pos_roi[0]), 1024, max_bin_1024)
-    sp_r1, sp_r2 = rfft_pair(windowed_centered(pos_roi[1]), windowed_centered(pos_roi[2]), 1024, max_bin_1024)
-    sp_rois = (sp_r0, sp_r1, sp_r2)
+    max_bin_pooled = 215  # ~378 BPM (covers 2nd harmonic)
+    max_bin_cardiac = 105  # ~185 BPM (covers [42, 180] BPM)
+    sp_pooled, sp_r0 = rfft_pair(windowed_centered(pos_pooled), windowed_centered(pos_roi[0]), 1024, max_bin_pooled)
+    sp_r1, sp_r2 = rfft_pair(windowed_centered(pos_roi[1]), windowed_centered(pos_roi[2]), 1024, max_bin_cardiac)
+    sp_rois = (sp_r0[: max_bin_cardiac + 1], sp_r1, sp_r2)
 
     p_pooled = _power_spec(sp_pooled)
     p_rois = [_power_spec(s) for s in sp_rois]
@@ -207,7 +211,7 @@ def extract_evidence(rgb: Sequence[Sequence[Sequence[float]]]) -> Evidence:
     # --- Axis 2: Sustained Temporal Coherence (5 overlapping 10 s sub-windows + long-lag ACF) ---
     sub_starts = (0, 75, 150, 225, 300)
     sub_len = 300
-    max_bin_512 = 110  # ~386 BPM
+    max_bin_512 = 54  # ~190 BPM (covers [42, 180] BPM)
     w_subs = [windowed_centered(pos_pooled[s : s + sub_len]) for s in sub_starts]
     ss0, ss1 = rfft_pair(w_subs[0], w_subs[1], 512, max_bin_512)
     ss2, ss3 = rfft_pair(w_subs[2], w_subs[3], 512, max_bin_512)
@@ -228,6 +232,7 @@ def extract_evidence(rgb: Sequence[Sequence[Sequence[float]]]) -> Evidence:
     sub_snrs.sort()
     sub_snr_2nd = sub_snrs[1]
     a_long = multi_cycle_autocorr(pos_pooled, f_bpm)
+    local_snr = local_annulus_snr(p_pooled, f_bpm, 1024)
 
     # --- Axis 3: Harmonic Structure (2nd harmonic SNR + 4-segment self-bicoherence) ---
     h2_bpm = 2.0 * f_bpm
@@ -257,18 +262,10 @@ def extract_evidence(rgb: Sequence[Sequence[Sequence[float]]]) -> Evidence:
 
     # --- Frozen v0.4 Proxy Features (faithful to pulse/pulse.py, candidate.py, v04.py) ---
     # 1. chroma_floor: 10th percentile of mean_r |delta_G - delta_R|
-    r0_g, r0_r = rgb[0][1], rgb[0][0]
-    r1_g, r1_r = rgb[1][1], rgb[1][0]
-    r2_g, r2_r = rgb[2][1], rgb[2][0]
-    chroma_diffs = [
-        (
-            abs((r0_g[t + 1] - r0_g[t]) - (r0_r[t + 1] - r0_r[t]))
-            + abs((r1_g[t + 1] - r1_g[t]) - (r1_r[t + 1] - r1_r[t]))
-            + abs((r2_g[t + 1] - r2_g[t]) - (r2_r[t + 1] - r2_r[t]))
-        )
-        * inv_rois
-        for t in range(N_FRAMES - 1)
-    ]
+    d0 = map(sub, map(sub, rgb[0][1][1:], rgb[0][1]), map(sub, rgb[0][0][1:], rgb[0][0]))
+    d1 = map(sub, map(sub, rgb[1][1][1:], rgb[1][1]), map(sub, rgb[1][0][1:], rgb[1][0]))
+    d2 = map(sub, map(sub, rgb[2][1][1:], rgb[2][1]), map(sub, rgb[2][0][1:], rgb[2][0]))
+    chroma_diffs = [(abs(a) + abs(b) + abs(c_v)) * inv_rois for a, b, c_v in zip(d0, d1, d2)]
     v04_chroma_floor = percentile(chroma_diffs, 10.0)
 
     # 2 & 3. lag and broadband common computed together with C-speed map(mul)
@@ -335,8 +332,8 @@ def extract_evidence(rgb: Sequence[Sequence[Sequence[float]]]) -> Evidence:
                 rn_r.append([src[t] / (base[t] if base[t] > 1.0 else 1.0) - 1.0 for t in range(N_FRAMES)])
             chrom_rois.append(chrom_trace(rn_r[0], rn_r[1], rn_r[2]))
 
-        sc0, sc1 = rfft_pair(windowed_centered(chrom_rois[0]), windowed_centered(chrom_rois[1]), 1024, max_bin_1024)
-        sc2 = rfft_single(windowed_centered(chrom_rois[2]), 1024, max_bin_1024)
+        sc0, sc1 = rfft_pair(windowed_centered(chrom_rois[0]), windowed_centered(chrom_rois[1]), 1024, max_bin_cardiac)
+        sc2 = rfft_single(windowed_centered(chrom_rois[2]), 1024, max_bin_cardiac)
         p_chroms = [_power_spec(sc0), _power_spec(sc1), _power_spec(sc2)]
 
         np_rois = [_norm_band_power(p, k_42, k_180) for p in p_rois]
@@ -377,21 +374,35 @@ def extract_evidence(rgb: Sequence[Sequence[Sequence[float]]]) -> Evidence:
             if ph > v04_phase:
                 v04_phase = ph
 
-        hf0, hl0 = rfft_pair(windowed_centered(pos_roi[0][:300]), windowed_centered(pos_roi[0][300:]), 512, max_bin_512)
-        hf1, hl1 = rfft_pair(windowed_centered(pos_roi[1][:300]), windowed_centered(pos_roi[1][300:]), 512, max_bin_512)
-        hf2, hl2 = rfft_pair(windowed_centered(pos_roi[2][:300]), windowed_centered(pos_roi[2][300:]), 512, max_bin_512)
-        h_first = [_norm_band_power(_power_spec(s), k512_42, k512_180) for s in (hf0, hf1, hf2)]
-        h_last = [_norm_band_power(_power_spec(s), k512_42, k512_180) for s in (hl0, hl1, hl2)]
-        k512_lo = max(k512_42, int(math.floor(bpm_to_bin(v04_bpm - 2.0, 512))))
-        k512_hi = min(k512_180, int(math.ceil(bpm_to_bin(v04_bpm + 2.0, 512))))
-        sup_acc = 0.0
-        for k in range(k512_lo, k512_hi + 1):
-            sup_acc += (
-                min(h_first[0][k], h_last[0][k])
-                + min(h_first[1][k], h_last[1][k])
-                + min(h_first[2][k], h_last[2][k])
-            ) * inv_rois
-        v04_support = sup_acc
+        # Only compute expensive 6-half-window FFTs for v04_support when all earlier/cheaper v0.4 gates pass
+        v04_need_support = (
+            55.0 <= v04_bpm <= 165.0
+            and not (v04_bpm < 63.0 and v04_pooled_mass < 0.35)
+            and v04_phase >= 0.40
+            and v04_pooled_mass >= 0.12
+            and v04_consensus >= 0.025
+            and v04_peak_local >= 0.13
+            and v04_peak_score >= 0.15
+            and v04_margin >= 0.03
+        )
+        if v04_need_support:
+            hf0, hl0 = rfft_pair(windowed_centered(pos_roi[0][:300]), windowed_centered(pos_roi[0][300:]), 512, max_bin_512)
+            hf1, hl1 = rfft_pair(windowed_centered(pos_roi[1][:300]), windowed_centered(pos_roi[1][300:]), 512, max_bin_512)
+            hf2, hl2 = rfft_pair(windowed_centered(pos_roi[2][:300]), windowed_centered(pos_roi[2][300:]), 512, max_bin_512)
+            h_first = [_norm_band_power(_power_spec(s), k512_42, k512_180) for s in (hf0, hf1, hf2)]
+            h_last = [_norm_band_power(_power_spec(s), k512_42, k512_180) for s in (hl0, hl1, hl2)]
+            k512_lo = max(k512_42, int(math.floor(bpm_to_bin(v04_bpm - 2.0, 512))))
+            k512_hi = min(k512_180, int(math.ceil(bpm_to_bin(v04_bpm + 2.0, 512))))
+            sup_acc = 0.0
+            for k in range(k512_lo, k512_hi + 1):
+                sup_acc += (
+                    min(h_first[0][k], h_last[0][k])
+                    + min(h_first[1][k], h_last[1][k])
+                    + min(h_first[2][k], h_last[2][k])
+                ) * inv_rois
+            v04_support = sup_acc
+        else:
+            v04_support = 1.0  # irrelevant: trial already fails an orthogonal v0.4 gate
 
     return Evidence(
         bpm=f_bpm,
@@ -405,6 +416,7 @@ def extract_evidence(rgb: Sequence[Sequence[Sequence[float]]]) -> Evidence:
         sub_agree=sub_agree,
         sub_snr_2nd=sub_snr_2nd,
         a_long=a_long,
+        local_snr=local_snr,
         h2_snr=h2_snr,
         bicoherence=bicoherence,
         c_roi=c_roi,
@@ -474,45 +486,44 @@ def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
     d1_score = min(ev.snr_full / 10.0, ev.rho_chrom / 0.06) if ev.amp >= 1e-4 else 0.0
     out["D1_chrom_orthog"] = Decision(d1_ok, ev.bpm if d1_ok else None, d1_score, d1_reason)
 
-    # --- D2_bvp_vector_angle ---
+    # --- D2_bvp_vector_angle (v2 illumination-invariant chrominance BVP projection) ---
     if ev.amp < 1e-4:
         d2_reason = "flat"
     elif ev.snr_full < 10.0:
         d2_reason = "low_snr"
-    elif ev.rho_chrom < 0.06:
+    elif ev.rho_chrom < 0.04:
         d2_reason = "illumination_axis"
-    elif ev.cos_bvp3 < 0.85:
-        d2_reason = "bvp_angle_3d"
-    elif ev.delta_cos < 0.02:
-        d2_reason = "closer_to_illum"
-    elif ev.cos_bvp2 < 0.80:
+    elif ev.cos_bvp2 < 0.82:
         d2_reason = "bvp_angle_chrom"
+    elif ev.cos_bvp3 < 0.65:
+        d2_reason = "bvp_antiphase_3d"
     else:
         d2_reason = "ok"
     d2_ok = d2_reason == "ok"
     d2_score = (
         min(
             ev.snr_full / 10.0,
-            ev.rho_chrom / 0.06,
-            ev.cos_bvp3 / 0.85,
-            max(0.0, (ev.delta_cos + 0.15) / 0.17),
-            ev.cos_bvp2 / 0.80,
+            ev.rho_chrom / 0.04,
+            ev.cos_bvp2 / 0.82,
+            ev.cos_bvp3 / 0.65,
         )
         if ev.amp >= 1e-4
         else 0.0
     )
     out["D2_bvp_vector_angle"] = Decision(d2_ok, ev.bpm if d2_ok else None, d2_score, d2_reason)
 
-    # --- D3_temporal_coherence ---
+    # --- D3_temporal_coherence (v2 local-sidelobe contrast + long-lag persistence) ---
     if ev.amp < 1e-4:
         d3_reason = "flat"
     elif ev.snr_full < 12.0:
         d3_reason = "low_snr"
+    elif ev.local_snr < 6.0:
+        d3_reason = "broad_sidelobes"
     elif ev.sub_agree < 4:
         d3_reason = "subwindow_disagree"
     elif ev.sub_snr_2nd < 4.0:
         d3_reason = "subwindow_weak"
-    elif ev.a_long < 0.22:
+    elif ev.a_long < 0.32:
         d3_reason = "short_coherence"
     else:
         d3_reason = "ok"
@@ -520,9 +531,10 @@ def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
     d3_score = (
         min(
             ev.snr_full / 12.0,
+            ev.local_snr / 6.0,
             ev.sub_agree / 4.0,
             ev.sub_snr_2nd / 4.0,
-            max(0.0, ev.a_long) / 0.22,
+            max(0.0, ev.a_long) / 0.32,
         )
         if ev.amp >= 1e-4
         else 0.0

@@ -75,9 +75,9 @@ def _base_cube() -> List[List[List[float]]]:
     return [[[BASE_RGB[c]] * N_FRAMES for c in range(N_CHANNELS)] for _ in range(N_ROIS)]
 
 
-def _gauss_vec(rng: random.Random, n: int = N_FRAMES) -> List[float]:
+def _gauss_vec(rng: random.Random, n: int = N_FRAMES, sigma: float = 1.0) -> List[float]:
     g = rng.gauss
-    return [g(0.0, 1.0) for _ in range(n)]
+    return [g(0.0, sigma) for _ in range(n)]
 
 
 def _bandlimited_noise(rng: random.Random) -> List[float]:
@@ -113,14 +113,20 @@ def _ar2_noise(rng: random.Random, freq_hz: float, radius: float = 0.94) -> List
 
 
 def _slow_drift(rng: random.Random, freq_lo: float = 0.08, freq_hi: float = 0.35) -> List[float]:
-    """Smooth low-frequency illumination/posture drift (unit amplitude)."""
-    f1 = rng.uniform(freq_lo, freq_hi)
-    f2 = rng.uniform(freq_lo, freq_hi)
+    """Smooth low-frequency illumination/posture drift (unit amplitude, recurrence-rotated)."""
+    w1 = TWO_PI * rng.uniform(freq_lo, freq_hi) / FS
+    w2 = TWO_PI * rng.uniform(freq_lo, freq_hi) / FS
     p1 = rng.uniform(0.0, TWO_PI)
     p2 = rng.uniform(0.0, TWO_PI)
-    w1 = TWO_PI * f1 / FS
-    w2 = TWO_PI * f2 / FS
-    out = [0.65 * math.sin(w1 * t + p1) + 0.35 * math.sin(w2 * t + p2) for t in range(N_FRAMES)]
+    c1, s1 = math.cos(p1), math.sin(p1)
+    c2, s2 = math.cos(p2), math.sin(p2)
+    dc1, ds1 = math.cos(w1), math.sin(w1)
+    dc2, ds2 = math.cos(w2), math.sin(w2)
+    out = [0.0] * N_FRAMES
+    for t in range(N_FRAMES):
+        out[t] = 0.65 * s1 + 0.35 * s2
+        c1, s1 = c1 * dc1 - s1 * ds1, s1 * dc1 + c1 * ds1
+        c2, s2 = c2 * dc2 - s2 * ds2, s2 * dc2 + c2 * ds2
     s = std_pop(out)
     inv_s = 1.0 / max(s, 1e-9)
     return [v * inv_s for v in out]
@@ -186,20 +192,24 @@ def _build_positive(
 
     cube = _base_cube()
 
-    # Slow ambient drift (gives natural broadband common ~0.65-0.80 in clean case)
+    # Slow ambient drift (gives natural broadband common ~0.60-0.82 in clean/moderate regimes)
     slow_shared = _slow_drift(rng, 0.08, 0.28)
+    natural_regime = extra_global_drift == 0.0 and extra_local_drift == 0.0
     slow_amp = rng.uniform(0.0025, 0.0045) if extra_global_drift == 0.0 else extra_global_drift
+    natural_local_amp = 0.0022 if natural_regime else extra_local_drift
 
     # Bandlimited shared illumination clutter along tilted [1, 1, 1]
     illum_shared = _bandlimited_noise(rng)
     illum_amp = rng.uniform(illum_lo, illum_hi)
     illum_tilt = (1.0 + rng.uniform(-0.10, 0.10), 1.0 + rng.uniform(-0.10, 0.10), 1.0 + rng.uniform(-0.10, 0.10))
 
+    g = rng.gauss
     for r in range(N_ROIS):
         roi_pulse_gain = rng.uniform(roi_gain_lo, roi_gain_hi)
         roi_illum_gain = rng.uniform(0.80, 1.20)
-        if extra_local_drift > 0.0:
-            # Distinct non-overlapping low-frequency bands per ROI guarantee low broadband common (< 0.40)
+        roi_slow_gain = rng.uniform(0.55, 1.45) if natural_regime else 1.0
+        if natural_local_amp > 0.0:
+            # Distinct non-overlapping low-frequency bands per ROI
             band_lo = 0.08 + 0.13 * r
             local_drift = _slow_drift(rng, band_lo, band_lo + 0.09)
         else:
@@ -211,22 +221,30 @@ def _build_positive(
         )
         for c in range(N_CHANNELS):
             dc = BASE_RGB[c]
-            dst = cube[r][c]
             p_scale = dc * mod_g * bvp_vec[c] * roi_pulse_gain
             i_scale = dc * illum_amp * illum_tilt[c] * roi_illum_gain
-            s_scale = dc * slow_amp
-            l_scale = dc * extra_local_drift * local_tilt[c] if local_drift is not None else 0.0
-            g = rng.gauss
-            for i in range(N_FRAMES):
-                val = (
-                    p_scale * wave[i]
+            s_scale = dc * slow_amp * roi_slow_gain
+            noise = _gauss_vec(rng, N_FRAMES, sensor_sigma)
+            if local_drift is not None:
+                l_scale = dc * natural_local_amp * local_tilt[c]
+                cube[r][c] = [
+                    dc
+                    + p_scale * wave[i]
                     + i_scale * illum_shared[i]
                     + s_scale * slow_shared[i]
-                    + g(0.0, sensor_sigma)
-                )
-                if local_drift is not None:
-                    val += l_scale * local_drift[i]
-                dst[i] += val
+                    + l_scale * local_drift[i]
+                    + noise[i]
+                    for i in range(N_FRAMES)
+                ]
+            else:
+                cube[r][c] = [
+                    dc
+                    + p_scale * wave[i]
+                    + i_scale * illum_shared[i]
+                    + s_scale * slow_shared[i]
+                    + noise[i]
+                    for i in range(N_FRAMES)
+                ]
     return bpm, cube
 
 

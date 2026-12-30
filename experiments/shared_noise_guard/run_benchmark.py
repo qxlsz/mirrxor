@@ -35,7 +35,7 @@ from experiments.shared_noise_guard.scenarios import (
     generate_trial,
 )
 
-LOCKED_SEEDS: Tuple[int, ...] = tuple(range(12000, 12100))
+LOCKED_SEEDS: Tuple[int, ...] = tuple(range(13000, 13100))
 HERE = Path(__file__).resolve().parent
 
 
@@ -73,6 +73,7 @@ def peak_rss_mb() -> float:
 
 def run_suite(seeds: Sequence[int] = LOCKED_SEEDS) -> Dict[str, Any]:
     t0 = time.perf_counter()
+    c0 = time.process_time()
 
     # Per-discriminator, per-scenario accumulators
     counts: Dict[str, Dict[str, Dict[str, Any]]] = {
@@ -123,6 +124,7 @@ def run_suite(seeds: Sequence[int] = LOCKED_SEEDS) -> Dict[str, Any]:
                             cell["over10"] += 1
 
     wall_s = time.perf_counter() - t0
+    cpu_s = time.process_time() - c0
     rss_mb = peak_rss_mb()
 
     # Finalize summary metrics & locked gates
@@ -219,7 +221,7 @@ def run_suite(seeds: Sequence[int] = LOCKED_SEEDS) -> Dict[str, Any]:
         schema="shared_noise_guard/v1",
         seeds=dict(start=seeds[0], end=seeds[-1], count=len(seeds)),
         total_trials=len(ALL_SCENARIOS) * len(seeds),
-        runtime=dict(wall_seconds=round(wall_s, 3), peak_rss_mb=round(rss_mb, 2)),
+        runtime=dict(wall_seconds=round(wall_s, 3), cpu_seconds=round(cpu_s, 3), peak_rss_mb=round(rss_mb, 2)),
         scenario_broadband_common=scenario_common,
         discriminators=summary,
     )
@@ -237,7 +239,7 @@ def format_markdown(report: Dict[str, Any]) -> str:
     )
     lines.append(
         f"- **Runtime (single-threaded pure stdlib):** `{rt['wall_seconds']:.3f} s` wall time "
-        f"(cap `< 20.0 s`), `{rt['peak_rss_mb']:.2f} MiB` peak RSS (cap `< 150 MiB`)."
+        f"(`{rt['cpu_seconds']:.3f} s` CPU time; cap `< 20.0 s`), `{rt['peak_rss_mb']:.2f} MiB` peak RSS (cap `< 150 MiB`)."
     )
     lines.append("")
     lines.append("## 1. Gate Summary Across Competing Discriminators")
@@ -298,7 +300,7 @@ def format_markdown(report: Dict[str, Any]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run locked shared_noise_guard benchmark.")
-    parser.add_argument("--seed-start", type=int, default=12000)
+    parser.add_argument("--seed-start", type=int, default=13000)
     parser.add_argument("--seed-count", type=int, default=100)
     parser.add_argument("--json-out", type=Path, default=HERE / "results.json")
     parser.add_argument("--md-out", type=Path, default=HERE / "RESULTS.md")

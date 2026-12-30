@@ -47,26 +47,27 @@ class TestStdlibIsolationAndDSP(unittest.TestCase):
 
     def test_fft_matches_exact_dft(self) -> None:
         rng = random.Random(42)
-        n = 64
-        sig = [complex(rng.gauss(0.0, 1.0), rng.gauss(0.0, 1.0)) for _ in range(n)]
-        fast = fft_complex(sig, n)
-        for k in range(n):
-            ref = sum(sig[t] * cmath.exp(-2j * math.pi * k * t / n) for t in range(n))
-            self.assertAlmostEqual(fast[k].real, ref.real, places=9)
-            self.assertAlmostEqual(fast[k].imag, ref.imag, places=9)
+        for n in (32, 64):  # tests both Radix-2 (32) and Radix-4 (64)
+            sig = [complex(rng.gauss(0.0, 1.0), rng.gauss(0.0, 1.0)) for _ in range(n)]
+            fast = fft_complex(sig, n)
+            for k in range(n):
+                ref = sum(sig[t] * cmath.exp(-2j * math.pi * k * t / n) for t in range(n))
+                self.assertAlmostEqual(fast[k].real, ref.real, places=9)
+                self.assertAlmostEqual(fast[k].imag, ref.imag, places=9)
 
     def test_rfft_pair_matches_single(self) -> None:
         rng = random.Random(99)
-        x = [rng.gauss(0.0, 1.0) for _ in range(300)]
-        y = [rng.gauss(0.0, 1.0) for _ in range(300)]
-        px, py = rfft_pair(x, y, 512, max_bin=120)
-        sx = rfft_single(x, 512, max_bin=120)
-        sy = rfft_single(y, 512, max_bin=120)
-        for k in range(121):
-            self.assertAlmostEqual(px[k].real, sx[k].real, places=9)
-            self.assertAlmostEqual(px[k].imag, sx[k].imag, places=9)
-            self.assertAlmostEqual(py[k].real, sy[k].real, places=9)
-            self.assertAlmostEqual(py[k].imag, sy[k].imag, places=9)
+        for n, size in ((300, 512), (600, 1024)):
+            x = [rng.gauss(0.0, 1.0) for _ in range(n)]
+            y = [rng.gauss(0.0, 1.0) for _ in range(n)]
+            px, py = rfft_pair(x, y, size, max_bin=120)
+            sx = rfft_single(x, size, max_bin=120)
+            sy = rfft_single(y, size, max_bin=120)
+            for k in range(121):
+                self.assertAlmostEqual(px[k].real, sx[k].real, places=9)
+                self.assertAlmostEqual(px[k].imag, sx[k].imag, places=9)
+                self.assertAlmostEqual(py[k].real, sy[k].real, places=9)
+                self.assertAlmostEqual(py[k].imag, sy[k].imag, places=9)
 
     def test_parabolic_peak_and_autocorr_and_bicoherence(self) -> None:
         for true_bpm in (73.4, 131.7):
@@ -123,6 +124,13 @@ class TestStdlibIsolationAndDSP(unittest.TestCase):
                 ref[start + i] += (p[i] - mp) / win
         for i in range(n):
             self.assertAlmostEqual(fast[i], ref[i], places=10)
+        # Verify 92%-overlap hop=4 POS matches exact hop=1 to correlation > 0.999
+        fast_h4 = pos_trace(r, g, b, win, hop=4)
+        m1 = sum(fast) / n
+        m4 = sum(fast_h4) / n
+        num = sum((a - m1) * (b_v - m4) for a, b_v in zip(fast, fast_h4))
+        den = math.sqrt(sum((a - m1) ** 2 for a in fast) * sum((b_v - m4) ** 2 for b_v in fast_h4))
+        self.assertGreater(num / den, 0.999)
 
     def test_roc_auc_exact(self) -> None:
         self.assertAlmostEqual(roc_auc([3.0, 4.0], [1.0, 2.0]), 1.0, places=12)
@@ -144,11 +152,17 @@ class TestScenarioInvariantsDevSeeds(unittest.TestCase):
             self.assertEqual(len(t1.rgb[0][0]), N_FRAMES)
 
     def test_spatial_starvation_regimes_hit_v04_blind_zones(self) -> None:
+        clean_commons = []
         for seed in self.DEV_SEEDS:
+            ev_cl = extract_evidence(generate_trial("pos_clean", seed).rgb)
+            clean_commons.append(ev_cl.v04_common)
             ev_hi = extract_evidence(generate_trial("pos_high_common_starved", seed).rgb)
             ev_lo = extract_evidence(generate_trial("pos_low_common_starved", seed).rgb)
             self.assertGreater(ev_hi.v04_common, 0.90)
             self.assertLess(ev_lo.v04_common, 0.45)
+        mean_clean_common = sum(clean_commons) / len(clean_commons)
+        self.assertGreater(mean_clean_common, 0.50)
+        self.assertLess(mean_clean_common, 0.88)
 
     def test_smix_enters_v04_lag_and_common_window(self) -> None:
         in_window = 0
