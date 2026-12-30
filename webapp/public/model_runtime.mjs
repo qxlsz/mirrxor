@@ -200,14 +200,38 @@ function reflectIndex(i, n) {
   return i;
 }
 
-// Exact JS port of macpulse/features.py::detect_awb_step (awb_coherent_v2_dual).
-// Fails closed (true) on non-finite or malformed RGB arrays.
-export function detectAwbStep(rgb) {
-  if (!Array.isArray(rgb) || rgb.length === 0) return true;
+function awbQuorumTriggered(step, mLen, numCh, sigmaStep, absLimits) {
+  if (mLen <= 0) return false;
+  for (let c = 0; c < numCh; c++) {
+    const lim = absLimits[c];
+    const thr30 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3]);
+    const thr31 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3 + 1]);
+    const thr32 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3 + 2]);
+    const thr20 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3]);
+    const thr21 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3 + 1]);
+    const thr22 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3 + 2]);
+    for (let i = 0; i < mLen; i++) {
+      const off = (i * numCh + c) * 3;
+      const v0 = step[off],
+        v1 = step[off + 1],
+        v2 = step[off + 2];
+      if (v0 > thr30 && v1 > thr31 && v2 > thr32) return true;
+      if (v0 < -thr30 && v1 < -thr31 && v2 < -thr32) return true;
+      const p2 = (v0 > thr20 ? 1 : 0) + (v1 > thr21 ? 1 : 0) + (v2 > thr22 ? 1 : 0);
+      if (p2 >= 2) return true;
+      const n2 = (v0 < -thr20 ? 1 : 0) + (v1 < -thr21 ? 1 : 0) + (v2 < -thr22 ? 1 : 0);
+      if (n2 >= 2) return true;
+    }
+  }
+  return false;
+}
+
+function computeAwbPrefixAndSigma(rgb) {
+  if (!Array.isArray(rgb) || rgb.length === 0) return { invalid: true };
   const tLen = rgb.length;
   for (let t = 0; t < tLen; t++) {
     const frame = rgb[t];
-    if (!Array.isArray(frame) || frame.length !== 3) return true;
+    if (!Array.isArray(frame) || frame.length !== 3) return { invalid: true };
     for (let r = 0; r < 3; r++) {
       const c = frame[r];
       if (
@@ -217,11 +241,11 @@ export function detectAwbStep(rgb) {
         !Number.isFinite(c[1]) ||
         !Number.isFinite(c[2])
       ) {
-        return true;
+        return { invalid: true };
       }
     }
   }
-  if (tLen < 2 * AWB_W_EDGE) return false;
+  if (tLen < 2 * AWB_W_EDGE) return { invalid: false, short: true, tLen };
 
   // ch[t * 12 + c * 3 + r] for c in 0..3 (ln R/G, ln B/G, ln R/B, ln G), r in 0..2
   const ch = new Float64Array(tLen * 12);
@@ -270,75 +294,51 @@ export function detectAwbStep(rgb) {
     for (let k = 0; k < 12; k++) cs[next + k] = cs[prev + k] + ch[prev + k];
   }
 
-  function quorumTriggered(step, mLen, numCh, sigmaStep, absLimits) {
-    if (mLen <= 0) return false;
-    for (let c = 0; c < numCh; c++) {
-      const lim = absLimits[c];
-      const thr30 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3]);
-      const thr31 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3 + 1]);
-      const thr32 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3 + 2]);
-      const thr20 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3]);
-      const thr21 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3 + 1]);
-      const thr22 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3 + 2]);
-      for (let i = 0; i < mLen; i++) {
-        const off = (i * numCh + c) * 3;
-        const v0 = step[off],
-          v1 = step[off + 1],
-          v2 = step[off + 2];
-        if (v0 > thr30 && v1 > thr31 && v2 > thr32) return true;
-        if (v0 < -thr30 && v1 < -thr31 && v2 < -thr32) return true;
-        const p2 = (v0 > thr20 ? 1 : 0) + (v1 > thr21 ? 1 : 0) + (v2 > thr22 ? 1 : 0);
-        if (p2 >= 2) return true;
-        const n2 = (v0 < -thr20 ? 1 : 0) + (v1 < -thr21 ? 1 : 0) + (v2 < -thr22 ? 1 : 0);
-        if (n2 >= 2) return true;
-      }
-    }
-    return false;
-  }
+  return { invalid: false, short: false, tLen, sigma, cs };
+}
 
-  for (const [w, lims] of AWB_SCALES) {
-    const boxLen = tLen - w + 1;
-    const mLen = boxLen - w;
-    if (mLen <= 0) continue;
-    const invW = 1 / w;
-    const m = new Float64Array(boxLen * 12);
-    for (let i = 0; i < boxLen; i++) {
-      const a = i * 12;
-      const b = (i + w) * 12;
-      for (let k = 0; k < 12; k++) m[a + k] = (cs[b + k] - cs[a + k]) * invW;
-    }
-    const step = new Float64Array(mLen * 12);
-    for (let i = 0; i < mLen; i++) {
-      for (let k = 0; k < 12; k++) {
-        const center = m[(i + w) * 12 + k] - m[i * 12 + k];
-        if (mLen <= w) {
-          step[i * 12 + k] = center;
+function computeAwbRampCancelledStep(cs, tLen, w) {
+  const boxLen = tLen - w + 1;
+  const mLen = boxLen - w;
+  if (mLen <= 0) return { mLen: 0, step: new Float64Array(0) };
+  const invW = 1 / w;
+  const m = new Float64Array(boxLen * 12);
+  for (let i = 0; i < boxLen; i++) {
+    const a = i * 12;
+    const b = (i + w) * 12;
+    for (let k = 0; k < 12; k++) m[a + k] = (cs[b + k] - cs[a + k]) * invW;
+  }
+  const step = new Float64Array(mLen * 12);
+  // Flanking slices require boxLen >= 3 * w (mLen >= 2 * w); fall back to center on ultra-short slices.
+  const canCancelRamp = mLen >= 2 * w;
+  for (let i = 0; i < mLen; i++) {
+    for (let k = 0; k < 12; k++) {
+      const center = m[(i + w) * 12 + k] - m[i * 12 + k];
+      if (!canCancelRamp) {
+        step[i * 12 + k] = center;
+      } else {
+        let flank;
+        if (i < w) {
+          flank = m[(i + 2 * w) * 12 + k] - m[(i + w) * 12 + k];
+        } else if (i >= mLen - w) {
+          flank = m[i * 12 + k] - m[(i - w) * 12 + k];
         } else {
-          let flank;
-          if (i < w) {
-            flank = m[(i + 2 * w) * 12 + k] - m[(i + w) * 12 + k];
-          } else if (i >= mLen - w) {
-            flank = m[i * 12 + k] - m[(i - w) * 12 + k];
-          } else {
-            flank =
-              0.5 *
-              (m[i * 12 + k] -
-                m[(i - w) * 12 + k] +
-                (m[(i + 2 * w) * 12 + k] - m[(i + w) * 12 + k]));
-          }
-          const signC = center > 0 ? 1 : center < 0 ? -1 : 0;
-          const ramp = Math.max(0, signC * flank);
-          step[i * 12 + k] = signC * Math.max(0, Math.abs(center) - ramp);
+          flank =
+            0.5 *
+            (m[i * 12 + k] -
+              m[(i - w) * 12 + k] +
+              (m[(i + 2 * w) * 12 + k] - m[(i + w) * 12 + k]));
         }
+        const signC = center > 0 ? 1 : center < 0 ? -1 : 0;
+        const ramp = Math.max(0, signC * flank);
+        step[i * 12 + k] = signC * Math.max(0, Math.abs(center) - ramp);
       }
     }
-    const scaleFactor = Math.sqrt(2 / w);
-    const sigmaStep = new Float64Array(12);
-    for (let k = 0; k < 12; k++) sigmaStep[k] = sigma[k] * scaleFactor;
-    if (quorumTriggered(step, mLen, 4, sigmaStep, lims)) return true;
   }
+  return { mLen, step };
+}
 
-  // Edge guard (w = 3)
+function computeAwbEdgeStep(cs, tLen) {
   const wE = AWB_W_EDGE;
   const wMin = AWB_SCALES[0][0];
   const eIdxSet = new Set();
@@ -362,10 +362,64 @@ export function detectAwbStep(rgb) {
     const o = j * 9;
     for (let k = 0; k < 9; k++) stepE[o + k] = mE[a + k] - mE[b + k];
   }
-  const edgeFactor = Math.sqrt(2 / wE);
+  return { count: eIdx.length, stepE };
+}
+
+// Closely coupled numerical helper exposing AWB intermediate arrays for cross-language parity verification.
+export function computeAwbStepMetrics(rgb) {
+  const prep = computeAwbPrefixAndSigma(rgb);
+  if (prep.invalid) return { triggered: true, invalid: true, sigma: null, scales: [], edge: null };
+  if (prep.short) return { triggered: false, invalid: false, sigma: null, scales: [], edge: null };
+  const { tLen, sigma, cs } = prep;
+  let triggered = false;
+  const scales = [];
+  for (const [w, lims] of AWB_SCALES) {
+    const { mLen, step } = computeAwbRampCancelledStep(cs, tLen, w);
+    const scaleFactor = Math.sqrt(2 / w);
+    const sigmaStep = new Float64Array(12);
+    for (let k = 0; k < 12; k++) sigmaStep[k] = sigma[k] * scaleFactor;
+    const scaleTriggered = awbQuorumTriggered(step, mLen, 4, sigmaStep, lims);
+    if (scaleTriggered) triggered = true;
+    scales.push({ w, mLen, step, sigmaStep, triggered: scaleTriggered });
+  }
+  const { count, stepE } = computeAwbEdgeStep(cs, tLen);
+  const edgeFactor = Math.sqrt(2 / AWB_W_EDGE);
   const sigmaE = new Float64Array(9);
   for (let k = 0; k < 9; k++) sigmaE[k] = sigma[k] * edgeFactor;
-  return quorumTriggered(stepE, eIdx.length, 3, sigmaE, AWB_EDGE_LIMITS);
+  const edgeTriggered = awbQuorumTriggered(stepE, count, 3, sigmaE, AWB_EDGE_LIMITS);
+  if (edgeTriggered) triggered = true;
+  return {
+    triggered,
+    invalid: false,
+    sigma,
+    scales,
+    edge: { w: AWB_W_EDGE, count, step: stepE, sigmaStep: sigmaE, triggered: edgeTriggered },
+  };
+}
+
+// Exact JS port of macpulse/features.py::detect_awb_step (awb_coherent_v2_dual).
+// Fails closed (true) on non-finite or malformed RGB arrays.
+export function detectAwbStep(rgb) {
+  const prep = computeAwbPrefixAndSigma(rgb);
+  if (prep.invalid) return true;
+  if (prep.short) return false;
+  const { tLen, sigma, cs } = prep;
+
+  for (const [w, lims] of AWB_SCALES) {
+    const { mLen, step } = computeAwbRampCancelledStep(cs, tLen, w);
+    if (mLen <= 0) continue;
+    const scaleFactor = Math.sqrt(2 / w);
+    const sigmaStep = new Float64Array(12);
+    for (let k = 0; k < 12; k++) sigmaStep[k] = sigma[k] * scaleFactor;
+    if (awbQuorumTriggered(step, mLen, 4, sigmaStep, lims)) return true;
+  }
+
+  // Edge guard (w = 3)
+  const { count, stepE } = computeAwbEdgeStep(cs, tLen);
+  const edgeFactor = Math.sqrt(2 / AWB_W_EDGE);
+  const sigmaE = new Float64Array(9);
+  for (let k = 0; k < 9; k++) sigmaE[k] = sigma[k] * edgeFactor;
+  return awbQuorumTriggered(stepE, count, 3, sigmaE, AWB_EDGE_LIMITS);
 }
 
 // Sustained AWB / auto-exposure step detector for the built-in POS/CHROM baseline:
@@ -1459,7 +1513,7 @@ export class ModelRuntime {
     }
 
     if (this._bundle?.architecture === "temporal_conv1d") {
-      if (detectBuiltinAwbStep(rgb)) {
+      if (detectAwbStep(rgb)) {
         return {
           bpm: null,
           trace: [],
