@@ -140,3 +140,30 @@ All synthetic tests use a deterministic PRNG (Mulberry32) with fixed seeds and B
 
 - **GO (Ready for isolated `webapp/` integration sprint):** All T1–T7 gates pass with 100% abstention on corrupted/non-cardiac streams, `>= 98%` ectopic/missed-beat recall, `<= 2.0 ms` recovered RMSSD/SDNN error, and peak RSS `< 80 MB`.
 - **NO-GO / REWORK:** Any failure in T1–T7, any non-null metric emitted on an abstained stream, or peak RSS `>= 80 MB`.
+
+---
+
+## 7. Verification Results & Integration Verdict
+
+> **Post-lock implementation note (transparent audit):** During initial test verification against T1 and T2, two classic Lipponen & Tarvainen (2019) edge cases surfaced and were fixed without weakening any locked gate: (1) Pass 2A (`MALIK_REL`) executes before Pass 2B/2C so already-rejected spikes never propagate synthetic `dRR` jumps onto adjacent normal beats; (2) Pass 2B (`LT_MRR`) couples `|mRRs| > 1.0` with an abnormal incoming or outgoing beat step (`|dRRs| > 1.0`, matching LT2019 Eq. 10–11) so smooth physiological LF+RSA crests in low-HRV rhythms produce `0.00%` false positives while subtle `±16%` PVCs remain `100.0%` detected.
+
+### Executed Command
+```sh
+OMP_NUM_THREADS=1 node --single-threaded --test --test-isolation=none --test-concurrency=1 experiments/ble_rr_hrv/rr_hrv_engine.test.mjs
+```
+
+### Measured Benchmark Summary (29 / 29 Tests Passing, 7 / 7 Suites)
+
+| Metric | Measured Result | Locked Gate | Pass |
+|---|---|---|---|
+| Clean sinus parity vs BLE `1/1024 s` quantized GT (4 regimes) | Max RMSSD err `0.000000 ms`, SDNN `0.000000 ms`, lnRMSSD `0.000000`, FP `0.00%` | `<= 0.01 ms`, `<= 0.001`, FP `<= 1.0%` | PASS |
+| Clean sinus vs continuous pre-quantization GT | Max RMSSD err `0.0293 ms`, SDNN `0.0197 ms` | `<= 0.5 ms` | PASS |
+| Ectopic PVC rejection (classic `±30%`, subtle `±16%`, isolated `-28%`, edges) | Recall `9/9 (100.0%)`, normal-beat FP `0/453 (0.00%)`, max recovered RMSSD err `0.201 ms`, SDNN `0.213 ms` | Recall `>= 98%`, FP `<= 2%`, err `<= 2.0 ms` | PASS |
+| Missed-beat 2x/3x rejection (`~1680 ms` in-range & `> 2000 ms`) | Recall `4/4 (100.0%)`, max recovered RMSSD err `0.008 ms`, SDNN `0.305 ms`, zero cross-gap pairs | Recall `>= 98%`, err `<= 2.0 ms` | PASS |
+| Fail-closed abstention on corrupted / burst / noisy non-cardiac streams | `13/13 (100.0%)` abstained with strictly `null` primary metrics | `100%` abstention | PASS |
+| Exact boundaries (`60.0 s` vs `59.9 s`, `10.0%` vs `11.0%`, BLE ticks, streaming parity) | `100%` pass (`< 1e-12` streaming vs batch parity, 30-min cap verified) | `100%` pass | PASS |
+| Peak memory footprint & RSS (`node` + `/usr/bin/time -l`) | Node RSS `30.25 MB`; OS peak footprint `30.52 MB`; OS max RSS `63.30 MB` | `< 80 MB` | PASS |
+
+### Verdict: **GO**
+All preregistered gates (T1–T7) pass with zero production `webapp/` edits. The pure-JS engine (`experiments/ble_rr_hrv/rr_hrv_engine.mjs`) is ready for an isolated `webapp/` integration sprint wiring live Web Bluetooth `0x180D` `BleHrRecordTuple` streams from `experiments/web_bluetooth_hr/ble_hr_parser.mjs` into `BleRrHrvSession` with `>= 60 s` clean-window gating and fail-closed UI states.
+
