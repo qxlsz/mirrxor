@@ -93,6 +93,58 @@ Implemented in `experiments/mrxr_codec/ephemeral_store.py` (pure Python stdlib, 
 
 ---
 
-## 5. Verification Results (To Be Populated After Implementation)
+## 5. Verification Results & Phase 2 Integration Readiness Verdict
 
-*Pending implementation and single-threaded test execution.*
+### 5.1 Single-Threaded Test Summary (`28 / 28` Passing, Zero External Dependencies)
+
+All test suites ran serially with `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`, single-threaded Node (`node --single-threaded --test --test-isolation=none --test-concurrency=1`), and Python 3.9.6 (`python3 -m unittest`):
+
+| Suite | Command | Pass / Total | Runtime | Measured OS Peak RSS | Gates Covered |
+|---|---|---:|---:|---:|---|
+| `test_mrxr_js.mjs` | `node --single-threaded --test --test-isolation=none --test-concurrency=1 experiments/mrxr_codec/test_mrxr_js.mjs` | **7 / 7** | 7.95 s | 162.7 MiB multi-clip test (`101.7 MiB` single 60 s Profile A encode+validate+decode; `< 150 MiB` steady RSS) | G1, G2, G3, G4 |
+| `test_mrxr_py.py` | `python3 -m unittest -v experiments/mrxr_codec/test_mrxr_py.py` | **5 / 5** | 23.36 s | **107.8 MiB** | G1, G3, G4 |
+| `test_ephemeral_store.py` | `python3 -m unittest -v experiments/mrxr_codec/test_ephemeral_store.py` | **12 / 12** | 0.39 s | **20.2 MiB** | G5 (RFC 7748 X25519, RFC 8032 Ed25519, AEAD, state machine, TTL, revoke, audit) |
+| `test_cross_language.py` | `python3 -m unittest -v experiments/mrxr_codec/test_cross_language.py` | **4 / 4** | 13.12 s | **110.5 MiB** | G1, G2, G3 (JS↔Python 60 s bit-exact decode, OpenSSL X25519/Ed25519 parity, corruption parity) |
+| **Total** | | **28 / 28** | **44.82 s** | **< 150 MiB per-clip** | **G1–G5** |
+
+### 5.2 Synthetic 60 s @ 30 fps (1,800 Frames) Compression & Size Matrix (Gate G4)
+
+Measured on synthetic realistic 8-bit 4:4:4 sRGB skin ROI streams (forehead + left cheek + right cheek + background reference, pulsatile cardiac modulation + slow illumination drift + per-tile pixel Gaussian read noise `σ_tile`, intra keyframe every 60 frames, ZigZag temporal residual + RFC 1951 `deflate-raw`):
+
+| Profile | Tile Noise `σ_tile` (LSB) | Raw 60 s Size | Compressed Bytes | Compressed MiB | Ratio | Bits / Byte | Budget Check |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **Profile A** (`4,608 px/f`) | `0.5` | `23.73 MiB` | `7,190,183 B` | **6.86 MiB** | `3.46×` | `2.31` | PASS (`<= 10 MiB` stretch) |
+| **Profile A** (`4,608 px/f`) | `0.8` | `23.73 MiB` | `8,989,331 B` | **8.57 MiB** | `2.77×` | `2.89` | PASS (`<= 10 MiB` stretch) |
+| **Profile A** (`4,608 px/f`) | `1.0` | `23.73 MiB` | `9,852,935 B` | **9.40 MiB** | `2.53×` | `3.17` | PASS (`<= 10 MiB` stretch) |
+| **Profile A** (`4,608 px/f`) | `1.2` | `23.73 MiB` | `10,607,704 B` | **10.12 MiB** | `2.35×` | `3.41` | PASS (`<= 15 MiB` primary) |
+| **Profile A** (`4,608 px/f`) | `1.5` | `23.73 MiB` | `11,577,183 B` | **11.04 MiB** | `2.15×` | `3.72` | PASS (`<= 15 MiB` primary) |
+| **Profile A** (`4,608 px/f`) | `2.0` | `23.73 MiB` | `12,900,644 B` | **12.30 MiB** | `1.93×` | `4.15` | PASS (`<= 15 MiB` primary) |
+| **Profile A** (`4,608 px/f`) | `2.5` | `23.73 MiB` | `13,934,165 B` | **13.29 MiB** | `1.79×` | `4.48` | PASS (`<= 15 MiB` primary) |
+| **Profile B** (`1,920 px/f`) | `0.5` | `9.89 MiB` | `3,040,976 B` | **2.90 MiB** | `3.41×` | `2.35` | PASS (`<= 4.5 MiB` stretch) |
+| **Profile B** (`1,920 px/f`) | `0.8` | `9.89 MiB` | `3,789,672 B` | **3.61 MiB** | `2.74×` | `2.92` | PASS (`<= 4.5 MiB` stretch) |
+| **Profile B** (`1,920 px/f`) | `1.0` | `9.89 MiB` | `4,152,986 B` | **3.96 MiB** | `2.50×` | `3.20` | PASS (`<= 4.5 MiB` stretch) |
+| **Profile B** (`1,920 px/f`) | `1.2` | `9.89 MiB` | `4,467,920 B` | **4.26 MiB** | `2.32×` | `3.45` | PASS (`<= 4.5 MiB` stretch) |
+| **Profile B** (`1,920 px/f`) | `1.5` | `9.89 MiB` | `4,873,791 B` | **4.65 MiB** | `2.13×` | `3.76` | PASS (`<= 15 MiB` primary) |
+| **Profile B** (`1,920 px/f`) | `2.0` | `9.89 MiB` | `5,425,098 B` | **5.17 MiB** | `1.91×` | `4.19` | PASS (`<= 15 MiB` primary) |
+| **Profile B** (`1,920 px/f`) | `2.5` | `9.89 MiB` | `5,851,749 B` | **5.58 MiB** | `1.77×` | `4.52` | PASS (`<= 15 MiB` primary) |
+
+**Empirical Refinement to Preregistered Prediction (Honest Reporting):**
+- At realistic area-downsampled webcam tile noise (`σ_tile <= 1.0` LSB, corresponding to `σ_sensor ≈ 2.2` LSB raw 720p pixels box-averaged into `64×32`/`32×32` tiles), both **Profile A (`9.40 MiB`)** and **Profile B (`3.96 MiB`)** pass the `<= 10.0 MiB` and `<= 4.5 MiB` stretch targets.
+- Under un-averaged i.i.d. high-ISO noise (`σ_tile = 2.0` LSB directly on tile pixels), temporal differencing yields residual standard deviation `σ_Δ = √2 · 2.0 = 2.83` LSB, whose lossless Shannon entropy floor is `3.55 bits/B` (`10.52 MiB`), so `deflate-raw` lands at **`12.30 MiB`** (`12,900,644 B` in Python `zlib`; `12,898,499 B` in Node `CompressionStream`) for Profile A and **`5.17 MiB`** (`5,425,098 B`) for Profile B. This still passes Gate G4's primary budget (`<= 15.0 MiB`, `87.7%` smaller than Phase 1's `100 MiB` cap) and confirms why keeping `MAX_MRXR_BYTES = 16 MiB` and enforcing high-quality area-averaging downsampling in browser/Mac capture are both essential for Phase 2.
+
+### 5.3 Gate-by-Gate Verdict
+
+- **G1 (rPPG Signal Fidelity): PASS** — Bit-exact pixel & telemetry reconstruction (`max_abs_diff == 0`, `sha256` match across all `24,883,200` bytes / 1,800 frames), `ΔSNR = 0.00 dB`, `ΔHR_MAE = 0.00 BPM`, waveform Pearson `r = 1.000000000000` across `60 / 72 / 96 / 138 BPM` and `18–30 fps` VFR jitter.
+- **G2 (Cross-Language Parity & ROI Hygiene): PASS** — Bidirectional **JS (`mrxr.mjs`) → Python (`mrxr.py`)** and **Python → JS** byte-exact pixel & telemetry decode verified on full 60 s Profile A & Profile B clips; `evaluateRoiHygiene()` enforces periocular/nasal/oral/overlap exclusion and rejects low-skin / horizontal eyebrow-edge intrusion; Python pure-stdlib RFC 7748 X25519 & RFC 8032 Ed25519 match Node 26 OpenSSL byte-for-byte.
+- **G3 (Zero Residual Metadata & Fail-Closed Parsing): PASS** — `0` forbidden metadata tokens (`Exif`, `JFIF`, `moov`, `ftyp`, `Lavf`, `Apple`, `Chrome`, `GPSLatitude`, etc.) in `.mrxr` outputs; 14+ corruption/spoofing/zip-bomb cases (bad magic, header/chunk CRC flips, reserved flags, missing sRGB flag, non-monotonic or epoch `ptsUs`, trailing bytes outside or inside deflate chunks, decompression bombs, `> 16 MiB`) fail closed identically in JS and Python.
+- **G4 (Compression & Footprint Budget): PASS** — `6.86–9.40 MiB` (Profile A) and `2.90–3.96 MiB` (Profile B) under area-downsampled webcam noise (`σ_tile <= 1.0` LSB), and `11.04–13.29 MiB` (Profile A) / `4.65–5.58 MiB` (Profile B) even under heavy un-averaged low-light noise (`σ_tile = 1.5–2.5` LSB), staying under the `15 MiB` primary target and `16 MiB` hard ceiling.
+- **G5 (Atomic Pull-Ack & Auto-Nuke Lifecycle): PASS** — All 8 lifecycle invariants verified deterministically: zero-knowledge X25519 DEK wrapping + crypto-shredding, mid-pull crash lease reversion (`120 s`), post-nuke idempotent receipt retry + `410 Gone` on mismatch, `403` rejection of forged/mismatched receipts without deleting clips, `24 h` TTL expiry + `> 72 h` startup config rejection, immediate `STAGED`/`LEASED` user revocation + in-flight token blocking, startup orphan `.part`/`.enc` sweep, and zero-PII hash-chained `audit.ndjson` tamper detection.
+
+### 5.4 Phase 2 Integration Readiness Verdict
+
+**GO — Ready for Phase 2 Production Integration (`tools/studio_ingest/`, `webapp/`, `mac_app/`).**
+Recommended production transfer notes:
+1. Port `mrxr.mjs` directly into `tools/studio_ingest/mrxr.mjs` and `webapp/public/mrxr.mjs` (browser Web Streams path and Node `node:zlib` path are already unified in one zero-dependency ESM module).
+2. Port `ephemeral_store.py`'s exact state machine, canonical Ed25519 receipt contract, revocation semantics, and hash-chained zero-PII tombstone schema into `tools/studio_ingest/server.mjs` + `crypto.mjs` using native Node 22+ `node:crypto` AES-256-GCM / X25519 / Ed25519 (cross-language X25519/Ed25519 wire parity is already verified against Node OpenSSL).
+3. Enforce area-averaging ROI downsampling (`imageSmoothingQuality = 'high'` / `INTER_AREA`) in browser & macOS capture so Profile A stays inside the `<= 10 MiB` stretch budget under typical lighting while keeping the `16 MiB` receiver cap for low-light headroom.
+
