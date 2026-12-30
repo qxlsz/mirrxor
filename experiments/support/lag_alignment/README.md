@@ -1,8 +1,9 @@
 # Hann-Kernel Lag-Matched Reference Alignment & 2.5 BPM Ramp-Gate Prototype — Preregistration Lock
 
-> **Status:** `PREREGISTERED — LOCKED PRIOR TO IMPLEMENTATION AND BENCHMARK EXECUTION`
+> **Status:** `COMPLETED — PREREGISTERED LOCK (609e1ac) + AUDITED BENCHMARK & POST-HOC DIAGNOSTIC ABLATION`
 > **Date:** 2026-12-29
 > **Branch:** `qxlsz/sprint-lag-matched-align` (based cleanly on `origin/main` `adadbb6`)
+> **Preregistration Commit (Pre-Code Lock):** `609e1ac6756ef9bbcfe6dd8f6c621510d12d3994` (`609e1ac`) — Sections 1–6 below are preserved verbatim from the pre-code commit.
 > **Upstream Audit:** `origin/qxlsz/sprint-ptt-physiological-lag` (`026c2cb`, `docs/face-wrist-ptt-lag-audit.md`)
 > **Scope:** Isolated, pure-stdlib Python synthetic benchmark and reference-alignment prototype strictly under `experiments/support/lag_alignment/`. Zero edits to production `mac_app/`, `webapp/`, or `watch_reference/`.
 
@@ -149,4 +150,136 @@ For every `(policy, scenario)`:
 
 ---
 
-*(End of Pre-Execution Preregistration Lock. Benchmark implementation, unit tests, and audited results will be added in subsequent commits.)*
+*(End of Pre-Execution Preregistration Lock from commit `609e1ac`. Implementation note: Section 5.1 listed `0.8789 BPM/bin` for a `1024`-pt FFT at `30 Hz`; exact bin spacing is `30/1024 × 60 = 1.7578 BPM/bin` for `1024`-pt and `3.5156 BPM/bin` for `512`-pt, refined via continuous log-power parabolic interpolation and bin-spacing-normalized spectral density `best / (total * df_bpm) >= 0.09`. Sections 7–11 below report exact locked benchmark results and clearly separated post-hoc diagnostic ablations.)*
+
+---
+
+## 7. Locked Preregistered Benchmark Results (`results.json`)
+
+**Run Environment & Resource Audit:** Python `3.9.6`, pure stdlib, single-threaded (`OMP/OPENBLAS/MKL/VECLIB=1`), `195` trials (`13` scenarios × `15` seeds `20000..20014`), `3,293` unique 20 s Hann-FFT windows evaluated.
+- **Wall Time:** **`8.998 s`** (`< 15.0 s` cap — **PASS**)
+- **Peak RSS:** **`19.92 MB`** (`< 100 MB` cap — **PASS**)
+- **Unit Tests (`test_lag_alignment.py`, disjoint seeds `5000..5009`):** **`10 / 10` PASS** (`0.125 s`)
+
+### 7.1 Preregistered Gate Scorecard (`G1–G6` — Untouched Locked Protocol)
+
+| Gate | Verdict | Locked Measurements (`results.json`) | Diagnostic Note |
+|---|---|---|---|
+| **`G1` (Ramp `>2 BPM` Reduction, `0.50–3.00 BPM/s`)** | **PASS** | `P1`: `11.70%`, `P2`: `35.32%` → **`P5`: `0.00%` (`-100.0%`)**, **`P6`: `0.00%` (`-100.0%`)** | Exceeds `>= 85%` reduction and `<= 2.0%` ceiling. |
+| **`G2` (`0.25 BPM/s` Boundary Safety)** | **PASS** | `P6`: `0.00% >2 BPM`, MAE `1.028 BPM` vs `P2`: `46.00% >2 BPM`, MAE `1.927 BPM` (`P5`: `0.00%`, MAE `0.466 BPM`) | Strictly beats `P2` and stays well within `<= 10%` / `<= 1.25 BPM`. |
+| **`G3` (Steady-State Non-Starvation)** | **FAIL** | `steady_calm`: `P6` `100.0%` yield (`0.0% >2 BPM`, MAE `0.208`); `steady_hrv_noisy`: `P6` **`17.57%`** yield (`0.0% >2 BPM`), **identical to `P2` (`17.57%`)** | **Caught `camera.js` half-window ENBW bug:** `122/148` rejections were `camera_half_abstain` (reusing 20 s `0.09` mass floor on 10 s half-windows with `2×` wider ENBW); `P5`/`P6` added **0.0 pp** extra rejection! Fixed to **`100.0%` yield** in Section 9 post-hoc ablation. |
+| **`G4` (Recovery, Orthostatic & Burst Protection)** | **FAIL** | `orthostatic_stand`: **PASS** (`0.00% >2 BPM` vs `10.34%`/`18.97%`, yield `27.59%`). `post_exertion_recovery`: `0.00% >2 BPM` (`-100%`), yield `0.48%` (`<20%`). `short_burst_transient`: `0.00% >2 BPM` (`-100%`), yield `8.02%` (`<35%`). | Error reduction hit **`100.0%` (`0.00% >2 BPM`)** on all 3 scenarios, but (a) `>93%` of `post_exertion_recovery` genuinely exceeds `|r| = 0.25 BPM/s` (needing bench-calibrated `P7`, which hits **`68.1%` yield at `0.00% >2 BPM`!**), and (b) `026c2cb` Rec 3's `35 s` Watch guard contradicts its `6.0 BPM` range cap (`0.25 × 35 = 8.75 BPM`). |
+| **`G5` (Variable `4–10 s` Watch Lag Grid `0.75 BPM/s`)** | **PASS** | `P1` bias@4 s: **`-4.216`**, `P2` bias@4 s: **`+2.905`**, `P2` bias@10 s: **`+7.513`**; pooled MAE `P4` (`1.400`) `< P1` (`2.071`) `< P2` (`5.242`); `P6` max `>2 BPM` across all 5 lags: **`0.00%`**; `P7` MAE: **`0.322 BPM`** | Clean confirmation of opposite-sign biases and minimax/calibrated Hann integration across both 2-pole gamma and boxcar Watch filters. |
+| **`G6` (ECG Control, Gaps & Resource Cap)** | **PASS** | ECG MAE: `P4` **`0.082 BPM`** vs `P1` **`7.507 BPM`**; `watch_workout_gaps` `P6`: **`0.00% >2 BPM`**; `wall = 8.998 s`, `RSS = 19.92 MB` | Hann integration cuts ECG MAE `6.1×` below single-point midpoint (`0.502` → `0.082 BPM`) and blocks dropout holes cleanly. |
+
+### 7.2 Pooled Moderate-to-Extreme Ramps (`ramp_0p50`, `ramp_1p00`, `ramp_2p00`, `ramp_3p00`; `n_opp = 487`)
+
+| Policy | Yield (%) | `>2 BPM` Overall (%) | `>2 BPM` Accepted (%) | MAE (BPM) | P95 Abs Err (BPM) | Ramp-Aligned Bias (BPM) |
+|---|---:|---:|---:|---:|---:|---:|
+| `P1_causal_legacy` | 36.55 | 11.70 | 32.02 | 1.614 | 3.476 | **−1.553** |
+| `P2_midpoint_legacy` | 36.96 | **35.32** | **95.56** | **3.956** | 7.958 | **+3.956** |
+| `P3_hann_prior4p5_legacy` | 36.96 | 10.68 | 28.89 | 1.403 | 3.297 | +1.384 |
+| `P4_hann_prior7p0_legacy` | 36.96 | **1.03** | **2.78** | **0.792** | 1.717 | **−0.040** |
+| **`P5_hann_prior7p0_gate2p5_cam`** | 0.00 | **0.00** | — | — | — | — |
+| **`P6_hann_prior7p0_gate2p5_dual`** | 0.00 | **0.00** | — | — | — | — |
+| **`P7_hann_benchcal_legacy`** | **36.96** | **0.00** | **0.00** | **0.272** | **0.629** | +0.063 |
+| `P8_hann_benchcal_gate2p5_dual` | 0.00 | **0.00** | — | — | — | — |
+
+### 7.3 Per-Scenario Locked Summary (`P1` Causal vs `P2` Midpoint vs `P4` Minimax Hann vs `P5` Cam-2.5 vs `P6` Dual-2.5 vs `P7` Bench-Calibrated)
+
+Format per cell: `yield% / gt2_overall% / MAE` (`—` when zero accepted windows).
+
+| Scenario (`n_opp`) | `P1_causal_legacy` | `P2_midpoint_legacy` | `P4_hann_prior7p0_legacy` | `P5_hann7_gate2p5_cam` | `P6_hann7_gate2p5_dual` | `P7_hann_benchcal_legacy` |
+|---|---|---|---|---|---|---|
+| `steady_calm` (`148`) | `100.0 / 0.0 / 0.360` | `100.0 / 0.0 / 0.371` | `100.0 / 0.0 / 0.208` | **`100.0 / 0.0 / 0.208`** | **`100.0 / 0.0 / 0.208`** | `100.0 / 0.0 / 0.209` |
+| `steady_hrv_noisy` (`148`) | `20.9 / 0.0 / 0.698` | `17.6 / 0.0 / 0.575` | `17.6 / 0.0 / 0.375` | `17.6 / 0.0 / 0.375` | `17.6 / 0.0 / 0.375` | `17.6 / 0.0 / 0.405` |
+| `ramp_0p25` (`150`) | `100.0 / 0.7 / 0.647` | `100.0 / 46.0 / 1.927` | `100.0 / 0.0 / 0.471` | `48.7 / 0.0 / 0.466` | `2.0 / 0.0 / 1.028` | `100.0 / 0.0 / 0.271` |
+| `ramp_0p50` (`154`) | `100.0 / 24.7 / 1.381` | `100.0 / 94.8 / 3.446` | `100.0 / 0.0 / 0.705` | **`0.0 / 0.0 / —`** | **`0.0 / 0.0 / —`** | **`100.0 / 0.0 / 0.252`** |
+| `ramp_1p00` (`151`) | `15.9 / 12.6 / 3.111` | `17.2 / 17.2 / 6.979` | `17.2 / 3.3 / 1.308` | **`0.0 / 0.0 / —`** | **`0.0 / 0.0 / —`** | **`17.2 / 0.0 / 0.392`** |
+| `ramp_2p00` (`120`) | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` |
+| `ramp_3p00` (`62`) | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` |
+| `post_exertion_recovery` (`210`) | `56.7 / 16.7 / 1.584` | `68.1 / 57.6 / 4.048` | `68.1 / 6.7 / 0.983` | `4.8 / 0.0 / 0.612` | `0.5 / 0.0 / 0.326` | **`68.1 / 0.0 / 0.371`** |
+| `orthostatic_stand` (`174`) | `47.1 / 10.3 / 1.131` | `52.9 / 19.0 / 1.746` | `52.9 / 4.6 / 0.714` | `32.8 / 0.6 / 0.437` | **`27.6 / 0.0 / 0.308`** | `52.9 / 4.6 / 0.699` |
+| `short_burst_transient` (`162`) | `45.7 / 3.1 / 0.585` | `30.2 / 9.3 / 1.488` | `30.2 / 1.2 / 0.906` | `30.2 / 1.2 / 0.906` | **`8.0 / 0.0 / 0.846`** | `30.2 / 1.2 / 0.914` |
+| `watch_lag_grid_0p75` (`151`) | `100.0 / 47.7 / 2.071` | `100.0 / 99.3 / 5.242` | `100.0 / 37.1 / 1.400` | **`0.0 / 0.0 / —`** | **`0.0 / 0.0 / —`** | **`100.0 / 0.0 / 0.322`** |
+| `watch_workout_gaps` (`113`) | `100.0 / 5.3 / 0.686` | `100.0 / 34.5 / 1.448` | `51.3 / 0.0 / 0.453` | `30.1 / 0.0 / 0.355` | **`26.6 / 0.0 / 0.351`** | `54.0 / 0.0 / 0.348` |
+| `ecg_zero_lag_control` (`165`) | `100.0 / 100.0 / 7.507` | `100.0 / 0.0 / 0.502` | **`100.0 / 0.0 / 0.082`** | `0.0 / 0.0 / —` | `0.0 / 0.0 / —` | **`100.0 / 0.0 / 0.082`** |
+
+### 7.4 Stratified Watch Smoothing Lag Sweep (`watch_lag_grid_0p75`, `|r| = 0.75 BPM/s`, 2-Pole Gamma & Boxcar Kernels)
+
+Format per cell: `ramp_aligned_bias / MAE / gt2_overall%`.
+
+| True $\tau_{\text{watch}}$ | `P1_causal_legacy` | `P2_midpoint_legacy` | `P3_hann_prior4p5` | `P4_hann_prior7p0` | `P6_hann7_gate2p5_dual` | `P7_hann_benchcal` |
+|---:|---|---|---|---|---|---|
+| **`4.0 s`** | **`−4.216` / `4.216` / `100.0%`** | `+2.905` / `2.905` / `96.7%` | `−0.449` / `0.453` / `0.0%` | `−2.324` / `2.324` / `90.0%` | `— / — / 0.0%` | `−0.291` / **`0.418`** / **`0.0%`** |
+| **`5.5 s`** | `−2.915` / `2.915` / `96.7%` | `+4.246` / `4.246` / `100.0%` | `+0.840` / `0.840` / `0.0%` | `−1.024` / `1.024` / `0.0%` | `— / — / 0.0%` | `+0.273` / **`0.414`** / **`0.0%`** |
+| **`7.0 s`** | `−1.935` / `1.935` / `43.3%` | `+5.069` / `5.069` / `100.0%` | `+1.804` / `1.804` / `33.3%` | **`−0.019` / `0.227` / `0.0%`** | `— / — / 0.0%` | `−0.156` / **`0.231`** / **`0.0%`** |
+| **`8.5 s`** | `−0.840` / `0.859` / `0.0%` | `+6.402` / `6.402` / `100.0%` | `+2.957` / `2.957` / `100.0%` | `+1.089` / `1.089` / `0.0%` | `— / — / 0.0%` | `−0.086` / **`0.175`** / **`0.0%`** |
+| **`10.0 s`** | `+0.376` / `0.483` / `0.0%` | **`+7.513` / `7.513` / `100.0%`** | `+4.154` / `4.154` / `100.0%` | `+2.305` / `2.305` / `93.5%` | `— / — / 0.0%` | `−0.336` / **`0.370`** / **`0.0%`** |
+
+---
+
+## 8. Pre-Execution Prediction Audit Scorecard (`PR1–PR6`)
+
+| Prediction | Locked Run Verdict | Post-Hoc Ablation Verdict | Quantitative Evidence |
+|---|---|---|---|
+| **`PR1` (Opposite Baseline Biases)** | **CONFIRMED** | **CONFIRMED** | `P1` bias at `4 s` = `−4.216 BPM`, `P2` bias = `+2.905` (`4 s`) → `+7.513 BPM` (`10 s`); `P2` hits `100% >2 BPM` across `7.0–10.0 s` while `P1` drops `43.3% → 0.0%`. |
+| **`PR2` (Legacy `±5 BPM` Gate Leakage)** | **REFINED** | **REFINED** | Legacy `±5 BPM` leaked **`100.0%`** at `0.50` and `0.75 BPM/s` (and `0.0%` at `2.0`/`3.0 BPM/s`), but at the exact `1.00 BPM/s` boundary (`5.0 BPM` half-to-full offset), RSA jitter pushed `83%` of windows marginally past `5.0`, leaving **`17.2%` leakage** (`100%` of which had `>2 BPM` error in `P2`, MAE `6.98 BPM`). |
+| **`PR3` (Centered-Burst Blind Spot)** | **REFINED** | **CONFIRMED** | In the locked run, `camera_half_abstain` masked half the bursts (`P5` `1.23%` vs `P6` `0.00%`). Once the 10 s ENBW bug is fixed (Section 9), the exact predicted blind spot emerges clearly: **`P5` leaks `7.41%` `>2 BPM` error** on centered bursts while **`P6` cuts it to `1.85%`** (`-75%`). |
+| **`PR4` (Minimax `7.0 s` vs Audit `4.5 s` Prior)** | **CONFIRMED** | **CONFIRMED** | At `10.0 s` Watch lag (`0.75 BPM/s`), `P4` (`7.0 s`) cut MAE by **`44.51%`** vs `P3` (`4.5 s`): `4.154 → 2.305 BPM` (trading `0.453 → 2.324` at `4.0 s`), and cut pooled-ramp `>2 BPM` error from `10.68%` to `1.03%`. |
+| **`PR5` (RSA/HRV Non-Starvation)** | **REFINED** | **CONFIRMED** | `steady_calm` retained **`100.0%`** yield (`0.0% >2 BPM`). `steady_hrv_noisy` dropped to `17.57%` across *all* 8 policies due to `camera_half_abstain` (`0.0 pp` from `2.5 BPM` gate); with ENBW scaling (Section 9), **`P6` retains `100.0%` yield (`0.0% >2 BPM`, MAE `0.373 BPM`)**! |
+| **`PR6` (Bench Calibration Unlocks Dynamic Tracking)** | **CONFIRMED** | **CONFIRMED** | `P7` (`|err_tau| <= 0.75 s`) achieved **`0.00% >2 BPM` error** and MAE **`0.271` (`0.25/s`), `0.252` (`0.50/s`), `0.322` (`0.75/s`), `0.392` (`1.00/s`), and `0.371 BPM` (`post_exertion_recovery`, `68.1%` yield)** even without the `2.5 BPM` ramp gate! |
+
+---
+
+## 9. Post-Hoc Diagnostic Ablation (`ablation_diagnostics.json` — NOT Preregistered)
+
+The locked run exposed **two concrete implementation defects** in the `camera.js` / `026c2cb` Rec 3 specifications:
+
+1. **Defect 1 — Unscaled 10 s Half-Window Spectral Concentration (`camera.js:46,76`):**
+   A `20 s` Hann window has equivalent noise bandwidth `ENBW = 4.5 BPM` (noiseless tone density `0.222 >= 0.09`), whereas a `10 s` half-window doubles `ENBW` to `9.0 BPM` (noiseless ceiling `0.111`, only `1.23×` above `0.09`). Applying `0.09` unchanged to 10 s halves starves `82%` of noisy HRV resting windows. Scaling proportionally by `W_half / W_full` yields **`HALF_MASS_DENSITY_ENBW = 0.045`**.
+2. **Defect 2 — `35 s` Watch Guard Span vs `6.0 BPM` Range Cap (`026c2cb` Rec 3):**
+   Checking `[t_start - 5, t_end + 10]` (`35 s`) with `range <= 6.0 BPM` contradicts its own `0.25 BPM/s` slope budget (`0.25 × 35 = 8.75 BPM > 6.0 BPM`), rejecting `70/73` valid `ramp_0p25` windows and `36/49` calm burst-adjacent windows. Aligning the Watch guard strictly to the **`20 s` shifted Hann window `[t_start + tau_hat, t_end + tau_hat]`** makes the budget self-consistent (`0.25 × 20 = 5.0 <= 6.0 BPM`).
+
+Running `python3 -m experiments.support.lag_alignment.benchmark --ablation` (`wall = 8.986 s`, `RSS = 18.44 MB`) confirms the exact impact:
+
+| Scenario (`P6_hann7_gate2p5_dual`) | Locked Preregistered (`results.json`) | Post-Hoc Ablation (`ablation_diagnostics.json`) | Impact & Interpretation |
+|---|---|---|---|
+| `steady_hrv_noisy` | `17.57%` yield / `0.00% >2` / MAE `0.375` | **`100.00%` yield / `0.00% >2` / MAE `0.373`** | **`G3` flips FAIL → PASS!** Zero starvation under strong RSA+LF HRV + noise (vs `P1`/`P2` `0.68% >2 BPM`, MAE `0.589–0.644`). |
+| `ramp_0p25` | `2.00%` yield / `0.00% >2` / MAE `1.028` | **`24.00%` yield / `0.00% >2` / MAE `0.503`** | **`12×` yield recovery** and `51%` lower MAE at the `0.25 BPM/s` boundary, still `0.00% >2 BPM`. |
+| `orthostatic_stand` | `27.59%` yield / `0.00% >2` / MAE `0.308` | **`31.61%` yield / `0.57% >2` / MAE `0.417`** | `96.0% / 97.2%` `>2 BPM` cut vs `P1` (`14.37%`) and `P2` (`20.11%`); `G4` orthostatic sub-gate PASS. |
+| `short_burst_transient` | `8.02%` yield / `0.00% >2` / MAE `0.846` | **`18.52%` yield / `1.85% >2` / MAE `0.957`** | **`2.3×` yield recovery**; cleanly closes `P5`'s centered-burst blind spot (`7.41%` → `1.85%`, **`PR3` CONFIRMED**; `82.4% / 88.0%` cut vs `P1` `10.49%` / `P2` `15.43%`). Remaining yield ceiling (`18.5%` vs `35%`) reflects geometry (two bursts 30 s apart overlap ~80% of 20 s windows). |
+| `post_exertion_recovery` | `0.48%` yield / `0.00% >2` / MAE `0.326` | **`3.33%` yield / `0.00% >2` / MAE `0.578`** | Honest physical tradeoff: `>93%` of active exponential HRR exceeds `0.25 BPM/s`; bench-calibrated **`P7`** is required to measure active HRR (`68.1%` yield, `0.00% >2 BPM`, MAE `0.371`). |
+| **Gate Scorecard (`G1–G6`)** | `4 / 6` PASS (`G1, G2, G5, G6`) | **`5 / 6` PASS** (`G1, G2, G3, G5, G6`) | Only `G4`'s post-exertion & dense-burst yield floors remain below target under strict `0.25 BPM/s` gating. |
+
+---
+
+## 10. Actionable Takeaways for Future MirrXor Mac & Web Integration
+
+1. **Replace unshifted midpoint pairing (`correlation.js`) and causal validation pairing (`session.py`) with Voronoi Hann-kernel-matched shifted reference integration (`>=3` samples, `>=75%` Hann mass coverage):**
+   - Use **`tau_hat = 0.0 s`** for Polar H10 / BLE chest ECG (cuts `0.75 BPM/s` ramp MAE from `7.51` causal / `0.50` single-point midpoint to **`0.08 BPM`**).
+   - Use **`tau_hat = 7.0 s`** (minimax over `[4, 10] s`) when Apple Watch smoothing lag is uncalibrated, paired with the **`2.5 BPM` camera inter-half gate (`|bpm_h2 - bpm_h1| <= 2.5 BPM`)** and the **20 s Hann-aligned Watch burst/slope guard** (`|r_ref| <= 0.25 BPM/s`, `range <= 6.0 BPM`, `max_step <= 4.0 BPM`).
+2. **Fix `camera.js`'s half-window spectral mass floor before tightening the inter-half gate:** Scale `0.09` by `W_half / W_full` (`0.045` for 10 s halves) so noisy seated HRV sessions preserve `100%` steady yield instead of starving at `17.6%`.
+3. **Separate Steady Validation from Dynamic Post-Exertion Tracking:** Uncalibrated `0.25 BPM/s` gating guarantees `~0% >2 BPM` false errors across all unknown `4–10 s` Watch lags, but abstains during steep post-exertion recovery; single-device bench calibration of $\hat{\tau}_{\text{watch}}$ (`|err| <= 0.75 s`, `026c2cb` Rec 5) unlocks **`68.1%` recovery yield at `0.00% >2 BPM` error (`0.37 BPM` MAE)**.
+
+---
+
+## 11. Reproducing Unit Tests & Benchmarks
+
+```sh
+export TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp
+export XDG_CACHE_HOME=/Volumes/bujji1/delete_me_qxlsz/mirrxor/cache
+export PYTHONPYCACHEPREFIX=/Volumes/bujji1/delete_me_qxlsz/mirrxor/cache/pycache
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+mkdir -p "$TMPDIR" "$XDG_CACHE_HOME" "$PYTHONPYCACHEPREFIX"
+
+# 1. Deterministic unit tests (disjoint seeds 5000..5009)
+python3 -m unittest -v experiments.support.lag_alignment.test_lag_alignment
+
+# 2. Preregistered locked benchmark (writes results.json)
+python3 -m experiments.support.lag_alignment.benchmark
+
+# 3. Post-hoc diagnostic ablation (writes ablation_diagnostics.json)
+python3 -m experiments.support.lag_alignment.benchmark --ablation
+```
+
