@@ -120,3 +120,36 @@ coverage, disjoint acceptance, leak refusal, suppression and malformed input.
   [the calibration pilot](../docs/calibration-pilot.md), is not scored.
 - The v0.1 count of two held-out people comes from the model card. It is
   not in `results.json`.
+
+## Unified bench integration lock (preregistered before merge)
+
+Locked on `qxlsz/sprint-bench-unified` atop `origin/main` (`adadbb6`) before
+merging or cherry-picking either feature branch. This section stays unchanged
+after post-integration verification results are appended below.
+
+### Scope and inputs
+
+- **Base:** `origin/main` (`adadbb6`), keeping `qxlsz/sprint-bench-unified`
+  cleanly fast-forward mergeable onto `main`.
+- **Feature 1 (`origin/qxlsz/sprint-bench-change-gates`, `7d3b786`):** Port
+  the three `bench/` commits (`754352c`, `e5ba327`, `7d3b786`) implementing
+  within-person pulse-change gates G2–G4 (`bench/change_gates.py`, CLI
+  `change-gates`, Markdown renderer, and 15 tests). Unrelated non-`bench/`
+  ancestor commits from `origin/qxlsz/sprint-spo2-bp-evidence` (`25e40a2`,
+  touching `docs/` and `experiments/`) are intentionally excluded so the
+  unified branch touches `bench/` only.
+- **Feature 2 (`origin/qxlsz/sprint-bench-fairness-integration`, `0de1520`):**
+  Merge commits `d95737f..0de1520` implementing dual-metric skin-tone fairness
+  gates G1–G6 (`bench/fairness_gates.py`, CLI `fairness-gates`, optional
+  `raw_bpm`/`quality` schema support, Markdown renderer, and 29 new tests).
+
+### Locked cross-feature parity gates
+
+| Gate | Locked Criterion |
+|---|---|
+| **U1 (Original bench parity)** | All 41 original `bench/` tests (`test_bench.py` + `test_export.py`) and golden fixture `bench/fixtures/synthetic_report.json` pass with zero regressions. |
+| **U2 (Change-gates G2–G4 parity)** | All 15 `bench/test_change_gates.py` tests pass unchanged under the unified `mirrxor-bench/1` schema (including optional `raw_bpm`/`quality` fields). |
+| **U3 (Fairness-gates G1–G6 & schema parity)** | Optional `raw_bpm`/`quality` backward-compatibility test in `bench/test_bench.py` and all 28 `bench/test_fairness_gates.py` tests pass with zero schema conflicts between `bench/window.schema.json` and `bench/schema.py`. |
+| **U4 (Combined CLI & end-to-end subcommand parity)** | `python3 -m bench --help` lists all six subcommands (`export-v02`, `validate`, `score`, `aggregate`, `change-gates`, `fairness-gates`). A single `mirrxor-bench/1` window file carrying `subgroups.state`, `subgroups.tone`, multiple `condition` encodes, optional `raw_bpm`, and `quality` passes `validate`, `score`, `change-gates`, and `fairness-gates` in both JSON (`allow_nan=False`) and Markdown modes with zero schema conflicts, verified by dedicated forward and reverse parity tests. |
+| **U5 (Forward & reverse test-order parity)** | The full unified `bench/` test suite passes 100% in both default forward order and reversed test order. |
+| **U6 (Scope, resource caps, & attribution)** | Diff vs. `origin/main` (`adadbb6`) touches ONLY `bench/` files; pure Python 3.9+ stdlib; strictly single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`); caches/temp strictly under `/Volumes/bujji1/delete_me_qxlsz/mirrxor`; peak RSS `< 150 MB`; every commit in `origin/main..HEAD` has both Author and Committer `qxlsz <qxlsz@users.noreply.github.com>`. |
