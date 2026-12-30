@@ -2,104 +2,219 @@
  "rule": "two-hop/2",
  "gate": "conservative_bracket_gate",
  "seeds": [
-  200,
-  399
+  400,
+  599
  ],
  "new_sessions": {
   "calm": {
    "sessions": 200,
-   "windows": 176004,
-   "windows_with_readings_all_around": 161887,
+   "windows": 176005,
+   "windows_with_readings_all_around": 161916,
    "ways": {
     "clock only": {
-     "labelled": 166858,
-     "share_of_windows": 0.948,
-     "kept": 0.9597,
-     "over_2_bpm": 9884,
-     "over_2_bpm_share": 0.0592,
+     "labelled": 167047,
+     "share_of_windows": 0.9491,
+     "kept": 0.961,
+     "over_2_bpm": 10147,
+     "over_2_bpm_share": 0.0607,
      "over_5_bpm": 0,
-     "worst_bpm": 4.959,
+     "worst_bpm": 4.469,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 144815,
-     "share_of_windows": 0.8228,
-     "kept": 0.9993,
-     "over_2_bpm": 23,
-     "over_2_bpm_share": 0.0002,
+     "labelled": 144247,
+     "share_of_windows": 0.8196,
+     "kept": 0.9997,
+     "over_2_bpm": 8,
+     "over_2_bpm_share": 0.0001,
      "over_5_bpm": 0,
-     "worst_bpm": 2.221,
+     "worst_bpm": 2.253,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 2
+     "sessions_with_a_wrong_label": 3
     },
     "contract, bounds within 100 ms": {
-     "labelled": 144815,
-     "share_of_windows": 0.8228,
-     "kept": 0.9993,
-     "over_2_bpm": 23,
-     "over_2_bpm_share": 0.0002,
+     "labelled": 144247,
+     "share_of_windows": 0.8196,
+     "kept": 0.9997,
+     "over_2_bpm": 8,
+     "over_2_bpm_share": 0.0001,
      "over_5_bpm": 0,
-     "worst_bpm": 2.221,
+     "worst_bpm": 2.253,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 2
+     "sessions_with_a_wrong_label": 3
     },
     "gate only": {
-     "labelled": 144869,
-     "share_of_windows": 0.8231,
-     "kept": 0.9993,
-     "over_2_bpm": 22,
-     "over_2_bpm_share": 0.0002,
+     "labelled": 144263,
+     "share_of_windows": 0.8197,
+     "kept": 0.9991,
+     "over_2_bpm": 7,
+     "over_2_bpm_share": 0.0,
      "over_5_bpm": 0,
-     "worst_bpm": 2.222,
+     "worst_bpm": 2.248,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 2
+     "sessions_with_a_wrong_label": 3
     },
     "live": {
-     "labelled": 35160,
+     "labelled": 35172,
      "share_of_windows": 0.1998,
      "kept": 0.1991,
-     "over_2_bpm": 12455,
-     "over_2_bpm_share": 0.3542,
+     "over_2_bpm": 12382,
+     "over_2_bpm_share": 0.352,
      "over_5_bpm": 682,
-     "worst_bpm": 8.585,
+     "worst_bpm": 8.677,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 144818,
-     "share_of_windows": 0.8228,
-     "kept": 0.9994,
-     "over_2_bpm": 23,
-     "over_2_bpm_share": 0.0002,
+     "labelled": 144248,
+     "share_of_windows": 0.8196,
+     "kept": 0.9997,
+     "over_2_bpm": 8,
+     "over_2_bpm_share": 0.0001,
      "over_5_bpm": 0,
-     "worst_bpm": 2.221,
+     "worst_bpm": 2.253,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 2
+     "sessions_with_a_wrong_label": 3
     },
     "perfect clocks": {
-     "labelled": 144855,
-     "share_of_windows": 0.823,
+     "labelled": 144268,
+     "share_of_windows": 0.8197,
      "kept": 1.0,
-     "over_2_bpm": 23,
-     "over_2_bpm_share": 0.0002,
+     "over_2_bpm": 8,
+     "over_2_bpm_share": 0.0001,
      "over_5_bpm": 0,
-     "worst_bpm": 2.221,
+     "worst_bpm": 2.249,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 2
+     "sessions_with_a_wrong_label": 3
     }
    },
    "complete_windows_only": {
-    "labelled": 138985,
-    "over_2_bpm": 21
+    "labelled": 138616,
+    "over_2_bpm": 7
    },
    "tags": {
-    "steady_provisional": 144815,
+    "steady_provisional": 144247,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 99,
-    "withheld_insufficient_context": 14037,
+    "withheld_stale_clock": 31,
+    "withheld_insufficient_context": 14061,
     "withheld_sparse_cadence": 0,
-    "withheld_transient_hr": 17053
+    "withheld_transient_hr": 17666
+   },
+   "readings": {
+    "arrived": 35784,
+    "within_100_ms": 35782,
+    "wrong_bounds": 0,
+    "ok": 35782,
+    "epoch": 0,
+    "stepped": 2,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 166077,
+   "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "changing": {
+   "sessions": 200,
+   "windows": 176005,
+   "windows_with_readings_all_around": 161878,
+   "ways": {
+    "clock only": {
+     "labelled": 166824,
+     "share_of_windows": 0.9478,
+     "kept": 0.9586,
+     "over_2_bpm": 41892,
+     "over_2_bpm_share": 0.2511,
+     "over_5_bpm": 10249,
+     "worst_bpm": 19.208,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "contract": {
+     "labelled": 22113,
+     "share_of_windows": 0.1256,
+     "kept": 0.9994,
+     "over_2_bpm": 314,
+     "over_2_bpm_share": 0.0142,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.61,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 46
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 22113,
+     "share_of_windows": 0.1256,
+     "kept": 0.9994,
+     "over_2_bpm": 314,
+     "over_2_bpm_share": 0.0142,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.61,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 46
+    },
+    "gate only": {
+     "labelled": 22113,
+     "share_of_windows": 0.1256,
+     "kept": 0.9979,
+     "over_2_bpm": 316,
+     "over_2_bpm_share": 0.0143,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.61,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 46
+    },
+    "live": {
+     "labelled": 35158,
+     "share_of_windows": 0.1998,
+     "kept": 0.1996,
+     "over_2_bpm": 18057,
+     "over_2_bpm_share": 0.5136,
+     "over_5_bpm": 6186,
+     "worst_bpm": 26.168,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 22114,
+     "share_of_windows": 0.1256,
+     "kept": 0.9994,
+     "over_2_bpm": 315,
+     "over_2_bpm_share": 0.0142,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.61,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 46
+    },
+    "perfect clocks": {
+     "labelled": 22111,
+     "share_of_windows": 0.1256,
+     "kept": 1.0,
+     "over_2_bpm": 314,
+     "over_2_bpm_share": 0.0142,
+     "over_5_bpm": 0,
+     "worst_bpm": 3.61,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 46
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 21196,
+    "over_2_bpm": 304
+   },
+   "tags": {
+    "steady_provisional": 22113,
+    "withheld_unverified_source": 0,
+    "withheld_stale_clock": 142,
+    "withheld_insufficient_context": 14001,
+    "withheld_sparse_cadence": 0,
+    "withheld_transient_hr": 139749
    },
    "readings": {
     "arrived": 35779,
@@ -112,122 +227,7 @@
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 165891,
-   "wrong_complete_windows": 0,
-   "of_these_for_a_reading_that_no_line_mentions": 0,
-   "files": 200,
-   "files_that_fail_the_check": 0,
-   "files_with_rows_changed_or_dropped": 0,
-   "files_with_lines_not_counted": 0,
-   "files_with_readings_not_listed_once": 0
-  },
-  "changing": {
-   "sessions": 200,
-   "windows": 176008,
-   "windows_with_readings_all_around": 161813,
-   "ways": {
-    "clock only": {
-     "labelled": 167112,
-     "share_of_windows": 0.9495,
-     "kept": 0.9623,
-     "over_2_bpm": 42823,
-     "over_2_bpm_share": 0.2563,
-     "over_5_bpm": 9703,
-     "worst_bpm": 19.587,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 200
-    },
-    "contract": {
-     "labelled": 23099,
-     "share_of_windows": 0.1312,
-     "kept": 0.9993,
-     "over_2_bpm": 320,
-     "over_2_bpm_share": 0.0139,
-     "over_5_bpm": 0,
-     "worst_bpm": 4.21,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 43
-    },
-    "contract, bounds within 100 ms": {
-     "labelled": 23099,
-     "share_of_windows": 0.1312,
-     "kept": 0.9993,
-     "over_2_bpm": 320,
-     "over_2_bpm_share": 0.0139,
-     "over_5_bpm": 0,
-     "worst_bpm": 4.21,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 43
-    },
-    "gate only": {
-     "labelled": 23099,
-     "share_of_windows": 0.1312,
-     "kept": 0.9981,
-     "over_2_bpm": 323,
-     "over_2_bpm_share": 0.014,
-     "over_5_bpm": 0,
-     "worst_bpm": 4.21,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 44
-    },
-    "live": {
-     "labelled": 35152,
-     "share_of_windows": 0.1997,
-     "kept": 0.1979,
-     "over_2_bpm": 18296,
-     "over_2_bpm_share": 0.5205,
-     "over_5_bpm": 6376,
-     "worst_bpm": 24.972,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 200
-    },
-    "old fields": {
-     "labelled": 23100,
-     "share_of_windows": 0.1312,
-     "kept": 0.9993,
-     "over_2_bpm": 320,
-     "over_2_bpm_share": 0.0139,
-     "over_5_bpm": 0,
-     "worst_bpm": 4.21,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 43
-    },
-    "perfect clocks": {
-     "labelled": 23108,
-     "share_of_windows": 0.1313,
-     "kept": 1.0,
-     "over_2_bpm": 320,
-     "over_2_bpm_share": 0.0138,
-     "over_5_bpm": 0,
-     "worst_bpm": 4.21,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 43
-    }
-   },
-   "complete_windows_only": {
-    "labelled": 22227,
-    "over_2_bpm": 311
-   },
-   "tags": {
-    "steady_provisional": 23099,
-    "withheld_unverified_source": 0,
-    "withheld_stale_clock": 77,
-    "withheld_insufficient_context": 14141,
-    "withheld_sparse_cadence": 0,
-    "withheld_transient_hr": 138691
-   },
-   "readings": {
-    "arrived": 35764,
-    "within_100_ms": 35753,
-    "wrong_bounds": 0,
-    "ok": 35753,
-    "epoch": 0,
-    "stepped": 11,
-    "unanswered": 0,
-    "repeated": 0,
-    "no_watch_clock": 0
-   },
-   "complete_windows": 166144,
+   "complete_windows": 165734,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
@@ -238,111 +238,111 @@
   },
   "rare changes": {
    "sessions": 200,
-   "windows": 176004,
-   "windows_with_readings_all_around": 161679,
+   "windows": 176003,
+   "windows_with_readings_all_around": 161694,
    "ways": {
     "clock only": {
-     "labelled": 124715,
-     "share_of_windows": 0.7086,
-     "kept": 0.769,
-     "over_2_bpm": 18593,
-     "over_2_bpm_share": 0.1491,
-     "over_5_bpm": 2973,
-     "worst_bpm": 15.886,
+     "labelled": 122069,
+     "share_of_windows": 0.6936,
+     "kept": 0.7634,
+     "over_2_bpm": 18775,
+     "over_2_bpm_share": 0.1538,
+     "over_5_bpm": 3140,
+     "worst_bpm": 15.188,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 62693,
-     "share_of_windows": 0.3562,
-     "kept": 0.9969,
-     "over_2_bpm": 99,
-     "over_2_bpm_share": 0.0016,
+     "labelled": 65569,
+     "share_of_windows": 0.3725,
+     "kept": 0.9983,
+     "over_2_bpm": 121,
+     "over_2_bpm_share": 0.0018,
      "over_5_bpm": 0,
-     "worst_bpm": 2.919,
+     "worst_bpm": 3.036,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 19
+     "sessions_with_a_wrong_label": 23
     },
     "contract, bounds within 100 ms": {
-     "labelled": 62693,
-     "share_of_windows": 0.3562,
-     "kept": 0.9969,
-     "over_2_bpm": 99,
-     "over_2_bpm_share": 0.0016,
+     "labelled": 65569,
+     "share_of_windows": 0.3725,
+     "kept": 0.9983,
+     "over_2_bpm": 121,
+     "over_2_bpm_share": 0.0018,
      "over_5_bpm": 0,
-     "worst_bpm": 2.919,
+     "worst_bpm": 3.036,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 19
+     "sessions_with_a_wrong_label": 23
     },
     "gate only": {
-     "labelled": 62827,
-     "share_of_windows": 0.357,
+     "labelled": 65626,
+     "share_of_windows": 0.3729,
      "kept": 0.9979,
-     "over_2_bpm": 106,
-     "over_2_bpm_share": 0.0017,
+     "over_2_bpm": 120,
+     "over_2_bpm_share": 0.0018,
      "over_5_bpm": 0,
-     "worst_bpm": 2.919,
+     "worst_bpm": 3.036,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 20
+     "sessions_with_a_wrong_label": 23
     },
     "live": {
-     "labelled": 31693,
+     "labelled": 31701,
      "share_of_windows": 0.1801,
-     "kept": 0.1842,
-     "over_2_bpm": 13267,
-     "over_2_bpm_share": 0.4186,
-     "over_5_bpm": 2512,
-     "worst_bpm": 22.578,
+     "kept": 0.1849,
+     "over_2_bpm": 13226,
+     "over_2_bpm_share": 0.4172,
+     "over_5_bpm": 2643,
+     "worst_bpm": 23.749,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 62697,
-     "share_of_windows": 0.3562,
-     "kept": 0.9969,
-     "over_2_bpm": 99,
-     "over_2_bpm_share": 0.0016,
+     "labelled": 65566,
+     "share_of_windows": 0.3725,
+     "kept": 0.9984,
+     "over_2_bpm": 121,
+     "over_2_bpm_share": 0.0018,
      "over_5_bpm": 0,
-     "worst_bpm": 2.919,
+     "worst_bpm": 3.036,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 19
+     "sessions_with_a_wrong_label": 23
     },
     "perfect clocks": {
-     "labelled": 62840,
-     "share_of_windows": 0.357,
+     "labelled": 65638,
+     "share_of_windows": 0.3729,
      "kept": 1.0,
-     "over_2_bpm": 106,
-     "over_2_bpm_share": 0.0017,
+     "over_2_bpm": 121,
+     "over_2_bpm_share": 0.0018,
      "over_5_bpm": 0,
-     "worst_bpm": 2.919,
+     "worst_bpm": 3.036,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 20
+     "sessions_with_a_wrong_label": 23
     }
    },
    "complete_windows_only": {
-    "labelled": 46380,
-    "over_2_bpm": 83
+    "labelled": 48094,
+    "over_2_bpm": 93
    },
    "tags": {
-    "steady_provisional": 62693,
+    "steady_provisional": 65569,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 414,
-    "withheld_insufficient_context": 14224,
-    "withheld_sparse_cadence": 30876,
-    "withheld_transient_hr": 67797
+    "withheld_stale_clock": 217,
+    "withheld_insufficient_context": 14259,
+    "withheld_sparse_cadence": 30014,
+    "withheld_transient_hr": 65944
    },
    "readings": {
-    "arrived": 32248,
-    "within_100_ms": 32239,
+    "arrived": 32254,
+    "within_100_ms": 32248,
     "wrong_bounds": 0,
-    "ok": 32239,
+    "ok": 32248,
     "epoch": 0,
-    "stepped": 9,
+    "stepped": 6,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 117943,
+   "complete_windows": 114904,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
@@ -353,114 +353,114 @@
   },
   "restarts": {
    "sessions": 200,
-   "windows": 169027,
-   "windows_with_readings_all_around": 133576,
+   "windows": 169368,
+   "windows_with_readings_all_around": 135543,
    "ways": {
     "clock only": {
-     "labelled": 116736,
-     "share_of_windows": 0.6906,
-     "kept": 0.7732,
-     "over_2_bpm": 8794,
-     "over_2_bpm_share": 0.0753,
-     "over_5_bpm": 11,
-     "worst_bpm": 6.756,
+     "labelled": 114925,
+     "share_of_windows": 0.6786,
+     "kept": 0.7556,
+     "over_2_bpm": 7996,
+     "over_2_bpm_share": 0.0696,
+     "over_5_bpm": 4,
+     "worst_bpm": 6.96,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 200
+     "sessions_with_a_wrong_label": 199
     },
     "contract": {
-     "labelled": 90543,
-     "share_of_windows": 0.5357,
-     "kept": 0.9929,
-     "over_2_bpm": 70,
-     "over_2_bpm_share": 0.0008,
+     "labelled": 91919,
+     "share_of_windows": 0.5427,
+     "kept": 0.9944,
+     "over_2_bpm": 21,
+     "over_2_bpm_share": 0.0002,
      "over_5_bpm": 0,
-     "worst_bpm": 2.408,
+     "worst_bpm": 2.197,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 6
     },
     "contract, bounds within 100 ms": {
-     "labelled": 90543,
-     "share_of_windows": 0.5357,
-     "kept": 0.9929,
-     "over_2_bpm": 70,
-     "over_2_bpm_share": 0.0008,
+     "labelled": 91919,
+     "share_of_windows": 0.5427,
+     "kept": 0.9944,
+     "over_2_bpm": 21,
+     "over_2_bpm_share": 0.0002,
      "over_5_bpm": 0,
-     "worst_bpm": 2.408,
+     "worst_bpm": 2.197,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 6
     },
     "gate only": {
-     "labelled": 91116,
-     "share_of_windows": 0.5391,
-     "kept": 0.9976,
-     "over_2_bpm": 69,
-     "over_2_bpm_share": 0.0008,
+     "labelled": 92375,
+     "share_of_windows": 0.5454,
+     "kept": 0.9978,
+     "over_2_bpm": 25,
+     "over_2_bpm_share": 0.0003,
      "over_5_bpm": 0,
-     "worst_bpm": 2.408,
+     "worst_bpm": 2.197,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 6
     },
     "live": {
-     "labelled": 30389,
-     "share_of_windows": 0.1798,
-     "kept": 0.1855,
-     "over_2_bpm": 10645,
-     "over_2_bpm_share": 0.3503,
-     "over_5_bpm": 640,
-     "worst_bpm": 9.328,
+     "labelled": 30409,
+     "share_of_windows": 0.1795,
+     "kept": 0.185,
+     "over_2_bpm": 10664,
+     "over_2_bpm_share": 0.3507,
+     "over_5_bpm": 630,
+     "worst_bpm": 8.809,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 90323,
-     "share_of_windows": 0.5344,
-     "kept": 0.9905,
-     "over_2_bpm": 70,
-     "over_2_bpm_share": 0.0008,
+     "labelled": 91715,
+     "share_of_windows": 0.5415,
+     "kept": 0.9922,
+     "over_2_bpm": 21,
+     "over_2_bpm_share": 0.0002,
      "over_5_bpm": 0,
-     "worst_bpm": 2.408,
+     "worst_bpm": 2.197,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 6
     },
     "perfect clocks": {
-     "labelled": 91138,
-     "share_of_windows": 0.5392,
+     "labelled": 92386,
+     "share_of_windows": 0.5455,
      "kept": 1.0,
-     "over_2_bpm": 70,
-     "over_2_bpm_share": 0.0008,
+     "over_2_bpm": 25,
+     "over_2_bpm_share": 0.0003,
      "over_5_bpm": 0,
-     "worst_bpm": 2.408,
+     "worst_bpm": 2.197,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 6
     }
    },
    "complete_windows_only": {
-    "labelled": 67580,
-    "over_2_bpm": 52
+    "labelled": 66926,
+    "over_2_bpm": 13
    },
    "tags": {
-    "steady_provisional": 90543,
+    "steady_provisional": 91919,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 3775,
-    "withheld_insufficient_context": 32481,
-    "withheld_sparse_cadence": 25244,
-    "withheld_transient_hr": 16984
+    "withheld_stale_clock": 4034,
+    "withheld_insufficient_context": 30582,
+    "withheld_sparse_cadence": 26747,
+    "withheld_transient_hr": 16086
    },
    "readings": {
-    "arrived": 31917,
-    "within_100_ms": 31787,
+    "arrived": 31905,
+    "within_100_ms": 31767,
     "wrong_bounds": 0,
-    "ok": 31787,
+    "ok": 31767,
     "epoch": 0,
-    "stepped": 130,
+    "stepped": 138,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 109779,
+   "complete_windows": 107876,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
-   "files": 509,
+   "files": 489,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -468,111 +468,111 @@
   },
   "Mac stays up": {
    "sessions": 200,
-   "windows": 176003,
-   "windows_with_readings_all_around": 161697,
+   "windows": 176006,
+   "windows_with_readings_all_around": 161671,
    "ways": {
     "clock only": {
-     "labelled": 96426,
-     "share_of_windows": 0.5479,
-     "kept": 0.6118,
-     "over_2_bpm": 7361,
-     "over_2_bpm_share": 0.0763,
-     "over_5_bpm": 0,
-     "worst_bpm": 4.501,
+     "labelled": 102852,
+     "share_of_windows": 0.5844,
+     "kept": 0.6516,
+     "over_2_bpm": 7495,
+     "over_2_bpm_share": 0.0729,
+     "over_5_bpm": 1,
+     "worst_bpm": 5.339,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 165
+     "sessions_with_a_wrong_label": 174
     },
     "contract": {
-     "labelled": 105016,
-     "share_of_windows": 0.5967,
-     "kept": 0.9859,
-     "over_2_bpm": 49,
-     "over_2_bpm_share": 0.0005,
+     "labelled": 105678,
+     "share_of_windows": 0.6004,
+     "kept": 0.9876,
+     "over_2_bpm": 102,
+     "over_2_bpm_share": 0.001,
      "over_5_bpm": 0,
-     "worst_bpm": 2.265,
+     "worst_bpm": 2.738,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 9
+     "sessions_with_a_wrong_label": 8
     },
     "contract, bounds within 100 ms": {
-     "labelled": 104930,
-     "share_of_windows": 0.5962,
-     "kept": 0.9851,
-     "over_2_bpm": 49,
-     "over_2_bpm_share": 0.0005,
+     "labelled": 105678,
+     "share_of_windows": 0.6004,
+     "kept": 0.9876,
+     "over_2_bpm": 102,
+     "over_2_bpm_share": 0.001,
      "over_5_bpm": 0,
-     "worst_bpm": 2.265,
+     "worst_bpm": 2.738,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 9
+     "sessions_with_a_wrong_label": 8
     },
     "gate only": {
-     "labelled": 106464,
-     "share_of_windows": 0.6049,
-     "kept": 0.9983,
-     "over_2_bpm": 49,
-     "over_2_bpm_share": 0.0005,
+     "labelled": 106936,
+     "share_of_windows": 0.6076,
+     "kept": 0.9981,
+     "over_2_bpm": 97,
+     "over_2_bpm_share": 0.0009,
      "over_5_bpm": 0,
-     "worst_bpm": 2.265,
+     "worst_bpm": 2.738,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 9
+     "sessions_with_a_wrong_label": 8
     },
     "live": {
-     "labelled": 31443,
-     "share_of_windows": 0.1787,
-     "kept": 0.1843,
-     "over_2_bpm": 11071,
-     "over_2_bpm_share": 0.3521,
-     "over_5_bpm": 667,
-     "worst_bpm": 9.221,
+     "labelled": 31538,
+     "share_of_windows": 0.1792,
+     "kept": 0.1849,
+     "over_2_bpm": 11046,
+     "over_2_bpm_share": 0.3502,
+     "over_5_bpm": 632,
+     "worst_bpm": 9.633,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 92989,
-     "share_of_windows": 0.5283,
-     "kept": 0.8731,
-     "over_2_bpm": 49,
-     "over_2_bpm_share": 0.0005,
+     "labelled": 93717,
+     "share_of_windows": 0.5325,
+     "kept": 0.8759,
+     "over_2_bpm": 98,
+     "over_2_bpm_share": 0.001,
      "over_5_bpm": 0,
-     "worst_bpm": 2.265,
+     "worst_bpm": 2.738,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 9
+     "sessions_with_a_wrong_label": 7
     },
     "perfect clocks": {
-     "labelled": 106456,
-     "share_of_windows": 0.6049,
+     "labelled": 106943,
+     "share_of_windows": 0.6076,
      "kept": 1.0,
-     "over_2_bpm": 49,
-     "over_2_bpm_share": 0.0005,
+     "over_2_bpm": 102,
+     "over_2_bpm_share": 0.001,
      "over_5_bpm": 0,
-     "worst_bpm": 2.265,
+     "worst_bpm": 2.738,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 9
+     "sessions_with_a_wrong_label": 8
     }
    },
    "complete_windows_only": {
-    "labelled": 75398,
-    "over_2_bpm": 20
+    "labelled": 77271,
+    "over_2_bpm": 47
    },
    "tags": {
-    "steady_provisional": 105016,
+    "steady_provisional": 105678,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 7677,
-    "withheld_insufficient_context": 13060,
-    "withheld_sparse_cadence": 32250,
-    "withheld_transient_hr": 18000
+    "withheld_stale_clock": 6763,
+    "withheld_insufficient_context": 13174,
+    "withheld_sparse_cadence": 32174,
+    "withheld_transient_hr": 18217
    },
    "readings": {
-    "arrived": 32007,
-    "within_100_ms": 31959,
+    "arrived": 32092,
+    "within_100_ms": 32048,
     "wrong_bounds": 0,
-    "ok": 31960,
+    "ok": 32048,
     "epoch": 0,
-    "stepped": 47,
+    "stepped": 44,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 110913,
+   "complete_windows": 113378,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
@@ -583,111 +583,111 @@
   },
   "lossy": {
    "sessions": 200,
-   "windows": 176003,
-   "windows_with_readings_all_around": 161566,
+   "windows": 176008,
+   "windows_with_readings_all_around": 161549,
    "ways": {
     "clock only": {
-     "labelled": 81170,
-     "share_of_windows": 0.4612,
-     "kept": 0.6242,
-     "over_2_bpm": 22257,
-     "over_2_bpm_share": 0.2742,
-     "over_5_bpm": 5555,
-     "worst_bpm": 18.487,
+     "labelled": 79574,
+     "share_of_windows": 0.4521,
+     "kept": 0.6144,
+     "over_2_bpm": 19745,
+     "over_2_bpm_share": 0.2481,
+     "over_5_bpm": 4203,
+     "worst_bpm": 16.057,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 10452,
-     "share_of_windows": 0.0594,
-     "kept": 0.9975,
-     "over_2_bpm": 107,
-     "over_2_bpm_share": 0.0102,
+     "labelled": 10107,
+     "share_of_windows": 0.0574,
+     "kept": 0.9949,
+     "over_2_bpm": 193,
+     "over_2_bpm_share": 0.0191,
      "over_5_bpm": 0,
-     "worst_bpm": 3.599,
+     "worst_bpm": 3.665,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 21
+     "sessions_with_a_wrong_label": 27
     },
     "contract, bounds within 100 ms": {
-     "labelled": 10452,
-     "share_of_windows": 0.0594,
-     "kept": 0.9975,
-     "over_2_bpm": 107,
-     "over_2_bpm_share": 0.0102,
+     "labelled": 10107,
+     "share_of_windows": 0.0574,
+     "kept": 0.9949,
+     "over_2_bpm": 193,
+     "over_2_bpm_share": 0.0191,
      "over_5_bpm": 0,
-     "worst_bpm": 3.599,
+     "worst_bpm": 3.665,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 21
+     "sessions_with_a_wrong_label": 27
     },
     "gate only": {
-     "labelled": 10470,
-     "share_of_windows": 0.0595,
-     "kept": 0.9961,
-     "over_2_bpm": 106,
-     "over_2_bpm_share": 0.0101,
+     "labelled": 10155,
+     "share_of_windows": 0.0577,
+     "kept": 0.9969,
+     "over_2_bpm": 193,
+     "over_2_bpm_share": 0.019,
      "over_5_bpm": 0,
-     "worst_bpm": 3.398,
+     "worst_bpm": 3.665,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 21
+     "sessions_with_a_wrong_label": 27
     },
     "live": {
-     "labelled": 28387,
-     "share_of_windows": 0.1613,
-     "kept": 0.1765,
-     "over_2_bpm": 14599,
-     "over_2_bpm_share": 0.5143,
-     "over_5_bpm": 4936,
-     "worst_bpm": 25.491,
+     "labelled": 28278,
+     "share_of_windows": 0.1607,
+     "kept": 0.1766,
+     "over_2_bpm": 14933,
+     "over_2_bpm_share": 0.5281,
+     "over_5_bpm": 5245,
+     "worst_bpm": 23.91,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 10453,
-     "share_of_windows": 0.0594,
-     "kept": 0.9975,
-     "over_2_bpm": 107,
-     "over_2_bpm_share": 0.0102,
+     "labelled": 10107,
+     "share_of_windows": 0.0574,
+     "kept": 0.9949,
+     "over_2_bpm": 193,
+     "over_2_bpm_share": 0.0191,
      "over_5_bpm": 0,
-     "worst_bpm": 3.599,
+     "worst_bpm": 3.665,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 21
+     "sessions_with_a_wrong_label": 27
     },
     "perfect clocks": {
-     "labelled": 10463,
-     "share_of_windows": 0.0594,
+     "labelled": 10148,
+     "share_of_windows": 0.0577,
      "kept": 1.0,
-     "over_2_bpm": 107,
-     "over_2_bpm_share": 0.0102,
+     "over_2_bpm": 193,
+     "over_2_bpm_share": 0.019,
      "over_5_bpm": 0,
-     "worst_bpm": 3.599,
+     "worst_bpm": 3.665,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 21
+     "sessions_with_a_wrong_label": 27
     }
    },
    "complete_windows_only": {
-    "labelled": 6060,
-    "over_2_bpm": 49
+    "labelled": 5720,
+    "over_2_bpm": 76
    },
    "tags": {
-    "steady_provisional": 10452,
+    "steady_provisional": 10107,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 658,
-    "withheld_insufficient_context": 14169,
-    "withheld_sparse_cadence": 82711,
-    "withheld_transient_hr": 68013
+    "withheld_stale_clock": 561,
+    "withheld_insufficient_context": 14240,
+    "withheld_sparse_cadence": 84874,
+    "withheld_transient_hr": 66226
    },
    "readings": {
-    "arrived": 28920,
-    "within_100_ms": 28906,
+    "arrived": 28798,
+    "within_100_ms": 28784,
     "wrong_bounds": 0,
-    "ok": 28906,
+    "ok": 28784,
     "epoch": 0,
     "stepped": 14,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 71714,
+   "complete_windows": 70206,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
@@ -698,114 +698,114 @@
   },
   "storm": {
    "sessions": 200,
-   "windows": 169316,
-   "windows_with_readings_all_around": 134302,
+   "windows": 169098,
+   "windows_with_readings_all_around": 133512,
    "ways": {
     "clock only": {
-     "labelled": 68157,
-     "share_of_windows": 0.4025,
-     "kept": 0.5657,
-     "over_2_bpm": 16657,
-     "over_2_bpm_share": 0.2444,
-     "over_5_bpm": 3398,
-     "worst_bpm": 18.491,
+     "labelled": 68114,
+     "share_of_windows": 0.4028,
+     "kept": 0.5725,
+     "over_2_bpm": 17594,
+     "over_2_bpm_share": 0.2583,
+     "over_5_bpm": 4121,
+     "worst_bpm": 19.891,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 199
+     "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 8111,
-     "share_of_windows": 0.0479,
-     "kept": 0.9,
-     "over_2_bpm": 141,
-     "over_2_bpm_share": 0.0174,
+     "labelled": 8285,
+     "share_of_windows": 0.049,
+     "kept": 0.9104,
+     "over_2_bpm": 95,
+     "over_2_bpm_share": 0.0115,
      "over_5_bpm": 0,
-     "worst_bpm": 3.254,
+     "worst_bpm": 3.12,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 22
+     "sessions_with_a_wrong_label": 20
     },
     "contract, bounds within 100 ms": {
-     "labelled": 1602,
-     "share_of_windows": 0.0095,
-     "kept": 0.1798,
-     "over_2_bpm": 35,
-     "over_2_bpm_share": 0.0218,
+     "labelled": 1776,
+     "share_of_windows": 0.0105,
+     "kept": 0.1975,
+     "over_2_bpm": 21,
+     "over_2_bpm_share": 0.0118,
      "over_5_bpm": 0,
-     "worst_bpm": 3.254,
+     "worst_bpm": 2.257,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 6
+     "sessions_with_a_wrong_label": 4
     },
     "gate only": {
-     "labelled": 7949,
-     "share_of_windows": 0.0469,
-     "kept": 0.7112,
-     "over_2_bpm": 944,
-     "over_2_bpm_share": 0.1188,
-     "over_5_bpm": 693,
-     "worst_bpm": 94.513,
+     "labelled": 8256,
+     "share_of_windows": 0.0488,
+     "kept": 0.6982,
+     "over_2_bpm": 950,
+     "over_2_bpm_share": 0.1151,
+     "over_5_bpm": 607,
+     "worst_bpm": 76.821,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 51
+     "sessions_with_a_wrong_label": 54
     },
     "live": {
-     "labelled": 25208,
-     "share_of_windows": 0.1489,
-     "kept": 0.1658,
-     "over_2_bpm": 15008,
-     "over_2_bpm_share": 0.5954,
-     "over_5_bpm": 7487,
-     "worst_bpm": 124.465,
+     "labelled": 25226,
+     "share_of_windows": 0.1492,
+     "kept": 0.1704,
+     "over_2_bpm": 14812,
+     "over_2_bpm_share": 0.5872,
+     "over_5_bpm": 7093,
+     "worst_bpm": 100.636,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 1539,
-     "share_of_windows": 0.0091,
-     "kept": 0.1728,
-     "over_2_bpm": 22,
-     "over_2_bpm_share": 0.0143,
+     "labelled": 1691,
+     "share_of_windows": 0.01,
+     "kept": 0.1881,
+     "over_2_bpm": 21,
+     "over_2_bpm_share": 0.0124,
      "over_5_bpm": 0,
-     "worst_bpm": 3.254,
+     "worst_bpm": 2.257,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 4
     },
     "perfect clocks": {
-     "labelled": 8902,
-     "share_of_windows": 0.0526,
+     "labelled": 8916,
+     "share_of_windows": 0.0527,
      "kept": 1.0,
-     "over_2_bpm": 157,
-     "over_2_bpm_share": 0.0176,
+     "over_2_bpm": 90,
+     "over_2_bpm_share": 0.0101,
      "over_5_bpm": 0,
-     "worst_bpm": 3.254,
+     "worst_bpm": 4.245,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 25
+     "sessions_with_a_wrong_label": 19
     }
    },
    "complete_windows_only": {
     "labelled": 4259,
-    "over_2_bpm": 58
+    "over_2_bpm": 36
    },
    "tags": {
-    "steady_provisional": 8111,
+    "steady_provisional": 8285,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 16834,
-    "withheld_insufficient_context": 29960,
-    "withheld_sparse_cadence": 60716,
-    "withheld_transient_hr": 53695
+    "withheld_stale_clock": 17135,
+    "withheld_insufficient_context": 29878,
+    "withheld_sparse_cadence": 63275,
+    "withheld_transient_hr": 50525
    },
    "readings": {
-    "arrived": 28549,
-    "within_100_ms": 5911,
+    "arrived": 28520,
+    "within_100_ms": 6647,
     "wrong_bounds": 0,
-    "ok": 27896,
+    "ok": 27869,
     "epoch": 0,
-    "stepped": 653,
+    "stepped": 651,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 59426,
+   "complete_windows": 56562,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
-   "files": 494,
+   "files": 505,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -814,110 +814,110 @@
   "strap": {
    "sessions": 200,
    "windows": 176004,
-   "windows_with_readings_all_around": 163642,
+   "windows_with_readings_all_around": 163536,
    "ways": {
     "clock only": {
-     "labelled": 124183,
-     "share_of_windows": 0.7056,
-     "kept": 0.7538,
-     "over_2_bpm": 41668,
-     "over_2_bpm_share": 0.3355,
-     "over_5_bpm": 19358,
-     "worst_bpm": 31.228,
-     "near_another_source": 39951,
+     "labelled": 123836,
+     "share_of_windows": 0.7036,
+     "kept": 0.7895,
+     "over_2_bpm": 40989,
+     "over_2_bpm_share": 0.331,
+     "over_5_bpm": 18781,
+     "worst_bpm": 31.703,
+     "near_another_source": 36175,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 11102,
-     "share_of_windows": 0.0631,
-     "kept": 0.9981,
-     "over_2_bpm": 180,
-     "over_2_bpm_share": 0.0162,
+     "labelled": 11793,
+     "share_of_windows": 0.067,
+     "kept": 0.9989,
+     "over_2_bpm": 181,
+     "over_2_bpm_share": 0.0153,
      "over_5_bpm": 0,
-     "worst_bpm": 3.814,
+     "worst_bpm": 3.742,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 32
+     "sessions_with_a_wrong_label": 35
     },
     "contract, bounds within 100 ms": {
-     "labelled": 11102,
-     "share_of_windows": 0.0631,
-     "kept": 0.9981,
-     "over_2_bpm": 180,
-     "over_2_bpm_share": 0.0162,
+     "labelled": 11793,
+     "share_of_windows": 0.067,
+     "kept": 0.9989,
+     "over_2_bpm": 181,
+     "over_2_bpm_share": 0.0153,
      "over_5_bpm": 0,
-     "worst_bpm": 3.814,
+     "worst_bpm": 3.742,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 32
+     "sessions_with_a_wrong_label": 35
     },
     "gate only": {
-     "labelled": 15759,
-     "share_of_windows": 0.0895,
-     "kept": 0.996,
-     "over_2_bpm": 1461,
-     "over_2_bpm_share": 0.0927,
-     "over_5_bpm": 1223,
-     "worst_bpm": 26.229,
-     "near_another_source": 4394,
-     "sessions_with_a_wrong_label": 71
+     "labelled": 15320,
+     "share_of_windows": 0.087,
+     "kept": 0.9956,
+     "over_2_bpm": 1321,
+     "over_2_bpm_share": 0.0862,
+     "over_5_bpm": 1099,
+     "worst_bpm": 24.672,
+     "near_another_source": 3289,
+     "sessions_with_a_wrong_label": 75
     },
     "live": {
-     "labelled": 31751,
-     "share_of_windows": 0.1804,
-     "kept": 0.1833,
-     "over_2_bpm": 17805,
-     "over_2_bpm_share": 0.5608,
-     "over_5_bpm": 8353,
-     "worst_bpm": 37.762,
-     "near_another_source": 9965,
+     "labelled": 31712,
+     "share_of_windows": 0.1802,
+     "kept": 0.183,
+     "over_2_bpm": 17737,
+     "over_2_bpm_share": 0.5593,
+     "over_5_bpm": 8235,
+     "worst_bpm": 36.956,
+     "near_another_source": 9211,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 15772,
-     "share_of_windows": 0.0896,
-     "kept": 0.9987,
-     "over_2_bpm": 1462,
-     "over_2_bpm_share": 0.0927,
-     "over_5_bpm": 1223,
-     "worst_bpm": 26.229,
-     "near_another_source": 4396,
-     "sessions_with_a_wrong_label": 70
+     "labelled": 15327,
+     "share_of_windows": 0.0871,
+     "kept": 0.9989,
+     "over_2_bpm": 1323,
+     "over_2_bpm_share": 0.0863,
+     "over_5_bpm": 1099,
+     "worst_bpm": 24.672,
+     "near_another_source": 3291,
+     "sessions_with_a_wrong_label": 75
     },
     "perfect clocks": {
-     "labelled": 11115,
-     "share_of_windows": 0.0632,
+     "labelled": 11800,
+     "share_of_windows": 0.067,
      "kept": 1.0,
-     "over_2_bpm": 180,
-     "over_2_bpm_share": 0.0162,
+     "over_2_bpm": 181,
+     "over_2_bpm_share": 0.0153,
      "over_5_bpm": 0,
-     "worst_bpm": 3.814,
+     "worst_bpm": 3.742,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 32
+     "sessions_with_a_wrong_label": 35
     }
    },
    "complete_windows_only": {
-    "labelled": 8023,
-    "over_2_bpm": 152
+    "labelled": 8996,
+    "over_2_bpm": 117
    },
    "tags": {
-    "steady_provisional": 11102,
-    "withheld_unverified_source": 55365,
-    "withheld_stale_clock": 216,
-    "withheld_insufficient_context": 12225,
-    "withheld_sparse_cadence": 22828,
-    "withheld_transient_hr": 74268
+    "steady_provisional": 11793,
+    "withheld_unverified_source": 51332,
+    "withheld_stale_clock": 112,
+    "withheld_insufficient_context": 12396,
+    "withheld_sparse_cadence": 22736,
+    "withheld_transient_hr": 77635
    },
    "readings": {
-    "arrived": 32310,
-    "within_100_ms": 32303,
+    "arrived": 32275,
+    "within_100_ms": 32270,
     "wrong_bounds": 0,
-    "ok": 32303,
+    "ok": 32270,
     "epoch": 0,
-    "stepped": 7,
+    "stepped": 5,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 117178,
+   "complete_windows": 116826,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
@@ -928,113 +928,113 @@
   },
   "late strap": {
    "sessions": 200,
-   "windows": 176004,
-   "windows_with_readings_all_around": 163362,
+   "windows": 176008,
+   "windows_with_readings_all_around": 163725,
    "ways": {
     "clock only": {
-     "labelled": 66083,
-     "share_of_windows": 0.3755,
-     "kept": 0.5502,
-     "over_2_bpm": 5066,
-     "over_2_bpm_share": 0.0767,
-     "over_5_bpm": 84,
-     "worst_bpm": 22.32,
-     "near_another_source": 5044,
-     "sessions_with_a_wrong_label": 158
+     "labelled": 69779,
+     "share_of_windows": 0.3965,
+     "kept": 0.5875,
+     "over_2_bpm": 5502,
+     "over_2_bpm_share": 0.0788,
+     "over_5_bpm": 138,
+     "worst_bpm": 19.927,
+     "near_another_source": 5497,
+     "sessions_with_a_wrong_label": 167
     },
     "contract": {
-     "labelled": 40412,
-     "share_of_windows": 0.2296,
-     "kept": 0.5431,
-     "over_2_bpm": 10,
-     "over_2_bpm_share": 0.0002,
+     "labelled": 44477,
+     "share_of_windows": 0.2527,
+     "kept": 0.6038,
+     "over_2_bpm": 51,
+     "over_2_bpm_share": 0.0011,
      "over_5_bpm": 0,
-     "worst_bpm": 2.551,
+     "worst_bpm": 2.347,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 2
+     "sessions_with_a_wrong_label": 5
     },
     "contract, bounds within 100 ms": {
-     "labelled": 40412,
-     "share_of_windows": 0.2296,
-     "kept": 0.5431,
-     "over_2_bpm": 10,
-     "over_2_bpm_share": 0.0002,
+     "labelled": 44477,
+     "share_of_windows": 0.2527,
+     "kept": 0.6038,
+     "over_2_bpm": 51,
+     "over_2_bpm_share": 0.0011,
      "over_5_bpm": 0,
-     "worst_bpm": 2.551,
+     "worst_bpm": 2.347,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 2
+     "sessions_with_a_wrong_label": 5
     },
     "gate only": {
-     "labelled": 91806,
-     "share_of_windows": 0.5216,
-     "kept": 0.8353,
-     "over_2_bpm": 5510,
-     "over_2_bpm_share": 0.06,
-     "over_5_bpm": 5463,
-     "worst_bpm": 25.383,
-     "near_another_source": 22670,
-     "sessions_with_a_wrong_label": 85
+     "labelled": 88856,
+     "share_of_windows": 0.5048,
+     "kept": 0.8188,
+     "over_2_bpm": 4862,
+     "over_2_bpm_share": 0.0547,
+     "over_5_bpm": 4779,
+     "worst_bpm": 25.323,
+     "near_another_source": 20705,
+     "sessions_with_a_wrong_label": 82
     },
     "live": {
-     "labelled": 30416,
-     "share_of_windows": 0.1728,
-     "kept": 0.1797,
-     "over_2_bpm": 11782,
-     "over_2_bpm_share": 0.3874,
-     "over_5_bpm": 3401,
-     "worst_bpm": 27.313,
-     "near_another_source": 8947,
+     "labelled": 30180,
+     "share_of_windows": 0.1715,
+     "kept": 0.1796,
+     "over_2_bpm": 11744,
+     "over_2_bpm_share": 0.3891,
+     "over_5_bpm": 3424,
+     "worst_bpm": 27.424,
+     "near_another_source": 8634,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 68054,
-     "share_of_windows": 0.3867,
-     "kept": 0.7075,
-     "over_2_bpm": 3183,
-     "over_2_bpm_share": 0.0468,
-     "over_5_bpm": 3140,
-     "worst_bpm": 25.382,
-     "near_another_source": 14243,
-     "sessions_with_a_wrong_label": 68
+     "labelled": 73579,
+     "share_of_windows": 0.418,
+     "kept": 0.7719,
+     "over_2_bpm": 3341,
+     "over_2_bpm_share": 0.0454,
+     "over_5_bpm": 3265,
+     "worst_bpm": 24.585,
+     "near_another_source": 15345,
+     "sessions_with_a_wrong_label": 64
     },
     "perfect clocks": {
-     "labelled": 74338,
-     "share_of_windows": 0.4224,
+     "labelled": 73491,
+     "share_of_windows": 0.4175,
      "kept": 1.0,
-     "over_2_bpm": 51,
-     "over_2_bpm_share": 0.0007,
+     "over_2_bpm": 58,
+     "over_2_bpm_share": 0.0008,
      "over_5_bpm": 0,
-     "worst_bpm": 2.553,
+     "worst_bpm": 2.366,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 7
+     "sessions_with_a_wrong_label": 6
     }
    },
    "complete_windows_only": {
-    "labelled": 24497,
-    "over_2_bpm": 4
+    "labelled": 27749,
+    "over_2_bpm": 34
    },
    "tags": {
-    "steady_provisional": 40412,
-    "withheld_unverified_source": 94612,
-    "withheld_stale_clock": 19574,
-    "withheld_insufficient_context": 5942,
-    "withheld_sparse_cadence": 8110,
-    "withheld_transient_hr": 7354
+    "steady_provisional": 44477,
+    "withheld_unverified_source": 88955,
+    "withheld_stale_clock": 20156,
+    "withheld_insufficient_context": 5835,
+    "withheld_sparse_cadence": 8640,
+    "withheld_transient_hr": 7945
    },
    "readings": {
-    "arrived": 31958,
-    "within_100_ms": 30036,
+    "arrived": 31866,
+    "within_100_ms": 29857,
     "wrong_bounds": 0,
-    "ok": 30036,
+    "ok": 29857,
     "epoch": 0,
-    "stepped": 1922,
+    "stepped": 2009,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 57894,
-   "wrong_complete_windows": 24,
-   "of_these_for_a_reading_that_no_line_mentions": 21,
+   "complete_windows": 58719,
+   "wrong_complete_windows": 32,
+   "of_these_for_a_reading_that_no_line_mentions": 32,
    "files": 200,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -1043,8 +1043,8 @@
   },
   "desk": {
    "sessions": 200,
-   "windows": 176008,
-   "windows_with_readings_all_around": 174378,
+   "windows": 176006,
+   "windows_with_readings_all_around": 174243,
    "ways": {
     "clock only": {
      "labelled": 0,
@@ -1102,14 +1102,14 @@
      "sessions_with_a_wrong_label": 0
     },
     "live": {
-     "labelled": 5386,
-     "share_of_windows": 0.0306,
+     "labelled": 5366,
+     "share_of_windows": 0.0305,
      "kept": null,
-     "over_2_bpm": 2408,
-     "over_2_bpm_share": 0.4471,
-     "over_5_bpm": 539,
-     "worst_bpm": 24.549,
-     "near_another_source": 5386,
+     "over_2_bpm": 2344,
+     "over_2_bpm_share": 0.4368,
+     "over_5_bpm": 601,
+     "worst_bpm": 26.86,
+     "near_another_source": 5366,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
@@ -1152,14 +1152,14 @@
    },
    "tags": {
     "steady_provisional": 0,
-    "withheld_unverified_source": 175650,
+    "withheld_unverified_source": 175815,
     "withheld_stale_clock": 0,
-    "withheld_insufficient_context": 358,
+    "withheld_insufficient_context": 191,
     "withheld_sparse_cadence": 0,
     "withheld_transient_hr": 0
    },
    "readings": {
-    "arrived": 5507,
+    "arrived": 5491,
     "within_100_ms": 0,
     "wrong_bounds": 0,
     "ok": 0,
@@ -1167,7 +1167,7 @@
     "stepped": 0,
     "unanswered": 0,
     "repeated": 0,
-    "no_watch_clock": 5507
+    "no_watch_clock": 5491
    },
    "complete_windows": 0,
    "wrong_complete_windows": 0,
@@ -1181,17 +1181,17 @@
   "slow workout": {
    "sessions": 200,
    "windows": 176004,
-   "windows_with_readings_all_around": 155616,
+   "windows_with_readings_all_around": 155471,
    "ways": {
     "clock only": {
-     "labelled": 89742,
-     "share_of_windows": 0.5099,
+     "labelled": 89929,
+     "share_of_windows": 0.5109,
      "kept": null,
-     "over_2_bpm": 37743,
-     "over_2_bpm_share": 0.4206,
-     "over_5_bpm": 7207,
-     "worst_bpm": 23.293,
-     "near_another_source": 89742,
+     "over_2_bpm": 39579,
+     "over_2_bpm_share": 0.4401,
+     "over_5_bpm": 8679,
+     "worst_bpm": 24.792,
+     "near_another_source": 89929,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
@@ -1239,14 +1239,14 @@
      "sessions_with_a_wrong_label": 0
     },
     "live": {
-     "labelled": 5297,
-     "share_of_windows": 0.0301,
+     "labelled": 5277,
+     "share_of_windows": 0.03,
      "kept": null,
-     "over_2_bpm": 2203,
-     "over_2_bpm_share": 0.4159,
-     "over_5_bpm": 440,
-     "worst_bpm": 23.293,
-     "near_another_source": 5297,
+     "over_2_bpm": 2314,
+     "over_2_bpm_share": 0.4385,
+     "over_5_bpm": 579,
+     "worst_bpm": 20.41,
+     "near_another_source": 5277,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
@@ -1290,23 +1290,23 @@
    "tags": {
     "steady_provisional": 0,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 113,
-    "withheld_insufficient_context": 20388,
-    "withheld_sparse_cadence": 155503,
+    "withheld_stale_clock": 77,
+    "withheld_insufficient_context": 20490,
+    "withheld_sparse_cadence": 155437,
     "withheld_transient_hr": 0
    },
    "readings": {
-    "arrived": 5391,
-    "within_100_ms": 5390,
+    "arrived": 5368,
+    "within_100_ms": 5367,
     "wrong_bounds": 0,
-    "ok": 5390,
+    "ok": 5367,
     "epoch": 0,
     "stepped": 1,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 133041,
+   "complete_windows": 134613,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
@@ -1317,114 +1317,114 @@
   },
   "replays": {
    "sessions": 200,
-   "windows": 169189,
-   "windows_with_readings_all_around": 142995,
+   "windows": 169239,
+   "windows_with_readings_all_around": 143176,
    "ways": {
     "clock only": {
-     "labelled": 75028,
-     "share_of_windows": 0.4435,
-     "kept": 0.5006,
-     "over_2_bpm": 19870,
-     "over_2_bpm_share": 0.2648,
-     "over_5_bpm": 4917,
-     "worst_bpm": 16.831,
+     "labelled": 74122,
+     "share_of_windows": 0.438,
+     "kept": 0.513,
+     "over_2_bpm": 20198,
+     "over_2_bpm_share": 0.2725,
+     "over_5_bpm": 5174,
+     "worst_bpm": 19.563,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 190
+     "sessions_with_a_wrong_label": 188
     },
     "contract": {
-     "labelled": 15435,
-     "share_of_windows": 0.0912,
-     "kept": 0.9475,
-     "over_2_bpm": 254,
-     "over_2_bpm_share": 0.0165,
+     "labelled": 15367,
+     "share_of_windows": 0.0908,
+     "kept": 0.9495,
+     "over_2_bpm": 168,
+     "over_2_bpm_share": 0.0109,
      "over_5_bpm": 0,
-     "worst_bpm": 3.906,
+     "worst_bpm": 3.768,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 36
+     "sessions_with_a_wrong_label": 30
     },
     "contract, bounds within 100 ms": {
-     "labelled": 15435,
-     "share_of_windows": 0.0912,
-     "kept": 0.9475,
-     "over_2_bpm": 254,
-     "over_2_bpm_share": 0.0165,
+     "labelled": 15367,
+     "share_of_windows": 0.0908,
+     "kept": 0.9495,
+     "over_2_bpm": 168,
+     "over_2_bpm_share": 0.0109,
      "over_5_bpm": 0,
-     "worst_bpm": 3.906,
+     "worst_bpm": 3.768,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 36
+     "sessions_with_a_wrong_label": 30
     },
     "gate only": {
-     "labelled": 16296,
-     "share_of_windows": 0.0963,
-     "kept": 0.9971,
-     "over_2_bpm": 277,
-     "over_2_bpm_share": 0.017,
+     "labelled": 16181,
+     "share_of_windows": 0.0956,
+     "kept": 0.9976,
+     "over_2_bpm": 170,
+     "over_2_bpm_share": 0.0105,
      "over_5_bpm": 0,
-     "worst_bpm": 4.18,
+     "worst_bpm": 3.768,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 39
+     "sessions_with_a_wrong_label": 31
     },
     "live": {
-     "labelled": 30389,
-     "share_of_windows": 0.1796,
-     "kept": 0.1834,
-     "over_2_bpm": 15652,
-     "over_2_bpm_share": 0.5151,
-     "over_5_bpm": 5336,
-     "worst_bpm": 26.729,
+     "labelled": 30425,
+     "share_of_windows": 0.1798,
+     "kept": 0.1835,
+     "over_2_bpm": 15626,
+     "over_2_bpm_share": 0.5136,
+     "over_5_bpm": 5299,
+     "worst_bpm": 30.909,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 10907,
-     "share_of_windows": 0.0645,
-     "kept": 0.6695,
-     "over_2_bpm": 180,
-     "over_2_bpm_share": 0.0165,
+     "labelled": 10731,
+     "share_of_windows": 0.0634,
+     "kept": 0.663,
+     "over_2_bpm": 95,
+     "over_2_bpm_share": 0.0089,
      "over_5_bpm": 0,
-     "worst_bpm": 3.906,
+     "worst_bpm": 3.768,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 21
+     "sessions_with_a_wrong_label": 20
     },
     "perfect clocks": {
-     "labelled": 16279,
-     "share_of_windows": 0.0962,
+     "labelled": 16174,
+     "share_of_windows": 0.0956,
      "kept": 1.0,
-     "over_2_bpm": 277,
-     "over_2_bpm_share": 0.017,
+     "over_2_bpm": 169,
+     "over_2_bpm_share": 0.0104,
      "over_5_bpm": 0,
-     "worst_bpm": 3.906,
+     "worst_bpm": 3.768,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 39
+     "sessions_with_a_wrong_label": 31
     }
    },
    "complete_windows_only": {
-    "labelled": 11061,
-    "over_2_bpm": 178
+    "labelled": 11390,
+    "over_2_bpm": 135
    },
    "tags": {
-    "steady_provisional": 15435,
+    "steady_provisional": 15367,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 8461,
-    "withheld_insufficient_context": 26154,
-    "withheld_sparse_cadence": 24190,
-    "withheld_transient_hr": 94949
+    "withheld_stale_clock": 8928,
+    "withheld_insufficient_context": 25828,
+    "withheld_sparse_cadence": 25023,
+    "withheld_transient_hr": 94093
    },
    "readings": {
-    "arrived": 35597,
-    "within_100_ms": 31856,
+    "arrived": 35598,
+    "within_100_ms": 31845,
     "wrong_bounds": 0,
-    "ok": 31856,
+    "ok": 31845,
     "epoch": 0,
-    "stepped": 970,
-    "unanswered": 2771,
+    "stepped": 1032,
+    "unanswered": 2721,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 109157,
+   "complete_windows": 109593,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
-   "files": 495,
+   "files": 494,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -1432,114 +1432,114 @@
   },
   "everything": {
    "sessions": 200,
-   "windows": 169698,
-   "windows_with_readings_all_around": 148687,
+   "windows": 169220,
+   "windows_with_readings_all_around": 147005,
    "ways": {
     "clock only": {
-     "labelled": 45548,
-     "share_of_windows": 0.2684,
-     "kept": 0.3513,
-     "over_2_bpm": 15149,
-     "over_2_bpm_share": 0.3326,
-     "over_5_bpm": 7857,
-     "worst_bpm": 31.109,
-     "near_another_source": 13019,
-     "sessions_with_a_wrong_label": 184
+     "labelled": 47652,
+     "share_of_windows": 0.2816,
+     "kept": 0.4326,
+     "over_2_bpm": 14455,
+     "over_2_bpm_share": 0.3033,
+     "over_5_bpm": 5725,
+     "worst_bpm": 27.347,
+     "near_another_source": 13323,
+     "sessions_with_a_wrong_label": 193
     },
     "contract": {
-     "labelled": 6204,
-     "share_of_windows": 0.0366,
-     "kept": 0.8747,
-     "over_2_bpm": 84,
-     "over_2_bpm_share": 0.0135,
+     "labelled": 5721,
+     "share_of_windows": 0.0338,
+     "kept": 0.8433,
+     "over_2_bpm": 103,
+     "over_2_bpm_share": 0.018,
      "over_5_bpm": 0,
-     "worst_bpm": 3.436,
+     "worst_bpm": 4.138,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 13
+     "sessions_with_a_wrong_label": 19
     },
     "contract, bounds within 100 ms": {
-     "labelled": 1429,
-     "share_of_windows": 0.0084,
-     "kept": 0.2031,
-     "over_2_bpm": 14,
-     "over_2_bpm_share": 0.0098,
+     "labelled": 1236,
+     "share_of_windows": 0.0073,
+     "kept": 0.1826,
+     "over_2_bpm": 28,
+     "over_2_bpm_share": 0.0227,
      "over_5_bpm": 0,
-     "worst_bpm": 2.841,
+     "worst_bpm": 4.138,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 3
+     "sessions_with_a_wrong_label": 4
     },
     "gate only": {
-     "labelled": 8350,
-     "share_of_windows": 0.0492,
-     "kept": 0.7339,
-     "over_2_bpm": 1353,
-     "over_2_bpm_share": 0.162,
-     "over_5_bpm": 1141,
-     "worst_bpm": 74.785,
-     "near_another_source": 1905,
-     "sessions_with_a_wrong_label": 68
+     "labelled": 8017,
+     "share_of_windows": 0.0474,
+     "kept": 0.7061,
+     "over_2_bpm": 1453,
+     "over_2_bpm_share": 0.1812,
+     "over_5_bpm": 1120,
+     "worst_bpm": 58.9,
+     "near_another_source": 2091,
+     "sessions_with_a_wrong_label": 63
     },
     "live": {
-     "labelled": 25722,
-     "share_of_windows": 0.1516,
-     "kept": 0.1758,
-     "over_2_bpm": 16018,
-     "over_2_bpm_share": 0.6227,
-     "over_5_bpm": 9442,
-     "worst_bpm": 116.098,
-     "near_another_source": 7607,
+     "labelled": 25111,
+     "share_of_windows": 0.1484,
+     "kept": 0.1633,
+     "over_2_bpm": 15555,
+     "over_2_bpm_share": 0.6194,
+     "over_5_bpm": 9113,
+     "worst_bpm": 103.011,
+     "near_another_source": 7077,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 1471,
-     "share_of_windows": 0.0087,
-     "kept": 0.1855,
-     "over_2_bpm": 39,
-     "over_2_bpm_share": 0.0265,
-     "over_5_bpm": 21,
-     "worst_bpm": 13.013,
-     "near_another_source": 143,
-     "sessions_with_a_wrong_label": 6
+     "labelled": 1361,
+     "share_of_windows": 0.008,
+     "kept": 0.1621,
+     "over_2_bpm": 37,
+     "over_2_bpm_share": 0.0272,
+     "over_5_bpm": 14,
+     "worst_bpm": 8.713,
+     "near_another_source": 248,
+     "sessions_with_a_wrong_label": 4
     },
     "perfect clocks": {
-     "labelled": 6991,
-     "share_of_windows": 0.0412,
+     "labelled": 6699,
+     "share_of_windows": 0.0396,
      "kept": 1.0,
-     "over_2_bpm": 92,
-     "over_2_bpm_share": 0.0132,
+     "over_2_bpm": 102,
+     "over_2_bpm_share": 0.0152,
      "over_5_bpm": 0,
-     "worst_bpm": 3.479,
+     "worst_bpm": 4.136,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 15
+     "sessions_with_a_wrong_label": 19
     }
    },
    "complete_windows_only": {
-    "labelled": 3070,
-    "over_2_bpm": 42
+    "labelled": 3154,
+    "over_2_bpm": 38
    },
    "tags": {
-    "steady_provisional": 6204,
-    "withheld_unverified_source": 55109,
-    "withheld_stale_clock": 13874,
-    "withheld_insufficient_context": 19174,
-    "withheld_sparse_cadence": 41873,
-    "withheld_transient_hr": 33464
+    "steady_provisional": 5721,
+    "withheld_unverified_source": 57841,
+    "withheld_stale_clock": 14282,
+    "withheld_insufficient_context": 20121,
+    "withheld_sparse_cadence": 39070,
+    "withheld_transient_hr": 32185
    },
    "readings": {
-    "arrived": 31084,
-    "within_100_ms": 6414,
+    "arrived": 31357,
+    "within_100_ms": 5382,
     "wrong_bounds": 0,
-    "ok": 27642,
+    "ok": 27433,
     "epoch": 0,
-    "stepped": 1185,
-    "unanswered": 2257,
+    "stepped": 1494,
+    "unanswered": 2430,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 58385,
+   "complete_windows": 58088,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
-   "files": 476,
+   "files": 499,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -1550,88 +1550,88 @@
   "bursts": {
    "sessions": 100,
    "windows": 88002,
-   "windows_with_readings_all_around": 80751,
+   "windows_with_readings_all_around": 80734,
    "ways": {
     "contract": {
-     "labelled": 11377,
-     "share_of_windows": 0.1293,
-     "kept": 0.9992,
-     "over_2_bpm": 642,
-     "over_2_bpm_share": 0.0564,
-     "over_5_bpm": 14,
-     "worst_bpm": 7.102,
+     "labelled": 11110,
+     "share_of_windows": 0.1262,
+     "kept": 0.9983,
+     "over_2_bpm": 717,
+     "over_2_bpm_share": 0.0645,
+     "over_5_bpm": 59,
+     "worst_bpm": 6.395,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 40
+     "sessions_with_a_wrong_label": 53
     },
     "contract, bounds within 100 ms": {
-     "labelled": 11377,
-     "share_of_windows": 0.1293,
-     "kept": 0.9992,
-     "over_2_bpm": 642,
-     "over_2_bpm_share": 0.0564,
-     "over_5_bpm": 14,
-     "worst_bpm": 7.102,
+     "labelled": 11110,
+     "share_of_windows": 0.1262,
+     "kept": 0.9983,
+     "over_2_bpm": 717,
+     "over_2_bpm_share": 0.0645,
+     "over_5_bpm": 59,
+     "worst_bpm": 6.395,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 40
+     "sessions_with_a_wrong_label": 53
     },
     "gate only": {
-     "labelled": 11379,
-     "share_of_windows": 0.1293,
-     "kept": 0.9964,
-     "over_2_bpm": 639,
-     "over_2_bpm_share": 0.0562,
-     "over_5_bpm": 13,
-     "worst_bpm": 7.102,
+     "labelled": 11103,
+     "share_of_windows": 0.1262,
+     "kept": 0.9952,
+     "over_2_bpm": 719,
+     "over_2_bpm_share": 0.0648,
+     "over_5_bpm": 59,
+     "worst_bpm": 6.395,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 40
+     "sessions_with_a_wrong_label": 54
     },
     "live": {
-     "labelled": 14240,
-     "share_of_windows": 0.1618,
-     "kept": 0.1767,
-     "over_2_bpm": 6275,
-     "over_2_bpm_share": 0.4407,
-     "over_5_bpm": 1539,
-     "worst_bpm": 22.511,
+     "labelled": 14153,
+     "share_of_windows": 0.1608,
+     "kept": 0.1765,
+     "over_2_bpm": 6150,
+     "over_2_bpm_share": 0.4345,
+     "over_5_bpm": 1478,
+     "worst_bpm": 21.303,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 100
     },
     "perfect clocks": {
-     "labelled": 11376,
-     "share_of_windows": 0.1293,
+     "labelled": 11114,
+     "share_of_windows": 0.1263,
      "kept": 1.0,
-     "over_2_bpm": 642,
-     "over_2_bpm_share": 0.0564,
-     "over_5_bpm": 14,
-     "worst_bpm": 7.102,
+     "over_2_bpm": 719,
+     "over_2_bpm_share": 0.0647,
+     "over_5_bpm": 59,
+     "worst_bpm": 6.395,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 40
+     "sessions_with_a_wrong_label": 54
     }
    },
    "complete_windows_only": {
-    "labelled": 6486,
-    "over_2_bpm": 316
+    "labelled": 6228,
+    "over_2_bpm": 327
    },
    "tags": {
-    "steady_provisional": 11377,
+    "steady_provisional": 11110,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 57,
-    "withheld_insufficient_context": 7250,
-    "withheld_sparse_cadence": 41244,
-    "withheld_transient_hr": 28074
+    "withheld_stale_clock": 183,
+    "withheld_insufficient_context": 7137,
+    "withheld_sparse_cadence": 42769,
+    "withheld_transient_hr": 26803
    },
    "readings": {
-    "arrived": 14505,
-    "within_100_ms": 14504,
+    "arrived": 14421,
+    "within_100_ms": 14415,
     "wrong_bounds": 0,
-    "ok": 14504,
+    "ok": 14415,
     "epoch": 0,
-    "stepped": 1,
+    "stepped": 6,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 35986,
+   "complete_windows": 35254,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 100,
@@ -1642,8 +1642,8 @@
   },
   "run IDs kept across restarts": {
    "sessions": 100,
-   "windows": 88000,
-   "windows_with_readings_all_around": 80859,
+   "windows": 88002,
+   "windows_with_readings_all_around": 80823,
    "ways": {
     "contract": {
      "labelled": 0,
@@ -1668,37 +1668,37 @@
      "sessions_with_a_wrong_label": 0
     },
     "gate only": {
-     "labelled": 52410,
-     "share_of_windows": 0.5956,
-     "kept": 0.998,
-     "over_2_bpm": 23,
-     "over_2_bpm_share": 0.0004,
+     "labelled": 52207,
+     "share_of_windows": 0.5932,
+     "kept": 0.9981,
+     "over_2_bpm": 32,
+     "over_2_bpm_share": 0.0006,
      "over_5_bpm": 0,
-     "worst_bpm": 2.599,
+     "worst_bpm": 2.38,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 9
+     "sessions_with_a_wrong_label": 4
     },
     "live": {
-     "labelled": 15746,
-     "share_of_windows": 0.1789,
-     "kept": 0.1848,
-     "over_2_bpm": 5640,
-     "over_2_bpm_share": 0.3582,
-     "over_5_bpm": 329,
-     "worst_bpm": 8.659,
+     "labelled": 15772,
+     "share_of_windows": 0.1792,
+     "kept": 0.1856,
+     "over_2_bpm": 5600,
+     "over_2_bpm_share": 0.3551,
+     "over_5_bpm": 305,
+     "worst_bpm": 8.795,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 100
     },
     "perfect clocks": {
-     "labelled": 52388,
-     "share_of_windows": 0.5953,
+     "labelled": 52203,
+     "share_of_windows": 0.5932,
      "kept": 1.0,
-     "over_2_bpm": 23,
-     "over_2_bpm_share": 0.0004,
+     "over_2_bpm": 31,
+     "over_2_bpm_share": 0.0006,
      "over_5_bpm": 0,
-     "worst_bpm": 2.6,
+     "worst_bpm": 2.38,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 9
+     "sessions_with_a_wrong_label": 4
     }
    },
    "complete_windows_only": {
@@ -1708,20 +1708,20 @@
    "tags": {
     "steady_provisional": 0,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 88000,
+    "withheld_stale_clock": 88002,
     "withheld_insufficient_context": 0,
     "withheld_sparse_cadence": 0,
     "withheld_transient_hr": 0
    },
    "readings": {
-    "arrived": 16038,
+    "arrived": 16060,
     "within_100_ms": 0,
     "wrong_bounds": 0,
     "ok": 0,
-    "epoch": 3198,
-    "stepped": 1,
+    "epoch": 2423,
+    "stepped": 0,
     "unanswered": 0,
-    "repeated": 12839,
+    "repeated": 13637,
     "no_watch_clock": 0
    },
    "complete_windows": 0,
@@ -1735,92 +1735,92 @@
   },
   "old readings offered as new while the Watch clock steps": {
    "sessions": 100,
-   "windows": 84406,
-   "windows_with_readings_all_around": 68080,
+   "windows": 84496,
+   "windows_with_readings_all_around": 68517,
    "ways": {
     "contract": {
-     "labelled": 6582,
-     "share_of_windows": 0.078,
-     "kept": 0.9133,
-     "over_2_bpm": 88,
-     "over_2_bpm_share": 0.0134,
+     "labelled": 7270,
+     "share_of_windows": 0.086,
+     "kept": 0.916,
+     "over_2_bpm": 67,
+     "over_2_bpm_share": 0.0092,
      "over_5_bpm": 0,
-     "worst_bpm": 4.861,
+     "worst_bpm": 4.909,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 16
+     "sessions_with_a_wrong_label": 10
     },
     "contract, bounds within 100 ms": {
-     "labelled": 6582,
-     "share_of_windows": 0.078,
-     "kept": 0.9133,
-     "over_2_bpm": 88,
-     "over_2_bpm_share": 0.0134,
+     "labelled": 7270,
+     "share_of_windows": 0.086,
+     "kept": 0.916,
+     "over_2_bpm": 67,
+     "over_2_bpm_share": 0.0092,
      "over_5_bpm": 0,
-     "worst_bpm": 4.861,
+     "worst_bpm": 4.909,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 16
+     "sessions_with_a_wrong_label": 10
     },
     "gate only": {
-     "labelled": 6298,
-     "share_of_windows": 0.0746,
-     "kept": 0.7148,
-     "over_2_bpm": 610,
-     "over_2_bpm_share": 0.0969,
-     "over_5_bpm": 403,
-     "worst_bpm": 55.648,
+     "labelled": 7071,
+     "share_of_windows": 0.0837,
+     "kept": 0.6656,
+     "over_2_bpm": 1002,
+     "over_2_bpm_share": 0.1417,
+     "over_5_bpm": 774,
+     "worst_bpm": 60.525,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 32
+     "sessions_with_a_wrong_label": 35
     },
     "live": {
-     "labelled": 14155,
-     "share_of_windows": 0.1677,
-     "kept": 0.1736,
-     "over_2_bpm": 8398,
-     "over_2_bpm_share": 0.5933,
-     "over_5_bpm": 4082,
-     "worst_bpm": 70.756,
+     "labelled": 13974,
+     "share_of_windows": 0.1654,
+     "kept": 0.1757,
+     "over_2_bpm": 8413,
+     "over_2_bpm_share": 0.602,
+     "over_5_bpm": 4552,
+     "worst_bpm": 123.02,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 100
     },
     "perfect clocks": {
-     "labelled": 7188,
-     "share_of_windows": 0.0852,
+     "labelled": 7867,
+     "share_of_windows": 0.0931,
      "kept": 1.0,
-     "over_2_bpm": 89,
-     "over_2_bpm_share": 0.0124,
+     "over_2_bpm": 73,
+     "over_2_bpm_share": 0.0093,
      "over_5_bpm": 0,
-     "worst_bpm": 4.86,
+     "worst_bpm": 4.909,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 16
+     "sessions_with_a_wrong_label": 11
     }
    },
    "complete_windows_only": {
-    "labelled": 4761,
-    "over_2_bpm": 68
+    "labelled": 5318,
+    "over_2_bpm": 38
    },
    "tags": {
-    "steady_provisional": 6582,
+    "steady_provisional": 7270,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 9826,
-    "withheld_insufficient_context": 12864,
-    "withheld_sparse_cadence": 11865,
-    "withheld_transient_hr": 43269
+    "withheld_stale_clock": 9685,
+    "withheld_insufficient_context": 12593,
+    "withheld_sparse_cadence": 10853,
+    "withheld_transient_hr": 44095
    },
    "readings": {
-    "arrived": 16201,
-    "within_100_ms": 15526,
+    "arrived": 16191,
+    "within_100_ms": 15501,
     "wrong_bounds": 0,
-    "ok": 15526,
+    "ok": 15501,
     "epoch": 0,
-    "stepped": 675,
+    "stepped": 690,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 53125,
+   "complete_windows": 51734,
    "wrong_complete_windows": 0,
    "of_these_for_a_reading_that_no_line_mentions": 0,
-   "files": 259,
+   "files": 252,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -1828,91 +1828,91 @@
   },
   "every eighth reading hidden by the app": {
    "sessions": 100,
-   "windows": 88003,
-   "windows_with_readings_all_around": 80593,
+   "windows": 88000,
+   "windows_with_readings_all_around": 80534,
    "ways": {
     "contract": {
-     "labelled": 29215,
-     "share_of_windows": 0.332,
-     "kept": 0.9966,
-     "over_2_bpm": 65,
-     "over_2_bpm_share": 0.0022,
+     "labelled": 29119,
+     "share_of_windows": 0.3309,
+     "kept": 0.9971,
+     "over_2_bpm": 21,
+     "over_2_bpm_share": 0.0007,
      "over_5_bpm": 0,
-     "worst_bpm": 2.527,
+     "worst_bpm": 2.442,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 1
     },
     "contract, bounds within 100 ms": {
-     "labelled": 29215,
-     "share_of_windows": 0.332,
-     "kept": 0.9966,
-     "over_2_bpm": 65,
-     "over_2_bpm_share": 0.0022,
+     "labelled": 29119,
+     "share_of_windows": 0.3309,
+     "kept": 0.9971,
+     "over_2_bpm": 21,
+     "over_2_bpm_share": 0.0007,
      "over_5_bpm": 0,
-     "worst_bpm": 2.527,
+     "worst_bpm": 2.442,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 1
     },
     "gate only": {
-     "labelled": 29293,
-     "share_of_windows": 0.3329,
-     "kept": 0.9962,
-     "over_2_bpm": 65,
-     "over_2_bpm_share": 0.0022,
+     "labelled": 29170,
+     "share_of_windows": 0.3315,
+     "kept": 0.9964,
+     "over_2_bpm": 21,
+     "over_2_bpm_share": 0.0007,
      "over_5_bpm": 0,
-     "worst_bpm": 2.526,
+     "worst_bpm": 2.442,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 1
     },
     "live": {
-     "labelled": 13856,
-     "share_of_windows": 0.1574,
-     "kept": 0.1681,
-     "over_2_bpm": 4876,
-     "over_2_bpm_share": 0.3519,
+     "labelled": 13815,
+     "share_of_windows": 0.157,
+     "kept": 0.1679,
+     "over_2_bpm": 4815,
+     "over_2_bpm_share": 0.3485,
      "over_5_bpm": 269,
-     "worst_bpm": 9.131,
+     "worst_bpm": 8.868,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 100
     },
     "perfect clocks": {
-     "labelled": 29290,
-     "share_of_windows": 0.3328,
+     "labelled": 29179,
+     "share_of_windows": 0.3316,
      "kept": 1.0,
-     "over_2_bpm": 65,
-     "over_2_bpm_share": 0.0022,
+     "over_2_bpm": 21,
+     "over_2_bpm_share": 0.0007,
      "over_5_bpm": 0,
-     "worst_bpm": 2.527,
+     "worst_bpm": 2.442,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 1
     }
    },
    "complete_windows_only": {
-    "labelled": 25086,
-    "over_2_bpm": 64
+    "labelled": 24477,
+    "over_2_bpm": 21
    },
    "tags": {
-    "steady_provisional": 29215,
+    "steady_provisional": 29119,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 187,
-    "withheld_insufficient_context": 7410,
-    "withheld_sparse_cadence": 44132,
-    "withheld_transient_hr": 7059
+    "withheld_stale_clock": 183,
+    "withheld_insufficient_context": 7467,
+    "withheld_sparse_cadence": 44344,
+    "withheld_transient_hr": 6887
    },
    "readings": {
-    "arrived": 14101,
-    "within_100_ms": 14099,
+    "arrived": 14061,
+    "within_100_ms": 14059,
     "wrong_bounds": 0,
-    "ok": 14099,
+    "ok": 14059,
     "epoch": 0,
     "stepped": 2,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 59889,
-   "wrong_complete_windows": 28965,
-   "of_these_for_a_reading_that_no_line_mentions": 28965,
+   "complete_windows": 59158,
+   "wrong_complete_windows": 28589,
+   "of_these_for_a_reading_that_no_line_mentions": 28589,
    "files": 100,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -1934,37 +1934,37 @@
    "proper app, old schedules": {
     "all": {
      "contract": {
-      "complete_windows": 8502,
+      "complete_windows": 8219,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7646,
+      "usable": 0.7392,
       "delivered": 94925,
       "within_100_ms": 0.5937,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 8502,
+      "complete_windows": 8219,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7646,
+      "usable": 0.7392,
       "delivered": 94925,
       "within_100_ms": 0.5937,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 9139,
+      "complete_windows": 8785,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8219,
+      "usable": 0.7901,
       "delivered": 94925,
       "within_100_ms": 0.5937,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 10534,
-      "wrong_complete_windows": 2071,
-      "sessions_with_one": 577,
-      "usable": 0.7611,
+      "complete_windows": 10198,
+      "wrong_complete_windows": 1999,
+      "sessions_with_one": 569,
+      "usable": 0.7374,
       "delivered": 94925,
       "within_100_ms": 0.5937,
       "wrong_bounds": 0
@@ -1972,37 +1972,37 @@
     },
     "copies": {
      "contract": {
-      "complete_windows": 4849,
+      "complete_windows": 4841,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8066,
+      "usable": 0.8052,
       "delivered": 48736,
       "within_100_ms": 0.981,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 4849,
+      "complete_windows": 4841,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8066,
+      "usable": 0.8052,
       "delivered": 48736,
       "within_100_ms": 0.981,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 5160,
+      "complete_windows": 5152,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8583,
+      "usable": 0.857,
       "delivered": 48736,
       "within_100_ms": 0.981,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 5992,
-      "wrong_complete_windows": 1162,
+      "complete_windows": 5982,
+      "wrong_complete_windows": 1160,
       "sessions_with_one": 293,
-      "usable": 0.8034,
+      "usable": 0.8021,
       "delivered": 48736,
       "within_100_ms": 0.981,
       "wrong_bounds": 0
@@ -2010,37 +2010,37 @@
     },
     "everything": {
      "contract": {
-      "complete_windows": 3653,
+      "complete_windows": 3378,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7153,
+      "usable": 0.6614,
       "delivered": 46189,
       "within_100_ms": 0.185,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 3653,
+      "complete_windows": 3378,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7153,
+      "usable": 0.6614,
       "delivered": 46189,
       "within_100_ms": 0.185,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 3979,
+      "complete_windows": 3633,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7791,
+      "usable": 0.7114,
       "delivered": 46189,
       "within_100_ms": 0.185,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 4542,
-      "wrong_complete_windows": 909,
-      "sessions_with_one": 284,
-      "usable": 0.7114,
+      "complete_windows": 4216,
+      "wrong_complete_windows": 839,
+      "sessions_with_one": 276,
+      "usable": 0.6612,
       "delivered": 46189,
       "within_100_ms": 0.185,
       "wrong_bounds": 0
@@ -2050,28 +2050,28 @@
    "app repeats number, old schedules": {
     "all": {
      "contract": {
-      "complete_windows": 7145,
+      "complete_windows": 6894,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6426,
+      "usable": 0.62,
       "delivered": 94925,
       "within_100_ms": 0.5038,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 7212,
+      "complete_windows": 6960,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6486,
+      "usable": 0.626,
       "delivered": 94925,
       "within_100_ms": 0.5089,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 7678,
+      "complete_windows": 7369,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6905,
+      "usable": 0.6627,
       "delivered": 94925,
       "within_100_ms": 0.5038,
       "wrong_bounds": 0
@@ -2079,28 +2079,28 @@
     },
     "copies": {
      "contract": {
-      "complete_windows": 4053,
+      "complete_windows": 4045,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6742,
+      "usable": 0.6728,
       "delivered": 48736,
       "within_100_ms": 0.8313,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 4076,
+      "complete_windows": 4068,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.678,
+      "usable": 0.6766,
       "delivered": 48736,
       "within_100_ms": 0.837,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 4311,
+      "complete_windows": 4303,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7171,
+      "usable": 0.7157,
       "delivered": 48736,
       "within_100_ms": 0.8313,
       "wrong_bounds": 0
@@ -2108,28 +2108,28 @@
     },
     "everything": {
      "contract": {
-      "complete_windows": 3092,
+      "complete_windows": 2849,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6054,
+      "usable": 0.5579,
       "delivered": 46189,
       "within_100_ms": 0.1582,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 3136,
+      "complete_windows": 2892,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6141,
+      "usable": 0.5663,
       "delivered": 46189,
       "within_100_ms": 0.1628,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 3367,
+      "complete_windows": 3066,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6593,
+      "usable": 0.6004,
       "delivered": 46189,
       "within_100_ms": 0.1582,
       "wrong_bounds": 0
@@ -2139,28 +2139,28 @@
    "app repeats ID, old schedules": {
     "all": {
      "contract": {
-      "complete_windows": 7124,
+      "complete_windows": 6876,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6407,
+      "usable": 0.6184,
       "delivered": 94925,
       "within_100_ms": 0.5035,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 7218,
+      "complete_windows": 6966,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6492,
+      "usable": 0.6265,
       "delivered": 94925,
       "within_100_ms": 0.5089,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 7657,
+      "complete_windows": 7351,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6886,
+      "usable": 0.6611,
       "delivered": 94925,
       "within_100_ms": 0.5035,
       "wrong_bounds": 0
@@ -2168,28 +2168,28 @@
     },
     "copies": {
      "contract": {
-      "complete_windows": 4043,
+      "complete_windows": 4035,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6725,
+      "usable": 0.6712,
       "delivered": 48736,
       "within_100_ms": 0.8297,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 4078,
+      "complete_windows": 4070,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6783,
+      "usable": 0.677,
       "delivered": 48736,
       "within_100_ms": 0.837,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 4301,
+      "complete_windows": 4293,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7154,
+      "usable": 0.7141,
       "delivered": 48736,
       "within_100_ms": 0.8297,
       "wrong_bounds": 0
@@ -2197,28 +2197,28 @@
     },
     "everything": {
      "contract": {
-      "complete_windows": 3081,
+      "complete_windows": 2841,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6033,
+      "usable": 0.5563,
       "delivered": 46189,
       "within_100_ms": 0.1592,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 3140,
+      "complete_windows": 2896,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6148,
+      "usable": 0.5671,
       "delivered": 46189,
       "within_100_ms": 0.1628,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 3356,
+      "complete_windows": 3058,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6571,
+      "usable": 0.5988,
       "delivered": 46189,
       "within_100_ms": 0.1592,
       "wrong_bounds": 0
@@ -2228,28 +2228,28 @@
    "app repeats both, old schedules": {
     "all": {
      "contract": {
-      "complete_windows": 7121,
+      "complete_windows": 6873,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6404,
+      "usable": 0.6181,
       "delivered": 94925,
       "within_100_ms": 0.5029,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 7212,
+      "complete_windows": 6960,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6486,
+      "usable": 0.626,
       "delivered": 94925,
       "within_100_ms": 0.5089,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 7655,
+      "complete_windows": 7349,
       "wrong_complete_windows": 1,
       "sessions_with_one": 1,
-      "usable": 0.6884,
+      "usable": 0.6609,
       "delivered": 94925,
       "within_100_ms": 0.5029,
       "wrong_bounds": 0
@@ -2257,28 +2257,28 @@
     },
     "copies": {
      "contract": {
-      "complete_windows": 4038,
+      "complete_windows": 4030,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6717,
+      "usable": 0.6703,
       "delivered": 48736,
       "within_100_ms": 0.8286,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 4076,
+      "complete_windows": 4068,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.678,
+      "usable": 0.6766,
       "delivered": 48736,
       "within_100_ms": 0.837,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 4296,
+      "complete_windows": 4288,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7146,
+      "usable": 0.7132,
       "delivered": 48736,
       "within_100_ms": 0.8286,
       "wrong_bounds": 0
@@ -2286,28 +2286,28 @@
     },
     "everything": {
      "contract": {
-      "complete_windows": 3083,
+      "complete_windows": 2843,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6037,
+      "usable": 0.5567,
       "delivered": 46189,
       "within_100_ms": 0.1592,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 3136,
+      "complete_windows": 2892,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6141,
+      "usable": 0.5663,
       "delivered": 46189,
       "within_100_ms": 0.1628,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 3359,
+      "complete_windows": 3061,
       "wrong_complete_windows": 1,
       "sessions_with_one": 1,
-      "usable": 0.6575,
+      "usable": 0.5992,
       "delivered": 46189,
       "within_100_ms": 0.1592,
       "wrong_bounds": 0
@@ -2317,419 +2317,419 @@
    "proper app": {
     "all": {
      "contract": {
-      "complete_windows": 13974,
+      "complete_windows": 13946,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7643,
-      "delivered": 157859,
-      "within_100_ms": 0.8337,
+      "usable": 0.757,
+      "delivered": 157957,
+      "within_100_ms": 0.8344,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 13974,
+      "complete_windows": 13946,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7643,
-      "delivered": 157859,
-      "within_100_ms": 0.8337,
+      "usable": 0.757,
+      "delivered": 157957,
+      "within_100_ms": 0.8344,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 15078,
+      "complete_windows": 15008,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8247,
-      "delivered": 157859,
-      "within_100_ms": 0.8337,
+      "usable": 0.8146,
+      "delivered": 157957,
+      "within_100_ms": 0.8344,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 21817,
-      "wrong_complete_windows": 5794,
-      "sessions_with_one": 995,
-      "usable": 0.8764,
-      "delivered": 157859,
-      "within_100_ms": 0.8337,
+      "complete_windows": 21400,
+      "wrong_complete_windows": 5475,
+      "sessions_with_one": 981,
+      "usable": 0.8644,
+      "delivered": 157957,
+      "within_100_ms": 0.8344,
       "wrong_bounds": 0
      }
     },
     "phone": {
      "contract": {
-      "complete_windows": 1690,
+      "complete_windows": 1679,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8236,
-      "delivered": 16100,
-      "within_100_ms": 0.9999,
+      "usable": 0.8182,
+      "delivered": 16138,
+      "within_100_ms": 0.9996,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1690,
+      "complete_windows": 1679,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8236,
-      "delivered": 16100,
-      "within_100_ms": 0.9999,
+      "usable": 0.8182,
+      "delivered": 16138,
+      "within_100_ms": 0.9996,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1766,
+      "complete_windows": 1782,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8606,
-      "delivered": 16100,
-      "within_100_ms": 0.9999,
+      "usable": 0.8684,
+      "delivered": 16138,
+      "within_100_ms": 0.9996,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 2724,
-      "wrong_complete_windows": 735,
+      "complete_windows": 2706,
+      "wrong_complete_windows": 726,
       "sessions_with_one": 100,
-      "usable": 0.9693,
-      "delivered": 16100,
-      "within_100_ms": 0.9999,
+      "usable": 0.9649,
+      "delivered": 16138,
+      "within_100_ms": 0.9996,
       "wrong_bounds": 0
      }
     },
     "mac": {
      "contract": {
-      "complete_windows": 1607,
+      "complete_windows": 1637,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7916,
-      "delivered": 16077,
-      "within_100_ms": 0.9935,
+      "usable": 0.7924,
+      "delivered": 16134,
+      "within_100_ms": 0.9931,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1607,
+      "complete_windows": 1637,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7916,
-      "delivered": 16077,
-      "within_100_ms": 0.9935,
+      "usable": 0.7924,
+      "delivered": 16134,
+      "within_100_ms": 0.9931,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1725,
+      "complete_windows": 1757,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8498,
-      "delivered": 16077,
-      "within_100_ms": 0.9935,
+      "usable": 0.8504,
+      "delivered": 16134,
+      "within_100_ms": 0.9931,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 2526,
-      "wrong_complete_windows": 648,
+      "complete_windows": 2521,
+      "wrong_complete_windows": 612,
       "sessions_with_one": 100,
-      "usable": 0.9251,
-      "delivered": 16077,
-      "within_100_ms": 0.9935,
+      "usable": 0.924,
+      "delivered": 16134,
+      "within_100_ms": 0.9931,
       "wrong_bounds": 0
      }
     },
     "watch": {
      "contract": {
-      "complete_windows": 1563,
+      "complete_windows": 1588,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7922,
-      "delivered": 16037,
-      "within_100_ms": 0.9988,
+      "usable": 0.8081,
+      "delivered": 15989,
+      "within_100_ms": 0.999,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1563,
+      "complete_windows": 1588,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7922,
-      "delivered": 16037,
-      "within_100_ms": 0.9988,
+      "usable": 0.8081,
+      "delivered": 15989,
+      "within_100_ms": 0.999,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1675,
+      "complete_windows": 1681,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.849,
-      "delivered": 16037,
-      "within_100_ms": 0.9988,
+      "usable": 0.8555,
+      "delivered": 15989,
+      "within_100_ms": 0.999,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 2514,
-      "wrong_complete_windows": 653,
+      "complete_windows": 2500,
+      "wrong_complete_windows": 644,
       "sessions_with_one": 100,
-      "usable": 0.9432,
-      "delivered": 16037,
-      "within_100_ms": 0.9988,
+      "usable": 0.9445,
+      "delivered": 15989,
+      "within_100_ms": 0.999,
       "wrong_bounds": 0
      }
     },
     "every": {
      "contract": {
-      "complete_windows": 1314,
+      "complete_windows": 1392,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7521,
-      "delivered": 15763,
-      "within_100_ms": 0.9888,
+      "usable": 0.7632,
+      "delivered": 15803,
+      "within_100_ms": 0.9897,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1314,
+      "complete_windows": 1392,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7521,
-      "delivered": 15763,
-      "within_100_ms": 0.9888,
+      "usable": 0.7632,
+      "delivered": 15803,
+      "within_100_ms": 0.9897,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1437,
+      "complete_windows": 1518,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8226,
-      "delivered": 15763,
-      "within_100_ms": 0.9888,
+      "usable": 0.8322,
+      "delivered": 15803,
+      "within_100_ms": 0.9897,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 2205,
-      "wrong_complete_windows": 633,
+      "complete_windows": 2221,
+      "wrong_complete_windows": 584,
       "sessions_with_one": 100,
-      "usable": 0.8998,
-      "delivered": 15763,
-      "within_100_ms": 0.9888,
+      "usable": 0.8975,
+      "delivered": 15803,
+      "within_100_ms": 0.9897,
       "wrong_bounds": 0
      }
     },
     "slow side": {
      "contract": {
-      "complete_windows": 1213,
+      "complete_windows": 1246,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6865,
-      "delivered": 15691,
-      "within_100_ms": 0.2304,
+      "usable": 0.7072,
+      "delivered": 15726,
+      "within_100_ms": 0.247,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1213,
+      "complete_windows": 1246,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6865,
-      "delivered": 15691,
-      "within_100_ms": 0.2304,
+      "usable": 0.7072,
+      "delivered": 15726,
+      "within_100_ms": 0.247,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1308,
+      "complete_windows": 1360,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7402,
-      "delivered": 15691,
-      "within_100_ms": 0.2304,
+      "usable": 0.7719,
+      "delivered": 15726,
+      "within_100_ms": 0.247,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 1995,
-      "wrong_complete_windows": 563,
-      "sessions_with_one": 99,
-      "usable": 0.8104,
-      "delivered": 15691,
-      "within_100_ms": 0.2304,
+      "complete_windows": 2031,
+      "wrong_complete_windows": 554,
+      "sessions_with_one": 98,
+      "usable": 0.8383,
+      "delivered": 15726,
+      "within_100_ms": 0.247,
       "wrong_bounds": 0
      }
     },
     "copies": {
      "contract": {
-      "complete_windows": 1600,
+      "complete_windows": 1563,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7933,
-      "delivered": 16311,
-      "within_100_ms": 0.9806,
+      "usable": 0.7831,
+      "delivered": 16253,
+      "within_100_ms": 0.9793,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1600,
+      "complete_windows": 1563,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7933,
-      "delivered": 16311,
-      "within_100_ms": 0.9806,
+      "usable": 0.7831,
+      "delivered": 16253,
+      "within_100_ms": 0.9793,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1724,
+      "complete_windows": 1667,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8547,
-      "delivered": 16311,
-      "within_100_ms": 0.9806,
+      "usable": 0.8352,
+      "delivered": 16253,
+      "within_100_ms": 0.9793,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 1980,
-      "wrong_complete_windows": 401,
-      "sessions_with_one": 100,
-      "usable": 0.7828,
-      "delivered": 16311,
-      "within_100_ms": 0.9806,
+      "complete_windows": 1930,
+      "wrong_complete_windows": 361,
+      "sessions_with_one": 99,
+      "usable": 0.7861,
+      "delivered": 16253,
+      "within_100_ms": 0.9793,
       "wrong_bounds": 0
      }
     },
     "jumps": {
      "contract": {
-      "complete_windows": 1307,
+      "complete_windows": 1267,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.746,
-      "delivered": 15706,
-      "within_100_ms": 0.951,
+      "usable": 0.7122,
+      "delivered": 15801,
+      "within_100_ms": 0.9567,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1307,
+      "complete_windows": 1267,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.746,
-      "delivered": 15706,
-      "within_100_ms": 0.951,
+      "usable": 0.7122,
+      "delivered": 15801,
+      "within_100_ms": 0.9567,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1431,
+      "complete_windows": 1373,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8168,
-      "delivered": 15706,
-      "within_100_ms": 0.951,
+      "usable": 0.7718,
+      "delivered": 15801,
+      "within_100_ms": 0.9567,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 2174,
-      "wrong_complete_windows": 622,
+      "complete_windows": 2064,
+      "wrong_complete_windows": 573,
       "sessions_with_one": 100,
-      "usable": 0.8858,
-      "delivered": 15706,
-      "within_100_ms": 0.951,
+      "usable": 0.8381,
+      "delivered": 15801,
+      "within_100_ms": 0.9567,
       "wrong_bounds": 0
      }
     },
     "stops": {
      "contract": {
-      "complete_windows": 1165,
+      "complete_windows": 1187,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7449,
-      "delivered": 15257,
-      "within_100_ms": 0.9875,
+      "usable": 0.7522,
+      "delivered": 15218,
+      "within_100_ms": 0.986,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1165,
+      "complete_windows": 1187,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7449,
-      "delivered": 15257,
-      "within_100_ms": 0.9875,
+      "usable": 0.7522,
+      "delivered": 15218,
+      "within_100_ms": 0.986,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1282,
+      "complete_windows": 1297,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8197,
-      "delivered": 15257,
-      "within_100_ms": 0.9875,
+      "usable": 0.8219,
+      "delivered": 15218,
+      "within_100_ms": 0.986,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 1958,
-      "wrong_complete_windows": 568,
+      "complete_windows": 1955,
+      "wrong_complete_windows": 553,
       "sessions_with_one": 100,
-      "usable": 0.8887,
-      "delivered": 15257,
-      "within_100_ms": 0.9875,
+      "usable": 0.8885,
+      "delivered": 15218,
+      "within_100_ms": 0.986,
       "wrong_bounds": 0
      }
     },
     "late": {
      "contract": {
-      "complete_windows": 1287,
+      "complete_windows": 1222,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7647,
-      "delivered": 15469,
-      "within_100_ms": 0.9758,
+      "usable": 0.7296,
+      "delivered": 15459,
+      "within_100_ms": 0.9761,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1287,
+      "complete_windows": 1222,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7647,
-      "delivered": 15469,
-      "within_100_ms": 0.9758,
+      "usable": 0.7296,
+      "delivered": 15459,
+      "within_100_ms": 0.9761,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1401,
+      "complete_windows": 1332,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8324,
-      "delivered": 15469,
-      "within_100_ms": 0.9758,
+      "usable": 0.7952,
+      "delivered": 15459,
+      "within_100_ms": 0.9761,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 2197,
-      "wrong_complete_windows": 653,
-      "sessions_with_one": 100,
-      "usable": 0.9174,
-      "delivered": 15469,
-      "within_100_ms": 0.9758,
+      "complete_windows": 2055,
+      "wrong_complete_windows": 601,
+      "sessions_with_one": 99,
+      "usable": 0.8681,
+      "delivered": 15459,
+      "within_100_ms": 0.9761,
       "wrong_bounds": 0
      }
     },
     "everything": {
      "contract": {
-      "complete_windows": 1228,
+      "complete_windows": 1165,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7232,
-      "delivered": 15448,
-      "within_100_ms": 0.2086,
+      "usable": 0.675,
+      "delivered": 15436,
+      "within_100_ms": 0.1957,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1228,
+      "complete_windows": 1165,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7232,
-      "delivered": 15448,
-      "within_100_ms": 0.2086,
+      "usable": 0.675,
+      "delivered": 15436,
+      "within_100_ms": 0.1957,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1329,
+      "complete_windows": 1241,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7827,
-      "delivered": 15448,
-      "within_100_ms": 0.2086,
+      "usable": 0.719,
+      "delivered": 15436,
+      "within_100_ms": 0.1957,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 1544,
-      "wrong_complete_windows": 318,
-      "sessions_with_one": 96,
-      "usable": 0.722,
-      "delivered": 15448,
-      "within_100_ms": 0.2086,
+      "complete_windows": 1417,
+      "wrong_complete_windows": 267,
+      "sessions_with_one": 85,
+      "usable": 0.6663,
+      "delivered": 15436,
+      "within_100_ms": 0.1957,
       "wrong_bounds": 0
      }
     }
@@ -2737,30 +2737,30 @@
    "app repeats number (once per walk)": {
     "all": {
      "contract": {
-      "complete_windows": 762,
+      "complete_windows": 799,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2024,
-      "delivered": 32074,
-      "within_100_ms": 0.2898,
+      "usable": 0.2092,
+      "delivered": 32056,
+      "within_100_ms": 0.2935,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 2580,
+      "complete_windows": 2613,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6854,
-      "delivered": 32074,
-      "within_100_ms": 0.97,
+      "usable": 0.684,
+      "delivered": 32056,
+      "within_100_ms": 0.9696,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 848,
+      "complete_windows": 867,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2253,
-      "delivered": 32074,
-      "within_100_ms": 0.2898,
+      "usable": 0.227,
+      "delivered": 32056,
+      "within_100_ms": 0.2935,
       "wrong_bounds": 0
      }
     },
@@ -2769,205 +2769,27 @@
       "complete_windows": 393,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.225,
-      "delivered": 15763,
-      "within_100_ms": 0.3202,
+      "usable": 0.2155,
+      "delivered": 15803,
+      "within_100_ms": 0.3091,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1158,
+      "complete_windows": 1234,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6629,
-      "delivered": 15763,
-      "within_100_ms": 0.9741,
+      "usable": 0.6765,
+      "delivered": 15803,
+      "within_100_ms": 0.9751,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 439,
+      "complete_windows": 433,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2513,
-      "delivered": 15763,
-      "within_100_ms": 0.3202,
-      "wrong_bounds": 0
-     }
-    },
-    "copies": {
-     "contract": {
-      "complete_windows": 369,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.1829,
-      "delivered": 16311,
-      "within_100_ms": 0.2604,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 1422,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.705,
-      "delivered": 16311,
-      "within_100_ms": 0.9662,
-      "wrong_bounds": 0
-     },
-     "without the closing rule": {
-      "complete_windows": 409,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2028,
-      "delivered": 16311,
-      "within_100_ms": 0.2604,
-      "wrong_bounds": 0
-     }
-    }
-   },
-   "app repeats ID (once per walk)": {
-    "all": {
-     "contract": {
-      "complete_windows": 755,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2006,
-      "delivered": 32074,
-      "within_100_ms": 0.286,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 2587,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.6873,
-      "delivered": 32074,
-      "within_100_ms": 0.97,
-      "wrong_bounds": 0
-     },
-     "without the closing rule": {
-      "complete_windows": 839,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2229,
-      "delivered": 32074,
-      "within_100_ms": 0.286,
-      "wrong_bounds": 0
-     }
-    },
-    "every": {
-     "contract": {
-      "complete_windows": 387,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2215,
-      "delivered": 15763,
-      "within_100_ms": 0.3147,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 1165,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.6669,
-      "delivered": 15763,
-      "within_100_ms": 0.9741,
-      "wrong_bounds": 0
-     },
-     "without the closing rule": {
-      "complete_windows": 432,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2473,
-      "delivered": 15763,
-      "within_100_ms": 0.3147,
-      "wrong_bounds": 0
-     }
-    },
-    "copies": {
-     "contract": {
-      "complete_windows": 368,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.1824,
-      "delivered": 16311,
-      "within_100_ms": 0.2582,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 1422,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.705,
-      "delivered": 16311,
-      "within_100_ms": 0.9662,
-      "wrong_bounds": 0
-     },
-     "without the closing rule": {
-      "complete_windows": 407,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2018,
-      "delivered": 16311,
-      "within_100_ms": 0.2582,
-      "wrong_bounds": 0
-     }
-    }
-   },
-   "app repeats both (once per walk)": {
-    "all": {
-     "contract": {
-      "complete_windows": 872,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2317,
-      "delivered": 32074,
-      "within_100_ms": 0.3319,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 2580,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.6854,
-      "delivered": 32074,
-      "within_100_ms": 0.97,
-      "wrong_bounds": 0
-     },
-     "without the closing rule": {
-      "complete_windows": 971,
-      "wrong_complete_windows": 5,
-      "sessions_with_one": 5,
-      "usable": 0.258,
-      "delivered": 32074,
-      "within_100_ms": 0.3319,
-      "wrong_bounds": 0
-     }
-    },
-    "every": {
-     "contract": {
-      "complete_windows": 466,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2667,
-      "delivered": 15763,
-      "within_100_ms": 0.3782,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 1158,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.6629,
-      "delivered": 15763,
-      "within_100_ms": 0.9741,
-      "wrong_bounds": 0
-     },
-     "without the closing rule": {
-      "complete_windows": 522,
-      "wrong_complete_windows": 3,
-      "sessions_with_one": 3,
-      "usable": 0.2988,
-      "delivered": 15763,
-      "within_100_ms": 0.3782,
+      "usable": 0.2374,
+      "delivered": 15803,
+      "within_100_ms": 0.3091,
       "wrong_bounds": 0
      }
     },
@@ -2976,27 +2798,205 @@
       "complete_windows": 406,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2013,
-      "delivered": 16311,
-      "within_100_ms": 0.2872,
+      "usable": 0.2034,
+      "delivered": 16253,
+      "within_100_ms": 0.2783,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1422,
+      "complete_windows": 1379,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.705,
-      "delivered": 16311,
-      "within_100_ms": 0.9662,
+      "usable": 0.6909,
+      "delivered": 16253,
+      "within_100_ms": 0.9643,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 449,
-      "wrong_complete_windows": 2,
-      "sessions_with_one": 2,
-      "usable": 0.2226,
-      "delivered": 16311,
-      "within_100_ms": 0.2872,
+      "complete_windows": 434,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2174,
+      "delivered": 16253,
+      "within_100_ms": 0.2783,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats ID (once per walk)": {
+    "all": {
+     "contract": {
+      "complete_windows": 774,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2026,
+      "delivered": 32056,
+      "within_100_ms": 0.2842,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 2617,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6851,
+      "delivered": 32056,
+      "within_100_ms": 0.9696,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 840,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2199,
+      "delivered": 32056,
+      "within_100_ms": 0.2842,
+      "wrong_bounds": 0
+     }
+    },
+    "every": {
+     "contract": {
+      "complete_windows": 370,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2029,
+      "delivered": 15803,
+      "within_100_ms": 0.2935,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1239,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6793,
+      "delivered": 15803,
+      "within_100_ms": 0.9751,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 408,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2237,
+      "delivered": 15803,
+      "within_100_ms": 0.2935,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 404,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2024,
+      "delivered": 16253,
+      "within_100_ms": 0.2751,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1378,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6904,
+      "delivered": 16253,
+      "within_100_ms": 0.9643,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 432,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2164,
+      "delivered": 16253,
+      "within_100_ms": 0.2751,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats both (once per walk)": {
+    "all": {
+     "contract": {
+      "complete_windows": 862,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2257,
+      "delivered": 32056,
+      "within_100_ms": 0.3204,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 2613,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.684,
+      "delivered": 32056,
+      "within_100_ms": 0.9696,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 939,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.2458,
+      "delivered": 32056,
+      "within_100_ms": 0.3204,
+      "wrong_bounds": 0
+     }
+    },
+    "every": {
+     "contract": {
+      "complete_windows": 426,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2336,
+      "delivered": 15803,
+      "within_100_ms": 0.3397,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1234,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6765,
+      "delivered": 15803,
+      "within_100_ms": 0.9751,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 471,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.2582,
+      "delivered": 15803,
+      "within_100_ms": 0.3397,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 436,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2184,
+      "delivered": 16253,
+      "within_100_ms": 0.3015,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1379,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6909,
+      "delivered": 16253,
+      "within_100_ms": 0.9643,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 468,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2345,
+      "delivered": 16253,
+      "within_100_ms": 0.3015,
       "wrong_bounds": 0
      }
     }
@@ -3004,88 +3004,88 @@
    "app repeats both, next one lost (once per walk)": {
     "all": {
      "contract": {
-      "complete_windows": 2537,
+      "complete_windows": 2581,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.674,
-      "delivered": 32074,
-      "within_100_ms": 0.9562,
+      "usable": 0.6757,
+      "delivered": 32056,
+      "within_100_ms": 0.9555,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 2537,
+      "complete_windows": 2581,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.674,
-      "delivered": 32074,
-      "within_100_ms": 0.9562,
+      "usable": 0.6757,
+      "delivered": 32056,
+      "within_100_ms": 0.9555,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 2834,
-      "wrong_complete_windows": 50,
-      "sessions_with_one": 48,
-      "usable": 0.7524,
-      "delivered": 32074,
-      "within_100_ms": 0.9562,
+      "complete_windows": 2861,
+      "wrong_complete_windows": 42,
+      "sessions_with_one": 40,
+      "usable": 0.7484,
+      "delivered": 32056,
+      "within_100_ms": 0.9555,
       "wrong_bounds": 0
      }
     },
     "every": {
      "contract": {
-      "complete_windows": 1137,
+      "complete_windows": 1214,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6508,
-      "delivered": 15763,
-      "within_100_ms": 0.9602,
+      "usable": 0.6656,
+      "delivered": 15803,
+      "within_100_ms": 0.961,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1137,
+      "complete_windows": 1214,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6508,
-      "delivered": 15763,
-      "within_100_ms": 0.9602,
+      "usable": 0.6656,
+      "delivered": 15803,
+      "within_100_ms": 0.961,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1284,
-      "wrong_complete_windows": 26,
-      "sessions_with_one": 25,
-      "usable": 0.7344,
-      "delivered": 15763,
-      "within_100_ms": 0.9602,
+      "complete_windows": 1361,
+      "wrong_complete_windows": 23,
+      "sessions_with_one": 21,
+      "usable": 0.7456,
+      "delivered": 15803,
+      "within_100_ms": 0.961,
       "wrong_bounds": 0
      }
     },
     "copies": {
      "contract": {
-      "complete_windows": 1400,
+      "complete_windows": 1367,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6941,
-      "delivered": 16311,
-      "within_100_ms": 0.9523,
+      "usable": 0.6849,
+      "delivered": 16253,
+      "within_100_ms": 0.95,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1400,
+      "complete_windows": 1367,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6941,
-      "delivered": 16311,
-      "within_100_ms": 0.9523,
+      "usable": 0.6849,
+      "delivered": 16253,
+      "within_100_ms": 0.95,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 1550,
-      "wrong_complete_windows": 24,
-      "sessions_with_one": 23,
-      "usable": 0.768,
-      "delivered": 16311,
-      "within_100_ms": 0.9523,
+      "complete_windows": 1500,
+      "wrong_complete_windows": 19,
+      "sessions_with_one": 19,
+      "usable": 0.751,
+      "delivered": 16253,
+      "within_100_ms": 0.95,
       "wrong_bounds": 0
      }
     }
@@ -3093,88 +3093,88 @@
    "app repeats number, not counted on (once per walk)": {
     "all": {
      "contract": {
-      "complete_windows": 871,
+      "complete_windows": 880,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2314,
-      "delivered": 32074,
-      "within_100_ms": 0.3306,
+      "usable": 0.2304,
+      "delivered": 32056,
+      "within_100_ms": 0.3252,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 2929,
-      "wrong_complete_windows": 233,
-      "sessions_with_one": 161,
-      "usable": 0.7752,
-      "delivered": 32074,
-      "within_100_ms": 0.97,
+      "complete_windows": 2959,
+      "wrong_complete_windows": 241,
+      "sessions_with_one": 163,
+      "usable": 0.772,
+      "delivered": 32056,
+      "within_100_ms": 0.9696,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 970,
+      "complete_windows": 960,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2577,
-      "delivered": 32074,
-      "within_100_ms": 0.3306,
+      "usable": 0.2513,
+      "delivered": 32056,
+      "within_100_ms": 0.3252,
       "wrong_bounds": 0
      }
     },
     "every": {
      "contract": {
-      "complete_windows": 452,
+      "complete_windows": 436,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2587,
-      "delivered": 15763,
-      "within_100_ms": 0.3675,
+      "usable": 0.239,
+      "delivered": 15803,
+      "within_100_ms": 0.3438,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1321,
-      "wrong_complete_windows": 109,
-      "sessions_with_one": 76,
-      "usable": 0.7527,
-      "delivered": 15763,
-      "within_100_ms": 0.9741,
+      "complete_windows": 1396,
+      "wrong_complete_windows": 116,
+      "sessions_with_one": 80,
+      "usable": 0.7621,
+      "delivered": 15803,
+      "within_100_ms": 0.9751,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 507,
+      "complete_windows": 483,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2902,
-      "delivered": 15763,
-      "within_100_ms": 0.3675,
+      "usable": 0.2648,
+      "delivered": 15803,
+      "within_100_ms": 0.3438,
       "wrong_bounds": 0
      }
     },
     "copies": {
      "contract": {
-      "complete_windows": 419,
+      "complete_windows": 444,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2077,
-      "delivered": 16311,
-      "within_100_ms": 0.295,
+      "usable": 0.2224,
+      "delivered": 16253,
+      "within_100_ms": 0.3071,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1608,
-      "wrong_complete_windows": 124,
-      "sessions_with_one": 85,
-      "usable": 0.7947,
-      "delivered": 16311,
-      "within_100_ms": 0.9662,
+      "complete_windows": 1563,
+      "wrong_complete_windows": 125,
+      "sessions_with_one": 83,
+      "usable": 0.7811,
+      "delivered": 16253,
+      "within_100_ms": 0.9643,
       "wrong_bounds": 0
      },
      "without the closing rule": {
-      "complete_windows": 463,
+      "complete_windows": 477,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2295,
-      "delivered": 16311,
-      "within_100_ms": 0.295,
+      "usable": 0.239,
+      "delivered": 16253,
+      "within_100_ms": 0.3071,
       "wrong_bounds": 0
      }
     }
@@ -3199,53 +3199,49 @@
     "everything 15"
    ],
    "proper app, sample_id alone": [
-    "phone 1000",
-    "phone 1001",
-    "phone 1002",
-    "phone 1003",
-    "phone 1004",
-    "phone 1005",
-    "phone 1006",
-    "phone 1007",
-    "phone 1008",
-    "phone 1009",
-    "phone 1010",
-    "phone 1011"
+    "phone 2000",
+    "phone 2001",
+    "phone 2002",
+    "phone 2003",
+    "phone 2004",
+    "phone 2005",
+    "phone 2006",
+    "phone 2007",
+    "phone 2008",
+    "phone 2009",
+    "phone 2010",
+    "phone 2011"
    ],
    "app repeats number, not counted on (once per walk), without the link": [
-    "every 1001",
-    "every 1002",
-    "every 1003",
-    "every 1004",
-    "every 1005",
-    "every 1006",
-    "every 1007",
-    "every 1008",
-    "every 1009",
-    "every 1010",
-    "every 1012",
-    "every 1013"
+    "every 2004",
+    "every 2005",
+    "every 2006",
+    "every 2009",
+    "every 2010",
+    "every 2011",
+    "every 2012",
+    "every 2013",
+    "every 2014",
+    "every 2016",
+    "every 2017",
+    "every 2020"
    ],
    "app repeats both, next one lost (once per walk), without the closing rule": [
-    "every 1002",
-    "every 1004",
-    "every 1008",
-    "every 1010",
-    "every 1013",
-    "every 1016",
-    "every 1019",
-    "every 1022",
-    "every 1040",
-    "every 1043",
-    "every 1052",
-    "every 1053"
+    "every 2006",
+    "every 2013",
+    "every 2023",
+    "every 2026",
+    "every 2028",
+    "every 2029",
+    "every 2033",
+    "every 2038",
+    "every 2042",
+    "every 2046",
+    "every 2048",
+    "every 2049"
    ],
    "app repeats both (once per walk), without the closing rule": [
-    "every 1040",
-    "every 1090",
-    "every 1099",
-    "copies 1074",
-    "copies 1082"
+    "every 2046"
    ]
   }
  },
@@ -3284,10 +3280,10 @@
     "app repeats both (once per walk)": 0,
     "app repeats both, next one lost (once per walk)": 0,
     "app repeats number, not counted on (once per walk)": 0,
-    "new sessions": 3
+    "new sessions": 0
    },
    "and for a late reading that no line mentions": {
-    "late strap": 21
+    "late strap": 32
    },
    "wrong bounds": 0
   },
@@ -3300,8 +3296,8 @@
     "replays",
     "everything"
    ],
-   "labelled": 517882,
-   "over 2 BPM": 1337,
+   "labelled": 525276,
+   "over 2 BPM": 1357,
    "share": 0.0026,
    "over 5 BPM": 0
   },
@@ -3314,9 +3310,9 @@
     "replays",
     "everything"
    ],
-   "labelled": 556485,
-   "over 2 BPM": 1432,
-   "share": 0.0026,
+   "labelled": 558574,
+   "over 2 BPM": 1363,
+   "share": 0.0024,
    "over 5 BPM": 0
   },
   "3 abstention": {
@@ -3324,14 +3320,14 @@
   },
   "4 nothing dropped": true,
   "5 yield": {
-   "calm": 0.8945,
+   "calm": 0.8909,
    "restarts, kept": {
-    "contract": 0.9929,
-    "old fields": 0.9905
+    "contract": 0.9944,
+    "old fields": 0.9922
    },
    "Mac stays up, kept": {
-    "contract": 0.9859,
-    "old fields": 0.8731
+    "contract": 0.9876,
+    "old fields": 0.8759
    }
   },
   "6 need": {
@@ -3459,7 +3455,7 @@
     "app repeats ID (once per walk)": 0,
     "app repeats both (once per walk)": 0,
     "app repeats both, next one lost (once per walk)": 0,
-    "app repeats number, not counted on (once per walk)": 233
+    "app repeats number, not counted on (once per walk)": 241
    },
    "without the closing rule": {
     "proper app, old schedules": 0,
@@ -3469,13 +3465,13 @@
     "proper app": 0,
     "app repeats number (once per walk)": 0,
     "app repeats ID (once per walk)": 0,
-    "app repeats both (once per walk)": 5,
-    "app repeats both, next one lost (once per walk)": 50,
+    "app repeats both (once per walk)": 1,
+    "app repeats both, next one lost (once per walk)": 42,
     "app repeats number, not counted on (once per walk)": 0
    },
    "sample_id alone": {
-    "proper app, old schedules": 2071,
-    "proper app": 5794
+    "proper app, old schedules": 1999,
+    "proper app": 5475
    },
    "labels gained by ignoring workout_mode": {
     "desk": [

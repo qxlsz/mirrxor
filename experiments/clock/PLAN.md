@@ -589,3 +589,22 @@ last one. Whatever it shows is reported as the result.
   Only the complete windows can change, and only to `unsure`. Times, tags and labels stay as they are.
 - Everything else stays, the decision for each half included. If gate 1 fails again, complete windows are proposed only for an
   app that hands its readings over in order.
+
+## Third contract scoring
+
+Commit d5693e9, seeds 400–599 and 2000–2099. `trace_contract/results.json` in the commit that adds this section is that
+run, unedited, and the code has not changed since.
+
+- **Gate 1 passed.** No complete window was wrong with a proper app, 0 of 22,165, or with one that repeats itself in eight
+  ways, 0 of 26,539, `everything 15` included. In the new sessions 32 of 1,272,576 were, all in `late strap` and all for a
+  late reading that no line mentions, which the second lock counts apart. All 351,039 bounds held.
+- **Gate 2 failed again,** in the same six scenarios. 1.09–1.91% of their labels were over 2 BPM off. Elsewhere it was 0.01–0.18%,
+  over everything 0.26%, and no label was over 5 BPM off. Perfect clocks give 1.4% in the six, the contract 1.4%.
+- **Gates 3 to 7 passed.** `previous_sample_id` alone stops 241 wrong windows and the closing rule 44. `workout_mode`
+  is idle.
+- **Predictions that failed.** Labels under a changing pulse were to be 0.1–0.4% wrong, taken from the gate's own trial,
+  which had one change per run. The live rule (55%) and the clock alone (28%) are worse than predicted too. The old fields
+  were to keep 70–85% of the labels in `restarts`. They keep 99.2% there, and 87.6% when the Mac stays up. The limit of
+  1 s was to cost no wrong label. It adds labels, and they are wrong as often as the others. The remaining predictions held.
+- **Decision, as locked.** The format, its bounds, the source check and the complete windows are proposed for one signed
+  device bench. The gate's labels go with it only for sessions that hold still or change every few minutes.

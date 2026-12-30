@@ -393,6 +393,9 @@ noted).
   steady block, lowering isolated 5-minute block yield from `88.45%` to `69.04%`).
 - **Moving-mode noise lowers yield.** Higher independent error (`MOVING`, `sigma = 2.950 BPM`)
   reduces steady yield to `54.29%` (safe abstention, not mislabeling).
+- **A pulse that keeps changing.** Every run above had one change. When something new begins every 60–150 s, two changes can
+  cancel out within the 80 s bracket, and about 1.4% of the labels are over 2 BPM off, however exact the clocks. The
+  [trace contract trial](../experiments/clock/README.md#one-format-for-both-halves) measured this.
 
 ### Integration contract for `mac_app` comparison traces (`5ba3b0e`)
 

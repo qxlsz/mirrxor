@@ -6,8 +6,9 @@ while the readings belong to different windows. A reference matcher that reads a
 line made no wrong labels in 1,800 simulated sessions, and stays silent when it cannot
 be sure. It missed one locked gate, so use it as an offline audit until the real round
 trip is measured. Everything here is synthetic. No Watch, phone or camera was involved.
-A [follow-up](#two-hops-through-the-iphone) carries the timed line through the iPhone, and
-[another](#when-a-clock-starts-again) recovers from clocks that start again.
+A [follow-up](#two-hops-through-the-iphone) carries the timed line through the iPhone,
+[another](#when-a-clock-starts-again) recovers from clocks that start again, and a
+[third](#one-format-for-both-halves) joins them with the steady gate in one line and file format.
 
 ## Decisive test
 
@@ -429,18 +430,28 @@ Sessions without any restart gave 100.0 / 85.6 on 100 development seeds.
 1. **Fix the message format first.** Approve one change to the timed prototype. Each run of the Watch
    clock gets an ID apart from the walk ID. Reading numbers never start again within a walk, and are
    given before the app drops anything. A new ID per run was all the frozen rule needed here, in
-   either design. No live file is involved.
+   either design. No live file is involved. The [format below](#one-format-for-both-halves) does this, except
+   that it counts from one in every run, since each run has its own ID.
 2. **Keep rule 3 for saved logs only,** as the safety net for a log in which an app was relaunched.
 3. **Choose between the designs on the bench, as before.** What remains is whether the phone may wait for
    the Mac before it answers. Quit and relaunch each app once in that session.
 
 ## One format for both halves
 
-Follow-up that joins the restart trial with the steady gate. [Locked plan](PLAN.md#trace-contract-follow-up).
+Follow-up that joins the restart trial with the steady gate. [Locked plan, two failed scorings and the last
+one](PLAN.md#trace-contract-follow-up). [The line, the file and what both apps have to
+change](trace_contract/README.md).
+
+**The clock and identity half holds. The label half does not while the pulse keeps changing.** With a new ID for every
+run of a clock and three fields for every reading, no window passed as complete while it lacked a reading that the Mac
+had been told of, even when the app repeated its IDs. No label came from another sensor or from desk mode, and no row was
+dropped. But the steady gate gets 1.4% of its labels wrong by over 2 BPM when something new begins every one or two
+minutes, and 0.07% otherwise. Better clocks do not change that. Over all sessions it is 0.26%, inside the 0.5% that was
+asked for, but that mean mostly says how many calm sessions were simulated. Everything here is simulated.
 
 ### Decision record
 
-Committed before any of this follow-up's code.
+The first five points were committed in 62e1089 before any of this follow-up's code.
 
 - **Claim and gap.** The clock trials say when a reading was measured and nothing about its BPM. The [steady
   gate](https://github.com/qxlsz/mirrxor/blob/2d04dd0/docs/wearables.md#steady-state-watch-pairing-gate-for-comparison-traces)
@@ -457,24 +468,130 @@ Committed before any of this follow-up's code.
   with a known pulse, scored for wrong labels, labels from another sensor and steady windows kept.
 - **Bounds.** Synthetic inputs and public sources, offline. Nothing under `watch_reference` or in the Mac app
   changes. Every label stays provisional.
+- **Outcome.** The format, its time bounds, the source check and the complete windows are proposed for one device bench.
+  The gate's labels are not, except for sessions whose pulse holds still or changes every few minutes. Two earlier
+  versions failed. The clock and identity half was repaired each time and scored again on fresh seeds.
+
+### What a reading has to carry
+
+| A line carries | The app | Complete windows | Wrong |
+|---|---|---:|---:|
+| One ID that is also the count, in the restart trial | gives some of them twice | 52,400 | **2** |
+| `sample_id` alone | proper | 31,598 | **7,474** |
+| All three fields | proper | 22,165 | 0 |
+| All three fields | gives a number, an ID or both twice, eight ways | 26,539 | 0 |
+| No `previous_sample_id` | gives a number twice and does not count on | 2,959 | **241** |
+| No closing rule | gives both twice, and the next reading is lost | 2,861 | **42** |
+
+- **A random ID alone makes it worse.** It names what arrived and says nothing of what did not, so 24% of the windows
+  passed as complete with a reading missing. The lines look the same whether the sensor was quiet or a reading was lost.
+- **The count, the link and the closing rule each stop one thing.** The count shows a plain loss. The link to the reading before
+  shows a number given twice. The closing rule asks that the reading after the last one needed has arrived too, and
+  shows a whole stamp given twice. It adds no field and costs complete windows, 76.3% against 83.2% where every
+  clock restarts.
+- **On the old schedules that had the fault, it is gone.** That includes the very session behind the two wrong windows.
+
+### Labels
+
+Share of labels over 2 BPM off, and in brackets how many were over 5. 200 fresh sessions of 15 minutes per row. In the
+bold ones something new begins every 60–150 s. The live rule is what the app does today. Clock only is the restart trial, with
+the mean of the readings in each complete window. Gate only runs the steady gate on today's line. Old fields joins both
+halves as they were. The last column is the share of the labels that perfect clocks would give.
+
+| Session | Live rule | Clock only | Gate only | Old fields | Contract | Labels kept |
+|---|---:|---:|---:|---:|---:|---:|
+| Calm | 35% (682) | 6% | 0 | 0.01% | 0.01% | 100.0% |
+| **Changing** | 51% (6,186) | 25% (10,249) | 1.43% | 1.42% | 1.42% | 99.9% |
+| Rare changes | 42% (2,643) | 15% (3,140) | 0.18% | 0.18% | 0.18% | 99.8% |
+| Restarts, all at once | 35% (630) | 7% (4) | 0.03% | 0.02% | 0.02% | 99.4% |
+| Restarts, Mac stays up | 35% (632) | 7% (1) | 0.09% | 0.10% | 0.10% | 98.8% |
+| **Lossy** | 53% (5,245) | 25% (4,203) | 1.90% | 1.91% | 1.91% | 99.5% |
+| **Storm** | 59% (7,093) | 26% (4,121) | 11.51% (607) | 1.24% | 1.15% | 91.0% |
+| **Strap** | 56% (8,235) | 33% (18,781) | 8.62% (1,099) | 8.63% (1,099) | 1.53% | 99.9% |
+| Late strap | 39% (3,424) | 8% (138) | 5.47% (4,779) | 4.54% (3,265) | 0.11% | 60.4% |
+| Desk | 44% (601) | no label | no label | no label | no label | – |
+| Slow workout | 44% (579) | 44% (8,679) | no label | no label | no label | – |
+| **Replays** | 51% (5,299) | 27% (5,174) | 1.05% | 0.89% | 1.09% | 95.0% |
+| **Everything** | 62% (9,113) | 30% (5,725) | 18.12% (1,120) | 2.72% (14) | 1.80% | 84.3% |
+
+- **The error is the gate's own.** Perfect clocks give 1.4% in the bold rows. A slow fall and a sudden rise can cancel out within
+  the 80 s it looks at, and a step of 5 BPM or a climb of 0.1 BPM a second can hide in the errors of the readings.
+- **It depends on how often the pulse changes.** 1.4% every 60–150 s, 0.18% every 200–400 s with the usual losses, 0.01% when nothing
+  changes. The gate's own trial had one change per run.
+- **For steady labels alone, today's line would do,** as long as the Watch's wall clock is right and nothing but its own sensor
+  is worn. In Storm, where that clock jumps, gate only was wrong for 12% of its labels, by up to 77 BPM. With a strap it gave
+  26,085 labels next to another sensor's readings. The contract gave none.
+- **One second is close enough for a label.** In Storm, where one direction is slow, bounds within 100 ms left 20% of the
+  labels, and the gate's own limit of 1 s left 91%. The wrong share was 1.2% with the first and 1.1% with the second.
+- **Late strap keeps fewer labels on purpose.** A strap reading without a time withholds every window before it arrived.
+- **`workout_mode` never changed an answer.** The cadence or the missing Watch clock already stopped all 352,010 desk and slow
+  windows. The assignment asked for the field, and it says why there is no label.
+
+### Gates
+
+| Gate | First, 115db8a | Second, ebd0115 | Last, d5693e9 |
+|---|---|---|---|
+| 1 IDs and time bounds | **Fail.** One repeated stamp | **Fail.** One late reading | Pass. 32 of 1,321,280 complete windows were wrong, all for a late reading that no line mentions. All 351,039 bounds held |
+| 2 Labels | **Fail** while the pulse keeps changing | The same | The same. 0.26% over 2 BPM in all, none over 5 |
+| 3 No label from another source | Pass | Pass | Pass |
+| 4 Nothing dropped | Pass | Pass | Pass. 2,260,974 rows in 3,787 files |
+| 5 Yield | Pass | Pass | Pass. 89.1% of calm windows. 99.4% of what perfect clocks give in restarts, 98.8% while the Mac stays up. There the old fields kept 87.6% |
+| 6 Need | Pass | Pass | Pass, with `workout_mode` idle |
+| 7 Isolation | Pass | Pass | Pass. Old results come out byte-identical and all old tests pass |
+
+### What the earlier versions got wrong
+
+- **One repeated stamp.** The app gave a reading the whole stamp of an older one. The older one was lost, and so was the only
+  reading whose link would have shown it. The closing rule comes from this case.
+- **One late reading.** It was handed over 85 s late, and the Watch clock had stepped back meanwhile. Its date fits two moments,
+  and the matcher took the wrong one. A reading without a time now casts doubt on both.
+- **What the simulator could not show.** An independent review of the code handed a strap reading over late, and 36 windows around
+  its true place kept their labels. Two sources with one date upset the matcher, and the file checker let a date
+  through. All of it is repaired and tested, and the scenario `late strap` comes from it.
+- **Extra rules for labels.** Using only files in which most windows were steady did not help enough. Nor did some seventy
+  other simple rules on development seeds. None was adopted.
+
+### Limits
+
+- **Nothing ran on a device.** Every delay, loss and fault is invented. A steady pulse is perfectly flat here. A real one
+  wanders, so expect fewer labels.
+- **A reading that no line mentions fools every receiver.** With every eighth one hidden by the app, 48% of the complete windows were
+  wrong. In `late strap` 32 windows lacked one that came late and then got lost.
+- **The source is taken on trust.** If the Watch calls a strap eligible, nothing here notices.
+- **The gate keeps its own limits.** Among them are bursts. Of 10–20 BPM for 4–10 s, they left 6% of the labels wrong, by up
+  to 6 BPM.
+- **Restarting everything at once is the easy case.** Each file then holds one run of every clock, and even the old fields lose
+  nothing.
+
+### What to decide next
+
+1. **Approve this format for the signed bench,** in place of version 1. The [contract](trace_contract/README.md#changes-needed-in-watchreference)
+   lists every place that changes in both apps. Nothing live changes before that.
+2. **Check one thing first.** If Health holds only one value every 30 s during a walk, the source of the values between cannot be
+   shown, and no window can get a label.
+3. **Give the gate its own trial** against a pulse that changes every minute or two. The file lists every reading, so a better
+   gate can be run on sessions already recorded.
 
 ## Reproduce
 
-Python 3.9 or later on macOS, standard library only. All result files are
-byte-identical on 3.9 and 3.15.
+Python 3.9 or later on macOS, standard library only. The first four result files are
+byte-identical on 3.9 and 3.15. The last was made on 3.9, and a short run of the same
+program with three seeds gives the same bytes on 3.9 and 3.13.
 
 ```sh
 cd experiments/clock
-python3 -m unittest -v       # 95 tests, about 25 s
+python3 -m unittest -v       # 147 tests, about 40 s
 python3 evaluate.py          # locked comparison, about 15 s, writes results.json
 python3 stress.py            # broken assumptions, a few seconds, writes stress.json
 python3 -m bridge.evaluate   # two hops, about 30 s on 12 cores, writes bridge/results.json
 python3 -m bridge.evaluate_restarts   # restarts, about 3 min on 14, writes bridge/restarts.json
+python3 -m trace_contract.evaluate    # lines, files and labels, about 15 min on 2, writes trace_contract/results.json
 ```
 
-The two-hop tests build the Swift code with the command line tools. Two of the 95 also need
-`cryptography`, set up as in the [relay instructions](../../watch_reference/README.md#synthetic-checks),
-and are skipped without it.
+The two-hop tests build the Swift code with the command line tools. Three of the 147 also need
+`cryptography`, set up as in the [relay instructions](../../watch_reference/README.md#synthetic-checks). One runs
+the Mac app's own trace code and needs Python 3.10 and commit 5ba3b0e. All four are skipped otherwise. The
+trace contract takes the gate and the pulse model from [experiments/support](../support/).
 
 **Changes after the lock.** Before scoring, added the Mac-only baseline, the yield
 ceiling and 0.9 ms of skew between paired clock reads, and fixed two matcher flaws. After

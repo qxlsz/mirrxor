@@ -1,10 +1,11 @@
 # Watch trace contract, version 2
 
-STATUS
+Ready for one signed device bench, not for the live apps. Its labels are not ready for a pulse that keeps changing.
 
 Every Watch reading carries what a comparison has to know: which run of which clock timed it, which reading it is,
 whether the Watch's own sensor made it, whether a workout was running, and when it was measured. The rules that judge it
-are older and unchanged. What was tested, and how it went, is in the [clock brief](../README.md#one-format-for-both-halves).
+come from the earlier trials. This adds only more reasons to refuse. What was tested, and how it went, is in the
+[clock brief](../README.md#one-format-for-both-halves).
 
 ## The line
 
@@ -51,8 +52,15 @@ Any other spelling is refused. [wire.py](wire.py) holds the exact ranges.
 | `source_provenance` | `eligible`, `unknown` or `excluded`. Only an eligible reading has `mbpm` |
 | `workout_mode` | True while the workout session runs |
 
-The phone answers the Watch with `{"v":2,"phone_clock_run_id":…,"sent_us":…}`, the Mac answers the phone with
-`{"v":2,"mac_clock_run_id":…,"sent_us":…}`. A Watch message is at most 485 bytes and a line at most 759.
+What changes on each hop. The link, its pin, the token and `OK` stay as they are.
+
+| Hop | Today | Contract |
+|---|---|---|
+| Watch to phone | `{"id":…,"kind":…,"date":…,"bpm":…}` | The `message` above, at most 485 bytes |
+| Phone to Watch | One byte, 1 or 0 | `{"v":2,"phone_clock_run_id":…,"sent_us":…}`, or nothing if refused |
+| Phone to Mac, a reading | `{"timestamp_utc":…,"bpm":…}` | The line above, at most 759 bytes |
+| Phone to Mac, every 5 s | `PING` | The same line without `relay` |
+| Mac to phone | `PONG` to a ping, nothing to a reading | `{"v":2,"mac_clock_run_id":…,"sent_us":…}` to every line |
 
 Desk readings come from the phone's Health store, so no Watch clock can vouch for them. They travel in `desk` instead of `relay`:
 
@@ -110,8 +118,8 @@ One entry of `watch_samples`:
   [two-hop rule](../bridge/bounds.py), `repeated` when a run gave an ID or a number twice, and `no_watch_clock` for desk
   readings. `stepped` also covers a date that an earlier run of the Watch may already have shown.
 - **`watch_readings.status`** is `complete` only if no reading can be missing. For that, the reading after the one that closes
-  the window has to have arrived as well. Otherwise it is `waiting`, `unsure`, `gap` or `broken`, as in
-  [clockmatch.py](../clockmatch.py), and the list is empty.
+  the window has to have arrived as well, and no reading without a time may fit into it. Otherwise it is `waiting`,
+  `unsure`, `gap` or `broken`, as in [clockmatch.py](../clockmatch.py), and the list is empty.
 - **`watch_steady_gate.status`** keeps its six tags. Every row gets exactly one.
 
 | Tag | In this file it means |
@@ -149,7 +157,7 @@ Lines are those of `watch_reference` on this branch.
 
 | Where | Today | Contract |
 |---|---|---|
-| `WatchReference.xcodeproj` | The Watch target compiles two files | Add the clock, the line and the source check |
+| `project.pbxproj:162` in `WatchReference.xcodeproj` | The Watch target compiles `WorkoutWire.swift` and `IndoorWalk.swift` only | Add the clock, the line and the source check |
 | `Watch/IndoorWalk.swift:61` | `UUID()` names the walk | Also starts the clock, as `SessionClock` does in [TimedWire.swift](../bridge/TimedWire.swift) |
 | `Watch/IndoorWalk.swift:144-148, 156-159` | The first message that fails ends the walk, and with it the pairing | Go on until 15 s pass without a reply. The file allows for lost readings, but only if the walk survives them |
 | `Watch/IndoorWalk.swift:190-193` | Late, older and invalid readings return without a trace | Stamp first, then send with or without a BPM |
@@ -171,17 +179,20 @@ Lines are those of `mac_app` at 5ba3b0e.
 | `watch_relay.py:136` | Reads up to 256 bytes | 1,025, and this Mac's clock right after |
 | `watch_relay.py:139-142` | `PONG`. The first odd line ends the session | A `mac_reply` to every line. An odd one is counted and skipped |
 | `watch_relay.py`, `Receiver` | Evidence ends with the connection | One `contract.Receiver` per trace, across pairings |
-| `app.py:283` | Reads the wall-clock offset at every Start | Also log uptime and continuous time together every second, as `clockmatch.mac_now` reads them |
+| `app.py:283` | Reads the wall-clock offset at every Start | Also log uptime and continuous time together every second, as `clockmatch.mac_now` reads them, both counted from the start of the trace. Lines are stamped with the second |
 | `app.py:308` | Stop closes the link at once | Keep it for another 40 s. The gate needs what follows a window |
 | `app.py:538` | Polls dates and BPM for the live pairs | The same two values from `at_unix_us` and `mbpm`, so live pairs go on as before |
 | `session.py:58-62` | Rows move to the wall clock, by an offset that can differ after a pause | Keep every row's camera time too, and count `start_s` on that. `Receiver.trace` refuses rows that left the camera's clock |
 | `comparison.py:48` | Schema 1 | `Receiver.trace`, then `contract.check` before the preview |
 | `test_comparison.py` | Looks for `2027-` anywhere in the file | A random ID can contain it. Look at the other values only |
 
-An hour of rows grows from 0.7 to 4.7 MB, or from 14 to 18 MB with the green signal, and takes under a second to make. The
-[privacy audit](https://github.com/qxlsz/mirrxor/blob/9b3479e/docs/mac-camera-preflight.md#trace-privacy-audit)
-expects a fixed vocabulary (A1) and the same bytes on another date (A3). Random IDs break both as written, so it has to
-be run again on schema 2.
+An hour of rows grows from 0.7 to 4.7 MB, or from 14 to 18 MB with the green signal. Making the file takes about a second,
+and checking it under half a second.
+
+The [privacy audit](https://github.com/qxlsz/mirrxor/blob/a823745/docs/mac-camera-preflight.md#trace-privacy-audit) holds back every
+copy of a trace until its finding B2 is fixed, and research copies until D3 is. That stands. Schema 2 settles D4, because
+every rejected reading is listed. But random IDs are not from a fixed list (A1), and the same session no longer gives
+the same bytes twice (A3), so the audit has to be adapted and run again.
 
 ## Before it goes live
 
