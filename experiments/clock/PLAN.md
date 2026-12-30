@@ -566,3 +566,26 @@ gates stay as they are unless named here.
   it had printed or saved anything. Reading the code once more had shown two mistakes. A reading refused for its date was
   not treated as one from before its run, so an earlier window could still pass as complete. And rows that begin at a
   fraction of a second could be refused at random. Both have tests now.
+
+## Second contract scoring
+
+Commit ebd0115, seeds 200–399. `trace_contract/results.json` in the commit that adds this section is that run, unedited.
+
+- **Gate 1 failed by one session.** No window was wrong because of an ID, 0 of 22,476 with a proper app and 0 of 27,187 with
+  one that repeats itself in eight ways, `everything 15` included. All 351,537 bounds held. But in `late strap` three
+  overlapping windows of 57,894 passed as complete without a reading that had arrived. It was handed over 85 s late, and the
+  Watch clock had stepped back meanwhile. So its date fits a later moment too, and the matcher, which counts on readings
+  coming in order, put it there. Another 21 windows lacked a late reading that no line mentions.
+- **Gate 2 failed as expected,** in the same six scenarios. 1.02–1.74% of their labels were over 2 BPM off. Elsewhere it was
+  0.02–0.16%, over everything 0.26%, and no label was over 5 BPM off. Perfect clocks give the same shares.
+- Gates 3 to 7 passed. `previous_sample_id` alone stops 233 wrong windows and the closing rule 56. `workout_mode` is idle.
+
+## Third contract lock
+
+Written before scoring seeds 400–599 of the new sessions and seeds 2000–2099 of the restart trial's simulator. This is the
+last one. Whatever it shows is reported as the result.
+
+- **A reading without a time casts doubt wherever its date fits its own run,** not only where it would have come in order.
+  Only the complete windows can change, and only to `unsure`. Times, tags and labels stay as they are.
+- Everything else stays, the decision for each half included. If gate 1 fails again, complete windows are proposed only for an
+  app that hands its readings over in order.

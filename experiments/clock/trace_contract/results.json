@@ -2,129 +2,119 @@
  "rule": "two-hop/2",
  "gate": "conservative_bracket_gate",
  "seeds": [
-  0,
-  199
+  200,
+  399
  ],
  "new_sessions": {
   "calm": {
    "sessions": 200,
    "windows": 176004,
-   "windows_with_readings_all_around": 161926,
+   "windows_with_readings_all_around": 161887,
    "ways": {
     "clock only": {
-     "labelled": 166404,
-     "share_of_windows": 0.9455,
-     "kept": 0.9574,
-     "over_2_bpm": 10676,
-     "over_2_bpm_share": 0.0642,
+     "labelled": 166858,
+     "share_of_windows": 0.948,
+     "kept": 0.9597,
+     "over_2_bpm": 9884,
+     "over_2_bpm_share": 0.0592,
      "over_5_bpm": 0,
-     "worst_bpm": 4.503,
+     "worst_bpm": 4.959,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 144369,
-     "share_of_windows": 0.8203,
-     "kept": 0.9997,
-     "over_2_bpm": 19,
-     "over_2_bpm_share": 0.0001,
+     "labelled": 144815,
+     "share_of_windows": 0.8228,
+     "kept": 0.9993,
+     "over_2_bpm": 23,
+     "over_2_bpm_share": 0.0002,
      "over_5_bpm": 0,
-     "worst_bpm": 2.104,
+     "worst_bpm": 2.221,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 2
     },
     "contract, bounds within 100 ms": {
-     "labelled": 144369,
-     "share_of_windows": 0.8203,
-     "kept": 0.9997,
-     "over_2_bpm": 19,
-     "over_2_bpm_share": 0.0001,
+     "labelled": 144815,
+     "share_of_windows": 0.8228,
+     "kept": 0.9993,
+     "over_2_bpm": 23,
+     "over_2_bpm_share": 0.0002,
      "over_5_bpm": 0,
-     "worst_bpm": 2.104,
+     "worst_bpm": 2.221,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
-    },
-    "contract, mostly steady files": {
-     "labelled": 144369,
-     "share_of_windows": 0.8203,
-     "kept": 0.9997,
-     "over_2_bpm": 19,
-     "over_2_bpm_share": 0.0001,
-     "over_5_bpm": 0,
-     "worst_bpm": 2.104,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 2
     },
     "gate only": {
-     "labelled": 144394,
-     "share_of_windows": 0.8204,
-     "kept": 0.9992,
-     "over_2_bpm": 19,
-     "over_2_bpm_share": 0.0001,
+     "labelled": 144869,
+     "share_of_windows": 0.8231,
+     "kept": 0.9993,
+     "over_2_bpm": 22,
+     "over_2_bpm_share": 0.0002,
      "over_5_bpm": 0,
-     "worst_bpm": 2.104,
+     "worst_bpm": 2.222,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 2
     },
     "live": {
-     "labelled": 35167,
+     "labelled": 35160,
      "share_of_windows": 0.1998,
      "kept": 0.1991,
-     "over_2_bpm": 12486,
-     "over_2_bpm_share": 0.355,
-     "over_5_bpm": 704,
-     "worst_bpm": 9.688,
+     "over_2_bpm": 12455,
+     "over_2_bpm_share": 0.3542,
+     "over_5_bpm": 682,
+     "worst_bpm": 8.585,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 144368,
-     "share_of_windows": 0.8203,
-     "kept": 0.9997,
-     "over_2_bpm": 19,
-     "over_2_bpm_share": 0.0001,
+     "labelled": 144818,
+     "share_of_windows": 0.8228,
+     "kept": 0.9994,
+     "over_2_bpm": 23,
+     "over_2_bpm_share": 0.0002,
      "over_5_bpm": 0,
-     "worst_bpm": 2.104,
+     "worst_bpm": 2.221,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 2
     },
     "perfect clocks": {
-     "labelled": 144374,
-     "share_of_windows": 0.8203,
+     "labelled": 144855,
+     "share_of_windows": 0.823,
      "kept": 1.0,
-     "over_2_bpm": 20,
-     "over_2_bpm_share": 0.0001,
+     "over_2_bpm": 23,
+     "over_2_bpm_share": 0.0002,
      "over_5_bpm": 0,
-     "worst_bpm": 2.104,
+     "worst_bpm": 2.221,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 2
     }
    },
    "complete_windows_only": {
-    "labelled": 138218,
-    "over_2_bpm": 17
+    "labelled": 138985,
+    "over_2_bpm": 21
    },
    "tags": {
-    "steady_provisional": 144369,
+    "steady_provisional": 144815,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 87,
-    "withheld_insufficient_context": 13994,
+    "withheld_stale_clock": 99,
+    "withheld_insufficient_context": 14037,
     "withheld_sparse_cadence": 0,
-    "withheld_transient_hr": 17554
+    "withheld_transient_hr": 17053
    },
    "readings": {
-    "arrived": 35787,
-    "within_100_ms": 35782,
+    "arrived": 35779,
+    "within_100_ms": 35769,
     "wrong_bounds": 0,
-    "ok": 35782,
+    "ok": 35769,
     "epoch": 0,
-    "stepped": 5,
+    "stepped": 10,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 166406,
+   "complete_windows": 165891,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -133,123 +123,113 @@
   },
   "changing": {
    "sessions": 200,
-   "windows": 176003,
-   "windows_with_readings_all_around": 161859,
+   "windows": 176008,
+   "windows_with_readings_all_around": 161813,
    "ways": {
     "clock only": {
-     "labelled": 166913,
-     "share_of_windows": 0.9484,
-     "kept": 0.9601,
-     "over_2_bpm": 44143,
-     "over_2_bpm_share": 0.2645,
-     "over_5_bpm": 11260,
-     "worst_bpm": 22.016,
+     "labelled": 167112,
+     "share_of_windows": 0.9495,
+     "kept": 0.9623,
+     "over_2_bpm": 42823,
+     "over_2_bpm_share": 0.2563,
+     "over_5_bpm": 9703,
+     "worst_bpm": 19.587,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 21030,
-     "share_of_windows": 0.1195,
-     "kept": 0.9978,
-     "over_2_bpm": 249,
-     "over_2_bpm_share": 0.0118,
-     "over_5_bpm": 1,
-     "worst_bpm": 5.149,
+     "labelled": 23099,
+     "share_of_windows": 0.1312,
+     "kept": 0.9993,
+     "over_2_bpm": 320,
+     "over_2_bpm_share": 0.0139,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.21,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 41
+     "sessions_with_a_wrong_label": 43
     },
     "contract, bounds within 100 ms": {
-     "labelled": 21030,
-     "share_of_windows": 0.1195,
-     "kept": 0.9978,
-     "over_2_bpm": 249,
-     "over_2_bpm_share": 0.0118,
-     "over_5_bpm": 1,
-     "worst_bpm": 5.149,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 41
-    },
-    "contract, mostly steady files": {
-     "labelled": 0,
-     "share_of_windows": 0.0,
-     "kept": 0.0,
-     "over_2_bpm": 0,
-     "over_2_bpm_share": null,
+     "labelled": 23099,
+     "share_of_windows": 0.1312,
+     "kept": 0.9993,
+     "over_2_bpm": 320,
+     "over_2_bpm_share": 0.0139,
      "over_5_bpm": 0,
-     "worst_bpm": 0,
+     "worst_bpm": 4.21,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 0
+     "sessions_with_a_wrong_label": 43
     },
     "gate only": {
-     "labelled": 21055,
-     "share_of_windows": 0.1196,
-     "kept": 0.9975,
-     "over_2_bpm": 246,
-     "over_2_bpm_share": 0.0117,
-     "over_5_bpm": 1,
-     "worst_bpm": 5.131,
+     "labelled": 23099,
+     "share_of_windows": 0.1312,
+     "kept": 0.9981,
+     "over_2_bpm": 323,
+     "over_2_bpm_share": 0.014,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.21,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 41
+     "sessions_with_a_wrong_label": 44
     },
     "live": {
-     "labelled": 35156,
+     "labelled": 35152,
      "share_of_windows": 0.1997,
-     "kept": 0.1998,
-     "over_2_bpm": 18179,
-     "over_2_bpm_share": 0.5171,
-     "over_5_bpm": 6388,
-     "worst_bpm": 26.862,
+     "kept": 0.1979,
+     "over_2_bpm": 18296,
+     "over_2_bpm_share": 0.5205,
+     "over_5_bpm": 6376,
+     "worst_bpm": 24.972,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 21029,
-     "share_of_windows": 0.1195,
-     "kept": 0.9977,
-     "over_2_bpm": 249,
-     "over_2_bpm_share": 0.0118,
-     "over_5_bpm": 1,
-     "worst_bpm": 5.149,
+     "labelled": 23100,
+     "share_of_windows": 0.1312,
+     "kept": 0.9993,
+     "over_2_bpm": 320,
+     "over_2_bpm_share": 0.0139,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.21,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 41
+     "sessions_with_a_wrong_label": 43
     },
     "perfect clocks": {
-     "labelled": 21055,
-     "share_of_windows": 0.1196,
+     "labelled": 23108,
+     "share_of_windows": 0.1313,
      "kept": 1.0,
-     "over_2_bpm": 250,
-     "over_2_bpm_share": 0.0119,
-     "over_5_bpm": 1,
-     "worst_bpm": 5.144,
+     "over_2_bpm": 320,
+     "over_2_bpm_share": 0.0138,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.21,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 41
+     "sessions_with_a_wrong_label": 43
     }
    },
    "complete_windows_only": {
-    "labelled": 20193,
-    "over_2_bpm": 237
+    "labelled": 22227,
+    "over_2_bpm": 311
    },
    "tags": {
-    "steady_provisional": 21030,
+    "steady_provisional": 23099,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 108,
-    "withheld_insufficient_context": 14049,
+    "withheld_stale_clock": 77,
+    "withheld_insufficient_context": 14141,
     "withheld_sparse_cadence": 0,
-    "withheld_transient_hr": 140816
+    "withheld_transient_hr": 138691
    },
    "readings": {
-    "arrived": 35771,
-    "within_100_ms": 35761,
+    "arrived": 35764,
+    "within_100_ms": 35753,
     "wrong_bounds": 0,
-    "ok": 35761,
+    "ok": 35753,
     "epoch": 0,
-    "stepped": 10,
+    "stepped": 11,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 166915,
+   "complete_windows": 166144,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -258,123 +238,113 @@
   },
   "rare changes": {
    "sessions": 200,
-   "windows": 176006,
-   "windows_with_readings_all_around": 161685,
+   "windows": 176004,
+   "windows_with_readings_all_around": 161679,
    "ways": {
     "clock only": {
-     "labelled": 125318,
-     "share_of_windows": 0.712,
-     "kept": 0.777,
-     "over_2_bpm": 17605,
-     "over_2_bpm_share": 0.1405,
-     "over_5_bpm": 2018,
-     "worst_bpm": 14.501,
+     "labelled": 124715,
+     "share_of_windows": 0.7086,
+     "kept": 0.769,
+     "over_2_bpm": 18593,
+     "over_2_bpm_share": 0.1491,
+     "over_5_bpm": 2973,
+     "worst_bpm": 15.886,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 65955,
-     "share_of_windows": 0.3747,
-     "kept": 0.9983,
-     "over_2_bpm": 84,
-     "over_2_bpm_share": 0.0013,
+     "labelled": 62693,
+     "share_of_windows": 0.3562,
+     "kept": 0.9969,
+     "over_2_bpm": 99,
+     "over_2_bpm_share": 0.0016,
      "over_5_bpm": 0,
-     "worst_bpm": 3.115,
+     "worst_bpm": 2.919,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 16
+     "sessions_with_a_wrong_label": 19
     },
     "contract, bounds within 100 ms": {
-     "labelled": 65955,
-     "share_of_windows": 0.3747,
-     "kept": 0.9983,
-     "over_2_bpm": 84,
-     "over_2_bpm_share": 0.0013,
+     "labelled": 62693,
+     "share_of_windows": 0.3562,
+     "kept": 0.9969,
+     "over_2_bpm": 99,
+     "over_2_bpm_share": 0.0016,
      "over_5_bpm": 0,
-     "worst_bpm": 3.115,
+     "worst_bpm": 2.919,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 16
-    },
-    "contract, mostly steady files": {
-     "labelled": 42343,
-     "share_of_windows": 0.2406,
-     "kept": 0.6409,
-     "over_2_bpm": 19,
-     "over_2_bpm_share": 0.0004,
-     "over_5_bpm": 0,
-     "worst_bpm": 2.646,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 3
+     "sessions_with_a_wrong_label": 19
     },
     "gate only": {
-     "labelled": 66028,
-     "share_of_windows": 0.3751,
-     "kept": 0.9978,
-     "over_2_bpm": 81,
-     "over_2_bpm_share": 0.0012,
+     "labelled": 62827,
+     "share_of_windows": 0.357,
+     "kept": 0.9979,
+     "over_2_bpm": 106,
+     "over_2_bpm_share": 0.0017,
      "over_5_bpm": 0,
-     "worst_bpm": 3.113,
+     "worst_bpm": 2.919,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 15
+     "sessions_with_a_wrong_label": 20
     },
     "live": {
-     "labelled": 31727,
-     "share_of_windows": 0.1803,
-     "kept": 0.1847,
-     "over_2_bpm": 13310,
-     "over_2_bpm_share": 0.4195,
-     "over_5_bpm": 2587,
-     "worst_bpm": 22.629,
+     "labelled": 31693,
+     "share_of_windows": 0.1801,
+     "kept": 0.1842,
+     "over_2_bpm": 13267,
+     "over_2_bpm_share": 0.4186,
+     "over_5_bpm": 2512,
+     "worst_bpm": 22.578,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 65955,
-     "share_of_windows": 0.3747,
-     "kept": 0.9983,
-     "over_2_bpm": 84,
-     "over_2_bpm_share": 0.0013,
+     "labelled": 62697,
+     "share_of_windows": 0.3562,
+     "kept": 0.9969,
+     "over_2_bpm": 99,
+     "over_2_bpm_share": 0.0016,
      "over_5_bpm": 0,
-     "worst_bpm": 3.115,
+     "worst_bpm": 2.919,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 16
+     "sessions_with_a_wrong_label": 19
     },
     "perfect clocks": {
-     "labelled": 66021,
-     "share_of_windows": 0.3751,
+     "labelled": 62840,
+     "share_of_windows": 0.357,
      "kept": 1.0,
-     "over_2_bpm": 82,
-     "over_2_bpm_share": 0.0012,
+     "over_2_bpm": 106,
+     "over_2_bpm_share": 0.0017,
      "over_5_bpm": 0,
-     "worst_bpm": 3.113,
+     "worst_bpm": 2.919,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 15
+     "sessions_with_a_wrong_label": 20
     }
    },
    "complete_windows_only": {
-    "labelled": 51232,
-    "over_2_bpm": 79
+    "labelled": 46380,
+    "over_2_bpm": 83
    },
    "tags": {
-    "steady_provisional": 65955,
+    "steady_provisional": 62693,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 285,
-    "withheld_insufficient_context": 14159,
-    "withheld_sparse_cadence": 30836,
-    "withheld_transient_hr": 64771
+    "withheld_stale_clock": 414,
+    "withheld_insufficient_context": 14224,
+    "withheld_sparse_cadence": 30876,
+    "withheld_transient_hr": 67797
    },
    "readings": {
-    "arrived": 32297,
-    "within_100_ms": 32288,
+    "arrived": 32248,
+    "within_100_ms": 32239,
     "wrong_bounds": 0,
-    "ok": 32288,
+    "ok": 32239,
     "epoch": 0,
     "stepped": 9,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 125321,
+   "complete_windows": 117943,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -383,124 +353,114 @@
   },
   "restarts": {
    "sessions": 200,
-   "windows": 169188,
-   "windows_with_readings_all_around": 134679,
+   "windows": 169027,
+   "windows_with_readings_all_around": 133576,
    "ways": {
     "clock only": {
-     "labelled": 116061,
-     "share_of_windows": 0.686,
-     "kept": 0.7654,
-     "over_2_bpm": 8303,
-     "over_2_bpm_share": 0.0715,
-     "over_5_bpm": 4,
-     "worst_bpm": 5.029,
+     "labelled": 116736,
+     "share_of_windows": 0.6906,
+     "kept": 0.7732,
+     "over_2_bpm": 8794,
+     "over_2_bpm_share": 0.0753,
+     "over_5_bpm": 11,
+     "worst_bpm": 6.756,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 93513,
-     "share_of_windows": 0.5527,
-     "kept": 0.9942,
-     "over_2_bpm": 44,
-     "over_2_bpm_share": 0.0005,
+     "labelled": 90543,
+     "share_of_windows": 0.5357,
+     "kept": 0.9929,
+     "over_2_bpm": 70,
+     "over_2_bpm_share": 0.0008,
      "over_5_bpm": 0,
-     "worst_bpm": 2.253,
+     "worst_bpm": 2.408,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 7
+     "sessions_with_a_wrong_label": 6
     },
     "contract, bounds within 100 ms": {
-     "labelled": 93513,
-     "share_of_windows": 0.5527,
-     "kept": 0.9942,
-     "over_2_bpm": 44,
-     "over_2_bpm_share": 0.0005,
+     "labelled": 90543,
+     "share_of_windows": 0.5357,
+     "kept": 0.9929,
+     "over_2_bpm": 70,
+     "over_2_bpm_share": 0.0008,
      "over_5_bpm": 0,
-     "worst_bpm": 2.253,
+     "worst_bpm": 2.408,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 7
-    },
-    "contract, mostly steady files": {
-     "labelled": 93095,
-     "share_of_windows": 0.5502,
-     "kept": 0.9897,
-     "over_2_bpm": 44,
-     "over_2_bpm_share": 0.0005,
-     "over_5_bpm": 0,
-     "worst_bpm": 2.253,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 7
+     "sessions_with_a_wrong_label": 6
     },
     "gate only": {
-     "labelled": 94020,
-     "share_of_windows": 0.5557,
-     "kept": 0.9979,
-     "over_2_bpm": 44,
-     "over_2_bpm_share": 0.0005,
+     "labelled": 91116,
+     "share_of_windows": 0.5391,
+     "kept": 0.9976,
+     "over_2_bpm": 69,
+     "over_2_bpm_share": 0.0008,
      "over_5_bpm": 0,
-     "worst_bpm": 2.254,
+     "worst_bpm": 2.408,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 7
+     "sessions_with_a_wrong_label": 6
     },
     "live": {
-     "labelled": 30384,
-     "share_of_windows": 0.1796,
-     "kept": 0.1845,
-     "over_2_bpm": 10765,
-     "over_2_bpm_share": 0.3543,
+     "labelled": 30389,
+     "share_of_windows": 0.1798,
+     "kept": 0.1855,
+     "over_2_bpm": 10645,
+     "over_2_bpm_share": 0.3503,
      "over_5_bpm": 640,
-     "worst_bpm": 10.64,
+     "worst_bpm": 9.328,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 93297,
-     "share_of_windows": 0.5514,
-     "kept": 0.9919,
-     "over_2_bpm": 44,
-     "over_2_bpm_share": 0.0005,
+     "labelled": 90323,
+     "share_of_windows": 0.5344,
+     "kept": 0.9905,
+     "over_2_bpm": 70,
+     "over_2_bpm_share": 0.0008,
      "over_5_bpm": 0,
-     "worst_bpm": 2.253,
+     "worst_bpm": 2.408,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 7
+     "sessions_with_a_wrong_label": 6
     },
     "perfect clocks": {
-     "labelled": 94008,
-     "share_of_windows": 0.5556,
+     "labelled": 91138,
+     "share_of_windows": 0.5392,
      "kept": 1.0,
-     "over_2_bpm": 44,
-     "over_2_bpm_share": 0.0005,
+     "over_2_bpm": 70,
+     "over_2_bpm_share": 0.0008,
      "over_5_bpm": 0,
-     "worst_bpm": 2.253,
+     "worst_bpm": 2.408,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 7
+     "sessions_with_a_wrong_label": 6
     }
    },
    "complete_windows_only": {
-    "labelled": 71655,
-    "over_2_bpm": 35
+    "labelled": 67580,
+    "over_2_bpm": 52
    },
    "tags": {
-    "steady_provisional": 93513,
+    "steady_provisional": 90543,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 3711,
-    "withheld_insufficient_context": 31607,
-    "withheld_sparse_cadence": 23988,
-    "withheld_transient_hr": 16369
+    "withheld_stale_clock": 3775,
+    "withheld_insufficient_context": 32481,
+    "withheld_sparse_cadence": 25244,
+    "withheld_transient_hr": 16984
    },
    "readings": {
-    "arrived": 31897,
-    "within_100_ms": 31770,
+    "arrived": 31917,
+    "within_100_ms": 31787,
     "wrong_bounds": 0,
-    "ok": 31770,
+    "ok": 31787,
     "epoch": 0,
-    "stepped": 127,
+    "stepped": 130,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 116340,
+   "complete_windows": 109779,
    "wrong_complete_windows": 0,
-   "files": 499,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
+   "files": 509,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -508,123 +468,113 @@
   },
   "Mac stays up": {
    "sessions": 200,
-   "windows": 176009,
-   "windows_with_readings_all_around": 161632,
+   "windows": 176003,
+   "windows_with_readings_all_around": 161697,
    "ways": {
     "clock only": {
-     "labelled": 91653,
-     "share_of_windows": 0.5207,
-     "kept": 0.5809,
-     "over_2_bpm": 6643,
-     "over_2_bpm_share": 0.0725,
-     "over_5_bpm": 14,
-     "worst_bpm": 5.83,
+     "labelled": 96426,
+     "share_of_windows": 0.5479,
+     "kept": 0.6118,
+     "over_2_bpm": 7361,
+     "over_2_bpm_share": 0.0763,
+     "over_5_bpm": 0,
+     "worst_bpm": 4.501,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 156
+     "sessions_with_a_wrong_label": 165
     },
     "contract": {
-     "labelled": 104817,
-     "share_of_windows": 0.5955,
-     "kept": 0.9871,
-     "over_2_bpm": 22,
-     "over_2_bpm_share": 0.0002,
+     "labelled": 105016,
+     "share_of_windows": 0.5967,
+     "kept": 0.9859,
+     "over_2_bpm": 49,
+     "over_2_bpm_share": 0.0005,
      "over_5_bpm": 0,
-     "worst_bpm": 2.342,
+     "worst_bpm": 2.265,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 6
+     "sessions_with_a_wrong_label": 9
     },
     "contract, bounds within 100 ms": {
-     "labelled": 104817,
-     "share_of_windows": 0.5955,
-     "kept": 0.9871,
-     "over_2_bpm": 22,
-     "over_2_bpm_share": 0.0002,
+     "labelled": 104930,
+     "share_of_windows": 0.5962,
+     "kept": 0.9851,
+     "over_2_bpm": 49,
+     "over_2_bpm_share": 0.0005,
      "over_5_bpm": 0,
-     "worst_bpm": 2.342,
+     "worst_bpm": 2.265,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 6
-    },
-    "contract, mostly steady files": {
-     "labelled": 104817,
-     "share_of_windows": 0.5955,
-     "kept": 0.9871,
-     "over_2_bpm": 22,
-     "over_2_bpm_share": 0.0002,
-     "over_5_bpm": 0,
-     "worst_bpm": 2.342,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 6
+     "sessions_with_a_wrong_label": 9
     },
     "gate only": {
-     "labelled": 106099,
-     "share_of_windows": 0.6028,
-     "kept": 0.998,
-     "over_2_bpm": 22,
-     "over_2_bpm_share": 0.0002,
+     "labelled": 106464,
+     "share_of_windows": 0.6049,
+     "kept": 0.9983,
+     "over_2_bpm": 49,
+     "over_2_bpm_share": 0.0005,
      "over_5_bpm": 0,
-     "worst_bpm": 2.351,
+     "worst_bpm": 2.265,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 6
+     "sessions_with_a_wrong_label": 9
     },
     "live": {
-     "labelled": 31534,
-     "share_of_windows": 0.1792,
-     "kept": 0.1842,
-     "over_2_bpm": 11208,
-     "over_2_bpm_share": 0.3554,
-     "over_5_bpm": 614,
-     "worst_bpm": 9.294,
+     "labelled": 31443,
+     "share_of_windows": 0.1787,
+     "kept": 0.1843,
+     "over_2_bpm": 11071,
+     "over_2_bpm_share": 0.3521,
+     "over_5_bpm": 667,
+     "worst_bpm": 9.221,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 87885,
-     "share_of_windows": 0.4993,
-     "kept": 0.8277,
-     "over_2_bpm": 22,
-     "over_2_bpm_share": 0.0003,
+     "labelled": 92989,
+     "share_of_windows": 0.5283,
+     "kept": 0.8731,
+     "over_2_bpm": 49,
+     "over_2_bpm_share": 0.0005,
      "over_5_bpm": 0,
-     "worst_bpm": 2.342,
+     "worst_bpm": 2.265,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 6
+     "sessions_with_a_wrong_label": 9
     },
     "perfect clocks": {
-     "labelled": 106119,
-     "share_of_windows": 0.6029,
+     "labelled": 106456,
+     "share_of_windows": 0.6049,
      "kept": 1.0,
-     "over_2_bpm": 22,
-     "over_2_bpm_share": 0.0002,
+     "over_2_bpm": 49,
+     "over_2_bpm_share": 0.0005,
      "over_5_bpm": 0,
-     "worst_bpm": 2.342,
+     "worst_bpm": 2.265,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 6
+     "sessions_with_a_wrong_label": 9
     }
    },
    "complete_windows_only": {
-    "labelled": 79504,
-    "over_2_bpm": 18
+    "labelled": 75398,
+    "over_2_bpm": 20
    },
    "tags": {
-    "steady_provisional": 104817,
+    "steady_provisional": 105016,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 7109,
-    "withheld_insufficient_context": 13303,
-    "withheld_sparse_cadence": 31844,
-    "withheld_transient_hr": 18936
+    "withheld_stale_clock": 7677,
+    "withheld_insufficient_context": 13060,
+    "withheld_sparse_cadence": 32250,
+    "withheld_transient_hr": 18000
    },
    "readings": {
-    "arrived": 32078,
-    "within_100_ms": 32038,
+    "arrived": 32007,
+    "within_100_ms": 31959,
     "wrong_bounds": 0,
-    "ok": 32038,
+    "ok": 31960,
     "epoch": 0,
-    "stepped": 40,
+    "stepped": 47,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 119542,
+   "complete_windows": 110913,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -633,123 +583,113 @@
   },
   "lossy": {
    "sessions": 200,
-   "windows": 176001,
-   "windows_with_readings_all_around": 161483,
+   "windows": 176003,
+   "windows_with_readings_all_around": 161566,
    "ways": {
     "clock only": {
-     "labelled": 80705,
-     "share_of_windows": 0.4585,
-     "kept": 0.63,
-     "over_2_bpm": 20544,
-     "over_2_bpm_share": 0.2546,
-     "over_5_bpm": 4018,
-     "worst_bpm": 22.47,
+     "labelled": 81170,
+     "share_of_windows": 0.4612,
+     "kept": 0.6242,
+     "over_2_bpm": 22257,
+     "over_2_bpm_share": 0.2742,
+     "over_5_bpm": 5555,
+     "worst_bpm": 18.487,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 9468,
-     "share_of_windows": 0.0538,
-     "kept": 0.9932,
-     "over_2_bpm": 129,
-     "over_2_bpm_share": 0.0136,
+     "labelled": 10452,
+     "share_of_windows": 0.0594,
+     "kept": 0.9975,
+     "over_2_bpm": 107,
+     "over_2_bpm_share": 0.0102,
      "over_5_bpm": 0,
-     "worst_bpm": 4.258,
+     "worst_bpm": 3.599,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 20
+     "sessions_with_a_wrong_label": 21
     },
     "contract, bounds within 100 ms": {
-     "labelled": 9468,
-     "share_of_windows": 0.0538,
-     "kept": 0.9932,
-     "over_2_bpm": 129,
-     "over_2_bpm_share": 0.0136,
+     "labelled": 10452,
+     "share_of_windows": 0.0594,
+     "kept": 0.9975,
+     "over_2_bpm": 107,
+     "over_2_bpm_share": 0.0102,
      "over_5_bpm": 0,
-     "worst_bpm": 4.258,
+     "worst_bpm": 3.599,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 20
-    },
-    "contract, mostly steady files": {
-     "labelled": 201,
-     "share_of_windows": 0.0011,
-     "kept": 0.0211,
-     "over_2_bpm": 17,
-     "over_2_bpm_share": 0.0846,
-     "over_5_bpm": 0,
-     "worst_bpm": 2.531,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 1
+     "sessions_with_a_wrong_label": 21
     },
     "gate only": {
-     "labelled": 9521,
-     "share_of_windows": 0.0541,
-     "kept": 0.9954,
-     "over_2_bpm": 129,
-     "over_2_bpm_share": 0.0135,
+     "labelled": 10470,
+     "share_of_windows": 0.0595,
+     "kept": 0.9961,
+     "over_2_bpm": 106,
+     "over_2_bpm_share": 0.0101,
      "over_5_bpm": 0,
-     "worst_bpm": 4.258,
+     "worst_bpm": 3.398,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 20
+     "sessions_with_a_wrong_label": 21
     },
     "live": {
-     "labelled": 28386,
+     "labelled": 28387,
      "share_of_windows": 0.1613,
-     "kept": 0.1762,
-     "over_2_bpm": 14920,
-     "over_2_bpm_share": 0.5256,
-     "over_5_bpm": 5279,
-     "worst_bpm": 29.914,
+     "kept": 0.1765,
+     "over_2_bpm": 14599,
+     "over_2_bpm_share": 0.5143,
+     "over_5_bpm": 4936,
+     "worst_bpm": 25.491,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 9468,
-     "share_of_windows": 0.0538,
-     "kept": 0.9932,
-     "over_2_bpm": 129,
-     "over_2_bpm_share": 0.0136,
+     "labelled": 10453,
+     "share_of_windows": 0.0594,
+     "kept": 0.9975,
+     "over_2_bpm": 107,
+     "over_2_bpm_share": 0.0102,
      "over_5_bpm": 0,
-     "worst_bpm": 4.258,
+     "worst_bpm": 3.599,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 20
+     "sessions_with_a_wrong_label": 21
     },
     "perfect clocks": {
-     "labelled": 9520,
-     "share_of_windows": 0.0541,
+     "labelled": 10463,
+     "share_of_windows": 0.0594,
      "kept": 1.0,
-     "over_2_bpm": 131,
-     "over_2_bpm_share": 0.0138,
+     "over_2_bpm": 107,
+     "over_2_bpm_share": 0.0102,
      "over_5_bpm": 0,
-     "worst_bpm": 4.258,
+     "worst_bpm": 3.599,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 20
+     "sessions_with_a_wrong_label": 21
     }
    },
    "complete_windows_only": {
-    "labelled": 5985,
-    "over_2_bpm": 79
+    "labelled": 6060,
+    "over_2_bpm": 49
    },
    "tags": {
-    "steady_provisional": 9468,
+    "steady_provisional": 10452,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 405,
-    "withheld_insufficient_context": 14358,
-    "withheld_sparse_cadence": 84949,
-    "withheld_transient_hr": 66821
+    "withheld_stale_clock": 658,
+    "withheld_insufficient_context": 14169,
+    "withheld_sparse_cadence": 82711,
+    "withheld_transient_hr": 68013
    },
    "readings": {
     "arrived": 28920,
-    "within_100_ms": 28911,
+    "within_100_ms": 28906,
     "wrong_bounds": 0,
-    "ok": 28911,
+    "ok": 28906,
     "epoch": 0,
-    "stepped": 9,
+    "stepped": 14,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 80706,
+   "complete_windows": 71714,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -758,124 +698,114 @@
   },
   "storm": {
    "sessions": 200,
-   "windows": 169482,
-   "windows_with_readings_all_around": 135159,
+   "windows": 169316,
+   "windows_with_readings_all_around": 134302,
    "ways": {
     "clock only": {
-     "labelled": 69862,
-     "share_of_windows": 0.4122,
-     "kept": 0.566,
-     "over_2_bpm": 18799,
-     "over_2_bpm_share": 0.2691,
-     "over_5_bpm": 4600,
-     "worst_bpm": 16.878,
+     "labelled": 68157,
+     "share_of_windows": 0.4025,
+     "kept": 0.5657,
+     "over_2_bpm": 16657,
+     "over_2_bpm_share": 0.2444,
+     "over_5_bpm": 3398,
+     "worst_bpm": 18.491,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 200
+     "sessions_with_a_wrong_label": 199
     },
     "contract": {
-     "labelled": 8092,
-     "share_of_windows": 0.0477,
-     "kept": 0.9009,
-     "over_2_bpm": 103,
-     "over_2_bpm_share": 0.0127,
+     "labelled": 8111,
+     "share_of_windows": 0.0479,
+     "kept": 0.9,
+     "over_2_bpm": 141,
+     "over_2_bpm_share": 0.0174,
      "over_5_bpm": 0,
-     "worst_bpm": 3.662,
+     "worst_bpm": 3.254,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 17
+     "sessions_with_a_wrong_label": 22
     },
     "contract, bounds within 100 ms": {
-     "labelled": 1972,
-     "share_of_windows": 0.0116,
-     "kept": 0.2211,
-     "over_2_bpm": 32,
-     "over_2_bpm_share": 0.0162,
+     "labelled": 1602,
+     "share_of_windows": 0.0095,
+     "kept": 0.1798,
+     "over_2_bpm": 35,
+     "over_2_bpm_share": 0.0218,
      "over_5_bpm": 0,
-     "worst_bpm": 3.662,
+     "worst_bpm": 3.254,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 4
-    },
-    "contract, mostly steady files": {
-     "labelled": 1290,
-     "share_of_windows": 0.0076,
-     "kept": 0.1444,
-     "over_2_bpm": 18,
-     "over_2_bpm_share": 0.014,
-     "over_5_bpm": 0,
-     "worst_bpm": 3.075,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 2
+     "sessions_with_a_wrong_label": 6
     },
     "gate only": {
-     "labelled": 8019,
-     "share_of_windows": 0.0473,
-     "kept": 0.7234,
-     "over_2_bpm": 816,
-     "over_2_bpm_share": 0.1018,
-     "over_5_bpm": 635,
-     "worst_bpm": 93.374,
+     "labelled": 7949,
+     "share_of_windows": 0.0469,
+     "kept": 0.7112,
+     "over_2_bpm": 944,
+     "over_2_bpm_share": 0.1188,
+     "over_5_bpm": 693,
+     "worst_bpm": 94.513,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 49
+     "sessions_with_a_wrong_label": 51
     },
     "live": {
-     "labelled": 24974,
-     "share_of_windows": 0.1474,
-     "kept": 0.167,
-     "over_2_bpm": 14951,
-     "over_2_bpm_share": 0.5987,
-     "over_5_bpm": 7820,
-     "worst_bpm": 103.467,
+     "labelled": 25208,
+     "share_of_windows": 0.1489,
+     "kept": 0.1658,
+     "over_2_bpm": 15008,
+     "over_2_bpm_share": 0.5954,
+     "over_5_bpm": 7487,
+     "worst_bpm": 124.465,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 1911,
-     "share_of_windows": 0.0113,
-     "kept": 0.2143,
-     "over_2_bpm": 32,
-     "over_2_bpm_share": 0.0167,
+     "labelled": 1539,
+     "share_of_windows": 0.0091,
+     "kept": 0.1728,
+     "over_2_bpm": 22,
+     "over_2_bpm_share": 0.0143,
      "over_5_bpm": 0,
-     "worst_bpm": 3.662,
+     "worst_bpm": 3.254,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 4
+     "sessions_with_a_wrong_label": 5
     },
     "perfect clocks": {
-     "labelled": 8838,
-     "share_of_windows": 0.0521,
+     "labelled": 8902,
+     "share_of_windows": 0.0526,
      "kept": 1.0,
-     "over_2_bpm": 103,
-     "over_2_bpm_share": 0.0117,
+     "over_2_bpm": 157,
+     "over_2_bpm_share": 0.0176,
      "over_5_bpm": 0,
-     "worst_bpm": 3.662,
+     "worst_bpm": 3.254,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 16
+     "sessions_with_a_wrong_label": 25
     }
    },
    "complete_windows_only": {
-    "labelled": 4616,
-    "over_2_bpm": 55
+    "labelled": 4259,
+    "over_2_bpm": 58
    },
    "tags": {
-    "steady_provisional": 8092,
+    "steady_provisional": 8111,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 16188,
-    "withheld_insufficient_context": 29034,
-    "withheld_sparse_cadence": 64314,
-    "withheld_transient_hr": 51854
+    "withheld_stale_clock": 16834,
+    "withheld_insufficient_context": 29960,
+    "withheld_sparse_cadence": 60716,
+    "withheld_transient_hr": 53695
    },
    "readings": {
-    "arrived": 28571,
-    "within_100_ms": 7008,
+    "arrived": 28549,
+    "within_100_ms": 5911,
     "wrong_bounds": 0,
-    "ok": 27941,
+    "ok": 27896,
     "epoch": 0,
-    "stepped": 630,
+    "stepped": 653,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 69970,
+   "complete_windows": 59426,
    "wrong_complete_windows": 0,
-   "files": 484,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
+   "files": 494,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -883,123 +813,228 @@
   },
   "strap": {
    "sessions": 200,
-   "windows": 176003,
-   "windows_with_readings_all_around": 163400,
+   "windows": 176004,
+   "windows_with_readings_all_around": 163642,
    "ways": {
     "clock only": {
-     "labelled": 123468,
-     "share_of_windows": 0.7015,
-     "kept": 0.7636,
-     "over_2_bpm": 39618,
-     "over_2_bpm_share": 0.3209,
-     "over_5_bpm": 18018,
-     "worst_bpm": 32.339,
-     "near_another_source": 37753,
+     "labelled": 124183,
+     "share_of_windows": 0.7056,
+     "kept": 0.7538,
+     "over_2_bpm": 41668,
+     "over_2_bpm_share": 0.3355,
+     "over_5_bpm": 19358,
+     "worst_bpm": 31.228,
+     "near_another_source": 39951,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
-     "labelled": 12345,
-     "share_of_windows": 0.0701,
-     "kept": 0.9969,
-     "over_2_bpm": 107,
-     "over_2_bpm_share": 0.0087,
+     "labelled": 11102,
+     "share_of_windows": 0.0631,
+     "kept": 0.9981,
+     "over_2_bpm": 180,
+     "over_2_bpm_share": 0.0162,
      "over_5_bpm": 0,
-     "worst_bpm": 3.245,
+     "worst_bpm": 3.814,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 22
+     "sessions_with_a_wrong_label": 32
     },
     "contract, bounds within 100 ms": {
-     "labelled": 12345,
-     "share_of_windows": 0.0701,
-     "kept": 0.9969,
-     "over_2_bpm": 107,
-     "over_2_bpm_share": 0.0087,
+     "labelled": 11102,
+     "share_of_windows": 0.0631,
+     "kept": 0.9981,
+     "over_2_bpm": 180,
+     "over_2_bpm_share": 0.0162,
      "over_5_bpm": 0,
-     "worst_bpm": 3.245,
+     "worst_bpm": 3.814,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 22
-    },
-    "contract, mostly steady files": {
-     "labelled": 0,
-     "share_of_windows": 0.0,
-     "kept": 0.0,
-     "over_2_bpm": 0,
-     "over_2_bpm_share": null,
-     "over_5_bpm": 0,
-     "worst_bpm": 0,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 0
+     "sessions_with_a_wrong_label": 32
     },
     "gate only": {
-     "labelled": 16769,
-     "share_of_windows": 0.0953,
-     "kept": 0.9956,
-     "over_2_bpm": 908,
-     "over_2_bpm_share": 0.0541,
-     "over_5_bpm": 744,
-     "worst_bpm": 23.577,
-     "near_another_source": 4154,
-     "sessions_with_a_wrong_label": 62
+     "labelled": 15759,
+     "share_of_windows": 0.0895,
+     "kept": 0.996,
+     "over_2_bpm": 1461,
+     "over_2_bpm_share": 0.0927,
+     "over_5_bpm": 1223,
+     "worst_bpm": 26.229,
+     "near_another_source": 4394,
+     "sessions_with_a_wrong_label": 71
     },
     "live": {
-     "labelled": 31719,
-     "share_of_windows": 0.1802,
-     "kept": 0.1843,
-     "over_2_bpm": 17223,
-     "over_2_bpm_share": 0.543,
-     "over_5_bpm": 7763,
-     "worst_bpm": 34.36,
-     "near_another_source": 9638,
+     "labelled": 31751,
+     "share_of_windows": 0.1804,
+     "kept": 0.1833,
+     "over_2_bpm": 17805,
+     "over_2_bpm_share": 0.5608,
+     "over_5_bpm": 8353,
+     "worst_bpm": 37.762,
+     "near_another_source": 9965,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 16746,
-     "share_of_windows": 0.0951,
-     "kept": 0.997,
-     "over_2_bpm": 910,
-     "over_2_bpm_share": 0.0543,
-     "over_5_bpm": 744,
-     "worst_bpm": 23.581,
-     "near_another_source": 4153,
-     "sessions_with_a_wrong_label": 62
+     "labelled": 15772,
+     "share_of_windows": 0.0896,
+     "kept": 0.9987,
+     "over_2_bpm": 1462,
+     "over_2_bpm_share": 0.0927,
+     "over_5_bpm": 1223,
+     "worst_bpm": 26.229,
+     "near_another_source": 4396,
+     "sessions_with_a_wrong_label": 70
     },
     "perfect clocks": {
-     "labelled": 12369,
-     "share_of_windows": 0.0703,
+     "labelled": 11115,
+     "share_of_windows": 0.0632,
      "kept": 1.0,
-     "over_2_bpm": 107,
-     "over_2_bpm_share": 0.0087,
+     "over_2_bpm": 180,
+     "over_2_bpm_share": 0.0162,
      "over_5_bpm": 0,
-     "worst_bpm": 3.246,
+     "worst_bpm": 3.814,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 22
+     "sessions_with_a_wrong_label": 32
     }
    },
    "complete_windows_only": {
-    "labelled": 9427,
-    "over_2_bpm": 67
+    "labelled": 8023,
+    "over_2_bpm": 152
    },
    "tags": {
-    "steady_provisional": 12345,
-    "withheld_unverified_source": 53558,
-    "withheld_stale_clock": 300,
-    "withheld_insufficient_context": 12379,
-    "withheld_sparse_cadence": 22504,
-    "withheld_transient_hr": 74917
+    "steady_provisional": 11102,
+    "withheld_unverified_source": 55365,
+    "withheld_stale_clock": 216,
+    "withheld_insufficient_context": 12225,
+    "withheld_sparse_cadence": 22828,
+    "withheld_transient_hr": 74268
    },
    "readings": {
-    "arrived": 32284,
-    "within_100_ms": 32272,
+    "arrived": 32310,
+    "within_100_ms": 32303,
     "wrong_bounds": 0,
-    "ok": 32272,
+    "ok": 32303,
     "epoch": 0,
-    "stepped": 12,
+    "stepped": 7,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 123473,
+   "complete_windows": 117178,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
+   "files": 200,
+   "files_that_fail_the_check": 0,
+   "files_with_rows_changed_or_dropped": 0,
+   "files_with_lines_not_counted": 0,
+   "files_with_readings_not_listed_once": 0
+  },
+  "late strap": {
+   "sessions": 200,
+   "windows": 176004,
+   "windows_with_readings_all_around": 163362,
+   "ways": {
+    "clock only": {
+     "labelled": 66083,
+     "share_of_windows": 0.3755,
+     "kept": 0.5502,
+     "over_2_bpm": 5066,
+     "over_2_bpm_share": 0.0767,
+     "over_5_bpm": 84,
+     "worst_bpm": 22.32,
+     "near_another_source": 5044,
+     "sessions_with_a_wrong_label": 158
+    },
+    "contract": {
+     "labelled": 40412,
+     "share_of_windows": 0.2296,
+     "kept": 0.5431,
+     "over_2_bpm": 10,
+     "over_2_bpm_share": 0.0002,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.551,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 2
+    },
+    "contract, bounds within 100 ms": {
+     "labelled": 40412,
+     "share_of_windows": 0.2296,
+     "kept": 0.5431,
+     "over_2_bpm": 10,
+     "over_2_bpm_share": 0.0002,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.551,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 2
+    },
+    "gate only": {
+     "labelled": 91806,
+     "share_of_windows": 0.5216,
+     "kept": 0.8353,
+     "over_2_bpm": 5510,
+     "over_2_bpm_share": 0.06,
+     "over_5_bpm": 5463,
+     "worst_bpm": 25.383,
+     "near_another_source": 22670,
+     "sessions_with_a_wrong_label": 85
+    },
+    "live": {
+     "labelled": 30416,
+     "share_of_windows": 0.1728,
+     "kept": 0.1797,
+     "over_2_bpm": 11782,
+     "over_2_bpm_share": 0.3874,
+     "over_5_bpm": 3401,
+     "worst_bpm": 27.313,
+     "near_another_source": 8947,
+     "sessions_with_a_wrong_label": 200
+    },
+    "old fields": {
+     "labelled": 68054,
+     "share_of_windows": 0.3867,
+     "kept": 0.7075,
+     "over_2_bpm": 3183,
+     "over_2_bpm_share": 0.0468,
+     "over_5_bpm": 3140,
+     "worst_bpm": 25.382,
+     "near_another_source": 14243,
+     "sessions_with_a_wrong_label": 68
+    },
+    "perfect clocks": {
+     "labelled": 74338,
+     "share_of_windows": 0.4224,
+     "kept": 1.0,
+     "over_2_bpm": 51,
+     "over_2_bpm_share": 0.0007,
+     "over_5_bpm": 0,
+     "worst_bpm": 2.553,
+     "near_another_source": 0,
+     "sessions_with_a_wrong_label": 7
+    }
+   },
+   "complete_windows_only": {
+    "labelled": 24497,
+    "over_2_bpm": 4
+   },
+   "tags": {
+    "steady_provisional": 40412,
+    "withheld_unverified_source": 94612,
+    "withheld_stale_clock": 19574,
+    "withheld_insufficient_context": 5942,
+    "withheld_sparse_cadence": 8110,
+    "withheld_transient_hr": 7354
+   },
+   "readings": {
+    "arrived": 31958,
+    "within_100_ms": 30036,
+    "wrong_bounds": 0,
+    "ok": 30036,
+    "epoch": 0,
+    "stepped": 1922,
+    "unanswered": 0,
+    "repeated": 0,
+    "no_watch_clock": 0
+   },
+   "complete_windows": 57894,
+   "wrong_complete_windows": 24,
+   "of_these_for_a_reading_that_no_line_mentions": 21,
    "files": 200,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -1008,8 +1043,8 @@
   },
   "desk": {
    "sessions": 200,
-   "windows": 176003,
-   "windows_with_readings_all_around": 173932,
+   "windows": 176008,
+   "windows_with_readings_all_around": 174378,
    "ways": {
     "clock only": {
      "labelled": 0,
@@ -1055,17 +1090,6 @@
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 0
     },
-    "contract, mostly steady files": {
-     "labelled": 0,
-     "share_of_windows": 0.0,
-     "kept": null,
-     "over_2_bpm": 0,
-     "over_2_bpm_share": null,
-     "over_5_bpm": 0,
-     "worst_bpm": 0,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 0
-    },
     "gate only": {
      "labelled": 0,
      "share_of_windows": 0.0,
@@ -1078,14 +1102,14 @@
      "sessions_with_a_wrong_label": 0
     },
     "live": {
-     "labelled": 5382,
+     "labelled": 5386,
      "share_of_windows": 0.0306,
      "kept": null,
-     "over_2_bpm": 2284,
-     "over_2_bpm_share": 0.4244,
-     "over_5_bpm": 531,
-     "worst_bpm": 25.393,
-     "near_another_source": 5382,
+     "over_2_bpm": 2408,
+     "over_2_bpm_share": 0.4471,
+     "over_5_bpm": 539,
+     "worst_bpm": 24.549,
+     "near_another_source": 5386,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
@@ -1128,14 +1152,14 @@
    },
    "tags": {
     "steady_provisional": 0,
-    "withheld_unverified_source": 175719,
+    "withheld_unverified_source": 175650,
     "withheld_stale_clock": 0,
-    "withheld_insufficient_context": 284,
+    "withheld_insufficient_context": 358,
     "withheld_sparse_cadence": 0,
     "withheld_transient_hr": 0
    },
    "readings": {
-    "arrived": 5512,
+    "arrived": 5507,
     "within_100_ms": 0,
     "wrong_bounds": 0,
     "ok": 0,
@@ -1143,10 +1167,11 @@
     "stepped": 0,
     "unanswered": 0,
     "repeated": 0,
-    "no_watch_clock": 5512
+    "no_watch_clock": 5507
    },
    "complete_windows": 0,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -1155,18 +1180,18 @@
   },
   "slow workout": {
    "sessions": 200,
-   "windows": 176003,
-   "windows_with_readings_all_around": 155912,
+   "windows": 176004,
+   "windows_with_readings_all_around": 155616,
    "ways": {
     "clock only": {
-     "labelled": 88446,
-     "share_of_windows": 0.5025,
+     "labelled": 89742,
+     "share_of_windows": 0.5099,
      "kept": null,
-     "over_2_bpm": 37746,
-     "over_2_bpm_share": 0.4268,
-     "over_5_bpm": 7194,
-     "worst_bpm": 24.178,
-     "near_another_source": 88446,
+     "over_2_bpm": 37743,
+     "over_2_bpm_share": 0.4206,
+     "over_5_bpm": 7207,
+     "worst_bpm": 23.293,
+     "near_another_source": 89742,
      "sessions_with_a_wrong_label": 200
     },
     "contract": {
@@ -1202,17 +1227,6 @@
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 0
     },
-    "contract, mostly steady files": {
-     "labelled": 0,
-     "share_of_windows": 0.0,
-     "kept": null,
-     "over_2_bpm": 0,
-     "over_2_bpm_share": null,
-     "over_5_bpm": 0,
-     "worst_bpm": 0,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 0
-    },
     "gate only": {
      "labelled": 0,
      "share_of_windows": 0.0,
@@ -1225,14 +1239,14 @@
      "sessions_with_a_wrong_label": 0
     },
     "live": {
-     "labelled": 5263,
-     "share_of_windows": 0.0299,
+     "labelled": 5297,
+     "share_of_windows": 0.0301,
      "kept": null,
-     "over_2_bpm": 2277,
-     "over_2_bpm_share": 0.4326,
-     "over_5_bpm": 481,
-     "worst_bpm": 20.182,
-     "near_another_source": 5263,
+     "over_2_bpm": 2203,
+     "over_2_bpm_share": 0.4159,
+     "over_5_bpm": 440,
+     "worst_bpm": 23.293,
+     "near_another_source": 5297,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
@@ -1277,23 +1291,24 @@
     "steady_provisional": 0,
     "withheld_unverified_source": 0,
     "withheld_stale_clock": 113,
-    "withheld_insufficient_context": 20090,
-    "withheld_sparse_cadence": 155800,
+    "withheld_insufficient_context": 20388,
+    "withheld_sparse_cadence": 155503,
     "withheld_transient_hr": 0
    },
    "readings": {
-    "arrived": 5359,
-    "within_100_ms": 5358,
+    "arrived": 5391,
+    "within_100_ms": 5390,
     "wrong_bounds": 0,
-    "ok": 5358,
+    "ok": 5390,
     "epoch": 0,
     "stepped": 1,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 144316,
+   "complete_windows": 133041,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 200,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -1302,124 +1317,114 @@
   },
   "replays": {
    "sessions": 200,
-   "windows": 169324,
-   "windows_with_readings_all_around": 143412,
+   "windows": 169189,
+   "windows_with_readings_all_around": 142995,
    "ways": {
     "clock only": {
-     "labelled": 76850,
-     "share_of_windows": 0.4539,
-     "kept": 0.5172,
-     "over_2_bpm": 18953,
-     "over_2_bpm_share": 0.2466,
-     "over_5_bpm": 3853,
-     "worst_bpm": 17.726,
+     "labelled": 75028,
+     "share_of_windows": 0.4435,
+     "kept": 0.5006,
+     "over_2_bpm": 19870,
+     "over_2_bpm_share": 0.2648,
+     "over_5_bpm": 4917,
+     "worst_bpm": 16.831,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 190
     },
     "contract": {
-     "labelled": 14573,
-     "share_of_windows": 0.0861,
-     "kept": 0.9419,
-     "over_2_bpm": 136,
-     "over_2_bpm_share": 0.0093,
+     "labelled": 15435,
+     "share_of_windows": 0.0912,
+     "kept": 0.9475,
+     "over_2_bpm": 254,
+     "over_2_bpm_share": 0.0165,
      "over_5_bpm": 0,
-     "worst_bpm": 3.735,
+     "worst_bpm": 3.906,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 29
+     "sessions_with_a_wrong_label": 36
     },
     "contract, bounds within 100 ms": {
-     "labelled": 14573,
-     "share_of_windows": 0.0861,
-     "kept": 0.9419,
-     "over_2_bpm": 136,
-     "over_2_bpm_share": 0.0093,
+     "labelled": 15435,
+     "share_of_windows": 0.0912,
+     "kept": 0.9475,
+     "over_2_bpm": 254,
+     "over_2_bpm_share": 0.0165,
      "over_5_bpm": 0,
-     "worst_bpm": 3.735,
+     "worst_bpm": 3.906,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 29
-    },
-    "contract, mostly steady files": {
-     "labelled": 1153,
-     "share_of_windows": 0.0068,
-     "kept": 0.0746,
-     "over_2_bpm": 11,
-     "over_2_bpm_share": 0.0095,
-     "over_5_bpm": 0,
-     "worst_bpm": 2.238,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 3
+     "sessions_with_a_wrong_label": 36
     },
     "gate only": {
-     "labelled": 15464,
-     "share_of_windows": 0.0913,
-     "kept": 0.9968,
-     "over_2_bpm": 152,
-     "over_2_bpm_share": 0.0098,
+     "labelled": 16296,
+     "share_of_windows": 0.0963,
+     "kept": 0.9971,
+     "over_2_bpm": 277,
+     "over_2_bpm_share": 0.017,
      "over_5_bpm": 0,
-     "worst_bpm": 3.735,
+     "worst_bpm": 4.18,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 33
+     "sessions_with_a_wrong_label": 39
     },
     "live": {
-     "labelled": 30374,
-     "share_of_windows": 0.1794,
-     "kept": 0.1828,
-     "over_2_bpm": 16072,
-     "over_2_bpm_share": 0.5291,
-     "over_5_bpm": 5731,
-     "worst_bpm": 25.872,
+     "labelled": 30389,
+     "share_of_windows": 0.1796,
+     "kept": 0.1834,
+     "over_2_bpm": 15652,
+     "over_2_bpm_share": 0.5151,
+     "over_5_bpm": 5336,
+     "worst_bpm": 26.729,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 10596,
-     "share_of_windows": 0.0626,
-     "kept": 0.6849,
-     "over_2_bpm": 107,
-     "over_2_bpm_share": 0.0101,
+     "labelled": 10907,
+     "share_of_windows": 0.0645,
+     "kept": 0.6695,
+     "over_2_bpm": 180,
+     "over_2_bpm_share": 0.0165,
      "over_5_bpm": 0,
-     "worst_bpm": 3.735,
+     "worst_bpm": 3.906,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 25
+     "sessions_with_a_wrong_label": 21
     },
     "perfect clocks": {
-     "labelled": 15458,
-     "share_of_windows": 0.0913,
+     "labelled": 16279,
+     "share_of_windows": 0.0962,
      "kept": 1.0,
-     "over_2_bpm": 154,
-     "over_2_bpm_share": 0.01,
+     "over_2_bpm": 277,
+     "over_2_bpm_share": 0.017,
      "over_5_bpm": 0,
-     "worst_bpm": 3.735,
+     "worst_bpm": 3.906,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 33
+     "sessions_with_a_wrong_label": 39
     }
    },
    "complete_windows_only": {
-    "labelled": 11146,
-    "over_2_bpm": 89
+    "labelled": 11061,
+    "over_2_bpm": 178
    },
    "tags": {
-    "steady_provisional": 14573,
+    "steady_provisional": 15435,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 8541,
-    "withheld_insufficient_context": 25602,
-    "withheld_sparse_cadence": 26047,
-    "withheld_transient_hr": 94561
+    "withheld_stale_clock": 8461,
+    "withheld_insufficient_context": 26154,
+    "withheld_sparse_cadence": 24190,
+    "withheld_transient_hr": 94949
    },
    "readings": {
-    "arrived": 35507,
-    "within_100_ms": 31834,
+    "arrived": 35597,
+    "within_100_ms": 31856,
     "wrong_bounds": 0,
-    "ok": 31836,
+    "ok": 31856,
     "epoch": 0,
-    "stepped": 966,
-    "unanswered": 2705,
+    "stepped": 970,
+    "unanswered": 2771,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 117082,
+   "complete_windows": 109157,
    "wrong_complete_windows": 0,
-   "files": 489,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
+   "files": 495,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -1427,124 +1432,114 @@
   },
   "everything": {
    "sessions": 200,
-   "windows": 169259,
-   "windows_with_readings_all_around": 147422,
+   "windows": 169698,
+   "windows_with_readings_all_around": 148687,
    "ways": {
     "clock only": {
-     "labelled": 47915,
-     "share_of_windows": 0.2831,
-     "kept": 0.428,
-     "over_2_bpm": 14825,
-     "over_2_bpm_share": 0.3094,
-     "over_5_bpm": 6471,
-     "worst_bpm": 28.666,
-     "near_another_source": 13098,
-     "sessions_with_a_wrong_label": 191
+     "labelled": 45548,
+     "share_of_windows": 0.2684,
+     "kept": 0.3513,
+     "over_2_bpm": 15149,
+     "over_2_bpm_share": 0.3326,
+     "over_5_bpm": 7857,
+     "worst_bpm": 31.109,
+     "near_another_source": 13019,
+     "sessions_with_a_wrong_label": 184
     },
     "contract": {
-     "labelled": 5623,
-     "share_of_windows": 0.0332,
-     "kept": 0.9305,
-     "over_2_bpm": 103,
-     "over_2_bpm_share": 0.0183,
+     "labelled": 6204,
+     "share_of_windows": 0.0366,
+     "kept": 0.8747,
+     "over_2_bpm": 84,
+     "over_2_bpm_share": 0.0135,
      "over_5_bpm": 0,
-     "worst_bpm": 3.536,
+     "worst_bpm": 3.436,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 20
+     "sessions_with_a_wrong_label": 13
     },
     "contract, bounds within 100 ms": {
-     "labelled": 1656,
-     "share_of_windows": 0.0098,
-     "kept": 0.2768,
-     "over_2_bpm": 34,
-     "over_2_bpm_share": 0.0205,
+     "labelled": 1429,
+     "share_of_windows": 0.0084,
+     "kept": 0.2031,
+     "over_2_bpm": 14,
+     "over_2_bpm_share": 0.0098,
      "over_5_bpm": 0,
-     "worst_bpm": 3.162,
+     "worst_bpm": 2.841,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 7
-    },
-    "contract, mostly steady files": {
-     "labelled": 909,
-     "share_of_windows": 0.0054,
-     "kept": 0.1506,
-     "over_2_bpm": 0,
-     "over_2_bpm_share": 0.0,
-     "over_5_bpm": 0,
-     "worst_bpm": 1.991,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 0
+     "sessions_with_a_wrong_label": 3
     },
     "gate only": {
-     "labelled": 7329,
-     "share_of_windows": 0.0433,
-     "kept": 0.7824,
-     "over_2_bpm": 851,
-     "over_2_bpm_share": 0.1161,
-     "over_5_bpm": 529,
-     "worst_bpm": 45.321,
-     "near_another_source": 1544,
-     "sessions_with_a_wrong_label": 66
+     "labelled": 8350,
+     "share_of_windows": 0.0492,
+     "kept": 0.7339,
+     "over_2_bpm": 1353,
+     "over_2_bpm_share": 0.162,
+     "over_5_bpm": 1141,
+     "worst_bpm": 74.785,
+     "near_another_source": 1905,
+     "sessions_with_a_wrong_label": 68
     },
     "live": {
-     "labelled": 25623,
-     "share_of_windows": 0.1514,
-     "kept": 0.172,
-     "over_2_bpm": 15475,
-     "over_2_bpm_share": 0.6039,
-     "over_5_bpm": 8547,
-     "worst_bpm": 104.162,
-     "near_another_source": 7521,
+     "labelled": 25722,
+     "share_of_windows": 0.1516,
+     "kept": 0.1758,
+     "over_2_bpm": 16018,
+     "over_2_bpm_share": 0.6227,
+     "over_5_bpm": 9442,
+     "worst_bpm": 116.098,
+     "near_another_source": 7607,
      "sessions_with_a_wrong_label": 200
     },
     "old fields": {
-     "labelled": 1535,
-     "share_of_windows": 0.0091,
-     "kept": 0.205,
-     "over_2_bpm": 53,
-     "over_2_bpm_share": 0.0345,
+     "labelled": 1471,
+     "share_of_windows": 0.0087,
+     "kept": 0.1855,
+     "over_2_bpm": 39,
+     "over_2_bpm_share": 0.0265,
      "over_5_bpm": 21,
-     "worst_bpm": 14.644,
-     "near_another_source": 284,
-     "sessions_with_a_wrong_label": 10
+     "worst_bpm": 13.013,
+     "near_another_source": 143,
+     "sessions_with_a_wrong_label": 6
     },
     "perfect clocks": {
-     "labelled": 5942,
-     "share_of_windows": 0.0351,
+     "labelled": 6991,
+     "share_of_windows": 0.0412,
      "kept": 1.0,
-     "over_2_bpm": 126,
-     "over_2_bpm_share": 0.0212,
+     "over_2_bpm": 92,
+     "over_2_bpm_share": 0.0132,
      "over_5_bpm": 0,
-     "worst_bpm": 3.536,
+     "worst_bpm": 3.479,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 22
+     "sessions_with_a_wrong_label": 15
     }
    },
    "complete_windows_only": {
-    "labelled": 3282,
-    "over_2_bpm": 56
+    "labelled": 3070,
+    "over_2_bpm": 42
    },
    "tags": {
-    "steady_provisional": 5623,
-    "withheld_unverified_source": 52049,
-    "withheld_stale_clock": 13089,
-    "withheld_insufficient_context": 20312,
-    "withheld_sparse_cadence": 44689,
-    "withheld_transient_hr": 33497
+    "steady_provisional": 6204,
+    "withheld_unverified_source": 55109,
+    "withheld_stale_clock": 13874,
+    "withheld_insufficient_context": 19174,
+    "withheld_sparse_cadence": 41873,
+    "withheld_transient_hr": 33464
    },
    "readings": {
-    "arrived": 31083,
-    "within_100_ms": 7782,
+    "arrived": 31084,
+    "within_100_ms": 6414,
     "wrong_bounds": 0,
-    "ok": 27889,
+    "ok": 27642,
     "epoch": 0,
-    "stepped": 847,
-    "unanswered": 2347,
+    "stepped": 1185,
+    "unanswered": 2257,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 68818,
+   "complete_windows": 58385,
    "wrong_complete_windows": 0,
-   "files": 490,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
+   "files": 476,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -1554,101 +1549,91 @@
  "broken_on_purpose": {
   "bursts": {
    "sessions": 100,
-   "windows": 88000,
-   "windows_with_readings_all_around": 80742,
+   "windows": 88002,
+   "windows_with_readings_all_around": 80751,
    "ways": {
     "contract": {
-     "labelled": 11657,
-     "share_of_windows": 0.1325,
-     "kept": 0.9979,
-     "over_2_bpm": 744,
-     "over_2_bpm_share": 0.0638,
-     "over_5_bpm": 36,
-     "worst_bpm": 8.839,
+     "labelled": 11377,
+     "share_of_windows": 0.1293,
+     "kept": 0.9992,
+     "over_2_bpm": 642,
+     "over_2_bpm_share": 0.0564,
+     "over_5_bpm": 14,
+     "worst_bpm": 7.102,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 54
+     "sessions_with_a_wrong_label": 40
     },
     "contract, bounds within 100 ms": {
-     "labelled": 11657,
-     "share_of_windows": 0.1325,
-     "kept": 0.9979,
-     "over_2_bpm": 744,
-     "over_2_bpm_share": 0.0638,
-     "over_5_bpm": 36,
-     "worst_bpm": 8.839,
+     "labelled": 11377,
+     "share_of_windows": 0.1293,
+     "kept": 0.9992,
+     "over_2_bpm": 642,
+     "over_2_bpm_share": 0.0564,
+     "over_5_bpm": 14,
+     "worst_bpm": 7.102,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 54
-    },
-    "contract, mostly steady files": {
-     "labelled": 1690,
-     "share_of_windows": 0.0192,
-     "kept": 0.1448,
-     "over_2_bpm": 160,
-     "over_2_bpm_share": 0.0947,
-     "over_5_bpm": 0,
-     "worst_bpm": 4.847,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 6
+     "sessions_with_a_wrong_label": 40
     },
     "gate only": {
-     "labelled": 11659,
-     "share_of_windows": 0.1325,
-     "kept": 0.996,
-     "over_2_bpm": 741,
-     "over_2_bpm_share": 0.0636,
-     "over_5_bpm": 36,
-     "worst_bpm": 8.833,
+     "labelled": 11379,
+     "share_of_windows": 0.1293,
+     "kept": 0.9964,
+     "over_2_bpm": 639,
+     "over_2_bpm_share": 0.0562,
+     "over_5_bpm": 13,
+     "worst_bpm": 7.102,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 53
+     "sessions_with_a_wrong_label": 40
     },
     "live": {
-     "labelled": 14209,
-     "share_of_windows": 0.1615,
-     "kept": 0.1748,
-     "over_2_bpm": 6226,
-     "over_2_bpm_share": 0.4382,
-     "over_5_bpm": 1521,
-     "worst_bpm": 23.054,
+     "labelled": 14240,
+     "share_of_windows": 0.1618,
+     "kept": 0.1767,
+     "over_2_bpm": 6275,
+     "over_2_bpm_share": 0.4407,
+     "over_5_bpm": 1539,
+     "worst_bpm": 22.511,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 100
     },
     "perfect clocks": {
-     "labelled": 11673,
-     "share_of_windows": 0.1326,
+     "labelled": 11376,
+     "share_of_windows": 0.1293,
      "kept": 1.0,
-     "over_2_bpm": 743,
-     "over_2_bpm_share": 0.0637,
-     "over_5_bpm": 36,
-     "worst_bpm": 8.837,
+     "over_2_bpm": 642,
+     "over_2_bpm_share": 0.0564,
+     "over_5_bpm": 14,
+     "worst_bpm": 7.102,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 53
+     "sessions_with_a_wrong_label": 40
     }
    },
    "complete_windows_only": {
-    "labelled": 7387,
-    "over_2_bpm": 504
+    "labelled": 6486,
+    "over_2_bpm": 316
    },
    "tags": {
-    "steady_provisional": 11657,
+    "steady_provisional": 11377,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 153,
-    "withheld_insufficient_context": 7171,
-    "withheld_sparse_cadence": 40863,
-    "withheld_transient_hr": 28156
+    "withheld_stale_clock": 57,
+    "withheld_insufficient_context": 7250,
+    "withheld_sparse_cadence": 41244,
+    "withheld_transient_hr": 28074
    },
    "readings": {
-    "arrived": 14465,
-    "within_100_ms": 14460,
+    "arrived": 14505,
+    "within_100_ms": 14504,
     "wrong_bounds": 0,
-    "ok": 14460,
+    "ok": 14504,
     "epoch": 0,
-    "stepped": 5,
+    "stepped": 1,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 39824,
+   "complete_windows": 35986,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 100,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -1657,8 +1642,8 @@
   },
   "run IDs kept across restarts": {
    "sessions": 100,
-   "windows": 88003,
-   "windows_with_readings_all_around": 80823,
+   "windows": 88000,
+   "windows_with_readings_all_around": 80859,
    "ways": {
     "contract": {
      "labelled": 0,
@@ -1682,49 +1667,38 @@
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 0
     },
-    "contract, mostly steady files": {
-     "labelled": 0,
-     "share_of_windows": 0.0,
-     "kept": 0.0,
-     "over_2_bpm": 0,
-     "over_2_bpm_share": null,
-     "over_5_bpm": 0,
-     "worst_bpm": 0,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 0
-    },
     "gate only": {
-     "labelled": 51092,
-     "share_of_windows": 0.5806,
-     "kept": 0.9977,
-     "over_2_bpm": 42,
-     "over_2_bpm_share": 0.0008,
+     "labelled": 52410,
+     "share_of_windows": 0.5956,
+     "kept": 0.998,
+     "over_2_bpm": 23,
+     "over_2_bpm_share": 0.0004,
      "over_5_bpm": 0,
-     "worst_bpm": 2.302,
+     "worst_bpm": 2.599,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 9
     },
     "live": {
-     "labelled": 15665,
-     "share_of_windows": 0.178,
-     "kept": 0.185,
-     "over_2_bpm": 5578,
-     "over_2_bpm_share": 0.3561,
-     "over_5_bpm": 314,
-     "worst_bpm": 8.913,
+     "labelled": 15746,
+     "share_of_windows": 0.1789,
+     "kept": 0.1848,
+     "over_2_bpm": 5640,
+     "over_2_bpm_share": 0.3582,
+     "over_5_bpm": 329,
+     "worst_bpm": 8.659,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 100
     },
     "perfect clocks": {
-     "labelled": 51106,
-     "share_of_windows": 0.5807,
+     "labelled": 52388,
+     "share_of_windows": 0.5953,
      "kept": 1.0,
-     "over_2_bpm": 42,
-     "over_2_bpm_share": 0.0008,
+     "over_2_bpm": 23,
+     "over_2_bpm_share": 0.0004,
      "over_5_bpm": 0,
-     "worst_bpm": 2.302,
+     "worst_bpm": 2.6,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
+     "sessions_with_a_wrong_label": 9
     }
    },
    "complete_windows_only": {
@@ -1734,24 +1708,25 @@
    "tags": {
     "steady_provisional": 0,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 88003,
+    "withheld_stale_clock": 88000,
     "withheld_insufficient_context": 0,
     "withheld_sparse_cadence": 0,
     "withheld_transient_hr": 0
    },
    "readings": {
-    "arrived": 15942,
+    "arrived": 16038,
     "within_100_ms": 0,
     "wrong_bounds": 0,
     "ok": 0,
-    "epoch": 3698,
-    "stepped": 0,
+    "epoch": 3198,
+    "stepped": 1,
     "unanswered": 0,
-    "repeated": 12244,
+    "repeated": 12839,
     "no_watch_clock": 0
    },
    "complete_windows": 0,
    "wrong_complete_windows": 0,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
    "files": 100,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -1760,102 +1735,92 @@
   },
   "old readings offered as new while the Watch clock steps": {
    "sessions": 100,
-   "windows": 84592,
-   "windows_with_readings_all_around": 68635,
+   "windows": 84406,
+   "windows_with_readings_all_around": 68080,
    "ways": {
     "contract": {
-     "labelled": 8003,
-     "share_of_windows": 0.0946,
-     "kept": 0.9419,
-     "over_2_bpm": 30,
-     "over_2_bpm_share": 0.0037,
+     "labelled": 6582,
+     "share_of_windows": 0.078,
+     "kept": 0.9133,
+     "over_2_bpm": 88,
+     "over_2_bpm_share": 0.0134,
      "over_5_bpm": 0,
-     "worst_bpm": 3.443,
+     "worst_bpm": 4.861,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 8
+     "sessions_with_a_wrong_label": 16
     },
     "contract, bounds within 100 ms": {
-     "labelled": 8003,
-     "share_of_windows": 0.0946,
-     "kept": 0.9419,
-     "over_2_bpm": 30,
-     "over_2_bpm_share": 0.0037,
+     "labelled": 6582,
+     "share_of_windows": 0.078,
+     "kept": 0.9133,
+     "over_2_bpm": 88,
+     "over_2_bpm_share": 0.0134,
      "over_5_bpm": 0,
-     "worst_bpm": 3.443,
+     "worst_bpm": 4.861,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 8
-    },
-    "contract, mostly steady files": {
-     "labelled": 523,
-     "share_of_windows": 0.0062,
-     "kept": 0.0616,
-     "over_2_bpm": 0,
-     "over_2_bpm_share": 0.0,
-     "over_5_bpm": 0,
-     "worst_bpm": 1.592,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 0
+     "sessions_with_a_wrong_label": 16
     },
     "gate only": {
-     "labelled": 7883,
-     "share_of_windows": 0.0932,
-     "kept": 0.8114,
-     "over_2_bpm": 523,
-     "over_2_bpm_share": 0.0663,
-     "over_5_bpm": 405,
-     "worst_bpm": 101.759,
+     "labelled": 6298,
+     "share_of_windows": 0.0746,
+     "kept": 0.7148,
+     "over_2_bpm": 610,
+     "over_2_bpm_share": 0.0969,
+     "over_5_bpm": 403,
+     "worst_bpm": 55.648,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 22
+     "sessions_with_a_wrong_label": 32
     },
     "live": {
-     "labelled": 14154,
-     "share_of_windows": 0.1673,
-     "kept": 0.1793,
-     "over_2_bpm": 8278,
-     "over_2_bpm_share": 0.5849,
-     "over_5_bpm": 4057,
-     "worst_bpm": 104.766,
+     "labelled": 14155,
+     "share_of_windows": 0.1677,
+     "kept": 0.1736,
+     "over_2_bpm": 8398,
+     "over_2_bpm_share": 0.5933,
+     "over_5_bpm": 4082,
+     "worst_bpm": 70.756,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 100
     },
     "perfect clocks": {
-     "labelled": 8479,
-     "share_of_windows": 0.1002,
+     "labelled": 7188,
+     "share_of_windows": 0.0852,
      "kept": 1.0,
-     "over_2_bpm": 30,
-     "over_2_bpm_share": 0.0035,
+     "over_2_bpm": 89,
+     "over_2_bpm_share": 0.0124,
      "over_5_bpm": 0,
-     "worst_bpm": 3.443,
+     "worst_bpm": 4.86,
      "near_another_source": 0,
-     "sessions_with_a_wrong_label": 8
+     "sessions_with_a_wrong_label": 16
     }
    },
    "complete_windows_only": {
-    "labelled": 6230,
-    "over_2_bpm": 22
+    "labelled": 4761,
+    "over_2_bpm": 68
    },
    "tags": {
-    "steady_provisional": 8003,
+    "steady_provisional": 6582,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 8248,
-    "withheld_insufficient_context": 12895,
-    "withheld_sparse_cadence": 12467,
-    "withheld_transient_hr": 42979
+    "withheld_stale_clock": 9826,
+    "withheld_insufficient_context": 12864,
+    "withheld_sparse_cadence": 11865,
+    "withheld_transient_hr": 43269
    },
    "readings": {
-    "arrived": 16148,
-    "within_100_ms": 15642,
+    "arrived": 16201,
+    "within_100_ms": 15526,
     "wrong_bounds": 0,
-    "ok": 15642,
+    "ok": 15526,
     "epoch": 0,
-    "stepped": 506,
+    "stepped": 675,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 57886,
+   "complete_windows": 53125,
    "wrong_complete_windows": 0,
-   "files": 250,
+   "of_these_for_a_reading_that_no_line_mentions": 0,
+   "files": 259,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
    "files_with_lines_not_counted": 0,
@@ -1863,101 +1828,91 @@
   },
   "every eighth reading hidden by the app": {
    "sessions": 100,
-   "windows": 88002,
-   "windows_with_readings_all_around": 80501,
+   "windows": 88003,
+   "windows_with_readings_all_around": 80593,
    "ways": {
     "contract": {
-     "labelled": 31347,
-     "share_of_windows": 0.3562,
-     "kept": 0.9984,
-     "over_2_bpm": 68,
+     "labelled": 29215,
+     "share_of_windows": 0.332,
+     "kept": 0.9966,
+     "over_2_bpm": 65,
      "over_2_bpm_share": 0.0022,
      "over_5_bpm": 0,
-     "worst_bpm": 2.659,
+     "worst_bpm": 2.527,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 5
     },
     "contract, bounds within 100 ms": {
-     "labelled": 31347,
-     "share_of_windows": 0.3562,
-     "kept": 0.9984,
-     "over_2_bpm": 68,
+     "labelled": 29215,
+     "share_of_windows": 0.332,
+     "kept": 0.9966,
+     "over_2_bpm": 65,
      "over_2_bpm_share": 0.0022,
      "over_5_bpm": 0,
-     "worst_bpm": 2.659,
-     "near_another_source": 0,
-     "sessions_with_a_wrong_label": 5
-    },
-    "contract, mostly steady files": {
-     "labelled": 31068,
-     "share_of_windows": 0.353,
-     "kept": 0.9895,
-     "over_2_bpm": 68,
-     "over_2_bpm_share": 0.0022,
-     "over_5_bpm": 0,
-     "worst_bpm": 2.659,
+     "worst_bpm": 2.527,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 5
     },
     "gate only": {
-     "labelled": 31332,
-     "share_of_windows": 0.356,
-     "kept": 0.9961,
-     "over_2_bpm": 68,
+     "labelled": 29293,
+     "share_of_windows": 0.3329,
+     "kept": 0.9962,
+     "over_2_bpm": 65,
      "over_2_bpm_share": 0.0022,
      "over_5_bpm": 0,
-     "worst_bpm": 2.659,
+     "worst_bpm": 2.526,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 5
     },
     "live": {
-     "labelled": 13877,
-     "share_of_windows": 0.1577,
-     "kept": 0.1664,
-     "over_2_bpm": 4868,
-     "over_2_bpm_share": 0.3508,
-     "over_5_bpm": 284,
-     "worst_bpm": 8.349,
+     "labelled": 13856,
+     "share_of_windows": 0.1574,
+     "kept": 0.1681,
+     "over_2_bpm": 4876,
+     "over_2_bpm_share": 0.3519,
+     "over_5_bpm": 269,
+     "worst_bpm": 9.131,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 100
     },
     "perfect clocks": {
-     "labelled": 31361,
-     "share_of_windows": 0.3564,
+     "labelled": 29290,
+     "share_of_windows": 0.3328,
      "kept": 1.0,
-     "over_2_bpm": 68,
+     "over_2_bpm": 65,
      "over_2_bpm_share": 0.0022,
      "over_5_bpm": 0,
-     "worst_bpm": 2.659,
+     "worst_bpm": 2.527,
      "near_another_source": 0,
      "sessions_with_a_wrong_label": 5
     }
    },
    "complete_windows_only": {
-    "labelled": 27104,
-    "over_2_bpm": 52
+    "labelled": 25086,
+    "over_2_bpm": 64
    },
    "tags": {
-    "steady_provisional": 31347,
+    "steady_provisional": 29215,
     "withheld_unverified_source": 0,
-    "withheld_stale_clock": 92,
-    "withheld_insufficient_context": 7500,
-    "withheld_sparse_cadence": 41804,
-    "withheld_transient_hr": 7259
+    "withheld_stale_clock": 187,
+    "withheld_insufficient_context": 7410,
+    "withheld_sparse_cadence": 44132,
+    "withheld_transient_hr": 7059
    },
    "readings": {
-    "arrived": 14120,
-    "within_100_ms": 14119,
+    "arrived": 14101,
+    "within_100_ms": 14099,
     "wrong_bounds": 0,
-    "ok": 14119,
+    "ok": 14099,
     "epoch": 0,
-    "stepped": 1,
+    "stepped": 2,
     "unanswered": 0,
     "repeated": 0,
     "no_watch_clock": 0
    },
-   "complete_windows": 62934,
-   "wrong_complete_windows": 30536,
+   "complete_windows": 59889,
+   "wrong_complete_windows": 28965,
+   "of_these_for_a_reading_that_no_line_mentions": 28965,
    "files": 100,
    "files_that_fail_the_check": 0,
    "files_with_rows_changed_or_dropped": 0,
@@ -1971,693 +1926,1326 @@
    "wrong_windows": 2,
    "wrong_times": 0
   },
-  "schedules": 2700,
+  "schedules": {
+   "old, copies and everything": 600,
+   "fresh": 1000
+  },
   "after": {
-   "proper app": {
+   "proper app, old schedules": {
     "all": {
      "contract": {
-      "complete_windows": 40689,
+      "complete_windows": 8502,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8265,
-      "delivered": 425264,
-      "within_100_ms": 0.8199,
+      "usable": 0.7646,
+      "delivered": 94925,
+      "within_100_ms": 0.5937,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 40689,
+      "complete_windows": 8502,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8265,
-      "delivered": 425264,
-      "within_100_ms": 0.8199,
+      "usable": 0.7646,
+      "delivered": 94925,
+      "within_100_ms": 0.5937,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 9139,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8219,
+      "delivered": 94925,
+      "within_100_ms": 0.5937,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 59235,
-      "wrong_complete_windows": 15217,
-      "sessions_with_one": 2678,
-      "usable": 0.8941,
-      "delivered": 425264,
-      "within_100_ms": 0.8199,
-      "wrong_bounds": 0
-     }
-    },
-    "phone": {
-     "contract": {
-      "complete_windows": 3501,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.8543,
-      "delivered": 32161,
-      "within_100_ms": 0.9997,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 3501,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.8543,
-      "delivered": 32161,
-      "within_100_ms": 0.9997,
-      "wrong_bounds": 0
-     },
-     "sample_id alone": {
-      "complete_windows": 5396,
-      "wrong_complete_windows": 1463,
-      "sessions_with_one": 200,
-      "usable": 0.9597,
-      "delivered": 32161,
-      "within_100_ms": 0.9997,
-      "wrong_bounds": 0
-     }
-    },
-    "mac": {
-     "contract": {
-      "complete_windows": 3398,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.8349,
-      "delivered": 32207,
-      "within_100_ms": 0.9931,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 3398,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.8349,
-      "delivered": 32207,
-      "within_100_ms": 0.9931,
-      "wrong_bounds": 0
-     },
-     "sample_id alone": {
-      "complete_windows": 5044,
-      "wrong_complete_windows": 1260,
-      "sessions_with_one": 200,
-      "usable": 0.9297,
-      "delivered": 32207,
-      "within_100_ms": 0.9931,
-      "wrong_bounds": 0
-     }
-    },
-    "watch": {
-     "contract": {
-      "complete_windows": 3418,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.8688,
-      "delivered": 32000,
-      "within_100_ms": 0.9994,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 3418,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.8688,
-      "delivered": 32000,
-      "within_100_ms": 0.9994,
-      "wrong_bounds": 0
-     },
-     "sample_id alone": {
-      "complete_windows": 5132,
-      "wrong_complete_windows": 1348,
-      "sessions_with_one": 200,
-      "usable": 0.9619,
-      "delivered": 32000,
-      "within_100_ms": 0.9994,
-      "wrong_bounds": 0
-     }
-    },
-    "every": {
-     "contract": {
-      "complete_windows": 4492,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.8399,
-      "delivered": 47314,
-      "within_100_ms": 0.99,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 4492,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.8399,
-      "delivered": 47314,
-      "within_100_ms": 0.99,
-      "wrong_bounds": 0
-     },
-     "sample_id alone": {
-      "complete_windows": 6851,
-      "wrong_complete_windows": 1867,
-      "sessions_with_one": 299,
-      "usable": 0.9319,
-      "delivered": 47314,
-      "within_100_ms": 0.99,
-      "wrong_bounds": 0
-     }
-    },
-    "slow side": {
-     "contract": {
-      "complete_windows": 4146,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.7617,
-      "delivered": 47409,
-      "within_100_ms": 0.2622,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 4146,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.7617,
-      "delivered": 47409,
-      "within_100_ms": 0.2622,
-      "wrong_bounds": 0
-     },
-     "sample_id alone": {
-      "complete_windows": 6316,
-      "wrong_complete_windows": 1690,
-      "sessions_with_one": 300,
-      "usable": 0.8499,
-      "delivered": 47409,
-      "within_100_ms": 0.2622,
+      "complete_windows": 10534,
+      "wrong_complete_windows": 2071,
+      "sessions_with_one": 577,
+      "usable": 0.7611,
+      "delivered": 94925,
+      "within_100_ms": 0.5937,
       "wrong_bounds": 0
      }
     },
     "copies": {
      "contract": {
-      "complete_windows": 5160,
+      "complete_windows": 4849,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8583,
+      "usable": 0.8066,
       "delivered": 48736,
-      "within_100_ms": 0.9816,
+      "within_100_ms": 0.981,
       "wrong_bounds": 0
      },
      "without the link": {
+      "complete_windows": 4849,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8066,
+      "delivered": 48736,
+      "within_100_ms": 0.981,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
       "complete_windows": 5160,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
       "usable": 0.8583,
       "delivered": 48736,
-      "within_100_ms": 0.9816,
+      "within_100_ms": 0.981,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 6184,
-      "wrong_complete_windows": 1195,
+      "complete_windows": 5992,
+      "wrong_complete_windows": 1162,
       "sessions_with_one": 293,
-      "usable": 0.8298,
+      "usable": 0.8034,
       "delivered": 48736,
-      "within_100_ms": 0.9816,
+      "within_100_ms": 0.981,
+      "wrong_bounds": 0
+     }
+    },
+    "everything": {
+     "contract": {
+      "complete_windows": 3653,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7153,
+      "delivered": 46189,
+      "within_100_ms": 0.185,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3653,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7153,
+      "delivered": 46189,
+      "within_100_ms": 0.185,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 3979,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7791,
+      "delivered": 46189,
+      "within_100_ms": 0.185,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 4542,
+      "wrong_complete_windows": 909,
+      "sessions_with_one": 284,
+      "usable": 0.7114,
+      "delivered": 46189,
+      "within_100_ms": 0.185,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats number, old schedules": {
+    "all": {
+     "contract": {
+      "complete_windows": 7145,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6426,
+      "delivered": 94925,
+      "within_100_ms": 0.5038,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 7212,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6486,
+      "delivered": 94925,
+      "within_100_ms": 0.5089,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 7678,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6905,
+      "delivered": 94925,
+      "within_100_ms": 0.5038,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 4053,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6742,
+      "delivered": 48736,
+      "within_100_ms": 0.8313,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4076,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.678,
+      "delivered": 48736,
+      "within_100_ms": 0.837,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 4311,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7171,
+      "delivered": 48736,
+      "within_100_ms": 0.8313,
+      "wrong_bounds": 0
+     }
+    },
+    "everything": {
+     "contract": {
+      "complete_windows": 3092,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6054,
+      "delivered": 46189,
+      "within_100_ms": 0.1582,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3136,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6141,
+      "delivered": 46189,
+      "within_100_ms": 0.1628,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 3367,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6593,
+      "delivered": 46189,
+      "within_100_ms": 0.1582,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats ID, old schedules": {
+    "all": {
+     "contract": {
+      "complete_windows": 7124,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6407,
+      "delivered": 94925,
+      "within_100_ms": 0.5035,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 7218,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6492,
+      "delivered": 94925,
+      "within_100_ms": 0.5089,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 7657,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6886,
+      "delivered": 94925,
+      "within_100_ms": 0.5035,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 4043,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6725,
+      "delivered": 48736,
+      "within_100_ms": 0.8297,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4078,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6783,
+      "delivered": 48736,
+      "within_100_ms": 0.837,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 4301,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7154,
+      "delivered": 48736,
+      "within_100_ms": 0.8297,
+      "wrong_bounds": 0
+     }
+    },
+    "everything": {
+     "contract": {
+      "complete_windows": 3081,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6033,
+      "delivered": 46189,
+      "within_100_ms": 0.1592,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3140,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6148,
+      "delivered": 46189,
+      "within_100_ms": 0.1628,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 3356,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6571,
+      "delivered": 46189,
+      "within_100_ms": 0.1592,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats both, old schedules": {
+    "all": {
+     "contract": {
+      "complete_windows": 7121,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6404,
+      "delivered": 94925,
+      "within_100_ms": 0.5029,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 7212,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6486,
+      "delivered": 94925,
+      "within_100_ms": 0.5089,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 7655,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.6884,
+      "delivered": 94925,
+      "within_100_ms": 0.5029,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 4038,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6717,
+      "delivered": 48736,
+      "within_100_ms": 0.8286,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 4076,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.678,
+      "delivered": 48736,
+      "within_100_ms": 0.837,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 4296,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7146,
+      "delivered": 48736,
+      "within_100_ms": 0.8286,
+      "wrong_bounds": 0
+     }
+    },
+    "everything": {
+     "contract": {
+      "complete_windows": 3083,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6037,
+      "delivered": 46189,
+      "within_100_ms": 0.1592,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 3136,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6141,
+      "delivered": 46189,
+      "within_100_ms": 0.1628,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 3359,
+      "wrong_complete_windows": 1,
+      "sessions_with_one": 1,
+      "usable": 0.6575,
+      "delivered": 46189,
+      "within_100_ms": 0.1592,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "proper app": {
+    "all": {
+     "contract": {
+      "complete_windows": 13974,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7643,
+      "delivered": 157859,
+      "within_100_ms": 0.8337,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 13974,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7643,
+      "delivered": 157859,
+      "within_100_ms": 0.8337,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 15078,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8247,
+      "delivered": 157859,
+      "within_100_ms": 0.8337,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 21817,
+      "wrong_complete_windows": 5794,
+      "sessions_with_one": 995,
+      "usable": 0.8764,
+      "delivered": 157859,
+      "within_100_ms": 0.8337,
+      "wrong_bounds": 0
+     }
+    },
+    "phone": {
+     "contract": {
+      "complete_windows": 1690,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8236,
+      "delivered": 16100,
+      "within_100_ms": 0.9999,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1690,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8236,
+      "delivered": 16100,
+      "within_100_ms": 0.9999,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1766,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8606,
+      "delivered": 16100,
+      "within_100_ms": 0.9999,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 2724,
+      "wrong_complete_windows": 735,
+      "sessions_with_one": 100,
+      "usable": 0.9693,
+      "delivered": 16100,
+      "within_100_ms": 0.9999,
+      "wrong_bounds": 0
+     }
+    },
+    "mac": {
+     "contract": {
+      "complete_windows": 1607,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7916,
+      "delivered": 16077,
+      "within_100_ms": 0.9935,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1607,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7916,
+      "delivered": 16077,
+      "within_100_ms": 0.9935,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1725,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8498,
+      "delivered": 16077,
+      "within_100_ms": 0.9935,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 2526,
+      "wrong_complete_windows": 648,
+      "sessions_with_one": 100,
+      "usable": 0.9251,
+      "delivered": 16077,
+      "within_100_ms": 0.9935,
+      "wrong_bounds": 0
+     }
+    },
+    "watch": {
+     "contract": {
+      "complete_windows": 1563,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7922,
+      "delivered": 16037,
+      "within_100_ms": 0.9988,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1563,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7922,
+      "delivered": 16037,
+      "within_100_ms": 0.9988,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1675,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.849,
+      "delivered": 16037,
+      "within_100_ms": 0.9988,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 2514,
+      "wrong_complete_windows": 653,
+      "sessions_with_one": 100,
+      "usable": 0.9432,
+      "delivered": 16037,
+      "within_100_ms": 0.9988,
+      "wrong_bounds": 0
+     }
+    },
+    "every": {
+     "contract": {
+      "complete_windows": 1314,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7521,
+      "delivered": 15763,
+      "within_100_ms": 0.9888,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1314,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7521,
+      "delivered": 15763,
+      "within_100_ms": 0.9888,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1437,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8226,
+      "delivered": 15763,
+      "within_100_ms": 0.9888,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 2205,
+      "wrong_complete_windows": 633,
+      "sessions_with_one": 100,
+      "usable": 0.8998,
+      "delivered": 15763,
+      "within_100_ms": 0.9888,
+      "wrong_bounds": 0
+     }
+    },
+    "slow side": {
+     "contract": {
+      "complete_windows": 1213,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6865,
+      "delivered": 15691,
+      "within_100_ms": 0.2304,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1213,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6865,
+      "delivered": 15691,
+      "within_100_ms": 0.2304,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1308,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7402,
+      "delivered": 15691,
+      "within_100_ms": 0.2304,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 1995,
+      "wrong_complete_windows": 563,
+      "sessions_with_one": 99,
+      "usable": 0.8104,
+      "delivered": 15691,
+      "within_100_ms": 0.2304,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 1600,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7933,
+      "delivered": 16311,
+      "within_100_ms": 0.9806,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1600,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7933,
+      "delivered": 16311,
+      "within_100_ms": 0.9806,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1724,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8547,
+      "delivered": 16311,
+      "within_100_ms": 0.9806,
+      "wrong_bounds": 0
+     },
+     "sample_id alone": {
+      "complete_windows": 1980,
+      "wrong_complete_windows": 401,
+      "sessions_with_one": 100,
+      "usable": 0.7828,
+      "delivered": 16311,
+      "within_100_ms": 0.9806,
       "wrong_bounds": 0
      }
     },
     "jumps": {
      "contract": {
-      "complete_windows": 4398,
+      "complete_windows": 1307,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8176,
-      "delivered": 47189,
-      "within_100_ms": 0.9769,
+      "usable": 0.746,
+      "delivered": 15706,
+      "within_100_ms": 0.951,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 4398,
+      "complete_windows": 1307,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8176,
-      "delivered": 47189,
-      "within_100_ms": 0.9769,
+      "usable": 0.746,
+      "delivered": 15706,
+      "within_100_ms": 0.951,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1431,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8168,
+      "delivered": 15706,
+      "within_100_ms": 0.951,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 6779,
-      "wrong_complete_windows": 1843,
-      "sessions_with_one": 300,
-      "usable": 0.9176,
-      "delivered": 47189,
-      "within_100_ms": 0.9769,
+      "complete_windows": 2174,
+      "wrong_complete_windows": 622,
+      "sessions_with_one": 100,
+      "usable": 0.8858,
+      "delivered": 15706,
+      "within_100_ms": 0.951,
       "wrong_bounds": 0
      }
     },
     "stops": {
      "contract": {
-      "complete_windows": 3963,
+      "complete_windows": 1165,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8361,
-      "delivered": 45765,
+      "usable": 0.7449,
+      "delivered": 15257,
       "within_100_ms": 0.9875,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 3963,
+      "complete_windows": 1165,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.8361,
-      "delivered": 45765,
+      "usable": 0.7449,
+      "delivered": 15257,
+      "within_100_ms": 0.9875,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1282,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8197,
+      "delivered": 15257,
       "within_100_ms": 0.9875,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 6118,
-      "wrong_complete_windows": 1710,
-      "sessions_with_one": 299,
-      "usable": 0.93,
-      "delivered": 45765,
+      "complete_windows": 1958,
+      "wrong_complete_windows": 568,
+      "sessions_with_one": 100,
+      "usable": 0.8887,
+      "delivered": 15257,
       "within_100_ms": 0.9875,
       "wrong_bounds": 0
      }
     },
     "late": {
      "contract": {
-      "complete_windows": 4234,
+      "complete_windows": 1287,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.83,
-      "delivered": 46294,
-      "within_100_ms": 0.9802,
+      "usable": 0.7647,
+      "delivered": 15469,
+      "within_100_ms": 0.9758,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 4234,
+      "complete_windows": 1287,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.83,
-      "delivered": 46294,
-      "within_100_ms": 0.9802,
+      "usable": 0.7647,
+      "delivered": 15469,
+      "within_100_ms": 0.9758,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1401,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.8324,
+      "delivered": 15469,
+      "within_100_ms": 0.9758,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 6612,
-      "wrong_complete_windows": 1876,
-      "sessions_with_one": 299,
-      "usable": 0.9284,
-      "delivered": 46294,
-      "within_100_ms": 0.9802,
+      "complete_windows": 2197,
+      "wrong_complete_windows": 653,
+      "sessions_with_one": 100,
+      "usable": 0.9174,
+      "delivered": 15469,
+      "within_100_ms": 0.9758,
       "wrong_bounds": 0
      }
     },
     "everything": {
      "contract": {
-      "complete_windows": 3979,
+      "complete_windows": 1228,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7791,
-      "delivered": 46189,
-      "within_100_ms": 0.1898,
+      "usable": 0.7232,
+      "delivered": 15448,
+      "within_100_ms": 0.2086,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 3979,
+      "complete_windows": 1228,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7791,
-      "delivered": 46189,
-      "within_100_ms": 0.1898,
+      "usable": 0.7232,
+      "delivered": 15448,
+      "within_100_ms": 0.2086,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1329,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.7827,
+      "delivered": 15448,
+      "within_100_ms": 0.2086,
       "wrong_bounds": 0
      },
      "sample_id alone": {
-      "complete_windows": 4803,
-      "wrong_complete_windows": 965,
-      "sessions_with_one": 288,
-      "usable": 0.7515,
-      "delivered": 46189,
-      "within_100_ms": 0.1898,
+      "complete_windows": 1544,
+      "wrong_complete_windows": 318,
+      "sessions_with_one": 96,
+      "usable": 0.722,
+      "delivered": 15448,
+      "within_100_ms": 0.2086,
       "wrong_bounds": 0
      }
     }
    },
-   "app repeats number": {
+   "app repeats number (once per walk)": {
     "all": {
      "contract": {
-      "complete_windows": 7678,
+      "complete_windows": 762,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.6905,
-      "delivered": 94925,
-      "within_100_ms": 0.5063,
+      "usable": 0.2024,
+      "delivered": 32074,
+      "within_100_ms": 0.2898,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 7747,
-      "wrong_complete_windows": 1,
-      "sessions_with_one": 1,
-      "usable": 0.6966,
-      "delivered": 94925,
-      "within_100_ms": 0.5115,
+      "complete_windows": 2580,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6854,
+      "delivered": 32074,
+      "within_100_ms": 0.97,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 848,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2253,
+      "delivered": 32074,
+      "within_100_ms": 0.2898,
       "wrong_bounds": 0
      }
     },
-    "copies": {
+    "every": {
      "contract": {
-      "complete_windows": 4311,
+      "complete_windows": 393,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.7171,
-      "delivered": 48736,
-      "within_100_ms": 0.8318,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 4334,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.7209,
-      "delivered": 48736,
-      "within_100_ms": 0.8375,
-      "wrong_bounds": 0
-     }
-    },
-    "everything": {
-     "contract": {
-      "complete_windows": 3367,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.6593,
-      "delivered": 46189,
-      "within_100_ms": 0.1629,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 3413,
-      "wrong_complete_windows": 1,
-      "sessions_with_one": 1,
-      "usable": 0.6681,
-      "delivered": 46189,
-      "within_100_ms": 0.1675,
-      "wrong_bounds": 0
-     }
-    }
-   },
-   "app repeats ID": {
-    "all": {
-     "contract": {
-      "complete_windows": 7657,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.6886,
-      "delivered": 94925,
-      "within_100_ms": 0.506,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 7753,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.6973,
-      "delivered": 94925,
-      "within_100_ms": 0.5115,
-      "wrong_bounds": 0
-     }
-    },
-    "copies": {
-     "contract": {
-      "complete_windows": 4301,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.7154,
-      "delivered": 48736,
-      "within_100_ms": 0.8302,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 4337,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.7214,
-      "delivered": 48736,
-      "within_100_ms": 0.8375,
-      "wrong_bounds": 0
-     }
-    },
-    "everything": {
-     "contract": {
-      "complete_windows": 3356,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.6571,
-      "delivered": 46189,
-      "within_100_ms": 0.164,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 3416,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.6689,
-      "delivered": 46189,
-      "within_100_ms": 0.1675,
-      "wrong_bounds": 0
-     }
-    }
-   },
-   "app repeats both": {
-    "all": {
-     "contract": {
-      "complete_windows": 7655,
-      "wrong_complete_windows": 1,
-      "sessions_with_one": 1,
-      "usable": 0.6884,
-      "delivered": 94925,
-      "within_100_ms": 0.5055,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 7747,
-      "wrong_complete_windows": 1,
-      "sessions_with_one": 1,
-      "usable": 0.6966,
-      "delivered": 94925,
-      "within_100_ms": 0.5115,
-      "wrong_bounds": 0
-     }
-    },
-    "copies": {
-     "contract": {
-      "complete_windows": 4296,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.7146,
-      "delivered": 48736,
-      "within_100_ms": 0.8292,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 4334,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.7209,
-      "delivered": 48736,
-      "within_100_ms": 0.8375,
-      "wrong_bounds": 0
-     }
-    },
-    "everything": {
-     "contract": {
-      "complete_windows": 3359,
-      "wrong_complete_windows": 1,
-      "sessions_with_one": 1,
-      "usable": 0.6575,
-      "delivered": 46189,
-      "within_100_ms": 0.164,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 3413,
-      "wrong_complete_windows": 1,
-      "sessions_with_one": 1,
-      "usable": 0.6681,
-      "delivered": 46189,
-      "within_100_ms": 0.1675,
-      "wrong_bounds": 0
-     }
-    }
-   },
-   "app repeats number once per walk": {
-    "all": {
-     "contract": {
-      "complete_windows": 542,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2681,
-      "delivered": 16258,
-      "within_100_ms": 0.3217,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 1592,
-      "wrong_complete_windows": 21,
-      "sessions_with_one": 20,
-      "usable": 0.7868,
-      "delivered": 16258,
-      "within_100_ms": 0.9685,
-      "wrong_bounds": 0
-     }
-    },
-    "copies": {
-     "contract": {
-      "complete_windows": 542,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2681,
-      "delivered": 16258,
-      "within_100_ms": 0.3217,
-      "wrong_bounds": 0
-     },
-     "without the link": {
-      "complete_windows": 1592,
-      "wrong_complete_windows": 21,
-      "sessions_with_one": 20,
-      "usable": 0.7868,
-      "delivered": 16258,
-      "within_100_ms": 0.9685,
-      "wrong_bounds": 0
-     }
-    }
-   },
-   "app repeats ID once per walk": {
-    "all": {
-     "contract": {
-      "complete_windows": 541,
-      "wrong_complete_windows": 0,
-      "sessions_with_one": 0,
-      "usable": 0.2676,
-      "delivered": 16258,
+      "usable": 0.225,
+      "delivered": 15763,
       "within_100_ms": 0.3202,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1569,
+      "complete_windows": 1158,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.776,
-      "delivered": 16258,
-      "within_100_ms": 0.9685,
+      "usable": 0.6629,
+      "delivered": 15763,
+      "within_100_ms": 0.9741,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 439,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2513,
+      "delivered": 15763,
+      "within_100_ms": 0.3202,
       "wrong_bounds": 0
      }
     },
     "copies": {
      "contract": {
-      "complete_windows": 541,
+      "complete_windows": 369,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2676,
-      "delivered": 16258,
-      "within_100_ms": 0.3202,
+      "usable": 0.1829,
+      "delivered": 16311,
+      "within_100_ms": 0.2604,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1569,
+      "complete_windows": 1422,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.776,
-      "delivered": 16258,
-      "within_100_ms": 0.9685,
+      "usable": 0.705,
+      "delivered": 16311,
+      "within_100_ms": 0.9662,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 409,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2028,
+      "delivered": 16311,
+      "within_100_ms": 0.2604,
       "wrong_bounds": 0
      }
     }
    },
-   "app repeats both once per walk": {
+   "app repeats ID (once per walk)": {
     "all": {
      "contract": {
-      "complete_windows": 605,
+      "complete_windows": 755,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2992,
-      "delivered": 16258,
-      "within_100_ms": 0.3626,
+      "usable": 0.2006,
+      "delivered": 32074,
+      "within_100_ms": 0.286,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1592,
-      "wrong_complete_windows": 21,
-      "sessions_with_one": 20,
-      "usable": 0.7868,
-      "delivered": 16258,
-      "within_100_ms": 0.9685,
+      "complete_windows": 2587,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6873,
+      "delivered": 32074,
+      "within_100_ms": 0.97,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 839,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2229,
+      "delivered": 32074,
+      "within_100_ms": 0.286,
+      "wrong_bounds": 0
+     }
+    },
+    "every": {
+     "contract": {
+      "complete_windows": 387,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2215,
+      "delivered": 15763,
+      "within_100_ms": 0.3147,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1165,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6669,
+      "delivered": 15763,
+      "within_100_ms": 0.9741,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 432,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2473,
+      "delivered": 15763,
+      "within_100_ms": 0.3147,
       "wrong_bounds": 0
      }
     },
     "copies": {
      "contract": {
-      "complete_windows": 605,
+      "complete_windows": 368,
       "wrong_complete_windows": 0,
       "sessions_with_one": 0,
-      "usable": 0.2992,
-      "delivered": 16258,
-      "within_100_ms": 0.3626,
+      "usable": 0.1824,
+      "delivered": 16311,
+      "within_100_ms": 0.2582,
       "wrong_bounds": 0
      },
      "without the link": {
-      "complete_windows": 1592,
-      "wrong_complete_windows": 21,
-      "sessions_with_one": 20,
-      "usable": 0.7868,
-      "delivered": 16258,
-      "within_100_ms": 0.9685,
+      "complete_windows": 1422,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.705,
+      "delivered": 16311,
+      "within_100_ms": 0.9662,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 407,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2018,
+      "delivered": 16311,
+      "within_100_ms": 0.2582,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats both (once per walk)": {
+    "all": {
+     "contract": {
+      "complete_windows": 872,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2317,
+      "delivered": 32074,
+      "within_100_ms": 0.3319,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 2580,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6854,
+      "delivered": 32074,
+      "within_100_ms": 0.97,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 971,
+      "wrong_complete_windows": 5,
+      "sessions_with_one": 5,
+      "usable": 0.258,
+      "delivered": 32074,
+      "within_100_ms": 0.3319,
+      "wrong_bounds": 0
+     }
+    },
+    "every": {
+     "contract": {
+      "complete_windows": 466,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2667,
+      "delivered": 15763,
+      "within_100_ms": 0.3782,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1158,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6629,
+      "delivered": 15763,
+      "within_100_ms": 0.9741,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 522,
+      "wrong_complete_windows": 3,
+      "sessions_with_one": 3,
+      "usable": 0.2988,
+      "delivered": 15763,
+      "within_100_ms": 0.3782,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 406,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2013,
+      "delivered": 16311,
+      "within_100_ms": 0.2872,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1422,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.705,
+      "delivered": 16311,
+      "within_100_ms": 0.9662,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 449,
+      "wrong_complete_windows": 2,
+      "sessions_with_one": 2,
+      "usable": 0.2226,
+      "delivered": 16311,
+      "within_100_ms": 0.2872,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats both, next one lost (once per walk)": {
+    "all": {
+     "contract": {
+      "complete_windows": 2537,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.674,
+      "delivered": 32074,
+      "within_100_ms": 0.9562,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 2537,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.674,
+      "delivered": 32074,
+      "within_100_ms": 0.9562,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 2834,
+      "wrong_complete_windows": 50,
+      "sessions_with_one": 48,
+      "usable": 0.7524,
+      "delivered": 32074,
+      "within_100_ms": 0.9562,
+      "wrong_bounds": 0
+     }
+    },
+    "every": {
+     "contract": {
+      "complete_windows": 1137,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6508,
+      "delivered": 15763,
+      "within_100_ms": 0.9602,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1137,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6508,
+      "delivered": 15763,
+      "within_100_ms": 0.9602,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1284,
+      "wrong_complete_windows": 26,
+      "sessions_with_one": 25,
+      "usable": 0.7344,
+      "delivered": 15763,
+      "within_100_ms": 0.9602,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 1400,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6941,
+      "delivered": 16311,
+      "within_100_ms": 0.9523,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1400,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.6941,
+      "delivered": 16311,
+      "within_100_ms": 0.9523,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 1550,
+      "wrong_complete_windows": 24,
+      "sessions_with_one": 23,
+      "usable": 0.768,
+      "delivered": 16311,
+      "within_100_ms": 0.9523,
+      "wrong_bounds": 0
+     }
+    }
+   },
+   "app repeats number, not counted on (once per walk)": {
+    "all": {
+     "contract": {
+      "complete_windows": 871,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2314,
+      "delivered": 32074,
+      "within_100_ms": 0.3306,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 2929,
+      "wrong_complete_windows": 233,
+      "sessions_with_one": 161,
+      "usable": 0.7752,
+      "delivered": 32074,
+      "within_100_ms": 0.97,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 970,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2577,
+      "delivered": 32074,
+      "within_100_ms": 0.3306,
+      "wrong_bounds": 0
+     }
+    },
+    "every": {
+     "contract": {
+      "complete_windows": 452,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2587,
+      "delivered": 15763,
+      "within_100_ms": 0.3675,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1321,
+      "wrong_complete_windows": 109,
+      "sessions_with_one": 76,
+      "usable": 0.7527,
+      "delivered": 15763,
+      "within_100_ms": 0.9741,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 507,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2902,
+      "delivered": 15763,
+      "within_100_ms": 0.3675,
+      "wrong_bounds": 0
+     }
+    },
+    "copies": {
+     "contract": {
+      "complete_windows": 419,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2077,
+      "delivered": 16311,
+      "within_100_ms": 0.295,
+      "wrong_bounds": 0
+     },
+     "without the link": {
+      "complete_windows": 1608,
+      "wrong_complete_windows": 124,
+      "sessions_with_one": 85,
+      "usable": 0.7947,
+      "delivered": 16311,
+      "within_100_ms": 0.9662,
+      "wrong_bounds": 0
+     },
+     "without the closing rule": {
+      "complete_windows": 463,
+      "wrong_complete_windows": 0,
+      "sessions_with_one": 0,
+      "usable": 0.2295,
+      "delivered": 16311,
+      "within_100_ms": 0.295,
       "wrong_bounds": 0
      }
     }
    }
   },
   "first_sessions_with_a_wrong_window": {
+   "proper app, old schedules, sample_id alone": [
+    "copies 0",
+    "copies 1",
+    "copies 2",
+    "copies 4",
+    "copies 5",
+    "copies 6",
+    "copies 7",
+    "copies 8",
+    "copies 9",
+    "copies 10",
+    "copies 11",
+    "copies 12"
+   ],
+   "app repeats both, old schedules, without the closing rule": [
+    "everything 15"
+   ],
    "proper app, sample_id alone": [
-    "phone 0",
-    "phone 1",
-    "phone 2",
-    "phone 3",
-    "phone 4",
-    "phone 5",
-    "phone 6",
-    "phone 7",
-    "phone 8",
-    "phone 9",
-    "phone 10",
-    "phone 11"
+    "phone 1000",
+    "phone 1001",
+    "phone 1002",
+    "phone 1003",
+    "phone 1004",
+    "phone 1005",
+    "phone 1006",
+    "phone 1007",
+    "phone 1008",
+    "phone 1009",
+    "phone 1010",
+    "phone 1011"
    ],
-   "app repeats number, without the link": [
-    "everything 15"
+   "app repeats number, not counted on (once per walk), without the link": [
+    "every 1001",
+    "every 1002",
+    "every 1003",
+    "every 1004",
+    "every 1005",
+    "every 1006",
+    "every 1007",
+    "every 1008",
+    "every 1009",
+    "every 1010",
+    "every 1012",
+    "every 1013"
    ],
-   "app repeats both, contract": [
-    "everything 15"
+   "app repeats both, next one lost (once per walk), without the closing rule": [
+    "every 1002",
+    "every 1004",
+    "every 1008",
+    "every 1010",
+    "every 1013",
+    "every 1016",
+    "every 1019",
+    "every 1022",
+    "every 1040",
+    "every 1043",
+    "every 1052",
+    "every 1053"
    ],
-   "app repeats both, without the link": [
-    "everything 15"
-   ],
-   "app repeats number once per walk, without the link": [
-    "copies 2",
-    "copies 4",
-    "copies 5",
-    "copies 6",
-    "copies 11",
-    "copies 16",
-    "copies 25",
-    "copies 27",
-    "copies 31",
-    "copies 32",
-    "copies 39",
-    "copies 47"
-   ],
-   "app repeats both once per walk, without the link": [
-    "copies 2",
-    "copies 4",
-    "copies 5",
-    "copies 6",
-    "copies 11",
-    "copies 16",
-    "copies 25",
-    "copies 27",
-    "copies 31",
-    "copies 32",
-    "copies 39",
-    "copies 47"
+   "app repeats both (once per walk), without the closing rule": [
+    "every 1040",
+    "every 1090",
+    "every 1099",
+    "copies 1074",
+    "copies 1082"
    ]
   }
  },
@@ -2686,14 +3274,20 @@
  "gates": {
   "1 IDs": {
    "wrong complete windows": {
+    "proper app, old schedules": 0,
+    "app repeats number, old schedules": 0,
+    "app repeats ID, old schedules": 0,
+    "app repeats both, old schedules": 0,
     "proper app": 0,
-    "app repeats number": 0,
-    "app repeats ID": 0,
-    "app repeats both": 1,
-    "app repeats number once per walk": 0,
-    "app repeats ID once per walk": 0,
-    "app repeats both once per walk": 0,
-    "new sessions": 0
+    "app repeats number (once per walk)": 0,
+    "app repeats ID (once per walk)": 0,
+    "app repeats both (once per walk)": 0,
+    "app repeats both, next one lost (once per walk)": 0,
+    "app repeats number, not counted on (once per walk)": 0,
+    "new sessions": 3
+   },
+   "and for a late reading that no line mentions": {
+    "late strap": 21
    },
    "wrong bounds": 0
   },
@@ -2706,20 +3300,23 @@
     "replays",
     "everything"
    ],
-   "labelled": 479785,
-   "over 2 BPM": 996,
-   "share": 0.0021,
-   "over 5 BPM": 1
+   "labelled": 517882,
+   "over 2 BPM": 1337,
+   "share": 0.0026,
+   "over 5 BPM": 0
   },
-  "2 labels, mostly steady files": {
+  "2 labels, perfect clocks": {
    "scenarios over the limit": [
+    "changing",
     "lossy",
     "storm",
-    "replays"
+    "strap",
+    "replays",
+    "everything"
    ],
-   "labelled": 388177,
-   "over 2 BPM": 150,
-   "share": 0.0004,
+   "labelled": 556485,
+   "over 2 BPM": 1432,
+   "share": 0.0026,
    "over 5 BPM": 0
   },
   "3 abstention": {
@@ -2727,19 +3324,14 @@
   },
   "4 nothing dropped": true,
   "5 yield": {
-   "calm": {
-    "contract": 0.8916,
-    "contract, mostly steady files": 0.8916
-   },
+   "calm": 0.8945,
    "restarts, kept": {
-    "contract": 0.9942,
-    "contract, mostly steady files": 0.9897,
-    "old fields": 0.9919
+    "contract": 0.9929,
+    "old fields": 0.9905
    },
    "Mac stays up, kept": {
-    "contract": 0.9871,
-    "contract, mostly steady files": 0.9871,
-    "old fields": 0.8277
+    "contract": 0.9859,
+    "old fields": 0.8731
    }
   },
   "6 need": {
@@ -2753,6 +3345,7 @@
      "lossy",
      "storm",
      "strap",
+     "late strap",
      "desk",
      "slow workout",
      "replays",
@@ -2760,6 +3353,7 @@
     ],
     "labels what it must not": [
      "strap",
+     "late strap",
      "desk",
      "slow workout",
      "everything"
@@ -2773,6 +3367,7 @@
      "lossy",
      "storm",
      "strap",
+     "late strap",
      "replays",
      "everything"
     ]
@@ -2787,12 +3382,14 @@
      "lossy",
      "storm",
      "strap",
+     "late strap",
      "slow workout",
      "replays",
      "everything"
     ],
     "labels what it must not": [
      "strap",
+     "late strap",
      "slow workout",
      "everything"
     ],
@@ -2813,11 +3410,13 @@
      "lossy",
      "storm",
      "strap",
+     "late strap",
      "replays",
      "everything"
     ],
     "labels what it must not": [
      "strap",
+     "late strap",
      "everything"
     ],
     "gives up over 10 points": [
@@ -2831,11 +3430,13 @@
      "lossy",
      "storm",
      "strap",
+     "late strap",
      "replays",
      "everything"
     ],
     "labels what it must not": [
      "strap",
+     "late strap",
      "everything"
     ],
     "gives up over 10 points": [
@@ -2846,19 +3447,35 @@
     ]
    },
    "without run IDs": {
-    "kept in restarts": 0.0
+    "kept while the Mac stays up": 0.0
    },
    "without the link": {
+    "proper app, old schedules": 0,
+    "app repeats number, old schedules": 0,
+    "app repeats ID, old schedules": 0,
+    "app repeats both, old schedules": 0,
     "proper app": 0,
-    "app repeats number": 1,
-    "app repeats ID": 0,
-    "app repeats both": 1,
-    "app repeats number once per walk": 21,
-    "app repeats ID once per walk": 0,
-    "app repeats both once per walk": 21
+    "app repeats number (once per walk)": 0,
+    "app repeats ID (once per walk)": 0,
+    "app repeats both (once per walk)": 0,
+    "app repeats both, next one lost (once per walk)": 0,
+    "app repeats number, not counted on (once per walk)": 233
+   },
+   "without the closing rule": {
+    "proper app, old schedules": 0,
+    "app repeats number, old schedules": 0,
+    "app repeats ID, old schedules": 0,
+    "app repeats both, old schedules": 1,
+    "proper app": 0,
+    "app repeats number (once per walk)": 0,
+    "app repeats ID (once per walk)": 0,
+    "app repeats both (once per walk)": 5,
+    "app repeats both, next one lost (once per walk)": 50,
+    "app repeats number, not counted on (once per walk)": 0
    },
    "sample_id alone": {
-    "proper app": 15217
+    "proper app, old schedules": 2071,
+    "proper app": 5794
    },
    "labels gained by ignoring workout_mode": {
     "desk": [
