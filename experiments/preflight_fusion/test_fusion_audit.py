@@ -20,8 +20,10 @@ import math
 import os
 import random
 import resource
+import struct
 import subprocess
 import sys
+import tempfile
 import time
 import types
 import unittest
@@ -29,6 +31,7 @@ from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from itertools import accumulate
+from operator import mul
 from pathlib import Path
 from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
@@ -56,8 +59,10 @@ REVIEWED = {
 }
 GATE = os.environ.get("FUSION_AUDIT_GATE") == "1"
 TARGET = os.environ.get("FUSION_AUDIT_TARGET")
+if TARGET and TARGET.count(":") != 1:
+    raise SystemExit(f"FUSION_AUDIT_TARGET must be module:function, not {TARGET!r}")
 
-SPLIT = "fusion_audit"  # part of the author's random key, so no window repeats one of his
+SPLIT = "fusion_audit"  # part of the author's random key, so no window repeats a published one
 SEEDS, REHEARSAL = 91000, 90000
 N, TAU = dsp.N_FRAMES, 2.0 * math.pi
 
@@ -602,14 +607,12 @@ def reviewed(trial: Trial, basis=BASIS, pre=None) -> pipeline.PipelineDecision:
     return pipeline.evaluate_ordered(pre, basis, "v2_seam_fixed", fix_seam1_awb=True, fix_seam2_cg5=True)
 
 
-def _load_target():
+def target(trial: Trial, basis=BASIS):
+    """The reviewed pipeline, or the one that FUSION_AUDIT_TARGET names."""
     if not TARGET:
-        return reviewed
+        return reviewed(trial, basis)
     module, name = TARGET.split(":")
-    return getattr(importlib.import_module(module), name)
-
-
-target = _load_target()
+    return getattr(importlib.import_module(module), name)(trial, basis)
 
 
 def stage3_alone(pre) -> Optional[float]:
@@ -737,6 +740,378 @@ DOSES: Dict[str, List[Tuple[str, Callable[[random.Random, int], Trial]]]] = {
 }
 
 
+# ---------- Repair candidates, written after the locked run ----------
+
+REPAIR_SEEDS, FINAL_SEEDS = 92000, 93000
+SHIPPED_SCALES = ((6, (0.022, 0.022, 0.035, 0.035)), (10, (0.020, 0.020, 0.032, 0.030)))  # macpulse/features.py
+SHIPPED_BALANCE = dict(  # its two short scales with their limits, beside the three long ones of the composite
+    _AWB_SCALES=SHIPPED_SCALES + dsp._AWB_SCALES, _AWB_W_EDGE=3, _AWB_EDGE_LIMITS=(0.040, 0.040, 0.065),
+    _AWB_Z_3ROI=3.8, _AWB_Z_2ROI=4.6)
+
+
+@dataclass(frozen=True)
+class Answer:
+    accepted: bool
+    bpm: Optional[float] = None
+    mode: str = "shown"
+    stage_failed: Optional[str] = None
+    reasons: Tuple[str, ...] = ()
+
+
+def _refuse(stage: str, reason: str) -> Answer:
+    return Answer(False, stage_failed=stage, reasons=(reason,))
+
+
+def _rows(n: int, rates: Sequence[float]):
+    """Hann-weighted cosine and sine for each rate per minute."""
+    out = {}
+    for bpm in rates:
+        w = TAU * bpm / 1800.0
+        hann = [0.5 - 0.5 * math.cos(TAU * i / (n - 1)) for i in range(n)]
+        out[bpm] = [h * math.cos(w * i) for i, h in enumerate(hann)], [h * math.sin(w * i) for i, h in enumerate(hann)]
+    return out
+
+
+_TABLES: Dict[object, dict] = {}
+
+
+def _dot(x: Sequence[float], y: Sequence[float]) -> float:
+    return sum(map(mul, x, y))
+
+
+def _power(x: Sequence[float], rates: Sequence[int]) -> Dict[int, float]:
+    table = _TABLES.setdefault(len(x), {})
+    new = [r for r in rates if r not in table]
+    if new:
+        table.update(_rows(len(x), new))
+    m = sum(x) / len(x)
+    x = [v - m for v in x]
+    return {r: _dot(x, table[r][0]) ** 2 + _dot(x, table[r][1]) ** 2 for r in rates}
+
+
+# Stage 3 swap: the candidate of be95f65 for any number of tiles
+
+
+def _peak(x: Sequence[float], apart: int, ratio: float) -> Optional[int]:
+    """The strongest rate from 30 to 210 per minute, if it beats every rival further away than `apart`."""
+    power = _power(x, range(30, 211))
+    best = max(power, key=power.__getitem__)
+    rival = max(v for r, v in power.items() if abs(r - best) > apart)
+    return best if power[best] >= ratio * rival else None
+
+
+def _swing(x: Sequence[float], bpm: float) -> complex:
+    cosine, sine = _TABLES.setdefault("swing", {}).get(bpm) or (None, None)
+    if cosine is None:
+        cosine, sine = _rows(N, (bpm,))[bpm]
+        _TABLES["swing"] = {bpm: (cosine, sine)}
+    return complex(_dot(x, cosine), -_dot(x, sine))
+
+
+def swapped_stage3(bundle, active_tiles, w_max, tier1_warm, soft_weighting=True, _original=pipeline.fuse_active_tiles_soft):
+    """The reviewed fusion plus three checks: plausible size, votes on true size and a clear winner."""
+    refuse = lambda why: (None, 0.0, why, [0.0] * N, -12.0, 0)
+    usable = [k for k in active_tiles if bundle.raw_rms[k] <= 0.010]
+    if len(usable) < 2:
+        return refuse("swing_too_large")
+    weights: List[List[float]] = []
+    cap = pipeline._cap_and_normalize
+
+    def noted(raw, w_max):
+        weights.append(cap(raw, w_max=w_max))
+        return weights[-1]
+
+    with _patched(pipeline, _cap_and_normalize=noted):
+        result = _original(bundle, tuple(usable), max(w_max, 1.0 / len(usable)), tier1_warm, soft_weighting)
+    bpm, _, _, fused, _, _ = result
+    if bpm is None:
+        return result
+
+    swings = {k: bundle.raw_rms[k] * _swing(bundle.unit_traces[k], bpm) for k in active_tiles}
+    total = sum(w * swings[k] for w, k in zip(weights[0], usable))
+    least, yes, no = 0.3 * abs(total), 0, 0
+    far = [i for i in range(dsp._FULL_K_LO, dsp._FULL_K_HI + 1) if abs(i * dsp._FULL_BIN_BPM - bpm) > 6.0]
+    for k in active_tiles:
+        if (swings[k] * total.conjugate()).real / abs(total) >= least:
+            yes += 1
+        else:
+            power = dsp.rfft_power(bundle.unit_traces[k])
+            no += bundle.raw_rms[k] * math.sqrt(sum(power[i] for i in far) / len(far) / 2.0) <= least
+    # Three tiles are too few for a majority to mean much, so there nobody may object.
+    if yes < 2 or yes < 2 * no or (len(active_tiles) == 3 and no):
+        return refuse("tiles_disagree_on_size")
+
+    halves = fused[: N // 2], fused[N // 2:]
+    sizes = sorted(dsp.std_pop(h) for h in halves)
+    peaks = [_peak(fused, 10, 1.6)] + [_peak(h, 14, 0.0) for h in halves]
+    if sizes[0] < 0.25 * sizes[1]:
+        return refuse("one_half_is_still")
+    if peaks[0] is None or abs(peaks[0] - bpm) > 3 or any(abs(p - peaks[0]) > 6 for p in peaks[1:]):
+        return refuse("no_clear_winner")
+    return result
+
+
+# Stages 1 and 2
+
+
+def _filled(x: Sequence[float]) -> Optional[List[float]]:
+    """Bridge missing values from their neighbours, as long as at most 15% are missing."""
+    good = [i for i, v in enumerate(x) if math.isfinite(v)]
+    if len(good) == len(x):
+        return list(x)
+    if len(good) < 0.85 * len(x):
+        return None
+    return dsp.apply_interp_table(dsp.build_interp_table(range(len(x)), good), [x[i] for i in good])
+
+
+def on_one_clock(trial: Trial) -> Optional[Trial]:
+    """Landmarks on the clock of the colours. None if frames, landmarks or movement are missing."""
+    steps = [b - a for a, b in zip(trial.times, trial.times[1:])]
+    if not all(map(math.isfinite, trial.times)) or max(steps) > 0.55 or trial.times[0] > 0.55 or trial.times[-1] < 19.45:
+        return None
+    kin = {k: _filled(v) for k, v in vars(trial.kin).items()}
+    patches = {k: [_filled(c) for c in p] for k, p in trial.bg_patches.items()}
+    rows = [_filled(r) for r in trial.rs_row_luma]
+    if None in kin.values() or None in rows or any(None in p for p in patches.values()):
+        return None
+    if any(max(v) == min(v) for v in kin.values()):  # a tracker that runs is never perfectly still
+        return None
+    table = dsp.build_interp_table(dsp.GRID, trial.times)
+    kin = {k: tuple(dsp.apply_interp_table(table, v)) for k, v in kin.items()}
+    return replace(trial, kin=simulator.KinematicsData(**kin), bg_patches={k: tuple(p) for k, p in patches.items()},
+                   rs_row_luma=tuple(rows))
+
+
+def moves_with(trace: Sequence[float], bpm: float, floor: float) -> bool:
+    """Is a landmark trace rhythmic at the reading, at half of it or at twice it? Size counts only above `floor`."""
+    x = dsp.linear_detrend(trace)
+    power = _power(x, range(20, 191))
+    energy = sum((h * v) ** 2 for h, v in zip(dsp._HANN_600, x))
+    middle = dsp.median_fast([power[r] for r in range(42, 181, 3)])
+    for rate, slack in ((bpm, 4), (0.5 * bpm, 3), (2.0 * bpm, 4)):
+        around = [r for r in range(round(rate) - slack, round(rate) + slack + 1) if 24 <= r <= 186]
+        if not around:
+            continue
+        best = max(around, key=power.__getitem__)
+        lobe = sum(power[r] for r in range(best - 4, best + 5))
+        if (lobe >= 0.16 * 900.0 * energy and sum(power[r] for r in range(best - 2, best + 3)) / 5.0 >= 6.0 * middle
+                and math.sqrt(lobe / (900.0 * dsp._HANN_600_E)) >= floor):
+            return True
+    return False
+
+
+def wall_beats(pre, bpm: float) -> bool:
+    """Does the wall beat at the reading, in brightness or colour, however faintly? The peak has to be clear."""
+    for pair in (("L1", "R1"), ("L2", "R2")):
+        sides = [pre.bg_res_rgb[k] for k in pair if k in pre.valid_bg_patches]
+        if sides:
+            rgb = [[sum(v) / len(sides) for v in zip(*(s[c] for s in sides))] for c in range(3)]
+            for trace in (pipeline._luma(*rgb), dsp.pos_rgb(*rgb)):
+                share, snr = BASIS.local_energy_and_snr_at(trace, int(round(bpm)))
+                if share >= 0.30 and snr >= 12.0:
+                    return True
+    return False
+
+
+def lamp_is_shared(pre) -> bool:
+    """Does any other tile, forehead included, carry the trace of the cheek tile that swings most?"""
+    units, rms = pre.bundle_masked.unit_traces, pre.bundle_masked.raw_rms
+    odd = max((3, 4, 5, 6), key=rms.__getitem__)
+    return any(abs(_dot(units[odd], units[k])) / N >= 0.35 for k in range(7) if k != odd)
+
+
+def after_stage3(trial: Trial, pre, d, wall: bool = True):
+    """Refuse a reading that the jaw, the mouth, the head or the wall share."""
+    for name, floor in (("d_jaw", 0.002), ("mar", 0.002), ("pitch_deg", 0.15), ("yaw_deg", 0.15)):
+        if moves_with(getattr(trial.kin, name), d.bpm, floor):
+            return _refuse("stage2", f"{name}_moves_at_the_reading")
+    return _refuse("stage1", "wall_beats_at_the_reading") if wall and wall_beats(pre, d.bpm) else d
+
+
+def prepared(trial: Trial, basis=BASIS, guards=True):
+    """The window and the author's precomputation. `guards` repairs Stages 1 and 2, only "stage 2", or nothing."""
+    if not guards:
+        return trial, pipeline.precompute_trial(trial, basis)
+    trial = on_one_clock(trial)
+    if trial is None:
+        return None, None
+    def every_spectrum(seq, fast_10hz=False, rms_skip_thr=0.0):
+        return dsp.analyze_kinematic_spectrum(seq, fast_10hz)
+    with _patched(dsp, **(SHIPPED_BALANCE if guards is True else {})), _patched(pipeline, analyze_kinematic_spectrum=every_spectrum):
+        pre = pipeline.precompute_trial(trial, basis)
+        if guards == "stage 2":
+            return trial, pre
+        cg5 = pipeline.assess_cg5_v2(pre.cg, pre.tiles_masked_res, pre.coarse_masked)
+    if cg5.localized_1tile_geometry and lamp_is_shared(pre):
+        cg5 = replace(cg5, localized_1tile_geometry=False)
+    pre.cg5_v2_cache = cg5
+    return trial, pre
+
+
+def repaired(trial: Trial, basis=BASIS, stage3=True, guards=True, ready=None):
+    """The reviewed pipeline with repairs in memory. Defects of 49eaf43 that are not listed here remain.
+
+    `stage3` is True for the candidate above, False for the reviewed rule, or another function in its place.
+    """
+    trial, pre = ready or prepared(trial, basis, guards)
+    if pre is None:
+        return _refuse("stage1", "missing_input")
+    pre = replace(pre, stage3_cache={}, post_flicker_cache={})
+    with _patched(dsp, **(SHIPPED_BALANCE if guards is True else {})), \
+            _patched(pipeline, **({"fuse_active_tiles_soft": swapped_stage3 if stage3 is True else stage3} if stage3 else {})):
+        d = reviewed(trial, basis, pre)
+    return after_stage3(trial, pre, d, wall=guards is True) if d.accepted and guards else d
+
+
+REPAIRS = {
+    "as reviewed": dict(stage3=False, guards=False), "Stage 3 swap": dict(stage3=True, guards=False),
+    "Stages 1 and 2": dict(stage3=False, guards=True), "both": dict(stage3=True, guards=True),
+}
+
+
+# ---------- Multi-ROI v2.1 as Stage 3 ----------
+
+V2_AT = "5f53f5c"  # pushed after the locked run
+
+
+def load_v2(scratch: Path):
+    """The estimator as it stands on its branch, loaded from the scratch folder."""
+    folder = scratch / "multi_roi_v2"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("__init__.py", "dsp.py", "estimators.py", "estimators_v2.py"):
+        (folder / name).write_bytes(subprocess.run(
+            ["git", "-C", str(ROOT), "show", f"{V2_AT}:experiments/multi_roi_weight/{name}"], check=True, stdout=subprocess.PIPE).stdout)
+    sys.path.insert(0, str(scratch))
+    return importlib.import_module("multi_roi_v2.estimators_v2").estimate_soft_quality_7tile_v2
+
+
+def v2_in_place(estimate, ready, seven: bool):
+    """v2.1 behind Stage 2, with the wall and the jaw as its optional inputs.
+
+    It refuses fewer than four tiles, so talking silences it unless it gets all `seven` whatever Stage 2 says.
+    """
+    trial, pre = ready
+    if pre is None:
+        return False
+    wall = tuple([sum(v) / 4.0 for v in zip(*(pre.bg_res_rgb[k][c] for k in ("L1", "R1", "L2", "R2")))] for c in range(3))
+
+    def stage3(bundle, active_tiles, w_max, tier1_warm, soft_weighting=True):
+        tiles = tuple(range(7)) if seven else tuple(active_tiles)
+        a = estimate([pre.tiles_masked_res[k] for k in tiles], bg_rgb=wall, jaw_trace=trial.kin.d_jaw)
+        fused = pipeline._weighted_sum([bundle.unit_traces[k] for k in tiles], a.weights)
+        return a.bpm, a.candidate_bpm, a.reason, fused, a.loo_snr_db or 0.0, a.support_tiles or 0
+    return stage3
+
+
+def repaired_with_v2(trial: Trial, basis=BASIS):
+    """Stage 2 repaired and v2.1 on all seven tiles, as a target for the gate. Reads v2.1 from git."""
+    if "v2" not in _TABLES:
+        _TABLES["v2"] = {"estimate": load_v2(Path(tempfile.mkdtemp(prefix="fusion-v2-")))}
+    ready = prepared(trial, basis, "stage 2")
+    return repaired(trial, basis, stage3=v2_in_place(_TABLES["v2"]["estimate"], ready, True), guards="stage 2", ready=ready)
+
+
+SWAPS = {  # stages 1 and 2 repaired, all seven tiles
+    "v2.1": (False, False), "v2.1, always seven tiles": (False, True),
+    "Stages 1 and 2 repaired, v2.1": (True, False), "Stages 1 and 2 repaired, v2.1, always seven tiles": (True, True),
+    "Stage 2 repaired, v2.1, always seven tiles": ("stage 2", True),
+}
+
+
+# ---------- What ships ----------
+
+SHIPPED_AT = "462a672"  # origin/main when the plan was locked
+WEB = r"""
+import { readFileSync } from "node:fs";
+const [module, data] = process.argv.slice(-2);
+const { ModelRuntime } = await import("data:text/javascript;base64," + readFileSync(module).toString("base64"));
+const raw = readFileSync(data);
+const x = new Float64Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+const runtime = new ModelRuntime(), out = [];
+for (let w = 0; w < x.length / 6000; w++) {
+  const at = w * 6000;
+  const rgb = Array.from({ length: 600 }, (_, t) => [0, 1, 2].map((r) => [0, 1, 2].map((c) => x[at + t * 9 + r * 3 + c])));
+  const a = runtime.estimate(rgb, x.slice(at + 5400, at + 6000));
+  out.push([a.bpm, a.reason]);
+}
+console.log(JSON.stringify(out));
+"""
+
+
+def web_input(pre) -> bytes:
+    """Forehead and both cheeks frame by frame, then the green of the wall, which the web app reads beside the face."""
+    regions = [c for region in pre.coarse_raw for c in region]
+    wall = [sum(v) / 4.0 for v in zip(*(pre.bg_res_rgb[k][1] for k in ("L1", "R1", "L2", "R2")))]
+    return struct.pack("<6000d", *(v for frame in zip(*regions) for v in frame), *wall)
+
+
+def only_refusing(pre, bpm: float):
+    """Use B: Stages 1 and 2 as in v1 judge the reading of another estimator. Switching to the forehead refuses."""
+    answer = (bpm, bpm, None, [0.0] * N, 0.0, 7) if bpm is not None else (None, 0.0, "web_app", [0.0] * N, 0.0, 0)
+    with _patched(pipeline, fuse_active_tiles_soft=lambda *args, **kwargs: answer):
+        d = pipeline.evaluate_ordered(replace(pre, stage3_cache={}), BASIS, "v1_ordered_composite")
+    return _refuse("stage2", "would_read_the_forehead") if d.accepted and d.p1_used else d
+
+
+def only_refusing_repaired(trial: Trial, bpm: Optional[float]):
+    """Use B with the repairs, a blue-free CG5 and no deferral, since the web app cannot weigh seven tiles."""
+    if bpm is None:
+        return _refuse("stage3_multi_roi", "web_app")
+    trial, pre = prepared(trial)
+    if pre is None:
+        return _refuse("stage1", "missing_input")
+    pre.cg5_v2_cache = replace(pre.cg5_v2_cache, localized_1tile_geometry=False)
+    answer = (bpm, bpm, None, [0.0] * N, 0.0, 7)
+    with _patched(dsp, **SHIPPED_BALANCE), _patched(pipeline, fuse_active_tiles_soft=lambda *args, **kwargs: answer):
+        d = pipeline.evaluate_ordered(replace(pre, stage3_cache={}), BASIS, "use_b", fix_seam2_cg5=True)
+    if not d.accepted or d.p1_used:
+        return _refuse("stage2", "would_read_the_forehead") if d.accepted else d
+    return after_stage3(trial, pre, d)
+
+
+def only_stage2_repaired(trial: Trial, bpm: Optional[float]):
+    """Nothing of the composite but its jaw and head rules, repaired, as refusals in front of the web app."""
+    if bpm is None:
+        return _refuse("stage3_multi_roi", "web_app")
+    trial, pre = prepared(trial, BASIS, "stage 2")
+    if pre is None:
+        return _refuse("stage1", "missing_input")
+    kin = pre.kin
+    if kin.yaw_p90_abs > 28.0 or kin.pitch_p90_abs > 25.0 or kin.ang_vel_p90 > 22.0:
+        return _refuse("stage2", "head_turn")
+    veto = pipeline.check_p0_kinematic_veto(kin, None)
+    return _refuse("stage2", veto[0]) if veto else after_stage3(trial, pre, Answer(True, bpm), wall=False)
+
+
+def ships(build: Callable[[int], Trial], first: int, n: int, scratch: Path, name: str) -> Dict[str, Tally]:
+    module, data = scratch / "model_runtime.mjs", scratch / f"{name}.f8"
+    module.write_bytes(subprocess.run(["git", "-C", str(ROOT), "show", f"{SHIPPED_AT}:webapp/public/model_runtime.mjs"],
+                                      check=True, stdout=subprocess.PIPE).stdout)
+    tallies = {m: Tally() for m in ("composite", "web app", "web app behind Stages 1 and 2", "the same, repaired",
+                                    "web app behind the repaired Stage 2 alone")}
+    with data.open("wb") as f:
+        for seed in range(first, first + n):
+            f.write(web_input(pipeline.precompute_trial(build(seed), BASIS)))
+    out = json.loads(subprocess.run(["node", "--single-threaded", "--input-type=module", "-e", WEB, "--", str(module), str(data)],
+                                    check=True, stdout=subprocess.PIPE).stdout)
+    data.unlink()
+    for seed, (bpm, reason) in zip(range(first, first + n), out):
+        trial = build(seed)
+        pre, truth = pipeline.precompute_trial(trial, BASIS), trial.hr_true_bpm
+        tallies["web app"].count(bpm, truth, reason or "shown")
+        for label, decide in (("composite", lambda: reviewed(trial, BASIS, pre)),
+                              ("web app behind Stages 1 and 2", lambda: only_refusing(pre, bpm)),
+                              ("the same, repaired", lambda: only_refusing_repaired(trial, bpm)),
+                              ("web app behind the repaired Stage 2 alone", lambda: only_stage2_repaired(trial, bpm))):
+            try:
+                d = decide()
+                tallies[label].count(d.bpm if d.accepted else None, truth, said(d))
+            except Exception as e:  # noqa: BLE001
+                tallies[label].raised += 1
+                tallies[label].count(None, truth, f"raises {type(e).__name__}")
+    return tallies
+
+
 # ---------- Damaged input without rates ----------
 
 
@@ -840,6 +1215,7 @@ def without(rule: str, pre):
 RULES = ("V2", "V3", "V4", "CG1", "CG2", "CG3's refusal", "the checks after Stage 3", "leave-one-out", "SNR limit",
          "half-window limit", "quality weights", "pose limits", "brow limits")
 CONTROLS = ("nothing", "V1", "CG4")
+WITH_REPAIRS = "nothing, both repairs added"
 
 
 def author_gates(t: Dict[str, Tally], bypass: int) -> Dict[str, bool]:
@@ -893,17 +1269,79 @@ def _line(name: str, tallies: Dict[str, Tally]) -> str:
     return "| " + " | ".join(cells + [ends, "; ".join(results(name, t))]) + " |"
 
 
+def newcombe(a: Tally, b: Tally) -> Tuple[float, float]:
+    """95% interval of the difference in wrong readings, a minus b."""
+    pa, pb, (la, ha), (lb, hb) = a.wrong / a.n, b.wrong / b.n, wilson(a.wrong, a.n), wilson(b.wrong, b.n)
+    return pa - pb - math.hypot(pa - la, hb - pb), pa - pb + math.hypot(ha - pa, pb - lb)
+
+
+def summary(paths: Sequence[Path]) -> None:
+    """The report's tables and counts, from saved runs."""
+    rows, rules = {}, {}
+    for path in paths:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            run = json.loads(line)
+            if run["family"] in FAMILIES:
+                rows.update({k: {m: Tally(**t) for m, t in r.items()} for k, r in run["rows"].items()})
+            elif run["family"] == "rules":
+                for rule, r in run["rows"].items():
+                    into = rules.setdefault(rule, {"bypass": 0, "t": {}})
+                    into["bypass"] += r["bypass"]
+                    for key, t in r["scenarios"].items():
+                        t, old = Tally(**t), into["t"].setdefault(key, Tally())
+                        if t.n:
+                            for part in ("n", "shown", "over5", "over10", "raised", "error"):
+                                setattr(old, part, getattr(old, part) + getattr(t, part))
+                            old.empty = t.empty
+                            old.why = dict(Counter(old.why) + Counter(t.why))
+    ours = {k: r["v2_seam_fixed"] for k, r in rows.items()}
+    print(HEAD)
+    for name in (k for k in ATTACKS if k in rows):
+        print(_line(name, rows[name]))
+    hard = {k: results(k, ours[k])[0] for k in HARD if k in ours}
+    for kind in ("CLEAR", "narrow", "holds"):
+        some = [k for k, v in hard.items() if v.startswith(kind)]
+        print(f"\n{kind}: {len(some)} of {len(hard)} hard rows: {', '.join(some)}")
+    if set(HARD) <= set(ours):
+        total = lambda m, keys: sum(rows[k][m].wrong for k in keys)
+        print("\nwrong readings over the hard rows:", {m: total(m, HARD) for m in METHODS}, "of", sum(ours[k].n for k in HARD))
+        gate = [k for k in HARD if rows[k]["stage3_alone"].wrong / ours[k].n > ATTACKS[k].wrong]
+        print("Stage 3 alone over its limit in", len(gate), "rows. Of these the composite holds:",
+              [k for k in gate if hard[k] == "holds"])
+        print("composite over 2 points worse than Stage 3 alone:", {
+            k: (_pct(rows[k]["stage3_alone"].wrong, ours[k].n), _pct(ours[k].wrong, ours[k].n))
+            for k in HARD if ours[k].wrong - rows[k]["stage3_alone"].wrong > 0.02 * ours[k].n})
+        print("v2 over 2 points worse than v1:", {
+            k: (_pct(rows[k]["v1_ordered"].wrong, ours[k].n), _pct(ours[k].wrong, ours[k].n))
+            for k in HARD if ours[k].wrong - rows[k]["v1_ordered"].wrong > 0.02 * ours[k].n})
+    print("\ndark minus light, wrong readings, points:", {
+        a[:-5]: "{:.1f} ({:.1f} to {:.1f})".format(100 * (ours[a].wrong / ours[a].n - ours[b].wrong / ours[b].n),
+                                                  *(100 * v for v in newcombe(ours[a], ours[b])))
+        for a, b in MATCHED if a in ours and b in ours})
+    if rules:
+        nothing = rules["nothing"]["t"]
+        print("\n| Rule removed | Author's gates | Windows that ended differently |\n|---|---|---:|")
+        for rule, r in rules.items():
+            failed = [g for g, ok in author_gates(r["t"], r["bypass"]).items() if not ok]
+            moved = sum(sum((Counter(t.why) - Counter(nothing[k].why)).values()) for k, t in r["t"].items())
+            print(f"| {rule} | {'all six pass' if not failed else 'fails ' + ', '.join(failed)} | {moved} of {sum(t.n for t in r['t'].values())} |")
+
+
 def main() -> int:
-    extra = ("doses", "inputs", "rules", "ports")
+    extra = ("doses", "inputs", "rules", "ports", "repairs", "swap", "ships", "summary")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("family", choices=FAMILIES + extra)
     p.add_argument("--first", type=int, default=SEEDS, help="first seed, 90000 for rehearsal")
     p.add_argument("--n", type=int, help="windows per row")
     p.add_argument("--only", nargs="*", help="rows to run")
+    p.add_argument("--labels", nargs="*", help="columns to run for `swap`")
     p.add_argument("--part", default="1/1", help="which part of the author's windows for `rules`, such as 2/3")
     p.add_argument("--json", type=Path, help="append the counts to this file")
-    p.add_argument("--scratch", type=Path, help="folder for prototype sources")
+    p.add_argument("--scratch", type=Path, help="folder for prototype sources, or of saved runs for `summary`")
     args = p.parse_args()
+    if args.family == "summary":
+        summary(sorted((args.scratch or p.error("--scratch is required")).glob("*.json")))
+        return 0
 
     changed = [f for f, h in REVIEWED.items() if hashlib.sha256((HERE / f).read_bytes()).hexdigest() != h]
     if changed and not GATE:
@@ -936,14 +1374,14 @@ def main() -> int:
 
     elif args.family == "rules":
         part, parts = map(int, args.part.split("/"))
-        names = keep(CONTROLS + RULES)
+        names = keep(CONTROLS + RULES + (WITH_REPAIRS,))
         tallies = {r: {k: Tally() for k in FULL} for r in names}
         bypass = {r: 0 for r in names}
         for split, sid, index, seed in AUTHORS_NEW[part - 1::parts]:
             trial = simulator.generate_trial(split, sid, index, seed)
             pre = pipeline.precompute_trial(trial, BASIS)
             for rule in names:
-                d = without(rule, pre)
+                d = repaired(trial) if rule == WITH_REPAIRS else without(rule, pre)
                 tallies[rule][sid[:3]].count(d.bpm if d.accepted else None, trial.hr_true_bpm, said(d))
                 bypass[rule] += sid[:3] == "A04" and d.accepted and d.p1_used
         for rule in names:
@@ -951,22 +1389,77 @@ def main() -> int:
             failed = [g for g, ok in author_gates(tallies[rule], bypass[rule]).items() if not ok]
             print(f"| {rule} | {'all six pass' if not failed else 'fails ' + ', '.join(failed)} |", flush=True)
 
+    elif args.family == "repairs":
+        first, n = args.first if args.first != SEEDS else REPAIR_SEEDS, args.n or 100
+        print("| Window | " + " | ".join(REPAIRS) + " |\n|---|" + "---:|" * len(REPAIRS))
+        for name in keep(HARD + tuple(FULL)):
+            build = ATTACKS[name].build if name in ATTACKS else (lambda seed, k=name: author(k, seed))
+            tallies = {label: Tally() for label in REPAIRS}
+            for seed in range(first, first + n):
+                trial = build(seed)
+                ready = {g: prepared(trial, BASIS, g) for g in (False, True)}
+                for label, options in REPAIRS.items():
+                    try:
+                        d = repaired(trial, ready=ready[options["guards"]], **options)
+                        tallies[label].count(d.bpm if d.accepted else None, trial.hr_true_bpm, said(d))
+                    except Exception as e:  # noqa: BLE001
+                        tallies[label].raised += 1
+                        tallies[label].count(None, trial.hr_true_bpm, f"raises {type(e).__name__}")
+            record[name] = {m: vars(t) for m, t in tallies.items()}
+            print(f"| `{name}` | " + " | ".join(
+                (_pct(t.wrong, t.n) if t.empty else f"{_pct(t.wrong, t.n)} / {_pct(t.right, t.n)}")
+                + (f", {t.raised} raised" if t.raised else "") for t in tallies.values()) + " |", flush=True)
+
+    elif args.family == "swap":
+        estimate = load_v2(args.scratch or p.error("--scratch is required"))
+        first, n = args.first if args.first != SEEDS else REPAIR_SEEDS, args.n or 100
+        swaps = {k: v for k, v in SWAPS.items() if not args.labels or k in args.labels}
+        print("| Window | " + " | ".join(swaps) + " |\n|---|" + "---:|" * len(swaps))
+        for name in keep(HARD + tuple(FULL)):
+            build = ATTACKS[name].build if name in ATTACKS else (lambda seed, k=name: author(k, seed))
+            tallies = {label: Tally() for label in swaps}
+            for seed in range(first, first + n):
+                trial = build(seed)
+                ready = {g: prepared(trial, BASIS, g) for g in {g for g, _ in swaps.values()}}
+                for label, (guards, seven) in swaps.items():
+                    try:
+                        d = repaired(trial, stage3=v2_in_place(estimate, ready[guards], seven), guards=guards, ready=ready[guards])
+                        tallies[label].count(d.bpm if d.accepted else None, trial.hr_true_bpm, said(d))
+                    except Exception as e:  # noqa: BLE001
+                        tallies[label].raised += 1
+                        tallies[label].count(None, trial.hr_true_bpm, f"raises {type(e).__name__}")
+            record[name] = {m: vars(t) for m, t in tallies.items()}
+            print(f"| `{name}` | " + " | ".join(
+                (_pct(t.wrong, t.n) if t.empty else f"{_pct(t.wrong, t.n)} / {_pct(t.right, t.n)}")
+                + (f", {t.raised} raised" if t.raised else "") for t in tallies.values()) + " |", flush=True)
+
+    elif args.family == "ships":
+        scratch = args.scratch or p.error("--scratch is required")
+        print("| Window | Composite | Web app | Behind Stages 1 and 2 | Both repaired | Repaired Stage 2 alone |\n|---|" + "---:|" * 5)
+        for name in keep(HARD + ("C01", "C02", "C03", "R01", "R02", "c02_locked", "t03_locked", "c03_locked", "t04_locked")):
+            build = ATTACKS[name].build if name in ATTACKS else (lambda seed, k=name: author(k, seed))
+            tallies = ships(build, args.first, args.n or 100, scratch, name)
+            record[name] = {m: vars(t) for m, t in tallies.items()}
+            print(f"| `{name}` | " + " | ".join(
+                (_pct(t.wrong, t.n) if t.empty else f"{_pct(t.wrong, t.n)} / {_pct(t.right, t.n)}")
+                + (f", {t.raised} raised" if t.raised else "") for t in tallies.values()) + " |", flush=True)
+
     elif args.family == "ports":
         scratch = args.scratch or p.error("--scratch is required")
         glow = _module("2746812", "experiments/screen_glow_gate/dsp.py", scratch)
         lamp = _module("923f375", "experiments/flicker_veto/dsp.py", scratch).SpectralBasis()
         n = args.n or 200
-        for name in ("clean face", "step_calm", "half_step_talk", "ramp_talk"):
+        for name in keep(("clean face", "talking, no step", "step_calm", "half_step_talk", "ramp_talk")):
             both = Counter()
             for seed in range(args.first, args.first + n):
-                trial = author("C01", seed) if name == "clean face" else ATTACKS[name].build(seed)
+                trial = ATTACKS[name].build(seed) if name in ATTACKS else author("C01" if name == "clean face" else "R02", seed)
                 rois = pipeline._coarse_3roi(trial.tiles_masked)
                 both[(glow.detect_awb_step(rois), dsp.detect_awb_step(rois))] += 1
             record[name] = {f"{a}/{b}": v for (a, b), v in both.items()}
             print(f"white balance, {name}: source sees a step in {both[True, True] + both[True, False]}, "
                   f"composite in {both[True, True] + both[False, True]}, same answer in {both[True, True] + both[False, False]} of {n}", flush=True)
         both = Counter()
-        for seed in range(args.first, args.first + n):
+        for seed in range(args.first, args.first + (n if not args.only else 0)):
             trial = ATTACKS[("busy_wall_light", "busy_wall_dark")[seed % 2]].build(seed)
             pre = pipeline.precompute_trial(trial, BASIS)
             bpm = int(round(trial.hr_true_bpm))
@@ -982,7 +1475,8 @@ def main() -> int:
                     hit[label] |= max(msc.values()) >= limit
             both[(hit["source"], hit["composite"])] += 1
         record["coherence"] = {f"{a}/{b}": v for (a, b), v in both.items()}
-        print(f"coherence of a clean face with an unrelated wall: source over its limit in {both[True, True] + both[True, False]}, "
+        if both:
+            print(f"coherence of a clean face with an unrelated wall: source over its limit in {both[True, True] + both[True, False]}, "
               f"composite in {both[True, True] + both[False, True]}, same answer in {both[True, True] + both[False, False]} of {n}")
 
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024.0 ** 2 if sys.platform == "darwin" else 1024.0)
@@ -1080,6 +1574,164 @@ class Harness(unittest.TestCase):
         self.assertEqual([verdict(k, 200, 0.02) for k in (4, 7, 8)], ["holds", "narrow miss", "CLEAR MISS"])
         self.assertEqual([verdict(k, 200, 0.05) for k in (10, 16, 17)], ["holds", "narrow miss", "CLEAR MISS"])
         self.assertEqual([verdict(k, 400, 0.02) for k in (8, 13, 14)], ["holds", "narrow miss", "CLEAR MISS"])
+
+
+@unittest.skipIf(GATE, "the gate demands the limits instead")
+class Reported(unittest.TestCase):
+    """The behaviour of 49eaf43 as AUDIT_REPORT.md describes it. A failure here means the pipeline has changed."""
+
+    WRONG = {  # wrong readings in the first 10 locked windows of a row
+        "pair_forehead_empty": 10, "pair_side_empty": 10, "edge_cheek_5": 8, "edge_cheek_1": 4, "edge_forehead_5": 10,
+        "shine_dark": 9, "shine_empty": 10, "chew_light": 9, "chew_dark": 9, "nod_dark": 10, "slow_cadence": 10,
+        "warm_screen_dark": 10, "chew_nan": 9, "chew_frozen": 9, "chew_25fps": 10, "talk_pair_light": 10,
+        "talk_pair_dark": 10, "talk_pair_empty": 10, "screen_light": 10, "screen_dark": 10, "screen_empty": 10,
+    }
+    HOLD = ("pair_malar_empty", "pair_cheek_empty", "edge_t05", "shine_light", "nod_light", "warm_screen_light",
+            "flicker_phase_talk", "flicker_bookshelf_talk", "talk_one_dark", "screen_wall_25", "rise_talk_dark")
+
+    def test_wrong_readings_come_back(self):
+        for name, expected in {**self.WRONG, **dict.fromkeys(self.HOLD, 0)}.items():
+            with self.subTest(name):
+                t = run_attack(ATTACKS[name].build, SEEDS, 10, rivals=False)["v2_seam_fixed"]
+                self.assertAlmostEqual(t.wrong, expected, delta=1)
+
+    def test_switching_to_the_forehead_turns_right_readings_wrong(self):
+        t = run_attack(ATTACKS["talk_pair_light"].build, SEEDS, 10)
+        self.assertLessEqual(t["stage3_alone"].wrong, 1)
+        self.assertEqual(t["v2_seam_fixed"].wrong, 10)
+
+    def test_the_second_seam_fix_lets_in_what_v1_refused(self):
+        for name, least in (("pair_side_empty", 10), ("edge_cheek_5", 7), ("edge_cheek_1", 3)):
+            t = run_attack(ATTACKS[name].build, SEEDS, 10)
+            self.assertEqual(t["v1_ordered"].shown, 0, name)
+            self.assertGreaterEqual(t["v2_seam_fixed"].shown, least, name)
+
+    def test_uneven_nodding_raises(self):
+        t = run_attack(ATTACKS["nod_irregular"].build, SEEDS, 20, rivals=False)["v2_seam_fixed"]
+        self.assertGreaterEqual(t.why.get("raises KeyError", 0), 3)
+
+    def test_the_authors_still_heads_jump(self):
+        """This hides the exception: pose noise of over 0.70 degrees keeps both spectra filled."""
+        yaw = author("C01", SEEDS, "light").kin.yaw_deg
+        self.assertGreater(dsp.std_pop(yaw), 1.0)
+
+    def test_seam_2c_comes_from_the_pose_noise(self):
+        """10 of the author's 24 T05 windows were refused as head turns. With one pose offset per window none would be."""
+        fast = Counter()
+        for i in range(24):
+            trial = simulator.generate_trial("v2_unseen", FULL["T05"], i, 50040 + i)
+            rng, pose = random.Random(i), {}
+            for name in ("yaw_deg", "pitch_deg"):
+                slow = dsp.reflect_boxcar(dsp.reflect_boxcar(getattr(trial.kin, name), 31), 31)
+                pose[name] = tuple(v + rng.gauss(0.0, 0.12) for v in slow)
+            for label, kin in (("as generated", trial.kin), ("one offset", replace(trial.kin, **pose))):
+                summed = pipeline.summarize_kinematics(replace(trial, kin=kin), [0.002] * 7)
+                fast[label] += summed.ang_vel_p90 > 18.0
+        self.assertEqual((fast["as generated"], fast["one offset"]), (10, 0))
+
+    def test_the_added_trace_brings_back_white_light(self):
+        wrong = Counter()
+        for seed in range(SEEDS, SEEDS + 20):
+            trial = ATTACKS["warm_screen_dark"].build(seed)
+            pre = pipeline.precompute_trial(trial, BASIS)
+            without_gr = replace(pre, cg=replace(pre.cg, tier1_warm=False), bundle_masked_t1=None, stage3_cache={}, post_flicker_cache={})
+            for label, p in (("with G-R", pre), ("without", without_gr)):
+                d = reviewed(trial, BASIS, p)
+                wrong[label] += d.accepted and abs(d.bpm - trial.hr_true_bpm) > 10.0
+        self.assertEqual(wrong["with G-R"], 20)
+        self.assertLess(wrong["without"], 15)
+
+    def test_the_white_balance_guard_misses_steps_that_the_shipped_limits_see(self):
+        seen = Counter()
+        shipped = {**SHIPPED_BALANCE, "_AWB_SCALES": SHIPPED_SCALES}
+        for seed in range(SEEDS, SEEDS + 20):
+            rois = pipeline._coarse_3roi(ATTACKS["step_calm"].build(seed).tiles_masked)
+            seen["composite"] += dsp.detect_awb_step(rois)
+            with _patched(dsp, **shipped):
+                seen["shipped limits"] += dsp.detect_awb_step(rois)
+        self.assertEqual(seen["shipped limits"], 20)
+        self.assertLessEqual(seen["composite"], 4)
+
+    def test_the_code_is_brighter_than_the_plans(self):
+        text = lambda name: (HERE / name).read_text(encoding="utf-8")
+        self.assertIn("28–40 lux", text("README.md"))
+        self.assertIn("lux 26–36", text("SEAM_FIX_PLAN.md"))
+        self.assertIn("lux = rng.uniform(34.0, 48.0)", text("simulator.py"))
+        self.assertIn("lux = rng.uniform(32.0, 42.0)", text("simulator.py"))
+        for name in ("RESULTS.md", "SEAM_FIX_REPORT.md"):
+            self.assertNotIn("lux", text(name))
+
+    def test_most_rules_can_go_unnoticed(self):
+        """One of the author's own windows per scenario. Without CG4 one of them is shown, without these 13 none changes."""
+        ends = {rule: [] for rule in ("nothing", "CG4") + RULES}
+        for split, sid, index, seed in AUTHORS_NEW:
+            if split == "v2_unseen" and index == 0:
+                pre = pipeline.precompute_trial(simulator.generate_trial(split, sid, index, seed), BASIS)
+                for rule, out in ends.items():
+                    out.append(without(rule, pre).accepted)
+        self.assertEqual([r for r in ends if ends[r] != ends["nothing"]], ["CG4"])
+
+    def test_the_repairs_close_the_wrong_readings_and_keep_the_right_ones(self):
+        for name in ("pair_side_empty", "edge_cheek_1", "shine_dark", "chew_dark", "nod_dark", "slow_cadence", "warm_screen_dark",
+                     "chew_nan", "chew_25fps", "talk_pair_light", "screen_light", "nod_irregular"):
+            for seed in range(FINAL_SEEDS, FINAL_SEEDS + 3):
+                trial = ATTACKS[name].build(seed)
+                d = repaired(trial)
+                self.assertTrue(not d.accepted or abs(d.bpm - (trial.hr_true_bpm or -99.0)) <= 5.0, (name, seed))
+        for key in ("C01", "C02", "R01", "S01", "T03", "T05"):
+            trial = author(key, FINAL_SEEDS)
+            self.assertAlmostEqual(repaired(trial).bpm, trial.hr_true_bpm, delta=2.0, msg=key)
+
+
+class Gate(unittest.TestCase):
+    """A repaired pipeline must hold every hard limit of the plan on the locked windows, and still read clean ones.
+
+    One test per family, so that families can run side by side. Together they take about 15 minutes of CPU time.
+    Two soft limits stay outside: no window with a white-balance step was read wrongly, and the moving wall is my guess.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        if GATE:  # a target that cannot even start would otherwise count as an exception in every row
+            target(author("C01", REHEARSAL), BASIS)
+
+
+def _gate(family: str):
+    def test(self):
+        for name, a in ATTACKS.items():
+            if a.family == family:
+                with self.subTest(name):
+                    t = run_attack(a.build, SEEDS, a.n, rivals=False)["v2_seam_fixed"]
+                    self.assertEqual(t.raised, 0, "an exception on 600 finite frames")
+                    if a.wrong is not None:
+                        self.assertEqual(verdict(t.wrong, t.n, a.wrong), "holds", f"{t.wrong} of {t.n} wrong")
+                    if a.bar is not None:
+                        self.assertNotEqual(verdict(t.right, t.n, a.bar, floor=True), "CLEAR MISS", f"{t.right} of {t.n} right")
+    return unittest.skipUnless(GATE, "set FUSION_AUDIT_GATE=1 to demand the limits")(test)
+
+
+def _gate_clean(self):
+    """The author's own readable scenarios, 40 windows each. Without this a pipeline that refuses everything would pass."""
+    for key in ("C01", "C02", "C03", "R01", "R02", "S01", "T02", "T03", "T04", "T05"):
+        with self.subTest(key):
+            t = run_attack(lambda seed, k=key: author(k, seed), SEEDS, 40, rivals=False)["v2_seam_fixed"]
+            self.assertNotEqual(verdict(t.right, t.n, 0.85, floor=True), "CLEAR MISS", f"{t.right} of {t.n} right")
+            self.assertEqual(t.over5, 0)
+
+
+def _gate_inputs(self):
+    for label, told in broken_inputs():
+        with self.subTest(label):
+            self.assertNotIn("raises", told)
+            if "NaN" in label or "infinite" in label:
+                self.assertIn("refuses", told)
+
+
+for _family in FAMILIES:
+    if _family != "moving_wall":
+        setattr(Gate, f"test_{_family}", _gate(_family))
+Gate.test_clean_scenes = unittest.skipUnless(GATE, "set FUSION_AUDIT_GATE=1 to demand the limits")(_gate_clean)
+Gate.test_damaged_input = unittest.skipUnless(GATE, "set FUSION_AUDIT_GATE=1 to demand the limits")(_gate_inputs)
 
 
 if __name__ == "__main__":
