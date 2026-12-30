@@ -152,5 +152,17 @@ All eight gates must be evaluated **once** on the final trained weights and repo
     7. `c7`: `Conv1d(8 -> 1, k=1, pad=0, dil=1, bias=False)` → `freq_head(mode="waveform")`
   - Training schedule: `110` epochs, `neg_w` ramping `0.05 -> 2.10` (matching `v1`'s proven `2.2` negative pressure), dev selection including weak-A1 flicker (`0.1%–0.2%` grey/white-3000K/blue-5000K on dev seeds), and brand-new completely untouched **Lock v4 fresh unseen seed blocks** (`81000..81099` positives, `81000..81999` 13,000 negatives / 5,000 shared noise, `82000..82031` 32-case parity, `browser-v2-lock4-unseen` 720-window flicker probe). All G1–G8 acceptance thresholds remain strictly unchanged.
 
+---
+
+## 9. Preregistered Lock v5 Amendment (Committed Before Final Training)
+
+- **Lock v4 empirical finding:** The `14-12-10-10-10-8` `4×GELU + 2×ReLU` (`2,342` params, `9,368 B`, `4.45 ms` Node) architecture passed **G2** (`6/720` N1a, `7/720` unseen, `0%` grey/white-3000K/blue-5000K across `0.05%–3.2%`, `87%–100%` blood, `1/300` A3, `2/4,000` still faces), **G5** (`32/32` `0.00e+00`, `0/37` broken), **G7**, and **G8**, jumped **G3 N1c** to `24 right / 1 wrong` (`1.16 BPM` MAE, `0` light reads!), **N1b/A4** to `308/308/237` right with **`0` wrong** (beating `main` builtin at `0.25×`), **N2 ramps** to `2/800`, and **smix** to `0/5,000`. Two pool-balance issues remained:
+  1. `33%` pos / `67%` neg imbalance + weak `amp_loss` under-accepted noisy weak dark skin (`N4 D = 126/200`) and held-out `MCD-rPPG` (`14/16`, `24r/1w` on N1c).
+  2. `neg_phase_jump_bvp` (`31–36/1,000`) and `neg_roi_phase_scrambled` (`12–15/1,000`) accounted for `87%` of G4 FA (`55/13,000`).
+- **Lock v5 pool & schedule lock (same `2,342`-param `4×GELU + 2×ReLU` architecture, committed prior to Lock v5 training):**
+  - Restore `43%` pos / `57%` neg balance (`1,450` paired pos+flicker twins + `450` pure clean/weak-dark positives + `550` real MCD-rPPG clean/flicker positives vs `1,450` matched flicker twins + `1,450` hard negatives heavily weighted to `neg_phase_jump_bvp` & `neg_roi_phase_scrambled` & `neg_block_shuffle_pulse` + `330` real shuffled/flicker negatives), `v1`-strength positive amplitude anchor (`3.5 * (log(amp) - log(0.5))^2` on clean positives) and negative energy (`3.0 * yn^2 + 4.0 * amp_n`), `batch_size = 16`, `100` epochs, `neg_w -> 2.35`, and dev selection on `18000..18099` covering `100` each of `phase_jump`, `roi_scrambled`, `block_shuffle`, `weak_dark`, plus `120` weak-A1 and `160` flicker twins.
+  - Brand-new completely untouched **Lock v5 fresh unseen seed blocks**: `95000..95099` positives, `95000..95999` 13,000 negatives / 5,000 shared noise, `96000..96031` 32-case parity, `browser-v2-lock5-unseen` 720-window flicker probe. All G1–G8 acceptance thresholds remain strictly unchanged.
+
+
 
 
