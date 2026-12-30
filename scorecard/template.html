@@ -92,25 +92,25 @@ Contact PPG
 <g stroke="#becaff" stroke-width="2.6"><use href="#ref"/><use href="#ref" x="60"/><use href="#ref" x="120"/><use href="#ref" x="180"/></g></svg></div>
 </div></header>
 <section>
-<h2>Why v0.13 was rejected · what v0.14 needs</h2>
-<p>Candidate v0.13 (BloodTorch chromatic-light-hardened head) was <b>REJECTED CONFIRMED</b> by independent cross-model audit (<code>39c55f5</code>, cleanup cleared, byte-identical public report SHA-256 <code>$report_sha256</code>). It reproduced v0.4 exactly (158/672 readings, 145/672 within 5 BPM, 6 over 10 BPM, 23/28 people) with 0 releases. <b>v0.4 remains the verified baseline.</b></p>
+<h2>Why v0.14 was rejected · what v0.15 needs</h2>
+<p>Candidate v0.14 (BloodTorch face-vs-background illumination release head) was <b>REJECTED CONFIRMED</b> by independent cross-model audit (<code>a716b6e</code>, cleanup cleared; 0 differences across 4,390 decisions, 48,754 red-team windows, 1,729 published values and all 518 patches; byte-identical public report SHA-256 <code>$report_sha256</code>). It reproduced v0.4 bit-for-bit (158/672 readings, 145/672 within 5 BPM, 6 over 10 BPM, 23/28 people) with 0 releases. <b>v0.4 remains the verified baseline.</b></p>
 <div class="lamp">
-<div><strong>0 / 672 releases</strong>Passed 0/3,118 standalone negatives and 76/76 unseen-seed chromatic red-team cells, but trivially silent: 0/672 FIT releases and 0/600 standalone positive tones (v0.4 alone passes 76/76).</div>
-<div><strong>15 face ROIs · 0 background</strong>Audit ruled out a coding bug and green-light overlap alone: real FIT blood is bluer than assumed (close to cyan light), and FIT <code>patch-*.npz</code> holds 15 face ROIs with no background.</div>
+<div><strong>0 / 672 releases</strong>Held 0/3,118 standalone negatives and 0.0 D7 blind-wall hole, but failed <code>overall_yield_gain</code> (145 → 145/672) and <code>NS_non_silent</code>: weak 0.05% wall-buried lamps in <code>lamp_room</code> pushed fold thresholds to 11.58–21.21.</div>
+<div><strong>518 / 518 bg patches</strong>Extracted stationary non-skin backgrounds (median <code>bg_valid_frac</code> 0.9477). Audit re-extracted all 84 encodes and confirmed zero blood, skin or person inside the patch, though unsteady in 23% of windows.</div>
 </div>
-<p><b>Path for v0.14:</b> lock a new extraction adding a non-skin background patch and enforce non-silent red-team gates (standalone positive-tone reads plus real-colour pulses alongside lamps) rather than hard face-colour vetoes, which drop 57% of right picks.</p>
+<p><b>Post-lock audit diagnosis &amp; v0.15 direction:</b> using an exact digest-verified 5/5 v0.12 replay, applying the frozen bg veto only to new v0.12 releases yields 145 → 155 (10/12 survive) but still fails 3/4 lit-room gates because v0.4 itself is ungated. Applying one unified wall rule to <em>all</em> readings (v0.4 included) plus v0.12 releases reaches 145 → 150 within 5 BPM with no encode losing and slashes moderate coloured-lamp wrong readings from 82% to 5% at 6% wall share and 2% at 12% wall share (candidate direction for locked v0.15).</p>
 </section>
 <section>
 <h2>Development audit · MCD-rPPG</h2>
 <p>28 reused participants × 8 windows × 3 encodes. Yield and coverage include all 672 attempts, even when no reading was possible.</p>
 <table class="dev"><thead><tr><th>Trial</th><th>Decision</th><th>Within 5 BPM</th><th>Coverage</th><th>Errors<br>&gt;10 BPM</th><th>Locked<br>false / 1,000</th><th>Fresh A<br>false / 1,000</th><th>Locked<br>exact / 300</th></tr></thead>
 <tbody>$summary</tbody></table>
-<div class="controls"><b>v0.13 emitted 0 releases (145 → 145 / 672 within 5 BPM) · v0.4 remains baseline</b>
-<div>v0.13 cleared 14 of 15 gates and kept every v0.4 reading (101 Original, 53 CRF 28, 4 CRF 43; 23/28 people), failing <code>overall_yield_gain</code>.</div>
-<div>Earlier v0.12 gained 12 within-5 readings (145 → 157, 23 → 24 people), but was held after independent lighting stress tests (<code>825e88a</code>) failed 12 of 40 cells (300/300 still-face green lamp reads; 252/257 real-face green or magenta lamp reads).</div></div>
-<h3>Standalone v0.13 head · 0 / 3,118 negatives &amp; 76 / 76 red-team cells (trivially silent)</h3>
-<p>The standalone v0.13 head accepted 0 of 3,118 negatives (1,000 locked, 1,000 fresh 1310000–1310099, 300 fresh and 300 v0.11 smoothed shared-noise, and 518 shuffled FIT) and passed 76 of 76 unseen-seed chromatic red-team cells (0 severe, 0 failed), while emitting 0 FIT releases and 0 of 600 standalone positive tones.</p>
-<p>Full v0.13 kept v0.4’s exact counts, including 1/1,000 fresh negatives, 125/300 fresh and 143/300 v0.11 smoothed noise, 109/518 shuffled FIT, and 300/300 locked and fresh positive tones. Independent seeds also exposed v0.4’s noise weakness (136/300 and 111/518).</p>
+<div class="controls"><b>v0.14 emitted 0 releases (145 → 145 / 672 within 5 BPM) · v0.4 remains baseline</b>
+<div>v0.14 cleared 14 of 15 ratchet gates and kept every v0.4 reading (101 Original, 53 CRF 28, 4 CRF 43; 23/28 people), failing <code>overall_yield_gain</code> and non-silent red-team gate <code>NS_non_silent</code>.</div>
+<div>Prior v0.13 (<code>39c55f5</code>) was rejected confirmed with 0 releases (15 face ROIs, 0 background). Earlier v0.12 gained 12 within-5 readings (145 → 157, 23 → 24 people), but was held after independent lighting stress tests (<code>825e88a</code>) failed 12 of 40 cells (300/300 still-face green lamp reads; 252/257 real-face green or magenta lamp reads).</div></div>
+<h3>Standalone v0.14 head · 0 / 3,118 negatives &amp; 0.0 D7 blind-wall hole (silent on FIT)</h3>
+<p>The standalone v0.14 head accepted 0 of 3,118 negatives (1,000 locked, 1,000 fresh 1410000–1410099, 300 fresh and 300 v0.11 smoothed shared-noise, and 518 shuffled FIT) and held 0.0 max score increase on the D7 blind-wall check (0 opened by patch), while emitting 0/672 FIT releases, 0/600 standalone positive tones and 63/300 standalone synthetic blood pulses.</p>
+<p>Full v0.14 kept v0.4’s exact counts, including 0/1,000 fresh negatives, 145/300 fresh and 143/300 v0.11 smoothed noise, 109/518 shuffled FIT, and 300/300 locked and fresh positive tones. Independent seeds also exposed v0.4’s noise weakness (136/300 and 111/518).</p>
 <h3>Earlier supplemental controls</h3>
 <p>Fresh A used <b>880000–880099</b> for the v0.8 study. A dash means the study didn’t test that model.</p>
 <p>Fresh B used <b>990000–990099</b> for the v0.9 study. False accepts were <b>0 for v0.4, 56 for v0.8 and 74 for v0.9</b>. Fresh A and B recovered all 300 positives at 60/90/120 BPM for every model tested.</p>
@@ -130,5 +130,5 @@ Contact PPG
 <p>Only one person per batch had readings from both methods at CRF 28. Sparse coverage limits comparison.</p>
 </section>
 <footer><p><b>Research only.</b> Replay and holdout remain closed. Blood pressure, SpO₂, HRV, respiration and stress were unmeasured.</p>
-<p>Sources · Ratchet $head · v0.13 Audit 39c55f5 · FIT 522c71d8 · Report SHA-256 $report_sha256 · Cleanup cleared · Prior audits 825e88a &amp; bc161fc · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
+<p>Sources · Ratchet $head · v0.14 Audit a716b6e · FIT b276673 · Report SHA-256 $report_sha256 · Cleanup cleared · Prior audits 39c55f5, 825e88a &amp; bc161fc · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
 </main></html>

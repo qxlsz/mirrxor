@@ -16,10 +16,14 @@ V11_AUDIT = "bc161fcba27ba92dad5aa6a975807ae9fdfbb0ad"
 V12_HEAD = "5ea6f5529afd9ab4047cf7f925cb47809b1ea0f3681e38d084d972efcf311dba"
 V12_AUDIT = "825e88ab8c54b7070b283d94d7770901a1229d48"
 V12_TRAINER = "0b5ccb7ad23b6f13fe1d6fb3b7fa5186d5ef005e"
-SNAPSHOT = "736819872ce04cef5f15d4c5e9e9edfa59b5f27ce7617716eaf174d3b6dec6a9"
-AUDIT = "39c55f55d33373e4078f87856c96c6281121fcb2"
-TRAINER = "522c71d83f67b31128195a66c7727868b9d7a0c2"
-REPORT_SHA256 = "0b123590b13974d1613decf83bacb3054fe9913aef3dd4b92ce3631ab5618193"
+V13_HEAD = "736819872ce04cef5f15d4c5e9e9edfa59b5f27ce7617716eaf174d3b6dec6a9"
+V13_AUDIT = "39c55f55d33373e4078f87856c96c6281121fcb2"
+V13_TRAINER = "522c71d83f67b31128195a66c7727868b9d7a0c2"
+V13_REPORT_SHA256 = "0b123590b13974d1613decf83bacb3054fe9913aef3dd4b92ce3631ab5618193"
+SNAPSHOT = "38e1a76e5a354d6894d56a06d715d40c65a30e63c41e855a6232de58c4382a7f"
+AUDIT = "a716b6eb20d852e33b80ee413fef0a38fc06b2ff"
+TRAINER = "b276673a461032810853c6eeec66e8ddebae6aab"
+REPORT_SHA256 = "33641d3cf1a9fd1b70f5ecfc45284812798f1862c67bd2022464774901ce2b48"
 SUPPLEMENT = "b2ed5817598cd10f56ac6e158993fe37505adb67"
 
 
@@ -27,11 +31,15 @@ def aggregate(revision, name):
     return subprocess.check_output(["git", "show", f"{revision}:{name}"])
 
 
-def default_ledger():
+def continuation_ledger(revision, entry_path):
     base = aggregate(BASE_LEDGER, "ratchet/ledger.jsonl").decode().splitlines()
-    entry = json.loads(aggregate(TRAINER, "v13_blood/evidence/ledger-entry.json"))
+    entry = json.loads(aggregate(revision, entry_path))
     line = json.dumps(entry, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return "\n".join(base + [line])
+
+
+def default_ledger():
+    return continuation_ledger(TRAINER, "v14_blood/evidence/ledger-entry.json")
 
 
 def count(n):
@@ -102,11 +110,15 @@ def checked(d, n):
 
 
 def trials(ledger, report):
-    # Sibling audits (v0.11, v0.12, v0.13) share v0.10. Validate each chain independently and combine display rows only.
+    # Sibling audits (v0.11, v0.12, v0.13, v0.14) share v0.10. Validate each chain independently and combine display rows only.
     prefix = ledger.splitlines()[:8]
     siblings = []
-    for revision, head in ((V11_AUDIT, V11_HEAD), (V12_AUDIT, V12_HEAD)):
-        sibling = aggregate(revision, "ratchet/ledger.jsonl").decode()
+    sibling_ledgers = (
+        (aggregate(V11_AUDIT, "ratchet/ledger.jsonl").decode(), V11_HEAD),
+        (aggregate(V12_AUDIT, "ratchet/ledger.jsonl").decode(), V12_HEAD),
+        (continuation_ledger(V13_TRAINER, "v13_blood/evidence/ledger-entry.json"), V13_HEAD),
+    )
+    for sibling, head in sibling_ledgers:
         if sibling.splitlines()[:8] != prefix:
             raise ValueError("Unexpected shared history")
         siblings.append(branch(sibling, report, head))
@@ -183,16 +195,22 @@ def build(ledger, report, empd, verified_head):
     if json.loads(history.splitlines()[-1])["hash"] != verified_head:
         raise ValueError("Ledger differs from the independently reviewed head")
     if ledger is None:
-        audit_counts = json.loads(aggregate(AUDIT, "v13_audit/counts.json"))
-        report_digest = hashlib.sha256(aggregate(TRAINER, "v13_blood/evidence/v0.13.json")).hexdigest()
-        if (audit_counts["verdict"] != "REJECTED CONFIRMED"
-                or audit_counts["cleanup"] != "CLEARED"
-                or audit_counts["judge"]["J3"]["public_report_sha256"] != REPORT_SHA256
-                or audit_counts["judge"]["J4"]["head"] != SNAPSHOT
+        audit_counts = json.loads(aggregate(AUDIT, "v14_audit/counts.json"))
+        audit_report = aggregate(AUDIT, "v14_audit/AUDIT_REPORT.md").decode()
+        report_digest = hashlib.sha256(aggregate(TRAINER, "v14_blood/evidence/v0.14.json")).hexdigest()
+        if ("Verdict: REJECTED CONFIRMED. CLEANUP CLEARED." not in audit_report
+                or not audit_counts["held_folder"]["unchanged"]
+                or audit_counts["J"]["J3"]["public_report_sha256"] != REPORT_SHA256
+                or not audit_counts["J"]["J3"]["byte_identical"]
+                or audit_counts["J"]["J4"]["head"] != SNAPSHOT
+                or audit_counts["R"]["R1_R2"]["differences"] != 0
+                or audit_counts["T"]["T1"]["differ_from_held"]
+                or audit_counts["T"]["T1"]["differ_from_published"]
+                or audit_counts["V"]["V1"]["windows_with_other_gaps_or_flags"] != 0
                 or report_digest != REPORT_SHA256):
-            raise ValueError("v0.13 audit verification mismatch")
+            raise ValueError("v0.14 audit verification mismatch")
     result = trials(history, report.read_bytes() if report else aggregate(SUPPLEMENT, "v08/README.md"))
-    status = "rejected confirmed" if result["name"] == "v0.13" else result["verdict"]
+    status = "rejected confirmed" if result["name"] == "v0.14" else result["verdict"]
     video = Path("pulse/video.py").read_text()
     regions = ast.literal_eval(re.search(r"^REGIONS = (.+)$", video, re.M)[1])
     if regions != [(.28, .13, .72, .30), (.15, .55, .41, .72), (.59, .55, .85, .72)]:
