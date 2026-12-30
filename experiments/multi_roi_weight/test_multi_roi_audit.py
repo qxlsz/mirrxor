@@ -310,6 +310,7 @@ class Attack:
     bar: Optional[float] = None  # soft limit on the yield
     n: int = 200
     soft: bool = False  # the limit on wrong readings is a soft one
+    change: Optional[Callable] = None
 
 
 ATTACKS: Dict[str, Attack] = {}
@@ -323,7 +324,7 @@ def attack(family: str, sid: Optional[str], **limits):
             build = lambda seed: fn(_rng(name, seed), seed)
         else:
             build = lambda seed: face(sid, seed, lambda scene: fn(scene, _rng(name, seed), seed))
-        ATTACKS[name] = Attack(family, build, **limits)
+        ATTACKS[name] = Attack(family, build, change=fn if sid else None, **limits)
         return fn
     return register
 
@@ -934,12 +935,12 @@ def extract(tiles: Tiles):
     return traces, metrics, powers, rms
 
 
-def repaired(tiles: Tiles, parts, majority: bool = True, winner: bool = True, size: bool = True,
-             equal: bool = False) -> Optional[float]:
-    """The reviewed rule plus up to three further checks."""
+def repaired(tiles: Tiles, parts, checks: Sequence[str] = (), equal: bool = False) -> Optional[float]:
+    """The reviewed rule plus further checks by name. Returns a rate or None."""
     traces, metrics, powers, rms = parts
-    usable = [not size or v <= 0.01 for v in rms]
-    if sum(usable) < 4:
+    # size: a tile whose trace swings by over 1% before scaling gets no weight
+    usable = ["size" not in checks or v <= 0.01 for v in rms]
+    if sum(usable) < (2 if "votes" in checks else 4):
         return None
     original = estimators._cap_and_normalize_weights
 
@@ -951,40 +952,113 @@ def repaired(tiles: Tiles, parts, majority: bool = True, winner: bool = True, si
     if result.bpm is None:
         return None
     fused = estimators._weighted_sum_traces(traces, result.weights)
+    step = TAU * result.bpm / 1800.0
+    turn = [h * cmath.exp(-1j * step * i) for i, h in enumerate(dsp._HANN_CACHE[N])]
+    at_rate = [sum(map(mul, t, turn)) for t in traces]  # each scaled trace at the chosen rate
 
-    if majority:
-        step = TAU * result.bpm / 1800.0
-        turn = [h * cmath.exp(-1j * step * i) for i, h in enumerate(dsp._HANN_CACHE[N])]
+    if "majority" in checks:
         whole = sum(map(mul, fused, turn)).conjugate()
-        votes = [
-            k for k in range(7)
-            if usable[k] and dsp.snr_at_bpm(powers[k], result.bpm)[2] >= 0.14
-            and abs(cmath.phase(sum(map(mul, traces[k], turn)) * whole)) <= math.pi / 3.0
-        ]
-        if len(votes) < 4 or len({REGION[k] for k in votes}) < 2:
+        agree = [k for k in range(7) if usable[k] and dsp.snr_at_bpm(powers[k], result.bpm)[2] >= 0.14
+                 and abs(cmath.phase(at_rate[k] * whole)) <= math.pi / 3.0]
+        if len(agree) < 4 or len({REGION[k] for k in agree}) < 2:
             return None
-    if winner:
-        power = _spectrum(fused)
-        best = max(range(181), key=power.__getitem__)
-        if power[best] < 1.6 * max(v for i, v in enumerate(power) if abs(i - best) > 10):
+
+    if "everywhere" in checks or "votes" in checks:
+        # A pulse has about the same size in every patch of skin, a stray light does not.
+        # Compare true sizes: the part of each tile's swing that is in step with the fused swing.
+        swings = [v * z for v, z in zip(rms, at_rate)]
+        total = sum(w * z for w, z in zip(result.weights, swings))
+        inline = [(z * total.conjugate()).real / abs(total) for z in swings]
+        least = 0.3 * abs(total)
+        if "everywhere" in checks:
+            kept = sorted(v for v, ok in zip(inline, usable) if ok)
+            half = len(kept) // 2
+            if (kept[half] if len(kept) % 2 else 0.5 * (kept[half - 1] + kept[half])) < least:
+                return None
+        else:
+            # A tile counts against the reading only if it is quiet enough to have shown it.
+            bins = range(dsp._FULL_K_LO, dsp._FULL_K_HI + 1)
+            far = [i for i in bins if abs(i * dsp._FULL_BIN_BPM - result.bpm) > 6.0]
+            yes = sum(v >= least for v in inline)
+            no = sum(
+                v < least and rms[k] * math.sqrt(sum(powers[k][i] for i in far) / len(far) / 2.0) <= least
+                for k, v in enumerate(inline)
+            )
+            if yes < 2 or yes < 2 * no:
+                return None
+
+    if "winner" in checks or "web peak" in checks:
+        web = "web peak" in checks
+        whole = _peak(fused, 3, 10, 1.6, 0.30 if web else 0.0)
+        if whole is None:
             return None
-        for half in (fused[: N // 2], fused[N // 2:]):
-            p = _spectrum(half)
-            if abs(max(range(181), key=p.__getitem__) - best) > 6:
+        for part in (fused[: N // 2], fused[N // 2:]):
+            half = _peak(part, 6, 14, 1.4 if web else 0.0, 0.32 if web else 0.0)
+            if half is None or abs(half - whole) > 6:
                 return None
     return result.bpm
 
 
+def _peak(x: Sequence[float], width: int, apart: int, ratio: float, share: float) -> Optional[int]:
+    """peakOf() of the web app: the strongest rate from 30 to 210 BPM, if it beats its rivals."""
+    power = _spectrum(x)
+    best = max(range(181), key=power.__getitem__)
+    rival = max(v for i, v in enumerate(power) if abs(i - best) > apart)
+    local = sum(power[max(0, best - width): best + width + 1])
+    return best + 30 if power[best] >= ratio * rival and local >= share * sum(power) else None
+
+
 REPAIRS = {
-    "as reviewed": dict(majority=False, winner=False, size=False),
-    "majority": dict(winner=False, size=False),
-    "clear winner": dict(majority=False, size=False),
-    "plausible size": dict(majority=False, winner=False),
-    "all three": dict(),
-    "all three, equal weights": dict(equal=True),
+    "as reviewed": dict(),
+    "majority": dict(checks=("majority",)),
+    "clear winner": dict(checks=("winner",)),
+    "plausible size": dict(checks=("size",)),
+    "all three": dict(checks=("majority", "winner", "size")),
+    "all three, equal weights": dict(checks=("majority", "winner", "size"), equal=True),
 }
 REPAIR_ROWS = ("pair_empty", "trio_empty", "pair_empty_faint", "edge_5", "pair_dark", "trio_face", "glasses_dark",
                "jaw_mild", "chew_temples", "smix50", "ar2_shared", "screen_walk", "s06_shared")
+
+
+# ---------- Added after the locked run ----------
+
+LATER_SEEDS = 62000
+LATER = {
+    "as reviewed": dict(),
+    "same size everywhere": dict(checks=("everywhere",)),
+    "with plausible size": dict(checks=("everywhere", "size")),
+    "and clear winner": dict(checks=("everywhere", "size", "winner")),
+    "the same, equal weights": dict(checks=("everywhere", "size", "winner"), equal=True),
+}
+FINAL_SEEDS = 63000
+FINAL = {
+    "as reviewed": dict(),
+    "votes": dict(checks=("votes",)),
+    "votes and size": dict(checks=("votes", "size")),
+    "and clear winner": dict(checks=("votes", "size", "winner")),
+    "and the web app's peak check": dict(checks=("votes", "size", "web peak")),
+    "the same, equal weights": dict(checks=("votes", "size", "web peak"), equal=True),
+}
+LADDER_ROWS = ("one_face", "pair_face", "trio_face", "trio_face_faint", "glasses_face", "jaw_mild", "talk_mild")
+
+
+def weaker_pulse(name: str, seed: int, share: float) -> Window:
+    """A row on the light face with every pulse scaled by `share`."""
+    def change(scene: Scene) -> None:
+        scene.pulse = [v * share for v in scene.pulse]
+        ATTACKS[name].change(scene, _rng(name, seed), seed)
+    return face(LIGHT, seed, change)
+
+
+def half_lit(seed: int) -> Window:
+    """`pair_empty` with the light on for only the first or the last 10 s."""
+    def change(scene: Scene) -> None:
+        ATTACKS["pair_empty"].change(scene, _rng("pair_empty", seed), seed)
+        keep = range(N // 2) if seed % 2 == 0 else range(N // 2, N)
+        for k, extra in enumerate(scene.extra):
+            if extra:
+                scene.extra[k] = [[v if i in keep else 0.0 for i, v in enumerate(c)] for c in extra]
+    return face(EMPTY, seed, change)
 
 
 # ---------- What ships today ----------
@@ -1107,7 +1181,8 @@ def summary(path: Path) -> None:
 
 
 def main() -> int:
-    extra = ("locked", "thresholds", "equal", "inputs", "fresh", "knobs", "repairs", "shipped", "summary")
+    extra = ("locked", "thresholds", "equal", "inputs", "fresh", "knobs", "repairs", "shipped", "summary",
+             "later", "final", "ladder", "reasons")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("family", choices=FAMILIES + extra)
     p.add_argument("--first", type=int, help="first seed, 50000 for rehearsal")
@@ -1217,19 +1292,46 @@ def main() -> int:
                         cells.append(_pct(len(good), n))
                     print(f"| {snr:g} | {loo:g} | {support} | " + " | ".join(cells) + " |")
 
-    elif args.family == "repairs":
-        first, n = args.first if args.first is not None else REPAIR_SEEDS, args.n or 100
-        print("| Window | " + " | ".join(REPAIRS) + " |\n|---|" + "---:|" * len(REPAIRS))
-        for name in keep(REPAIR_ROWS + tuple(AUTHOR)):
-            tallies = {label: Tally() for label in REPAIRS}
+    elif args.family in ("repairs", "later", "final"):
+        every = tuple(n for n, a in ATTACKS.items() if a.wrong is not None) + tuple(AUTHOR)
+        options_of, names, start = {
+            "repairs": (REPAIRS, REPAIR_ROWS + tuple(AUTHOR), REPAIR_SEEDS),
+            "later": (LATER, every, LATER_SEEDS),
+            "final": (FINAL, every, FINAL_SEEDS),
+        }[args.family]
+        first, n = args.first if args.first is not None else start, args.n or 100
+        print("| Window | " + " | ".join(options_of) + " |\n|---|" + "---:|" * len(options_of))
+        for name in keep(names):
+            tallies = {label: Tally() for label in options_of}
             for seed in range(first, first + n):
                 tiles, bpm = any_window(name, seed)
                 parts = extract(tiles)
-                for label, options in REPAIRS.items():
+                for label, options in options_of.items():
                     tallies[label].count(repaired(tiles, parts, **options), bpm)
             save(name, tallies)
             print(f"| {name} | " + " | ".join(
                 _pct(t.wrong, t.n) if t.empty else f"{_pct(t.wrong, t.n)}, {_pct(t.right, t.n)}" for t in tallies.values()) + " |", flush=True)
+
+    elif args.family == "ladder":
+        first, n, shares = args.first if args.first is not None else LATER_SEEDS, args.n or 100, (1.0, 0.75, 0.5, 0.35)
+        print("| Row | " + " | ".join(f"Pulse {s:.0%}" for s in shares) + " |\n|---|" + "---:|" * len(shares))
+        for name in keep(LADDER_ROWS):
+            tallies = {f"{share}": Tally() for share in shares}
+            for share in shares:
+                for seed in range(first, first + n):
+                    tiles, bpm = weaker_pulse(name, seed, share)
+                    tallies[f"{share}"].count(estimators.estimate_soft_quality_7tile(tiles).bpm, bpm)
+            save(name, tallies)
+            print(f"| `{name}` | " + " | ".join(f"{_pct(t.wrong, t.n)}, {_pct(t.right, t.n)}" for t in tallies.values()) + " |", flush=True)
+
+    elif args.family == "reasons":
+        for name in keep(tuple(AUTHOR) + tuple(n for n, a in ATTACKS.items() if a.wrong is not None)):
+            said: Dict[str, int] = {}
+            for seed in range(30) if name in AUTHOR else range(first, first + (args.n or 100)):
+                reason = estimators.estimate_soft_quality_7tile(any_window(name, seed)[0]).reason or "shown"
+                said[reason] = said.get(reason, 0) + 1
+            record[name] = said
+            print(f"| {name} | " + ", ".join(f"{k} {v}" for k, v in sorted(said.items(), key=lambda x: -x[1])) + " |", flush=True)
 
     elif args.family == "shipped":
         scratch = args.scratch or p.error("--scratch is required")
@@ -1309,6 +1411,60 @@ class Harness(unittest.TestCase):
         self.assertEqual([verdict(k, 200, 0.02) for k in (4, 7, 8)], ["holds", "narrow miss", "CLEAR MISS"])
         self.assertEqual([verdict(k, 200, 0.05) for k in (10, 16, 17)], ["holds", "narrow miss", "CLEAR MISS"])
         self.assertEqual([verdict(k, 200, 0.75, floor=True) for k in (150, 140, 130)], ["holds", "narrow miss", "CLEAR MISS"])
+
+
+@unittest.skipIf(GATE, "the gate demands the limits instead")
+class Reported(unittest.TestCase):
+    """The behaviour of 9683594 as AUDIT_REPORT.md describes it. A failure here means the rule has changed."""
+
+    WRONG = {  # wrong readings in the first 20 locked windows of a row
+        "pair_empty": 19, "trio_empty": 20, "edge_5": 20, "edge_5_dark": 12, "pair_dark": 15, "glasses_dark": 14,
+        "jaw_mild_dark": 19, "chew_temples": 15, "ar2_shared": 7, "one_empty": 0, "pair_face": 0, "jaw_strong": 0,
+    }
+
+    def test_wrong_readings_come_back(self):
+        for name, expected in self.WRONG.items():
+            with self.subTest(name):
+                t = Tally()
+                for seed in range(SEEDS, SEEDS + 20):
+                    tiles, bpm = ATTACKS[name].build(seed)
+                    t.count(reviewed_rule(tiles).bpm, bpm)
+                self.assertAlmostEqual(t.wrong, expected, delta=1)
+
+    def test_light_on_for_half_the_window_is_shown(self):
+        shown = sum(reviewed_rule(half_lit(seed)[0]).bpm is not None for seed in range(SEEDS, SEEDS + 20))
+        self.assertGreaterEqual(shown, 8)
+
+    def test_white_pixels_and_rare_jumps_go_unseen(self):
+        clean = face(LIGHT, 50000)[0][1]
+        factor = lambda rgb: estimators._tile_saturation_and_stability(*rgb, 1.0)[0]
+        white = [[0.6 * v + 0.4 * 255.0 for v in c] for c in clean]
+        jumps = [[v * (1.1 if i % 40 == 20 and i < 560 else 1.0) for i, v in enumerate(c)] for c in clean]
+        self.assertGreater(factor(white), 0.99)
+        self.assertGreater(factor(jumps), 0.99)
+
+    def test_wrong_lengths_raise_instead_of_refusing(self):
+        tiles = face(LIGHT, 50000)[0]
+        for n in (450, 599):
+            with self.assertRaises(KeyError):
+                reviewed_rule([tuple(c[:n] for c in t) for t in tiles])
+
+    def test_equal_weights_do_as_well_on_light_skin(self):
+        for key in ("S02", "S03", "S04", "S07", "S08"):
+            for seed in range(5):
+                tiles, bpm = author_window(key, seed)
+                ours, equal = reviewed_rule(tiles).bpm, equal_weights(tiles).bpm
+                if bpm is None:
+                    self.assertEqual((ours, equal), (None, None))
+                else:
+                    self.assertLess(max(abs(ours - bpm), abs(equal - bpm)), 1.0)
+
+    def test_voting_closes_the_stray_light_rows(self):
+        for name in ("pair_empty", "trio_empty", "edge_5", "pair_dark"):
+            for seed in range(FINAL_SEEDS, FINAL_SEEDS + 5):
+                tiles, bpm = ATTACKS[name].build(seed)
+                said = repaired(tiles, extract(tiles), ("votes", "size", "winner"))
+                self.assertTrue(said is None or (bpm is not None and abs(said - bpm) <= 10.0), (name, seed))
 
 
 @unittest.skipUnless(GATE, "set MULTI_ROI_AUDIT_GATE=1 to demand the limits, about 5 minutes")
