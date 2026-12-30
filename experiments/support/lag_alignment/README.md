@@ -283,3 +283,102 @@ python3 -m experiments.support.lag_alignment.benchmark
 python3 -m experiments.support.lag_alignment.benchmark --ablation
 ```
 
+---
+---
+
+# V2 Prospective Unseen-Seed Validation — Preregistration Lock
+
+> **Status:** `PREREGISTERED LOCK — PRE-CODE & PRE-EXECUTION (UNSEEN SEEDS NOT YET RUN)`
+> **Date:** 2026-12-29
+> **Branch:** `qxlsz/sprint-lag-align-v2` (based cleanly on `origin/qxlsz/sprint-lag-matched-align` `811ccd6`)
+> **Baseline Reference:** v1 locked benchmark (`609e1ac` / `811ccd6`, seeds `20000..20014`) and v1 post-hoc ablation (`ablation_diagnostics.json`).
+> **Scope:** Strictly isolated under `experiments/support/lag_alignment/`. Zero edits to `mac_app/`, `webapp/`, or `watch_reference/`. All v1 artifacts (`results.json`, `ablation_diagnostics.json`, Sections 1–11 above) are preserved intact.
+
+---
+
+## 12. Purpose & Candidate V2 Specification Under Prospective Test
+
+In `811ccd6`, post-hoc diagnostic ablation on seeds `20000..20014` identified two analytically grounded fixes to v1's contract:
+
+1. **Fix 1 — ENBW-Scaled 10 s Half-Window Spectral Mass Floor (`HALF_MASS_DENSITY_ENBW = 0.045`):**
+   Keep the 20 s full-window spectral concentration floor locked at `MASS_DENSITY_MIN = 0.09` (`RIVAL_RATIO_MIN = 1.6`, acceptance band `[55, 165] BPM`), while scaling the 10 s half-window mass-density floor proportionally to window length (`(W_half / W_full) * 0.09 = 0.045`, matching the `2×` wider 9.0 BPM ENBW of a 10 s Hann taper; `RIVAL_RATIO_MIN = 1.6` unchanged).
+2. **Fix 2 — 20 s Hann-Aligned Watch Burst/Slope Guard (`[t_start + tau_hat, t_end + tau_hat]`):**
+   Align the reference-side OLS slope (`|r_ref| <= 0.25 BPM/s`), peak-to-peak range (`<= 6.0 BPM`), and consecutive-step (`<= 4.0 BPM`) guard strictly to the `20 s` shifted Hann window (`pre_s = 0.0`, `post_s = 0.0`) rather than v1's inconsistent `35 s` span (`[t_start - 5, t_end + 10]`, where `0.25 × 35 = 8.75 > 6.0 BPM`).
+
+Because both fixes were diagnosed post-hoc on seeds `20000..20014`, **this v2 sprint preregisters a completely fresh unseen-seed prospective cohort plus four adversarial noise/non-cardiac/burst stress controls** to test two hypotheses simultaneously before any promotion:
+- **H1 (Prospective Replication):** `v2` reproduces its steady-HRV yield recovery, `0.25 BPM/s` boundary yield/MAE gain, and centered-burst protection on fresh unseen seeds and clears **all 6/6 locked v2 gates (`V2-G1..V2-G6`)**.
+- **H2 (Zero False-Accept Leakage):** Lowering the half-window mass floor from `0.09` to `0.045` and narrowing the Watch guard from `35 s` to `20 s` does **not** leak false accepts on non-cardiac noise, borderline low-SNR signals, or extreme-lag (`4 s` / `10 s`) sharp bursts and steps (**`V2-NC` negative-control cap**).
+
+---
+
+## 13. Locked Unseen-Seed Cohort, Isolation & Resource Contract
+
+- **Disjoint Seed Ranges (Zero Overlap with v1):**
+  - Unit tests & sanity checks: `5000..5009` (v1 tests) and **`5010..5019`** (new v2 unit tests). Never used for evaluation.
+  - v1 historical cohort (already observed in `811ccd6`, never reused for prospective pass/fail): `20000..20014`.
+  - **v2 Prospective Unseen Cohort (LOCKED):** **`seed in 30000..30019`** (`20` deterministic trials per scenario × `17` scenarios = **`340` unseen trials** total, seeded via SHA-256 `(scenario_id, seed)`).
+    - On `watch_lag_grid_0p75`, `20` trials give `4` balanced trials per lag in `{4.0, 5.5, 7.0, 8.5, 10.0} s` (`2` gamma2 + `2` boxcar kernels per lag).
+    - On `stress_adversarial_bursts`, `20` trials give `10` trials at `tau_watch = 4.0 s` and `10` trials at `tau_watch = 10.0 s` (`5` gamma2 + `5` boxcar per extreme lag).
+- **Side-by-Side Unseen Control:** In addition to the primary v2 prospective run (`results_v2_prospective.json`), the exact v1 parameter configuration (`0.09` half floor + `35 s` Watch guard) will be evaluated on the exact same `30000..30019` cohort (`results_v1_unseen_control.json`) strictly to measure paired v2-vs-v1 deltas on negative controls and steady/boundary yield.
+- **Computational & Cache Discipline (Mandatory):**
+  - Pure Python 3.9+ stdlib only, strictly single-threaded (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`).
+  - All temp/cache directories routed strictly under `/Volumes/bujji1/delete_me_qxlsz/mirrxor/{tmp,cache}` (never `/tmp` or `~/.cache`).
+  - Exact mathematical real-FFT / dual-real-FFT packing may be used inside `spectral.py` provided unit tests verify `< 1e-11` numerical equivalence to naive `radix2_fft`.
+  - **Hard resource cap for full 340-trial prospective benchmark:** Wall time `< 15.0 s`, peak RSS `< 100 MB`.
+
+---
+
+## 14. Locked Prospective Scenario Suite (13 Core + 4 Adversarial / Negative-Control Scenarios)
+
+- **Groups A–D (13 Core Scenarios):** Identical trajectory definitions, durations, scoring zones, PTT shifts, Watch kernels, and sensor noise parameters to Section 4 (preserved verbatim for apples-to-apples prospective replication on seeds `30000..30019`).
+- **Group E (4 New Adversarial Noise, Non-Cardiac & Burst Stress Controls):**
+
+| Group | Scenario ID | Duration & Scoring Zone $t_k$ | Exact Adversarial / Negative-Control Specification | Stress Target |
+|---|---|---|---|---|
+| **E. Neg Control** | `neg_white_noise` | `100 s`, `t_k in [25, 75] s` | **Zero cardiac pulse:** camera stream is pure i.i.d. Gaussian white noise $\mathcal{N}(0, 1.0)$ at `30 Hz`. Watch reference is calm steady resting HR ($\text{HR}_0 \sim U[64, 84]$, RSA $0.8\text{–}1.5\text{ BPM}$, $\tau_{\text{watch}} \sim U[4, 10]\text{ s}$, $\sigma_w = 0.45$) so Watch-side guards pass and cannot mask camera false accepts. | Fix 1 (`0.045` half floor) pure-noise false-accept leakage. |
+| **E. Neg Control** | `neg_colored_motion_noise` | `100 s`, `t_k in [25, 75] s` | **Zero cardiac pulse:** camera stream is stationary in-band colored motion noise generated by a causal 2-pole resonator $y[n] = 2r\cos(\omega_0)y[n-1] - r^2 y[n-2] + w[n]$ ($r = 0.92$, $-3\text{ dB}$ bandwidth $\approx 45.8\text{ BPM}$ centered randomly at $f_0 \sim U[65, 140]\text{ BPM}$ squarely inside `[55, 165] BPM`), normalized to unit std and mixed with `0.30` white noise. Watch reference is calm steady resting HR so Watch-side guards pass. | Fix 1 (`0.045` half floor) in-band colored motion / flicker spoofing. |
+| **E. Stress** | `stress_low_snr_cardiac` | `100 s`, `t_k in [25, 75] s` | Genuine calm seated HR ($\text{HR}_0 \sim U[60, 88]$, RSA $1.5\text{–}2.5\text{ BPM}$ at $0.18\text{–}0.28\text{ Hz}$, drift $U[-0.04, +0.04]\text{ BPM/s}$) buried in heavy camera optical noise **$\sigma_c = 1.50$** (borderline SNR right on the `0.09` vs `0.045` half-window cliff) + elevated Watch noise ($\sigma_w = 0.70$, cadence $U[3.5, 6.5]\text{ s}$, $\tau_{\text{watch}} \sim U[4, 10]\text{ s}$). | Fix 1 (`0.045` half floor) low-SNR `>2 BPM` error leakage. |
+| **E. Stress** | `stress_adversarial_bursts` | `110 s`, `t_k in [25, 85] s` | Calm $\text{HR}_0 \sim U[66, 80]$ perturbed by (1) a sharp `5–8 s` raised-cosine burst (`+18..26 BPM`) centered at `t = 40 s`, and (2) a sudden `3.0 s` cosine step jump (`+16..22 BPM` across `t in [66.5, 69.5] s`, holding elevated plateau `[69.5, 110] s`). Stratified strictly at **extreme Watch lags $\tau_{\text{watch}} \in \{4.0, 10.0\}\text{ s}$** (`±3.0 s` worst-case mismatch vs $\hat{\tau} = 7.0\text{ s}$, alternating `gamma2` and `boxcar` kernels). | Fix 2 (`20 s` Watch guard) edge-straddling burst & step blind spots under extreme lag mismatch. |
+
+---
+
+## 15. Locked V2 Prospective Gates (`V2-G1..V2-G6`), Negative-Control Cap (`V2-NC`) & Dual Audit Policy
+
+To ensure **zero silent goalpost-moving**, the v2 benchmark evaluates and reports **BOTH**:
+1. **Verbatim v1 Legacy Audit (`Legacy-G1..Legacy-G6`):** Exact untouched v1 Section 6.2 gate code run on the 13 core scenarios with seeds `30000..30019`, alongside the exact oracle steady/calm fraction of `post_exertion_recovery` and `short_burst_transient` showing why v1's `20%` recovery and `35%` dense-burst yield floors are mathematically unreachable for any `20 s` `|r| <= 0.25 BPM/s` gate.
+2. **Primary Locked V2 Prospective Gate Suite (`V2-G1..V2-G6` + `V2-NC`):**
+
+- **`V2-G1` (Ramp `>2 BPM` False-Error Reduction — Unchanged from v1):**
+  Across pooled `ramp_0p50`, `ramp_1p00`, `ramp_2p00`, `ramp_3p00`, BOTH `P5` and `P6` MUST cut `gt2_overall_pct` by **`>= 85.0%`** relative to BOTH `P1` and `P2`, AND hold **`gt2_overall_pct <= 2.0%`**.
+- **`V2-G2` (`0.25 BPM/s` Boundary Safety & Yield Recovery — Tightened vs v1):**
+  On `ramp_0p25`, `P6` MUST hold **`gt2_accepted_pct <= 10.0%`**, **`mae_bpm <= 1.25 BPM`**, strictly beat `P2_midpoint_legacy` on `gt2_accepted_pct`, **AND** recover **`yield_pct >= 15.0%`** (verifying Fix 2's yield recovery vs v1's `2.0%` collapse).
+- **`V2-G3` (Steady-State Non-Starvation — Unchanged from v1):**
+  On `steady_calm`, `P6` MUST preserve **`yield_pct >= 90.0%`** (within `<= 15 pp` of `P1`/`P2`) and **`gt2_accepted_pct <= 2.0%`**. On `steady_hrv_noisy`, `P6` MUST preserve **`yield_pct >= 75.0%`** and **`gt2_accepted_pct <= 5.0%`** (prospective test of Fix 1).
+- **`V2-G4` (Transient, Centered-Burst & Post-Exertion Protection — Physically Well-Posed Yield + Stricter Burst Closure):**
+  1. On **all three** scenarios (`post_exertion_recovery`, `orthostatic_stand`, `short_burst_transient`), `P6` MUST cut `gt2_overall_pct` by **`>= 75.0%`** relative to BOTH `P1` and `P2`, AND hold **`gt2_overall_pct <= 4.0%`**.
+  2. On `orthostatic_stand`, `P6` MUST preserve standing-plateau **`yield_pct >= 25.0%`** (identical to v1).
+  3. On `short_burst_transient`, `P6` MUST preserve calm-gap **`yield_pct >= 14.0%`** AND cut `gt2_overall_pct` by **`>= 50.0%`** relative to camera-only `P5` (prospective verification that Fix 2 closes `P5`'s centered-burst blind spot without over-starving).
+  4. On `post_exertion_recovery`, uncalibrated `P6` MUST hold **`gt2_overall_pct <= 1.0%`** across the steep active decay, while bench-calibrated **`P7`** MUST track active recovery with **`yield_pct >= 55.0%`**, **`gt2_overall_pct <= 2.0%`**, and **`mae_bpm <= 0.75 BPM`**.
+- **`V2-G5` (Variable `4–10 s` Watch Lag Robustness & Opposite-Bias Audit — Unchanged from v1):**
+  On `watch_lag_grid_0p75`: `P1` bias@`4.0 s` `<= -3.0 BPM`; `P2` bias@`4.0 s` `>= +2.5 BPM` and bias@`10.0 s` `>= +6.5 BPM`; pooled `P4` MAE strictly lower than BOTH `P1` and `P2`; `P6` `gt2_overall_pct <= 3.0%` at every lag in `{4.0, 5.5, 7.0, 8.5, 10.0} s`; bench-calibrated `P7` MAE `<= 1.25 BPM`.
+- **`V2-G6` (ECG Control, Dropout Integrity & Resource Cap — Unchanged from v1):**
+  On `ecg_zero_lag_control`, `P4` (`tau_hat = 0.0 s`) achieves `mae_bpm <= 0.75 BPM` vs `P1 >= 5.0 BPM`; on `watch_workout_gaps`, `P6` holds `gt2_overall_pct <= 3.0%`; full `340`-trial single-threaded stdlib benchmark completes in **`wall_time_s < 15.0 s`** and **`peak_rss_mb < 100.0 MB`**.
+- **`V2-NC` (Adversarial Noise, Non-Cardiac & Extreme-Lag Burst Stress Cap — Mandatory Promotion Gate):**
+  - **`NC1` (`neg_white_noise`):** `P6` false-accept rate **`yield_pct <= 1.0%`** AND `<= +1.0 pp` above v1 (`0.09` half floor) on the same unseen seeds.
+  - **`NC2` (`neg_colored_motion_noise`):** `P6` false-accept rate **`yield_pct <= 3.0%`** AND `<= +1.5 pp` above v1 (`0.09` half floor) on the same unseen seeds.
+  - **`NC3` (`stress_low_snr_cardiac`):** `P6` holds **`gt2_overall_pct <= 2.0%`**, and if `n_accepted > 0`, **`gt2_accepted_pct <= 5.0%`** and **`mae_bpm <= 1.00 BPM`**.
+  - **`NC4` (`stress_adversarial_bursts`):** Across extreme lags `{4.0, 10.0} s`, `P6` cuts `gt2_overall_pct` by **`>= 75.0%`** vs BOTH `P1` and `P2`, holds **`gt2_overall_pct <= 4.0%`**, strictly beats camera-only `P5` on `gt2_overall_pct`, and preserves **`yield_pct >= 20.0%`** across the calm pre-burst and post-step plateaus.
+
+---
+
+## 16. Preregistered Pre-Execution Predictions for V2 (`V2-PR1..V2-PR7`)
+
+- **`V2-PR1` (Steady-HRV Yield Recovery Replicates):** On unseen seeds `30000..30019`, `v2` `P6` will lift `steady_hrv_noisy` yield from `< 30%` (v1 control) to **`>= 95.0%`** while keeping `gt2_accepted_pct <= 1.0%` and `MAE <= 0.50 BPM`.
+- **`V2-PR2` (`0.25 BPM/s` Boundary Yield & MAE Replicate):** On unseen `ramp_0p25`, `v2` `P6` will achieve **`>= 5×`** higher yield than v1 control (`>= 18%` vs `< 5%`) while maintaining `gt2_accepted_pct <= 2.0%` and `MAE <= 0.75 BPM`.
+- **`V2-PR3` (Centered-Burst Blind Spot Closes Prospectively):** On unseen `short_burst_transient`, camera-only `P5` will leak `>= 5.0%` `>2 BPM` error while `v2` `P6` cuts it by `>= 60%` to `<= 2.5%` at `>= 15%` yield.
+- **`V2-PR4` (Zero Non-Cardiac Noise Leakage):** On `neg_white_noise` and `neg_colored_motion_noise`, `v2` `P6` false-accept rate will stay `<= 0.5%` (white) and `<= 2.0%` (colored in-band motion), with `< +1.0 pp` delta vs v1's unscaled `0.09` floor—because the full-window `0.09` floor + `1.6×` rival ratio + `|h2 - h1| <= 2.5 BPM` inter-half agreement jointly suppress non-cardiac peaks.
+- **`V2-PR5` (Low-SNR Cardiac Cliff Remains Accurate):** On `stress_low_snr_cardiac` (`sigma_c = 1.50`), `v2` `P6` will lift yield substantially above v1's `0.09` floor while holding `gt2_overall_pct <= 1.0%` and `MAE <= 0.75 BPM`.
+- **`V2-PR6` (20 s Watch Guard Holds at Extreme `4 s` / `10 s` Lag Mismatch):** On `stress_adversarial_bursts` (`±3.0 s` lag mismatch), `v2` `P6` will cut `gt2_overall_pct` by `>= 80%` vs `P1`/`P2` (holding `<= 3.0%` and strictly beating `P5`) while preserving `>= 25%` plateau yield.
+- **`V2-PR7` (Honest Dual Scorecard):** On unseen seeds `30000..30019`, `v2` will clear **`6 / 6` locked `V2-G1..V2-G6` gates PLUS `4 / 4` `V2-NC` stress/negative controls**, while on the **verbatim v1 `Legacy-G1..Legacy-G6` audit** it will clear **`5 / 6`** (missing only v1 `G4`'s geometrically impossible `20%` recovery / `35%` dense-burst yield floors).
+
+
