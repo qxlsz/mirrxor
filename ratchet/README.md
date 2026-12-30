@@ -46,6 +46,7 @@ negative controls of 1,000 and exact positive controls of 300.
 | v0.8 | rejected | 140 / 124 / 10 | 42 | 300 |
 | v0.9 | rejected | 124 / 114 / 8 | 52 | 300 |
 | v0.10 | rejected | 158 / 145 / 6 | 0 | 300 |
+| v0.12 | rejected | 170 / 157 / 6 | 0 | 300 |
 
 * v0.4 reproduces its tracked counts in
   [pair-development.json](../pulse/pair-development.json) on every encode
@@ -110,6 +111,27 @@ negative controls of 1,000 and exact positive controls of 300.
   for v0.9 and the full-data one is the frozen v0.4 checkpoint. Inference
   takes no label. Nothing was refitted in the recheck, so which rows each
   fit used rests on the committed code and the declared lists.
+* v0.12 comes from `qxlsz/v12-blood` at 2360bab (preregistration and code
+  pushed 19 minutes before the results commit 0b5ccb7, with no private
+  data or weights). It keeps every v0.4 reading and adds a BloodTorch
+  release head over 24 colour, phase and spectrum features for withheld
+  v0.4 attempts. The trainer's isolated witnessed run recorded `eligible`
+  (hash 64feb422). The independent audit scored the held frozen directory
+  without refitting via `adopt`, so the tracked outcome is `rejected`,
+  failing `run` only. The locked audit verdict is `no_improvement`,
+  decision `stop`. v0.12 is not approved or promoted.
+* The [independent audit of v0.12](../v12_audit/AUDIT_REPORT.md) puts it on
+  **HOLD**. A separate implementation gave all 4,390 decisions and every
+  published count with zero discrepancies, the locked audit gave the same
+  report byte for byte, and no fold saw its own participants. But a
+  release waives v0.4's limit on light that all regions share, and the
+  head takes green or magenta light for blood: on still faces without a
+  pulse it reads 300 of 300 windows under moderate green light, where v0.4
+  reads 16. The locked negative kinds hold no light that pulses at a heart
+  rate, so no gate here can see this. The next audit lock needs such kinds.
+* v0.11 is recorded on `qxlsz/v11-audit`. That branch and this one both
+  start at 657ffef, so each holds an entry with number 8. A merge has to
+  append one of them again.
 
 ## Gates
 

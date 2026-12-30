@@ -1028,7 +1028,7 @@ def cmd_attack(a):
     tables = {}
     for d, (cell, i, x, name, truth, bpm, size) in zip(judge_all([(j[2], j[3]) for j in jobs], stored), jobs):
         c, thirds = tables.setdefault(cell, (Counter(), [Counter() for _ in range(3)]))
-        if other and i % 10 == 0:
+        if other and i % a.every == 0:
             c.update(cross_checked=1, cross_differ=theirs(x, stored[name]) != (d['v04'], d['v12'], d['head']))
         if jumpy(x):                                                  # the pipeline refuses such windows before any model
             d.update(v04=None, v12=None, head=None, admitted=False)
@@ -1302,6 +1302,7 @@ def main():
         if name == 'attack':
             q.add_argument('--source', type=Path)
             q.add_argument('--cell', action='append')
+            q.add_argument('--every', type=int, default=10)               # added after the freeze: cross-check more windows
     sub.add_parser('tables').add_argument('logs', type=Path, nargs='+')
     q = sub.add_parser('check')
     q.add_argument('report', type=Path)
