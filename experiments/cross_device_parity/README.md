@@ -69,3 +69,40 @@ The verifier passes **if and only if** all four preregistered criteria hold simu
 - `experiments/cross_device_parity/node_runner.mjs` — Pure Node built-in ESM evaluator consuming staged JS modules and fixture bundles.
 - `experiments/cross_device_parity/test_cross_device_parity.py` — Pure-stdlib `unittest` suite verifying staging hygiene, vector counts (`>= 250`), C1–C4 gates, and deterministic idempotence.
 - `experiments/cross_device_parity/scorecard.json` & `experiments/cross_device_parity/SCORECARD.md` — Generated cross-device reproducibility scorecard.
+
+---
+
+## 6. v2 9-Contract Extension Lock (Phase 1 Preregistration)
+
+> **v2 Phase 1 Preregistration Lock** — Committed and pushed to `origin/qxlsz/sprint-cross-device-parity-v2` **before** editing any Python or JavaScript verifier code. All 5 original contracts (`S1`–`S5`, 280 canonical vectors, 348 evaluations) from `1d49328` remain preserved verbatim.
+
+### Additional Pinned Cross-Device Subsystems (`S6`–`S9`)
+
+| ID | Subsystem | Pinned Commit(s) | Python Target (Staged / Verified) | Browser ESM JS Target (Staged via `git show`) |
+| --- | --- | --- | --- | --- |
+| **S6** | `D7` Multi-Axis Noise Guard | Python `3c4e57e` (`origin/qxlsz/sprint-d7-noise-guard`) vs JS `0692294` (`origin/qxlsz/sprint-d7-js-parity`) | `3c4e57e:experiments/shared_noise_guard/{dsp.py,discriminators.py,scenarios.py}` (`extract_evidence`, `evaluate_d7`, `Evidence`) | `0692294:experiments/shared_noise_guard/d7_guard.mjs` (`runD7Guard`, `extractD7Evidence`, `evaluateD7`) |
+| **S7** | Microphone-Free Jaw-Kinematics Spectral Veto & Forehead Fallback | Python `1b43878` (`origin/qxlsz/sprint-jaw-kinematics-veto`) vs JS `ab886c0` (`origin/qxlsz/sprint-jaw-veto-js-parity`) | `1b43878:experiments/jaw_veto/{veto.py,scenarios.py}` (`precompute_window`, `evaluate_precomputed`, `pos_trace`, all 4 policies `legacy_3roi_pos`, `p0_veto_only`, `p1_fallback_only`, `p0_p1_guarded`) | `ab886c0:experiments/jaw_veto/jaw_veto.mjs` (`precomputeWindow`, `evaluatePrecomputed`, `evaluatePolicy`, `posTrace`, `mapToWebappMode`) |
+| **S8** | Apple Silicon MLX Float32 NAX-TF32-Safe `temporal_conv1d` | Python/MLX `028db10` (`origin/qxlsz/sprint-mlx-conv1d-parity`) vs JS `462a672` (`origin/main`, identical blob to `ff7b5dc` & `028db10`) | `028db10:experiments/mlx_conv1d_parity/mlx_conv1d.py` (`PurePythonConv1DRunner` always + `MLXTemporalConv1DRunner` float32 Metal/CPU whenever `mlx` is installed; `build_synthetic_weight_bundle`, `parse_weight_bundle`) | `462a672:webapp/public/model_runtime.mjs` (`ModelRuntime`, `parseWeightBundle`, `runConv1DFloat32`, `runTemporalConv1DGraph`) |
+| **S9** | Hardened `origin/main` Builtin POS/CHROM + `0–255` RGB Guard | JS `462a672` (`origin/main`, folded from `ff7b5dc`) vs Python `04641c2` (`origin/qxlsz/sprint-mac-pos-noise-fix`) | `04641c2:macpulse/features.py` (constant-locked & pure-stdlib mirror of `estimate_pos` / `pos` / `detect_awb_step`, plus live `04641c2:macpulse/features.py` cross-check when `numpy` is installed) + pure-stdlib Python oracle of `462a672` builtin POS/CHROM (`posSignal`, `detectBuiltinAwbStep`, `spectralSnrDb`) | `462a672:webapp/public/model_runtime.mjs` (`ModelRuntime.estimate` builtin POS/CHROM, `posSignal`, `detectBuiltinAwbStep`, `detectAwbStep`, `spectralSnrDb`, `0–255` `isValidRgbWindow` guard) |
+
+### Extended Canonical Fixture Matrix (540 Deterministic Vectors · 794 Evals)
+
+| Subsystem | Total Vectors | Evals | Breakdown |
+| --- | ---: | ---: | --- |
+| **S1–S5** *(preserved verbatim from `1d49328`)* | **280** | **348** | S1: 54, S2: 46, S3: 68 (136 policy evals), S4: 52, S5: 60 |
+| **S6 · `D7` Multi-Axis Noise Guard** | **72** | **72** | 34 staged `scenarios.py` windows (all 17 scenarios × 2 seeds `41000`, `41001`) + 12 background-patch (`bg_rgb`) single/multi-patch spoofs & live-face recoveries + 10 non-30fps (`25/45/60 Hz`), dechirp ramp, 2nd-harmonic, 1-ROI occlusion & spoof-envelope windows + 12 invalid-input fail-closed throw cases + 4 `evaluateD7` NaN-evidence fail-closed cases |
+| **S7 · Jaw-Kinematics Veto & Forehead Fallback** | **62** | **248** | 44 staged `scenarios.py` trials (all 11 scenarios `S01`–`S04`, `A01`–`A04`, `G01`–`G03` × 4 seeds `0..3`) + 18 adversarial/boundary edge cases (`NaN`/`+Inf`/`-Inf` in ROI & kinematics, flat/zero ROI, short/mismatched shapes, brow/yaw/occlusion guardrails, chewing/speech boundary decoys), each evaluated across all 4 policies |
+| **S8 · MLX Float32 `temporal_conv1d`** | **60** | **60** | 16 clean pulse windows (60–148 BPM, Fitzpatrick I–VI, harmonics, respiration) + 10 noise windows (flat, white, AR(2)) + 8 flicker/ramp windows (OOB low/high, white flicker, linear/quadratic ramps) + 6 AWB step windows + 16 adversarial fail-closed input windows (`NaN`/`+Inf`/`-Inf`, `<0`, `>255`, bad shape, empty, all-zero, float32 subnormal) + 4 corrupt weight-bundle fail-closed rejection checks (float16, NaN weight, SHA-256 mismatch, truncated binary) |
+| **S9 · Builtin POS/CHROM + `0–255` RGB Guard** | **66** | **66** | 12 clean Fitzpatrick I–VI pulse windows (exact acceptance, integer BPM & `posSignal` vs `pos` parity across `462a672` vs `04641c2`) + 24 hardened negative-control windows (S09 pure-noise+sway, `smix30/50/60`, white/AR(2) noise, achromatic/tinted periodic illumination, red-accent flicker, phase-jump BVP, ROI phase-scrambled, OOB 36/186 BPM, flat, AWB step) + 18 `0–255` RGB bounds, non-finite & bad-shape fail-closed cases + 12 exact builtin POS/CHROM oracle parity windows (incl. background lighting veto & `detectBuiltinAwbStep`) |
+| **v2 TOTAL (9 Contracts)** | **540** | **794** | Exceeds v2 preregistered floor of `>= 500` canonical deterministic vectors |
+
+### v2 Locked Acceptance Gates (C1–C4)
+
+The v2 9-contract verifier passes **if and only if** all four gates hold simultaneously:
+
+- **C1 — 100.0% Decision Agreement:** Exact discrete decision parity (`100.0%`, `0` mismatches) across all exact-parity contracts (`S1`–`S8`) plus exact `0–255` bounds (`non_finite_input`), negative-control rejection (`accepted=False`, `bpm=None`), and aligned clean-face acceptance/BPM parity on `S9`.
+- **C2 — Numerical Precision Parity:**
+  - `<= 1e-6` maximum absolute scalar difference across all finite floating-point observables on contracts `S1`–`S7` and `S9` (zero `NaN` drift).
+  - `<= 1e-5` maximum absolute scalar difference on float32 neural contract `S8` (`temporal_conv1d`, testing pure-Python float32 fallback always + Apple Silicon MLX float32 whenever `mlx` is installed; zero `NaN` drift).
+- **C3 — Deterministic Idempotence:** Two consecutive runs of `run_parity.py` produce **byte-identical** `scorecard.json` files (identical SHA-256 digest).
+- **C4 — Single-Threaded Resource & Test Budget:** Single-threaded execution (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`) completes in **`< 30 s`** wall time with peak RSS **`< 200 MB`** (measured via `/usr/bin/time -l`), and **`>= 14`** unit tests pass in `test_cross_device_parity.py`.
