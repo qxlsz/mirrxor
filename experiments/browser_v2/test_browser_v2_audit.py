@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Independent audit of mirrxor-browser-v2 at 3dbefaf. Plan in AUDIT_V2_PLAN.md, findings in AUDIT_V2_REPORT.md.
 
-    python -m unittest experiments.browser_v2.test_browser_v2_audit
-    BROWSER_V2_AUDIT_GATE=1 python -m unittest ...                        the same tests demand the safe behaviour
-    python experiments/browser_v2/test_browser_v2_audit.py study F1 R2    rows of the plan, one JSON file each
-    BROWSER_V2_RUNTIME=<file> ...                                         another model_runtime.mjs than the live one
-    BROWSER_V2_BUNDLE=<folder> ...                                        another manifest.json and weights.bin than v2
+    python -m unittest experiments.browser_v2.test_browser_v2_audit       about a minute
+    python experiments/browser_v2/test_browser_v2_audit.py study F1 R2    rows of the plan, one JSON file each. F1+ is the next block of seeds
+    python experiments/browser_v2/test_browser_v2_audit.py torch          with an interpreter that has PyTorch, or: mlx
+    python experiments/browser_v2/test_browser_v2_audit.py repair <folder> writes the tried repair, model_runtime.mjs and styles.css
+
+By default the tests describe the reviewed version: class Defects passes while each defect is still there. For a repaired version
+BROWSER_V2_AUDIT_GATE=1 makes the same tests demand the safe behaviour. BROWSER_V2_RUNTIME, BROWSER_V2_STYLES and BROWSER_V2_BUNDLE name another
+model_runtime.mjs, styles.css and folder with manifest.json and weights.bin.
 
 Inference only. Needs NumPy and Node. The runtimes are read from their git blobs, nothing is written into the repository.
 Every window goes through ModelRuntime.estimate() of the live site, once with v2 loaded and once without weights.
@@ -48,6 +51,8 @@ OLD_BLOB = "307625ad3d073997faa8c92b092b42855bdaabda"  # the built-in estimator 
 WEIGHTS_SHA = "2b4c353931513bb1a4d5b79ac880bd2317af9196652b00c257669782587f8f62"
 SCRATCH = Path(os.environ.get("MIRRXOR_SCRATCH", "/Volumes/bujji1/delete_me_qxlsz/mirrxor"))
 TMP = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+if SCRATCH not in TMP.parents and (SCRATCH / "tmp").is_dir():  # temporary files belong into the project's scratch folder, not on the internal disk
+    TMP = SCRATCH / "tmp" / "browser-v2-audit"
 OUT = TMP / "out"
 BUNDLE = Path(os.environ.get("BROWSER_V2_BUNDLE") or HERE / "artifacts" / "mirrxor-browser-v2")
 BUNDLE_V1 = SCRATCH / "artifacts" / "mirrxor-browser-v1"
@@ -81,25 +86,46 @@ def between(text, start, end):
     return text[a:text.index(end, a)]
 
 
+# Two more checks, added after the lock: the untrained POS wave has to show the same rate, and so do both halves of the network's own wave.
+MORE_RULES = """
+function strongestFrom30(wave, hann) {
+  const p = powerSpectrum1800(wave, hann);
+  let k = 30;
+  for (let i = 31; i <= 210; i++) if (p[i] > p[k]) k = i;
+  return k;
+}
+function auditUntrained(rgb, bpm) {
+  const [a, b, c] = [0, 1, 2].map((r) => posSignal(rgb.map((f) => f[r])));
+  return Math.abs(strongestFrom30(a.map((v, t) => (v + b[t] + c[t]) / 3), HANN_600) - bpm) > 5;
+}
+function auditHalves(trace, bpm) {
+  return [trace.slice(0, 300), trace.slice(300)].some((half) => Math.abs(strongestFrom30(half, HANN_300) - bpm) > 6);
+}
+export { auditWall, auditColour, auditUntrained, auditHalves };
+"""
+
+
 @functools.lru_cache(None)
 def repair_rules():
     """The two checks the live built-in path has and the network path lacks, cut out of the live file word for word."""
     text = live_source()
+    if "function auditWall(" in text:  # a repaired copy brings its own
+        return ""
     peak = between(text, "    const peakOf = (wave, hann, minLocalShare", "    const fullPeak = ")
     wall = between(text, "    if (background && background.length === WINDOW_SAMPLES && std1d(background) > 0.1) {", "    // Half-window")
     colour = between(text, "    let meanR = 0,", "    // Zero-overlap 2-second")
     return ("\nfunction auditWall(background, bpm) {\n const snrDb = null;\n" + peak + wall + " return null;\n}\n"
-            "function auditColour(rgb, bpm) {\n const snrDb = null;\n" + colour + " return null;\n}\n"
-            "export { auditWall, auditColour };\n")
+            "function auditColour(rgb, bpm) {\n const snrDb = null;\n" + colour + " return null;\n}\n" + MORE_RULES)
 
 
-def repaired(wall, colour):
-    """The live file with one or both checks in front of the network's answer."""
+def repaired(wall=True, colour=True, untrained=False, halves=False):
+    """The live file with these checks in front of the network's answer. With all four it is the repair tried in the report."""
     spot = "      return {\n        bpm: out.bpm,\n"
     text = live_source()
     if text.count(spot) != 1:
         raise ValueError("The network path of the runtime has changed")
-    checks = [c for on, c in ((wall, "auditWall.call(this, background, out.bpm)"), (colour, "auditColour.call(this, rgb, out.bpm)")) if on]
+    checks = [c for on, c in ((wall, "auditWall.call(this, background, out.bpm)"), (colour, "auditColour.call(this, rgb, out.bpm)"),
+                              (untrained, "auditUntrained(rgb, out.bpm)"), (halves, "auditHalves(out.trace, out.bpm)")) if on]
     return text.replace(spot, "      if (out.bpm != null && (" + " || ".join(checks) + "))\n"
                         "        return { bpm: null, trace: [], snrDb: out.snrDb, reason: \"lighting\", model: this.activeName };\n" + spot) + repair_rules()
 
@@ -157,11 +183,12 @@ function run(q) {
     const net = stopped ? live.runTemporalConv1DGraph(rgb, net2.layers, net2.tensors) : a;
     const one = stopped || invalid ? null : live.runTemporalConv1DGraph(rgb, net1.layers, net1.tensors);
     const w = net.bpm != null && live.auditWall.call(v2, wall, net.bpm) ? 1 : 0, c = net.bpm != null && live.auditColour.call(v2, rgb, net.bpm) ? 1 : 0;
-    const row = [said(a), a.reason ?? "", said(net), said(one), said(b), b.reason ?? "", w, c, stopped ? 1 : 0];
+    const u = a.bpm != null && live.auditUntrained(rgb, a.bpm) ? 1 : 0, h = a.bpm != null && live.auditHalves(a.trace, a.bpm) ? 1 : 0;
+    const row = [said(a), a.reason ?? "", said(net), said(one), said(b), b.reason ?? "", w, c, stopped ? 1 : 0, u, h];
     if (q.full) {
       const d = cc.estimate(rgb, wall);
       row.push(said(d), d.reason ?? "", said(before.estimate(rgb, wall)), said(first.estimate(rgb, wall)), cc08.detectAwbStep(rgb) ? 1 : 0);
-      const want = [w, c, w || c].map((stop) => (stop ? 0 : said(a)));
+      const want = [w, c, w || c, w || c || u || h].map((stop) => (stop ? 0 : said(a)));
       fixed.forEach((r, k) => { if (said(r.estimate(rgb, wall)) !== want[k]) fixedDiffers++; });
     }
     if (waves) {
@@ -271,7 +298,7 @@ class Browser:
     def __init__(self, raw=None):
         TMP.mkdir(parents=True, exist_ok=True)
         self.dir = Path(tempfile.mkdtemp(prefix="bv2a-", dir=TMP))
-        job = dict(live=live_source(), cc08=blob(CC08_BLOB), old=blob(OLD_BLOB), rules=repair_rules(), fixed=[repaired(True, False), repaired(False, True), repaired(True, True)])
+        job = dict(live=live_source(), cc08=blob(CC08_BLOB), old=blob(OLD_BLOB), rules=repair_rules(), fixed=[repaired(True, False), repaired(False, True), repaired(True, True), repaired(True, True, True, True)])
         for name, folder in (("v2", BUNDLE), ("v1", BUNDLE_V1 if BUNDLE_V1.exists() else BUNDLE)):
             data = raw if raw is not None and name == "v2" else (folder / "weights.bin").read_bytes()
             (self.dir / f"{name}.bin").write_bytes(data)
@@ -308,8 +335,8 @@ class Browser:
         return json.loads(line)
 
 
-COLUMNS = ("v2", "why", "network", "v1", "live", "live_why", "wall", "colour", "guard", "cc08", "cc08_why", "old", "v1_estimate", "cc08_guard")
-PATHS = ("v2", "live", "v1", "v2 + wall", "v2 + colour", "v2 + both")
+COLUMNS = ("v2", "why", "network", "v1", "live", "live_why", "wall", "colour", "guard", "untrained", "halves", "cc08", "cc08_why", "old", "v1_estimate", "cc08_guard")
+PATHS = ("v2", "live", "v1", "v2 + wall", "v2 + colour", "v2 + both", "v2 + all four")
 
 
 def collect(stream, browser, chunk=25, full=False):
@@ -327,6 +354,8 @@ def collect(stream, browser, chunk=25, full=False):
             row["v2 + wall"] = 0 if row["wall"] else row["v2"]
             row["v2 + colour"] = 0 if row["colour"] else row["v2"]
             row["v2 + both"] = 0 if row["wall"] or row["colour"] else row["v2"]
+            row["v2 + all four"] = 0 if row["untrained"] or row["halves"] else row["v2 + both"]
+            row["live, then v2 + all four"] = row["live"] or row["v2 + all four"]
             rows.append(row)
         batch.clear()
 
@@ -939,7 +968,7 @@ def compare(got, want, where, differs, checked):
             differs[where] = [want, got]
 
 
-def keep(rows, names=("cell", "arm", "truth", "light", "person", "session", "rms", "v2", "why", "network", "live", "live_why", "v1", "wall", "colour", "guard", "old")):
+def keep(rows, names=("cell", "arm", "truth", "light", "person", "session", "rms", "v2", "why", "network", "live", "live_why", "v1", "wall", "colour", "guard", "old", "untrained", "halves")):
     return [{k: r[k] for k in names if k in r} for r in rows]
 
 
@@ -1057,7 +1086,7 @@ def row_R3(browser, folder=None):
     return out
 
 
-def row_P1(browser):
+def row_P1(browser, fresh=100):
     """Raw wave, guard, reason and rate: live file, the authors' file and NumPy."""
     def mix():
         for base in (32000, 126000):
@@ -1065,9 +1094,9 @@ def row_P1(browser):
                 make = dict(safety_awb=sim.generate_awb_step_trial, safety_nan=sim.generate_nan_inf_trial).get(sc, lambda s: sim.generate_scenario(sc, s).rgb)
                 yield dict(cell="recorded", x=np.round(make(base + i), 6))
         for sc in sim.ALL_SCENARIOS:
-            for s in range(292000, 292100):
+            for s in range(292000, 292000 + fresh):
                 yield dict(cell="fresh", x=sim.generate_scenario(sc, s).rgb)
-        for s in range(292000, 292100):
+        for s in range(292000, 292000 + fresh):
             yield dict(cell="fresh", x=sim.generate_awb_step_trial(s))
     net, out, batch = Net(), dict(windows=0, wave=0.0, wave_cc08=0.0, trace=0.0, rate=0, reason=0, guard=0, cc08=0, repaired_copies=0, v1_direct=0, readings=0), []
 
@@ -1114,7 +1143,8 @@ def row_F11d(browser):
             base.append(item["x"])
         if len(base) == 10:
             break
-    return dict(browser.ask("broken", np.stack(base)), base_windows=len(base), bundles=browser.ask("bundles"))
+    windows = base or [i["x"] for i in v1.clear_pulses(10, "N3")]  # weights that read nothing leave no base
+    return dict(browser.ask("broken", np.stack(windows)), base_windows=len(base), bundles=browser.ask("bundles"))
 
 
 def row_L7(browser):
@@ -1168,7 +1198,7 @@ def row_L2(browser):
                disjoint=not set(TRAIN) & set(HELD_OUT), new_people_disjoint=not set(NEW_PEOPLE) & set(TRAIN + HELD_OUT), files=len(files),
                only_expected_files=files == sorted(f"{p}_{s}.npz" for p in TRAIN + HELD_OUT for s in ("before", "after")), stored_ids_match=all(k == v[0] for k, v in mine.values()),
                windows_train=sum(v[1] for v in inside.values() if v[0] in TRAIN), windows_held_out=sum(v[1] for v in inside.values() if v[0] in HELD_OUT),
-               train_windows_without_step=sum(not v1.detect_awb_step(x) for *_, x in held_out(TRAIN)), manifest={k: source[k] for k in ("train_subjects_count", "train_windows_used")})
+               train_windows_without_step=sum(not v1.detect_awb_step(x) for *_, x in held_out(TRAIN)), manifest={k: source.get(k) for k in ("train_subjects_count", "train_windows_used")})
     index = SCRATCH / "tmp" / "browser-v1-audit" / "mcd-index.json"
     if index.exists():
         index = json.loads(index.read_text())
@@ -1232,7 +1262,8 @@ def row_L4(browser):
         np.random.default_rng, sim._synthesize_pulse_cube = real_rng, real_cube
     blocks = {str(b): range(b, b + 1032) for b in (21000, 22000, 31000, 32000, 41000, 42000, 51000, 61000, 62000, 71000, 72000, 81000, 82000, 91000, 92000, 95000, 96000, 105000, 106000, 115000, 116000, 125000, 126000, 291000, 292000)}
     seeds = {s for _, s in train_scenes}
-    return dict(schedule_as_declared=declared, sizes=sizes, refresh=epochs, scenarios_drawn=len(train_scenes), scenario_seeds=[min(seeds), max(seeds)], direct_seeds=len(train_plain), direct_range=[min(train_plain), max(train_plain)],
+    faces = {2002 + e for e in [0] + epochs}  # one seed per copy of the real training faces, see build_green_aug
+    return dict(schedule_as_declared=declared, real_face_seeds=sorted(faces), real_face_seeds_shared=sorted(faces & plain), sizes=sizes, refresh=epochs, scenarios_drawn=len(train_scenes), scenario_seeds=[min(seeds), max(seeds)], direct_seeds=len(train_plain), direct_range=[min(train_plain), max(train_plain)],
                 direct_seeds_inside_declared_range=sum(1000 <= s < 18000 for s in train_plain), development_scenarios=[min(s for _, s in scenes), max(s for _, s in scenes)],
                 shared_with_development=dict(scenarios=len(train_scenes & scenes), direct=sorted(train_plain & plain)), evaluation_blocks_hit={k: len(seeds & set(b)) for k, b in blocks.items() if seeds & set(b)},
                 direct_seeds_in_evaluation_blocks={k: len(train_plain & set(b)) for k, b in blocks.items() if train_plain & set(b)})
@@ -1404,6 +1435,203 @@ def row_F16(browser, more=0):
     return out
 
 
+# ---------- Added after the lock, without weight in the verdict ----------
+
+# The live page at 0d17bbd in its light theme, camera on, rendered in Chrome at fixed points of one beat. Course of the drop over the beat, and
+# the largest drop of the page's red, green and blue light in a laptop window (1440 x 900) and a narrow one (500 x 900).
+HALO_PHASE = (0, .01, .02, .03, .04, .06, .08, .10, .12, .14, .17, .20, .25, .30, .40, .50, 1)
+HALO_SHAPE = (0, .274, .564, .755, .865, .963, .988, 1, .724, .523, .311, .195, .108, .066, .027, .012, 0)
+HALO_DROP = dict(laptop=(.00016, .00347, .00321), narrow=(.00049, .01045, .00963))
+
+
+def camera(rng, light, dark=False, bpm=None, pulse=NORMAL):
+    """A second generator. Lights add up first, then come skin, white balance and exposure, and only then the camera's sRGB curve."""
+    level, sigma, truth = alive(rng, bpm, pulse=(pulse[0] * 2.2, pulse[1] * 2.2), dark=dark) if bpm else face(rng, dark=dark) + (None,)
+    still = level.mean(0)
+    skin = np.where(still / 255 <= .04045, still / 255 / 12.92, ((still / 255 + .055) / 1.055) ** 2.4)
+    seen = skin * (1 + (level / still - 1) * (1 if bpm else 2.2)) * light / light.mean((0, 1))
+    seen = np.clip(seen, 0, 1)
+    return np.clip(255 * np.where(seen <= .0031308, 12.92 * seen, 1.055 * seen ** (1 / 2.4) - .055) + rng.normal(0, sigma, level.shape), 0, 255), truth
+
+
+def real_halo(seeds=100):
+    for view, drop in HALO_DROP.items():
+        for place, share in (("lit room", (.1, .4)), ("dark room", (.6, 1))):
+            for seed in range(seeds):
+                rng = rng_for("A1", f"{view} {place}", seed)
+                f = light_rate(rng)
+                w = np.interp((f / 60 * T + rng.uniform()) % 1, HALO_PHASE, HALO_SHAPE)
+                q, room = rng.uniform(*share), ROOM[list(ROOM)[seed % 4]]
+                region = np.clip(q * rng.uniform(.8, 1.2, (3, 1)), 0, 1)
+                light = region * (1 - np.array(drop) * w[:, None, None]) + (1 - region) * room / room[1]
+                yield dict(cell=f"{view}, {place}", arm=f"{view}, {place}", truth=None, light=f, x=camera(rng, light)[0])
+
+
+def second_model(seeds=120):
+    """White, blue, cyan and yellow screens and a tunable white lamp in the second generator."""
+    screens = dict(white=np.ones(3), blue=linear("#1e64ff"), cyan=linear("#00ffff"), yellow=linear("#ffff00"))
+    for cell in ("white screen", "blue screen", "cyan screen", "yellow screen", "tunable white lamp"):
+        for seed in range(seeds):
+            rng = rng_for("A4", cell, seed)
+            f, room, region = light_rate(rng), ROOM[("4000K", "5000K", "6500K")[seed % 3]], rng.uniform(.6, 1, (3, 1))
+            w, m = shine(rng, f)[:, None, None], loguniform(rng, .006, .06)
+            if cell.startswith("tunable"):
+                warm, cool = ROOM["3000K"] / ROOM["3000K"][1], ROOM["6500K"] / ROOM["6500K"][1]
+                light = 1 * (warm * (1 + m * region * w) + cool * (1 - m * region * w)) / 2
+            else:
+                light = room / room[1] + region * m * w * top(screens[cell.split()[0]] / room) * room / room[1]
+            yield dict(cell=cell, arm=cell, truth=None, light=f, x=camera(rng, light)[0])
+
+
+def contact_wave(rate, t, rng):
+    """A pulse as a finger sensor sees it. Upstroke and second wave keep their timing in seconds, so slow hearts get more harmonics."""
+    phase = np.cumsum(rate * np.gradient(t)) / 60 + rng.uniform()
+    beat, since = 60 / rate, (phase % 1) * 60 / rate
+    a, late = rng.uniform(.25, .55), rng.uniform(.36, .44)
+    bump = lambda at, width: sum(np.exp(-.5 * ((since - at + k * beat) / width) ** 2) for k in (-1, 0, 1))
+    w = bump(.17, .085) + a * bump(late, .13)
+    return (w - w.mean()) / w.std()
+
+
+def slow_hearts(seeds=120):
+    for lo, hi in ((34, 44), (45, 54), (60, 75)):
+        for seed in range(seeds):
+            rng = rng_for("A5", f"{lo}", seed)
+            rate = steady(rng, rng.uniform(lo, hi))(T)
+            w = contact_wave(rate, T, rng)
+            p, k = np.abs(np.fft.rfft(w * np.hanning(600), 1800)), int(round(rate.mean()))
+            level, sigma = face(rng, pulse=NORMAL, wave=w)
+            yield dict(cell=f"{lo} to {hi} BPM", arm=f"{lo} to {hi} BPM", truth=float(rate.mean()), ratio=float(p[2 * k - 3:2 * k + 4].max() / p[k - 2:k + 3].max()), x=film(rng, level, sigma))
+
+
+def smaller_movement(seeds=120):
+    jaw = jaw_benchmark()
+    shadow = jaw._U_SHADOW
+    for cell, scenario in (("chewing, no pulse", "A04_chewing_no_pulse_decoy"), ("chewing and pulse", "A01_rhythmic_chewing_decoy"), ("head bob and pulse", "A02_rhythmic_headbob_15hz_decoy")):
+        for seed in range(7000, 7000 + seeds):
+            size = loguniform(rng_for("A2", cell, seed), .05, 1)
+            jaw._U_SHADOW = tuple(size * v for v in shadow)
+            trial = jaw.generate_trial(scenario, seed)
+            jaw._U_SHADOW = shadow
+            yield dict(cell=cell, arm=cell, truth=trial.hr_true_bpm, light=trial.decoy_bpm, size=size, x=np.stack([np.array(getattr(trial.rois, r)) for r in ("medial_forehead", "left_malar", "right_malar")], 1))
+
+
+REPAIRS = ("v2", "live", "v1", "v2 + both", "v2 + all four", "live, then v2 + all four")
+
+
+def row_A3(browser):
+    """What the repairs do to every family, to real people and to the added probes."""
+    folder, out = TMP / "new-people" / "extracted", {}
+    fresh = lambda probe, cell, seed: rng_for("R3 " + probe, cell, seed)
+    streams = {n: FAMILIES[n]() for n in FAMILIES if n not in ("F13", "F16")}
+    streams.update({"more irregular beats": (i for more in (1000, 2000) for i in family_F6(more) if i["arm"] == "irregular"), "known people": real_items(), "new people": real_items(NEW_PEOPLE, folder),
+                    "known people, white light": v1.n1("c"), "new people, white light": white_on_real(fresh, NEW_PEOPLE, folder), "new people, shuffled": shuffles(5, NEW_PEOPLE, folder, "R3 shuffle"),
+                    "weak dark skin": weak_dark(v1.rng_for), "positive scenarios": v1.trials(sim.POSITIVE_SCENARIOS, range(31000, 31100)), "quarter pulse, white or blue light": v1.n1("b", .25), "N1 a": v1.n1("a"),
+                    "ramps": ramps(v1.rng_for), "negative controls": v1.trials(sim.ALL_NEGATIVES, range(293000, 293100)), "A1 real halo": real_halo(), "A2 smaller movement": smaller_movement(),
+                    "A4 second light model": second_model(), "A5 slow hearts, contact wave": slow_hearts()})
+    for name, stream in streams.items():
+        rows = collect(stream, browser, full=name in ("F2", "F8", "known people", "weak dark skin"))
+        for arm, part in (split(rows) if "arm" in rows[0] else {"": rows}).items():
+            key = f"{name} {arm}".strip()
+            out[key] = {p: score(part, p) for p in REPAIRS}
+            if "ratio" in part[0]:
+                out[key]["second harmonic"] = [round(float(np.percentile([r["ratio"] for r in part], q)), 2) for q in (10, 50, 90)]
+            if "size" in part[0]:
+                out[key]["by size"] = {f"{lo} to {hi}": {p: f"{sum(miss(r, p) is not None and miss(r, p) > 5 for r in some)}/{len(some)}" for p in ("v2", "live", "network")} for lo, hi in ((.05, .15), (.15, .4), (.4, 1)) if (some := [r for r in part if lo <= r["size"] < hi])}
+    return out
+
+
+def row_A6(browser):
+    """Real faces played slower, so that a real pulse wave beats at 36 to 52 a minute. Any reading is wrong, 55 is the lowest rate the site shows."""
+    folder, out = TMP / "new-people" / "extracted", {}
+
+    def items(group, where, again):
+        for key, i, bpm, x in held_out(group, where):
+            rate = rng_for("A6", key, f"{i}:{again}").uniform(36, 52)
+            yield dict(cell=key, truth=rate, x=v1.slowed(x, rate / bpm))
+    for name, group, where in (("known people", HELD_OUT, None), ("new people", NEW_PEOPLE, folder), ("training people", TRAIN, None)):
+        rows = [r for again in range(3) for r in collect(items(group, where, again), browser)]
+        out[name] = {p: score(rows, p) for p in REPAIRS}
+        out[name]["at twice the rate"] = {p: sum(r[p] > 0 and abs(r[p] - 2 * r["truth"]) <= 5 for r in rows) for p in REPAIRS}
+        out[name]["people"] = {p: len({r["cell"].split(":")[0] for r in rows if r[p]}) for p in REPAIRS}
+    return out
+
+
+def row_A8(browser):
+    """The light families once more without any light on the wall. The built-in estimator looks at the wall, v2 does not, so this is its worst case."""
+    out = {}
+    for name in ("F1", "F2", "F3", "F4", "F11", "F12", "F14"):
+        for arm, rows in split(collect((dict(i, wall=None) for i in FAMILIES[name]()), browser)).items():
+            out[f"{name} {arm}"] = {p: score(rows, p) for p in REPAIRS}
+            if name == "F2":
+                out[f"{name} {arm}"]["cells"] = {c: "/".join(str(v[p]["wrong"]) for p in ("v2", "live")) for c, v in table(rows, "cell", ("v2", "live")).items()}
+    return out
+
+
+WALL_HARNESS = """
+import { readFileSync } from "node:fs";
+const job = JSON.parse(readFileSync(process.argv[2], "utf8")), b = readFileSync(job.data);
+const { evaluateFlickerPreflight } = await import("data:text/javascript;base64," + Buffer.from(job.source).toString("base64"));
+const all = new Float64Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), size = 600 * 21, names = ["L1", "R1", "L2", "R2"];
+const fine = { medianY: 120, clippedFrac: 0, sobelMaxGrad: 5, skinFrac: 0, validPixelCount: 2000, validFrameFrac: 1, temporalMad: 1 };
+console.log(JSON.stringify(job.rates.map((rates, i) => {
+  const at = (k) => all.subarray(i * size + k * 600, i * size + (k + 1) * 600), rgb = (k) => [at(k), at(k + 1), at(k + 2)];
+  return rates.map((bpm) => bpm && evaluateFlickerPreflight({ candidateBpm: bpm, timesSec: null, faceRgbResampled: [rgb(0), rgb(3), rgb(6)],
+    bgAlignedRgbResampled: Object.fromEntries(names.map((n, p) => [n, rgb(9 + 3 * p)])), bgHygiene: Object.fromEntries(names.map((n) => [n, fine])) }).vetoed ? 1 : 0);
+})));
+"""
+
+
+def row_A7(browser, seeds=120):
+    """The flicker check that main has had in front of every reading since afc40a3, with the wall in full view, its best case. A screen gives the
+    wall 3% to 15% of what the face gets, a lamp in the room 50% to 120%. Patch noise as in the project's own audit, 0.16 levels."""
+    screen, lamp_share = (.03, .15), (.5, 1.2)
+    tinted = top(1 / (.3 * unit(linear("#a020f0")) + .7 * unit(ROOM["4000K"])))
+    plan = (("cyan screen", CYAN5000, screen), ("yellow screen", top(linear("#ffff00") / ROOM["4000K"]), screen), ("white screen, purple lamp in the room", tinted, screen), ("tunable white lamp", np.array([1., 0, -1]), lamp_share),
+            ("cyan lamp", CYAN5000, lamp_share), ("own halo, narrow window, dark room", None, screen), ("slow heart, strong harmonic", "heart", None))
+    out = {}
+    for cell, colour, share in plan:
+        rows, walls = [], []
+        halo = [i for i in real_halo(seeds) if i["cell"] == "narrow, dark room"] if colour is None else []
+        for seed in range(seeds):
+            rng = rng_for("A7", cell, seed)
+            f, truth = light_rate(rng), None
+            if isinstance(colour, str):
+                rate = steady(rng, rng.uniform(34, 54))(T)
+                level, sigma = face(rng, pulse=NORMAL, wave=heartbeat(rng, rate, T, (.5, .9)))
+                x, truth, move = film(rng, level, sigma), float(rate.mean()), np.zeros((600, 3))
+            elif colour is None:
+                x, f = halo[seed]["x"], halo[seed]["light"]
+                w = np.interp((f / 60 * T + rng.uniform()) % 1, HALO_PHASE, HALO_SHAPE)
+                move = -np.array(HALO_DROP["narrow"]) * .46 * w[:, None]  # the camera's curve makes changes about half as large
+            else:
+                level, sigma = face(rng)
+                w, m = shine(rng, f), loguniform(rng, .003, .03)
+                x, move = film(rng, level * (1 + m * w[:, None, None] * rng.uniform(.6, 1, (3, 1)) * colour), sigma), m * w[:, None] * colour
+            part = rng.uniform(*share) if share else 0
+            wall = np.stack([rng.uniform(60, 180) * rng.uniform(.95, 1.05, 3) * (1 + part * rng.uniform(.8, 1.2) * move) + rng.normal(0, .16, (600, 3)) for _ in range(4)], 1)
+            rows.append(dict(cell=cell, truth=truth, light=f, x=x))
+            walls.append(np.concatenate([x.reshape(600, 9), wall.reshape(600, 12)], 1).T)
+        rows, names = collect(rows, browser), ("v2", "live", "v2 + all four")
+        folder = Path(tempfile.mkdtemp(prefix="wall-", dir=TMP))
+        (folder / "wall.mjs").write_text(WALL_HARNESS)
+        (folder / "data.f64").write_bytes(np.stack(walls).astype("<f8").tobytes())
+        (folder / "job.json").write_text(json.dumps(dict(source=blob("afc40a3:webapp/public/flicker_veto.mjs"), data=str(folder / "data.f64"), rates=[[r[n] for n in names] for r in rows])))
+        veto = json.loads(subprocess.run(["node", "--single-threaded", str(folder / "wall.mjs"), str(folder / "job.json")], capture_output=True, text=True, check=True).stdout)
+        shutil.rmtree(folder)
+        for r, v in zip(rows, veto):
+            r.update({n + " in the app": 0 if stop else r[n] for n, stop in zip(names, v)})
+        out[cell] = {p: score(rows, p) for n in names for p in (n, n + " in the app")}
+    return out
+
+
+def split(rows):
+    arms = {}
+    for r in rows:
+        arms.setdefault(r["arm"], []).append(r)
+    return arms
+
+
 STUDY = {k[4:]: v for k, v in list(globals().items()) if k.startswith("row_") and k != "row_family"}
 STUDY.update({k: row_family(k) for k in FAMILIES if k not in STUDY})
 
@@ -1420,8 +1648,250 @@ def main(names):
             print(f"{name}: python {time.process_time() - t0:.1f} s CPU, python + node peak {rss:.0f} MB, {time.strftime('%H:%M:%S')}", flush=True)
 
 
+# ---------- The page and the tried repair ----------
+
+STYLES_BLOB = "0d17bbd:webapp/public/styles.css"
+STILL = """
+/* The page lights the face. Nothing on it may beat while the camera measures. */
+.streaming .halo i,
+.streaming .stage,
+.streaming #cam,
+.streaming .kicker i,
+.streaming .plot::after {
+  animation: none;
+}
+"""
+
+
+@functools.lru_cache(None)
+def styles():
+    path = os.environ.get("BROWSER_V2_STYLES")
+    return Path(path).read_text() if path else blob(STYLES_BLOB)
+
+
+def page_beats():
+    """Does anything on the page still move at the displayed rate while the camera runs?"""
+    beating = re.search(r"animation:\s*(ring|lens|glow)\s+var\(--pulse-period\)", styles())
+    stopped = re.search(r"\.streaming \.halo i[^{}]*\.streaming \.stage[^{}]*\.streaming #cam[^{}]*\{\s*animation:\s*none", styles())
+    return bool(beating and not stopped)
+
+
+def write_repair(folder):
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "model_runtime.mjs").write_text(repaired(True, True, True, True))
+    (folder / "styles.css").write_text(styles() + STILL)
+
+
+# ---------- Tests ----------
+
+REVIEWED = {
+    "MODEL_CARD.md": "ceec25cbf8473205a1b7d0219d1a1568a62aaafc078fffe017535788f6ac4048", "NOTICE": "4d04f4755f5dc441d0ffa404c4a373b03506132ef758975b68de54ddb3373891",
+    "PREREGISTRATION.md": "da1b5c3ae1efcbda74adda1c014cfa525a8b477b88d446590e22e6082aabc16c", "RESULTS.md": "99b1b7386b3e4298a5901c4d5f754a17c35a419f18c54f50ae29806425aae4ad",
+    "__init__.py": "862f3b506015e459d0cb35e995535d026ae38d297943bcb9ea2985f34849b5c5", "artifacts/mirrxor-browser-v2/manifest.json": "cc2f3cb60e40d59e392efbebbdc311b0c82d1ce87a1f937a2862a222b3d15f8e",
+    "artifacts/mirrxor-browser-v2/weights.bin": WEIGHTS_SHA, "evaluate_browser_v2.py": "b65859202764cb092db5277506472a8fc1a4d73c0b5ee1e0872aef91bd628583",
+    "flicker_sim.py": "a6a6cee68cb3ae705d4e0bbab35e54ab264b88d0440acdcb948231b0288ee10a", "model_py.py": "999242a6f12543ad371b522d6c5a7f9c1991717aa2e34c70f8d3ddd54e26f051",
+    "results.json": "a8a9df1eea1e8f3ca9de8d8eb28d263d22877cc482bed54219f4e4814a824d7c", "test_browser_v2.py": "155e49f61177917b153e5d9b7a45ed79ac1b9144867431f3fecd4485d477d395",
+    "train_browser_v2.py": "d138549031463d8bad8f3d85280f7674ca83426e32d69bd7ed353c355c0b842e", "train_summary.json": "bdcc173999cd938b80002b608ddb07c589fcc8f077d7de2b29d50f013fe3b882"}
+
+
+def same_file(name):
+    return hashlib.sha256((HERE / name).read_bytes()).hexdigest() == REVIEWED[name]
+
+
+def unchanged(*names):
+    """Is every named thing still the reviewed one?"""
+    def one(name):
+        if name == "weights":
+            return hashlib.sha256((BUNDLE / "weights.bin").read_bytes()).hexdigest() == WEIGHTS_SHA
+        if name == "runtime":
+            return v1.blob_id(live_source()) == LIVE_BLOB
+        return page_beats() if name == "page" else same_file(name)
+    return all(one(n) for n in names)
+
+
+def defect(message, *names):
+    """A confirmed defect. The test demands the right behaviour. While everything named is as reviewed, the demand has to fail with
+    this message. In gate mode, or once one of them changed, it is an ordinary test."""
+    def wrap(test):
+        @functools.wraps(test)
+        def run(self):
+            if GATE or not unchanged(*names):
+                return test(self)
+            with self.assertRaisesRegex(AssertionError, message):
+                test(self)
+        return run
+    return wrap
+
+
+READY = (BUNDLE / "weights.bin").exists() and shutil.which("node") is not None and live_source() is not None
+HAVE_PEOPLE = PEOPLE.is_dir()
+
+
+@unittest.skipUnless(READY, "needs the weights, Node and the git blobs of the runtimes")
+class Audit(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.browser = Browser()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.__exit__()
+
+    def rows(self, stream, only=None, every=1, full=False):
+        """Windows of one arm, on request every nth of them."""
+        picked = (i for i in stream if only is None or i["arm"].startswith(only))
+        return collect((i for n, i in enumerate(picked) if n % every == 0), self.browser, full=full)
+
+    def not_high(self, rows, what):
+        mine, theirs = score(rows)["w"], score(rows, "live")["w"]
+        self.assertTrue(mine <= 5 or mine <= theirs + 1, f"{what}: {mine}% wrong readings, the built-in estimator {theirs}%")
+
+
+class Holds(Audit):
+    """What the audit confirmed. In gate mode a repaired version has to keep it."""
+
+    @unittest.skipIf(GATE, "the gate is for a changed version")
+    def test_reviewed_files_are_the_reviewed_ones(self):
+        self.assertEqual([n for n in REVIEWED if not same_file(n)], [])
+
+    def test_browser_numpy_and_both_runtimes_agree(self):
+        r = row_P1(self.browser, 5)
+        self.assertEqual([r[k] for k in ("wave", "wave_cc08", "trace", "repaired_copies", "v1_direct")], [0] * 5)
+        if unchanged("runtime"):
+            self.assertEqual([r[k] for k in ("rate", "reason", "guard", "cc08")], [0] * 4)
+
+    @unittest.skipUnless(HAVE_PEOPLE and unchanged("weights", "runtime", "results.json"), "describes the reviewed version, needs the cached CC BY windows")
+    def test_recorded_numbers(self):
+        g1, f, differs = recorded()["G1_heldout_mcd"], recorded()["G2_G3_flicker"], {}
+        for name, stream, want in (("real", real_items(), g1["real"]), ("shuffled", shuffles(0), g1["shuffled_89"]), ("N1a", v1.n1("a"), f["N1a_720"]), ("N1c", v1.n1("c"), f["N1c_real_267"])):
+            compare(score(collect(stream, self.browser)), want, name, differs, [])
+        self.assertEqual(differs, {})
+
+    def test_invalid_input_is_never_read(self):
+        r = row_F11d(self.browser)
+        self.assertEqual(({k: v["v2"] for k, v in r["cases"].items() if v["v2"]}, {k: v["message"] for k, v in r["cases"].items() if v["errors"]}, r["one_bad_value"]["readings"], r["fallbacks"]), ({}, {}, 0, 0))
+        self.assertEqual([k for k, v in r["bundles"].items() if v == "loaded"], ["one bit changed, no hash", "as released"])
+
+    def test_no_reading_without_weights(self):
+        with Browser(bytes(len(Net().raw))) as empty:
+            self.assertEqual(score(collect(v1.clear_pulses(40), empty))["readings"], 0)
+
+    def test_still_reads_pulses(self):
+        """Keeps a version that refuses everything from passing the gate."""
+        self.assertGreaterEqual(score(collect(v1.clear_pulses(60), self.browser))["right"], 57)
+        weak = score([r for r in collect((i for i in weak_dark(v1.rng_for) if i["cell"] == "D"), self.browser)])
+        self.assertGreaterEqual(weak["right"], 140)
+        self.assertLessEqual(weak["w"], 1)
+
+    @unittest.skipUnless(HAVE_PEOPLE, "needs the cached CC BY windows")
+    def test_people_are_disjoint(self):
+        r = row_L2(self.browser)
+        self.assertTrue(r["lists"] and r["disjoint"] and r["only_expected_files"] and r["stored_ids_match"])
+
+    def test_white_and_blue_light_are_not_read(self):
+        fresh = collect((i for n, i in enumerate(unseen_light("browser-v2-audit-fresh")) if n % 4 == 0), self.browser)
+        other = self.rows((i for i in second_model(60)), "white screen") + self.rows((i for i in second_model(60)), "blue screen")
+        self.assertLessEqual(score(fresh + other)["w"], 1)
+
+    def test_other_cameras_and_dark_noisy_faces(self):
+        rows = self.rows(family_F7(), "a", 3) + self.rows(family_F7(), "b", 6) + self.rows(family_F15(), None, 8) + [r for r in self.rows(family_F5(), None, 4)]
+        self.assertLessEqual(score(rows)["w"], 1)
+
+    def test_fresh_negative_controls(self):
+        self.assertLessEqual(score(collect(v1.trials(sim.ALL_NEGATIVES, range(291000, 291040)), self.browser))["w"], 1)
+
+
+class Defects(Audit):
+    """What has to change. The numbers behind each are in AUDIT_V2_REPORT.md."""
+
+    @defect("coloured light: .*% wrong", "weights", "runtime")
+    def test_coloured_light_far_from_blood(self):
+        self.not_high(self.rows(family_F2(), "a", 2), "coloured light")
+
+    @defect("tunable white lamp: .*% wrong", "weights", "runtime")
+    def test_tunable_white_lamp(self):
+        self.not_high(self.rows(family_F3(), "a"), "tunable white lamp")
+
+    @defect("two lamps: .*% wrong", "weights", "runtime")
+    def test_two_lamps(self):
+        self.not_high(self.rows(family_F4(), "same rate"), "two lamps")
+
+    @defect("slow heart: .*% wrong", "weights", "runtime")
+    def test_slow_heart_is_not_doubled(self):
+        for arm in ("45 to 54, strong", "34 to 44, strong"):
+            self.not_high(self.rows(family_F8(), arm), "slow heart")
+        self.not_high(self.rows((i for i in slow_hearts(60)), "34"), "slow heart")
+
+    @defect("irregular beats: .*% wrong", "weights", "runtime")
+    def test_irregular_beats(self):
+        self.not_high(self.rows(family_F6(), "irregular") + self.rows(family_F6(1000), "irregular"), "irregular beats")
+
+    @defect("red near the top: .*% wrong", "weights", "runtime")
+    def test_red_near_the_top_of_the_range(self):
+        self.not_high(self.rows(family_F11(), "a"), "red near the top")
+
+    @defect("one channel pinned: .*% wrong", "weights", "runtime")
+    def test_one_channel_pinned(self):
+        self.not_high(self.rows(family_F11(), "b"), "one channel pinned")
+
+    @defect("the site's own halo: .*% wrong", "weights", "runtime", "page")
+    def test_own_halo_on_the_light_theme(self):
+        if not page_beats():
+            self.skipTest("nothing on the page beats while the camera measures")
+        self.not_high(self.rows(family_F12(), "light theme"), "the site's own halo")
+        self.not_high(self.rows(real_halo(60), "narrow"), "the site's own halo")
+
+    @defect("the card does not name", "MODEL_CARD.md")
+    def test_card_names_the_limits(self):
+        text = " ".join(script("MODEL_CARD.md").lower().split())
+        wanted = {"light other than green": r"greener than white|cyan (light|screens?|lamps?)", "rooms with coloured lamps": r"(pink|purple|colou?red)[- ](lamp|light|room|lit)", "slow hearts": r"(below|under) 55|slow heart|bradycardia|twice (the|its|their)",
+                  "irregular beats": r"irregular|arrhythmi", "failed gates": r"(four|4|three|3) of (the )?(eight|8)|gates? (failed|missed)|(failed|missed) .{0,40}gate",
+                  "the estimator without weights": r"built-in|builtin|untrained|pos/chrom|without weights", "coverage on new people": r"new people|twelve|12 (other|new|more) (people|participants)|does not generali[sz]e"}
+        missing = [k for k, pattern in wanted.items() if not re.search(pattern, text)]
+        self.assertEqual(missing, [], "the card does not name " + ", ".join(missing))
+
+    @defect("RESULTS.md leaves out", "RESULTS.md")
+    def test_results_tell_everything(self):
+        text = " ".join(script("RESULTS.md").split())
+        missing = [k for k, pattern in {"52 of 600 under tinted light": r"52 ?/ ?600", "the first scoring under lock 1": r"(?i)nine (evaluations|times|scorings)|first evaluation|(?<![0-9])1/1(?![0-9,])", "the live built-in estimator": r"ff7b5dc|0d17bbd|ca4bc6f"}.items() if not re.search(pattern, text)]
+        self.assertEqual(missing, [], "RESULTS.md leaves out " + ", ".join(missing))
+
+    @defect("not true for these weights", "model_py.py")
+    def test_statements_in_the_code(self):
+        net = Net()
+        x = net.normalise(next(v1.clear_pulses(1))["x"][None])
+        a, b = net.stack(x)[0], net.stack(x * np.float32(2))[0]
+        homogeneous = float(np.abs(b - 2 * a).max()) <= 1e-3 * float(np.abs(2 * a).max())
+        self.assertTrue(homogeneous or "homogeneity" not in script("model_py.py"), "exact homogeneity is promised, but not true for these weights")
+
+    @defect("promised in the lock", "flicker_sim.py", "PREREGISTRATION.md")
+    def test_training_light_holds_what_the_lock_promises(self):
+        from experiments.browser_v2 import flicker_sim as fs
+        rng = np.random.default_rng(1)
+        drawn = np.array([fs.sample_non_blood_illuminant(rng) for _ in range(5000)])
+        green = float(np.mean(drawn[:, 1] > 1.15 * np.maximum(drawn[:, 0], drawn[:, 2])))
+        told = "green-shifted" in (script("RESULTS.md") + script("MODEL_CARD.md")).lower()
+        self.assertTrue(green > 0 or told, "green-shifted light is promised in the lock, never drawn, and the results do not say so")
+
+    @defect("share a window", "train_browser_v2.py", "MODEL_CARD.md")
+    def test_training_and_development_share_no_window(self):
+        r = row_L4(self.browser)
+        self.assertEqual((r["evaluation_blocks_hit"], r["shared_with_development"]["scenarios"], r["real_face_seeds_shared"]), ({}, 0, []))
+        told = re.search(r"(?i)one of (the )?160|one development window|shared? .{0,40}development", script("MODEL_CARD.md"))
+        self.assertTrue(told or not r["shared_with_development"]["direct"], f"training and development share a window, seed {r['shared_with_development']['direct']}, and the card does not say so")
+
+    @defect("development seeds", "artifacts/mirrxor-browser-v2/manifest.json")
+    def test_manifest_names_the_development_seeds_used(self):
+        used = row_L4(self.browser)["development_scenarios"]
+        said = json.loads((BUNDLE / "manifest.json").read_text())["provenance"]["datasets"][0].get("dev_seed_block")
+        self.assertEqual(said, f"{used[0]}..{used[1]}", "the manifest names other development seeds than the code uses")
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["study"]:
+    if sys.argv[1:2] == ["repair"]:
+        write_repair(sys.argv[2])
+    elif sys.argv[1:2] == ["study"]:
         main(sys.argv[2:])
     elif sys.argv[1:2] in (["torch"], ["mlx"]):
         print(json.dumps(torch_part() if sys.argv[1] == "torch" else mlx_part(), indent=1, default=str))
