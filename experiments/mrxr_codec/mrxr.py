@@ -240,6 +240,45 @@ def _validate_header_fields(
     return spec
 
 
+def evaluate_roi_hygiene(roi_rects_norm: Sequence[Sequence[int]]) -> Dict[str, object]:
+    """ROI De-Identification Hygiene Gate (matches mrxr.mjs evaluateRoiHygiene geometry checks)."""
+    if not isinstance(roi_rects_norm, (list, tuple)) or len(roi_rects_norm) != 4:
+        return {"ok": False, "reasons": ["invalid_roi_rects"]}
+    norm: List[Tuple[float, float, float, float]] = []
+    for rect in roi_rects_norm:
+        if not isinstance(rect, (list, tuple)) or len(rect) != 4:
+            return {"ok": False, "reasons": ["invalid_roi_rects"]}
+        x, y, w, h = rect
+        if any(isinstance(v, bool) or not isinstance(v, int) or not (0 <= v <= 65535) for v in (x, y, w, h)):
+            return {"ok": False, "reasons": ["invalid_roi_rects"]}
+        if w == 0 or h == 0 or x + w > 65535 or y + h > 65535:
+            return {"ok": False, "reasons": ["invalid_roi_rects"]}
+        norm.append((x / 65535.0, y / 65535.0, w / 65535.0, h / 65535.0))
+
+    forehead, left_cheek, right_cheek, bg_ref = norm
+    reasons: List[str] = []
+    # Periocular exclusion band: y in [0.38, 0.46]
+    if forehead[1] + forehead[3] > 0.38:
+        reasons.append("forehead_periocular_bleed")
+    if left_cheek[1] < 0.46 or right_cheek[1] < 0.46:
+        reasons.append("cheek_periocular_bleed")
+    # Mouth/lip exclusion: y > 0.68
+    if left_cheek[1] + left_cheek[3] > 0.68 or right_cheek[1] + right_cheek[3] > 0.68:
+        reasons.append("cheek_oral_bleed")
+    # Nasal bridge exclusion: x in [0.48, 0.52]
+    if left_cheek[0] + left_cheek[2] > 0.48 or right_cheek[0] < 0.52:
+        reasons.append("cheek_nasal_bleed")
+
+    def _overlaps(a: Tuple[float, float, float, float], b: Tuple[float, float, float, float]) -> bool:
+        return a[0] < b[0] + b[2] and a[0] + a[2] > b[0] and a[1] < b[1] + b[3] and a[1] + a[3] > b[1]
+
+    for label, box in (("forehead", forehead), ("left_cheek", left_cheek), ("right_cheek", right_cheek)):
+        if _overlaps(box, bg_ref):
+            reasons.append(f"bg_overlaps_{label}")
+
+    return {"ok": len(reasons) == 0, "reasons": reasons}
+
+
 def _validate_telemetry(rec: TelemetryFrame, frame_index: int, prev_pts_us: int) -> None:
     if not (0 <= rec.pts_us <= MAX_PTS_US):
         raise MrxrError("INVALID_PTS", f"Invalid pts_us={rec.pts_us} at frame {frame_index}")
@@ -260,6 +299,12 @@ def _validate_telemetry(rec: TelemetryFrame, frame_index: int, prev_pts_us: int)
             raise MrxrError("INVALID_ROI_RECTS", f"roi_rects_norm[{t_idx}] out of u16 range")
         if w == 0 or h == 0 or x + w > 65535 or y + h > 65535:
             raise MrxrError("INVALID_ROI_RECTS", f"roi_rects_norm[{t_idx}] out of normalized bounds")
+    hygiene = evaluate_roi_hygiene(rec.roi_rects_norm)
+    if not hygiene["ok"]:
+        raise MrxrError(
+            "INVALID_ROI_RECTS",
+            f"ROI hygiene violation at frame {frame_index}: {','.join(hygiene['reasons'])}",
+        )
     if len(rec.skin_frac_milli) != 3 or any(not (0 <= s <= 1000) for s in rec.skin_frac_milli):
         raise MrxrError("INVALID_SKIN_FRAC", f"Invalid skin_frac_milli at frame {frame_index}")
     if not (0 <= rec.clip_frac_milli <= 1000):
@@ -399,6 +444,12 @@ def encode_mrxr(
     frame_count = len(telemetry)
     if frame_count == 0:
         raise MrxrError("INVALID_TELEMETRY", "telemetry must be non-empty")
+    if (
+        isinstance(keyframe_interval, bool)
+        or not isinstance(keyframe_interval, int)
+        or not (1 <= keyframe_interval <= MAX_KEYFRAME_INTERVAL)
+    ):
+        raise MrxrError("INVALID_KEYFRAME_INTERVAL", f"keyframeInterval must be in 1..{MAX_KEYFRAME_INTERVAL}")
     chunk_count = (frame_count + keyframe_interval - 1) // keyframe_interval
     spec = _validate_header_fields(
         profile, flags, keyframe_interval, frame_count, nominal_fps_milli, chunk_count

@@ -188,6 +188,13 @@ function validateTelemetryEntry(entry, frameIndex, prevPtsUs) {
       throw new MrxrError('INVALID_ROI_RECTS', `roiRectsNorm[${t}] out of normalized bounds at frame ${frameIndex}`);
     }
   }
+  const hygiene = evaluateRoiHygiene({ roiRectsNorm });
+  if (!hygiene.ok) {
+    throw new MrxrError(
+      'INVALID_ROI_RECTS',
+      `ROI hygiene violation at frame ${frameIndex}: ${hygiene.reasons.join(',')}`
+    );
+  }
   if (!Array.isArray(skinFracMilli) || skinFracMilli.length !== 3) {
     throw new MrxrError('INVALID_SKIN_FRAC', `skinFracMilli must have 3 entries at frame ${frameIndex}`);
   }
@@ -390,9 +397,9 @@ export async function inflateRawBounded(bytes, expectedLen, targetBuf = null, { 
   if (!useWebStream) {
     const zlib = await getNodeZlib();
     if (zlib) {
-      let buf;
+      let res;
       try {
-        buf = zlib.inflateRawSync(input, { maxOutputLength: expectedLen });
+        res = zlib.inflateRawSync(input, { maxOutputLength: expectedLen, info: true });
       } catch (err) {
         if (err && err.code === 'ERR_BUFFER_TOO_LARGE') {
           throw new MrxrError(
@@ -401,6 +408,14 @@ export async function inflateRawBounded(bytes, expectedLen, targetBuf = null, { 
           );
         }
         throw new MrxrError('CORRUPT_DEFLATE', `Deflate decompression failed: ${err.message}`);
+      }
+      const buf = res.buffer;
+      if (res.engine.bytesWritten !== input.byteLength) {
+        releaseUnpooledBuffer(buf);
+        throw new MrxrError(
+          'CORRUPT_DEFLATE',
+          `Deflate stream has ${input.byteLength - res.engine.bytesWritten} unexpected trailing byte(s) inside chunk`
+        );
       }
       if (buf.byteLength !== expectedLen) {
         releaseUnpooledBuffer(buf);
@@ -757,6 +772,22 @@ export function evaluateRoiHygiene({ roiRectsNorm, frameTiles = null, minSkinFra
   const reasons = [];
   if (!Array.isArray(roiRectsNorm) || roiRectsNorm.length !== 4) {
     return { ok: false, reasons: ['invalid_roi_rects'] };
+  }
+  for (let t = 0; t < 4; t++) {
+    const rect = roiRectsNorm[t];
+    if (!Array.isArray(rect) || rect.length !== 4) {
+      return { ok: false, reasons: ['invalid_roi_rects'] };
+    }
+    const [x, y, w, h] = rect;
+    if (
+      !Number.isInteger(x) || !Number.isInteger(y) ||
+      !Number.isInteger(w) || !Number.isInteger(h) ||
+      x < 0 || y < 0 || w <= 0 || h <= 0 ||
+      x > 65535 || y > 65535 || w > 65535 || h > 65535 ||
+      x + w > 65535 || y + h > 65535
+    ) {
+      return { ok: false, reasons: ['invalid_roi_rects'] };
+    }
   }
   const norm = roiRectsNorm.map(([x, y, w, h]) => ({
     x: x / 65535,

@@ -66,10 +66,13 @@ class TestEphemeralStore(unittest.TestCase):
             Path(tmpdir) / "staging",
             puller_x25519_pub=puller.x25519_pub,
             puller_ed25519_pub=puller.ed25519_pub,
+            audit_salt=b"t" * 32,
             ttl_sec=ttl_sec,
             max_staged_clips=max_staged_clips,
+            allow_ignored_ownership=True,
             clock=clock,
         )
+        self.addCleanup(store.close)
         return clock, puller, store
 
     def test_rfc7748_x25519_vector_and_low_order_rejection(self) -> None:
@@ -349,10 +352,11 @@ class TestEphemeralStore(unittest.TestCase):
             c4 = store.stage_clip(self.sample_mrxr, sub_hash=sub_a, token_iat=revoke_ts + 1)
             self.assertEqual(c4["state"], "STAGED")
 
-            # Revocation directive queued for offline Pull CLI
+            # Revocation directive queued for offline Pull CLI (salted subRef only, zero raw subHash)
             pending = json.loads(store.revocations_path.read_text(encoding="utf-8"))
             self.assertEqual(len(pending), 1)
-            self.assertEqual(pending[0]["subHash"], sub_a)
+            self.assertNotIn("subHash", pending[0])
+            self.assertEqual(pending[0]["subRef"], store._salted_ref(sub_a))
             self.assertEqual(pending[0]["ingestId"], "*")
 
             # Pull remaining clips and verify audit chain
@@ -365,9 +369,9 @@ class TestEphemeralStore(unittest.TestCase):
     def test_g5_7_startup_orphan_sweep_quota_and_invalid_clip_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             clock, _, store = self._make_env(tmp, max_staged_clips=1)
-            # Plant stray .part and unindexed .enc/.key files simulating SIGKILL crash
-            orphan_part = store.clips_dir / "deadbeef.enc.part"
-            orphan_enc = store.clips_dir / "unindexed123.enc"
+            # Plant stray store-owned .part and unindexed .enc files (32-hex canonical IDs) simulating SIGKILL crash
+            orphan_part = store.clips_dir / ("deadbeef" * 4 + ".enc.part")
+            orphan_enc = store.clips_dir / ("0123456789abcdef" * 2 + ".enc")
             orphan_part.write_bytes(b"partial")
             orphan_enc.write_bytes(b"stray")
 
