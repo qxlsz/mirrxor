@@ -1,0 +1,1785 @@
+{
+  "schema": "shared_noise_guard/v1",
+  "seeds": {
+    "start": 12000,
+    "end": 12099,
+    "count": 100
+  },
+  "total_trials": 1700,
+  "runtime": {
+    "wall_seconds": 21.992,
+    "peak_rss_mb": 21.81
+  },
+  "scenario_broadband_common": {
+    "neg_flat": {
+      "mean": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "neg_white_indep": {
+      "mean": 0.3462,
+      "min": 0.312,
+      "max": 0.3798
+    },
+    "neg_white_mix50": {
+      "mean": 0.7593,
+      "min": 0.7379,
+      "max": 0.7782
+    },
+    "neg_smix30": {
+      "mean": 0.5808,
+      "min": 0.4757,
+      "max": 0.6539
+    },
+    "neg_smix50": {
+      "mean": 0.7706,
+      "min": 0.7244,
+      "max": 0.8277
+    },
+    "neg_smix60": {
+      "mean": 0.8569,
+      "min": 0.83,
+      "max": 0.8864
+    },
+    "neg_illum_shared_band": {
+      "mean": 0.8233,
+      "min": 0.7263,
+      "max": 0.8909
+    },
+    "neg_ar2_narrow_noise": {
+      "mean": 0.6357,
+      "min": 0.5427,
+      "max": 0.7387
+    },
+    "neg_block_shuffle_pulse": {
+      "mean": 0.9393,
+      "min": 0.902,
+      "max": 0.9685
+    },
+    "neg_phase_jump_bvp": {
+      "mean": 0.9226,
+      "min": 0.8714,
+      "max": 0.9544
+    },
+    "neg_periodic_illum": {
+      "mean": 0.9773,
+      "min": 0.9517,
+      "max": 0.9909
+    },
+    "neg_roi_phase_scrambled": {
+      "mean": 0.8215,
+      "min": 0.686,
+      "max": 0.9053
+    },
+    "pos_clean": {
+      "mean": 0.9357,
+      "min": 0.8889,
+      "max": 0.9592
+    },
+    "pos_moderate_snr": {
+      "mean": 0.9305,
+      "min": 0.8814,
+      "max": 0.9584
+    },
+    "pos_low_snr": {
+      "mean": 0.9431,
+      "min": 0.8998,
+      "max": 0.9652
+    },
+    "pos_high_common_starved": {
+      "mean": 0.9971,
+      "min": 0.9952,
+      "max": 0.9984
+    },
+    "pos_low_common_starved": {
+      "mean": 0.3589,
+      "min": 0.2766,
+      "max": 0.4363
+    }
+  },
+  "discriminators": {
+    "D0_v04_proxy": {
+      "all_gates_pass": false,
+      "gates": {
+        "G1_legacy_zero_fa": true,
+        "G2_smoothed_shared_le_1pct": false,
+        "G3_shuffled_decoys_le_1pct": false,
+        "G4_clean_mod_recall_ge_95pct": false,
+        "G5_spatial_starved_ge_90pct": false,
+        "G6_low_snr_ge_70pct": false,
+        "G7_resource_budget": false
+      },
+      "pooled": {
+        "legacy_fa": "0/300",
+        "legacy_fa_rate": 0.0,
+        "smoothed_shared_fa": "191/500",
+        "smoothed_shared_fa_rate": 0.382,
+        "smoothed_shared_max_scenario_fa": 0.68,
+        "shuffled_decoy_fa": "7/400",
+        "shuffled_decoy_fa_rate": 0.0175,
+        "shuffled_decoy_max_scenario_fa": 0.07
+      },
+      "roc_auc_all_neg": 0.263984,
+      "roc_auc_hard_neg": 0.182312,
+      "scenarios": {
+        "neg_flat": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "flat": 100
+          }
+        },
+        "neg_white_indep": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "temporal_noise": 95,
+            "edge": 5
+          }
+        },
+        "neg_white_mix50": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "temporal_noise": 94,
+            "edge": 6
+          }
+        },
+        "neg_smix30": {
+          "total": 100,
+          "accepted": 31,
+          "rate": 0.31,
+          "top_reasons": {
+            "competing_peak": 35,
+            "ok": 31,
+            "pos_disagreement": 26,
+            "outside_band": 4
+          }
+        },
+        "neg_smix50": {
+          "total": 100,
+          "accepted": 39,
+          "rate": 0.39,
+          "top_reasons": {
+            "ok": 39,
+            "competing_peak": 26,
+            "pos_disagreement": 23,
+            "outside_band": 5
+          }
+        },
+        "neg_smix60": {
+          "total": 100,
+          "accepted": 31,
+          "rate": 0.31,
+          "top_reasons": {
+            "pos_disagreement": 32,
+            "ok": 31,
+            "competing_peak": 25,
+            "outside_band": 7
+          }
+        },
+        "neg_illum_shared_band": {
+          "total": 100,
+          "accepted": 22,
+          "rate": 0.22,
+          "top_reasons": {
+            "pos_disagreement": 30,
+            "edge": 26,
+            "ok": 22,
+            "competing_peak": 11
+          }
+        },
+        "neg_ar2_narrow_noise": {
+          "total": 100,
+          "accepted": 68,
+          "rate": 0.68,
+          "top_reasons": {
+            "ok": 68,
+            "competing_peak": 26,
+            "pos_disagreement": 5,
+            "weak_peak": 1
+          }
+        },
+        "neg_block_shuffle_pulse": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "spatial_correlation": 95,
+            "edge": 5
+          }
+        },
+        "neg_phase_jump_bvp": {
+          "total": 100,
+          "accepted": 7,
+          "rate": 0.07,
+          "top_reasons": {
+            "spatial_correlation": 83,
+            "ok": 7,
+            "competing_peak": 5,
+            "edge": 3
+          }
+        },
+        "neg_periodic_illum": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "spatial_correlation": 98,
+            "edge": 2
+          }
+        },
+        "neg_roi_phase_scrambled": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "unstable": 99,
+            "spatial_correlation": 1
+          }
+        },
+        "pos_clean": {
+          "total": 100,
+          "accepted": 3,
+          "rate": 0.03,
+          "top_reasons": {
+            "spatial_correlation": 91,
+            "edge": 6,
+            "ok": 3
+          },
+          "within5": 3,
+          "yield5": 0.03,
+          "over10": 0,
+          "mae": 0.5292
+        },
+        "pos_moderate_snr": {
+          "total": 100,
+          "accepted": 5,
+          "rate": 0.05,
+          "top_reasons": {
+            "spatial_correlation": 89,
+            "edge": 6,
+            "ok": 5
+          },
+          "within5": 5,
+          "yield5": 0.05,
+          "over10": 0,
+          "mae": 0.3844
+        },
+        "pos_low_snr": {
+          "total": 100,
+          "accepted": 1,
+          "rate": 0.01,
+          "top_reasons": {
+            "spatial_correlation": 94,
+            "edge": 5,
+            "ok": 1
+          },
+          "within5": 1,
+          "yield5": 0.01,
+          "over10": 0,
+          "mae": 0.6409
+        },
+        "pos_high_common_starved": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "spatial_correlation": 95,
+            "edge": 5
+          },
+          "within5": 0,
+          "yield5": 0.0,
+          "over10": 0,
+          "mae": null
+        },
+        "pos_low_common_starved": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "spatial_correlation": 95,
+            "edge": 5
+          },
+          "within5": 0,
+          "yield5": 0.0,
+          "over10": 0,
+          "mae": null
+        }
+      }
+    },
+    "D1_chrom_orthog": {
+      "all_gates_pass": false,
+      "gates": {
+        "G1_legacy_zero_fa": false,
+        "G2_smoothed_shared_le_1pct": false,
+        "G3_shuffled_decoys_le_1pct": false,
+        "G4_clean_mod_recall_ge_95pct": true,
+        "G5_spatial_starved_ge_90pct": true,
+        "G6_low_snr_ge_70pct": true,
+        "G7_resource_budget": false
+      },
+      "pooled": {
+        "legacy_fa": "23/300",
+        "legacy_fa_rate": 0.076667,
+        "smoothed_shared_fa": "308/500",
+        "smoothed_shared_fa_rate": 0.616,
+        "smoothed_shared_max_scenario_fa": 0.87,
+        "shuffled_decoy_fa": "209/400",
+        "shuffled_decoy_fa_rate": 0.5225,
+        "shuffled_decoy_max_scenario_fa": 1.0
+      },
+      "roc_auc_all_neg": 0.92739,
+      "roc_auc_hard_neg": 0.903898,
+      "scenarios": {
+        "neg_flat": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "flat": 100
+          }
+        },
+        "neg_white_indep": {
+          "total": 100,
+          "accepted": 13,
+          "rate": 0.13,
+          "top_reasons": {
+            "low_snr": 87,
+            "ok": 13
+          }
+        },
+        "neg_white_mix50": {
+          "total": 100,
+          "accepted": 10,
+          "rate": 0.1,
+          "top_reasons": {
+            "low_snr": 90,
+            "ok": 10
+          }
+        },
+        "neg_smix30": {
+          "total": 100,
+          "accepted": 75,
+          "rate": 0.75,
+          "top_reasons": {
+            "ok": 75,
+            "low_snr": 25
+          }
+        },
+        "neg_smix50": {
+          "total": 100,
+          "accepted": 75,
+          "rate": 0.75,
+          "top_reasons": {
+            "ok": 75,
+            "low_snr": 25
+          }
+        },
+        "neg_smix60": {
+          "total": 100,
+          "accepted": 70,
+          "rate": 0.7,
+          "top_reasons": {
+            "ok": 70,
+            "low_snr": 30
+          }
+        },
+        "neg_illum_shared_band": {
+          "total": 100,
+          "accepted": 1,
+          "rate": 0.01,
+          "top_reasons": {
+            "low_snr": 78,
+            "illumination_axis": 21,
+            "ok": 1
+          }
+        },
+        "neg_ar2_narrow_noise": {
+          "total": 100,
+          "accepted": 87,
+          "rate": 0.87,
+          "top_reasons": {
+            "ok": 87,
+            "low_snr": 13
+          }
+        },
+        "neg_block_shuffle_pulse": {
+          "total": 100,
+          "accepted": 41,
+          "rate": 0.41,
+          "top_reasons": {
+            "low_snr": 59,
+            "ok": 41
+          }
+        },
+        "neg_phase_jump_bvp": {
+          "total": 100,
+          "accepted": 67,
+          "rate": 0.67,
+          "top_reasons": {
+            "ok": 67,
+            "low_snr": 33
+          }
+        },
+        "neg_periodic_illum": {
+          "total": 100,
+          "accepted": 1,
+          "rate": 0.01,
+          "top_reasons": {
+            "illumination_axis": 72,
+            "low_snr": 27,
+            "ok": 1
+          }
+        },
+        "neg_roi_phase_scrambled": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          }
+        },
+        "pos_clean": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0434
+        },
+        "pos_moderate_snr": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0879
+        },
+        "pos_low_snr": {
+          "total": 100,
+          "accepted": 97,
+          "rate": 0.97,
+          "top_reasons": {
+            "ok": 97,
+            "illumination_axis": 3
+          },
+          "within5": 97,
+          "yield5": 0.97,
+          "over10": 0,
+          "mae": 0.1872
+        },
+        "pos_high_common_starved": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0879
+        },
+        "pos_low_common_starved": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0883
+        }
+      }
+    },
+    "D2_bvp_vector_angle": {
+      "all_gates_pass": false,
+      "gates": {
+        "G1_legacy_zero_fa": true,
+        "G2_smoothed_shared_le_1pct": false,
+        "G3_shuffled_decoys_le_1pct": false,
+        "G4_clean_mod_recall_ge_95pct": false,
+        "G5_spatial_starved_ge_90pct": true,
+        "G6_low_snr_ge_70pct": false,
+        "G7_resource_budget": false
+      },
+      "pooled": {
+        "legacy_fa": "0/300",
+        "legacy_fa_rate": 0.0,
+        "smoothed_shared_fa": "17/500",
+        "smoothed_shared_fa_rate": 0.034,
+        "smoothed_shared_max_scenario_fa": 0.07,
+        "shuffled_decoy_fa": "197/400",
+        "shuffled_decoy_fa_rate": 0.4925,
+        "shuffled_decoy_max_scenario_fa": 1.0
+      },
+      "roc_auc_all_neg": 0.879278,
+      "roc_auc_hard_neg": 0.844951,
+      "scenarios": {
+        "neg_flat": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "flat": 100
+          }
+        },
+        "neg_white_indep": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "low_snr": 87,
+            "bvp_angle_3d": 13
+          }
+        },
+        "neg_white_mix50": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "low_snr": 90,
+            "bvp_angle_3d": 10
+          }
+        },
+        "neg_smix30": {
+          "total": 100,
+          "accepted": 4,
+          "rate": 0.04,
+          "top_reasons": {
+            "bvp_angle_3d": 71,
+            "low_snr": 25,
+            "ok": 4
+          }
+        },
+        "neg_smix50": {
+          "total": 100,
+          "accepted": 4,
+          "rate": 0.04,
+          "top_reasons": {
+            "bvp_angle_3d": 71,
+            "low_snr": 25,
+            "ok": 4
+          }
+        },
+        "neg_smix60": {
+          "total": 100,
+          "accepted": 7,
+          "rate": 0.07,
+          "top_reasons": {
+            "bvp_angle_3d": 63,
+            "low_snr": 30,
+            "ok": 7
+          }
+        },
+        "neg_illum_shared_band": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "low_snr": 78,
+            "illumination_axis": 21,
+            "bvp_angle_3d": 1
+          }
+        },
+        "neg_ar2_narrow_noise": {
+          "total": 100,
+          "accepted": 2,
+          "rate": 0.02,
+          "top_reasons": {
+            "bvp_angle_3d": 83,
+            "low_snr": 13,
+            "bvp_angle_chrom": 2,
+            "ok": 2
+          }
+        },
+        "neg_block_shuffle_pulse": {
+          "total": 100,
+          "accepted": 30,
+          "rate": 0.3,
+          "top_reasons": {
+            "low_snr": 59,
+            "ok": 30,
+            "bvp_angle_3d": 7,
+            "closer_to_illum": 4
+          }
+        },
+        "neg_phase_jump_bvp": {
+          "total": 100,
+          "accepted": 67,
+          "rate": 0.67,
+          "top_reasons": {
+            "ok": 67,
+            "low_snr": 33
+          }
+        },
+        "neg_periodic_illum": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "illumination_axis": 72,
+            "low_snr": 27,
+            "bvp_angle_3d": 1
+          }
+        },
+        "neg_roi_phase_scrambled": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          }
+        },
+        "pos_clean": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0434
+        },
+        "pos_moderate_snr": {
+          "total": 100,
+          "accepted": 94,
+          "rate": 0.94,
+          "top_reasons": {
+            "ok": 94,
+            "closer_to_illum": 3,
+            "bvp_angle_3d": 3
+          },
+          "within5": 94,
+          "yield5": 0.94,
+          "over10": 0,
+          "mae": 0.089
+        },
+        "pos_low_snr": {
+          "total": 100,
+          "accepted": 65,
+          "rate": 0.65,
+          "top_reasons": {
+            "ok": 65,
+            "bvp_angle_3d": 18,
+            "closer_to_illum": 14,
+            "illumination_axis": 3
+          },
+          "within5": 65,
+          "yield5": 0.65,
+          "over10": 0,
+          "mae": 0.189
+        },
+        "pos_high_common_starved": {
+          "total": 100,
+          "accepted": 97,
+          "rate": 0.97,
+          "top_reasons": {
+            "ok": 97,
+            "bvp_angle_3d": 2,
+            "closer_to_illum": 1
+          },
+          "within5": 97,
+          "yield5": 0.97,
+          "over10": 0,
+          "mae": 0.0872
+        },
+        "pos_low_common_starved": {
+          "total": 100,
+          "accepted": 99,
+          "rate": 0.99,
+          "top_reasons": {
+            "ok": 99,
+            "closer_to_illum": 1
+          },
+          "within5": 99,
+          "yield5": 0.99,
+          "over10": 0,
+          "mae": 0.0881
+        }
+      }
+    },
+    "D3_temporal_coherence": {
+      "all_gates_pass": false,
+      "gates": {
+        "G1_legacy_zero_fa": true,
+        "G2_smoothed_shared_le_1pct": false,
+        "G3_shuffled_decoys_le_1pct": false,
+        "G4_clean_mod_recall_ge_95pct": true,
+        "G5_spatial_starved_ge_90pct": true,
+        "G6_low_snr_ge_70pct": true,
+        "G7_resource_budget": false
+      },
+      "pooled": {
+        "legacy_fa": "0/300",
+        "legacy_fa_rate": 0.0,
+        "smoothed_shared_fa": "8/500",
+        "smoothed_shared_fa_rate": 0.016,
+        "smoothed_shared_max_scenario_fa": 0.06,
+        "shuffled_decoy_fa": "170/400",
+        "shuffled_decoy_fa_rate": 0.425,
+        "shuffled_decoy_max_scenario_fa": 0.98
+      },
+      "roc_auc_all_neg": 0.93236,
+      "roc_auc_hard_neg": 0.909849,
+      "scenarios": {
+        "neg_flat": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "flat": 100
+          }
+        },
+        "neg_white_indep": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "low_snr": 94,
+            "subwindow_disagree": 5,
+            "short_coherence": 1
+          }
+        },
+        "neg_white_mix50": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "low_snr": 98,
+            "subwindow_disagree": 2
+          }
+        },
+        "neg_smix30": {
+          "total": 100,
+          "accepted": 1,
+          "rate": 0.01,
+          "top_reasons": {
+            "subwindow_disagree": 52,
+            "low_snr": 38,
+            "short_coherence": 9,
+            "ok": 1
+          }
+        },
+        "neg_smix50": {
+          "total": 100,
+          "accepted": 1,
+          "rate": 0.01,
+          "top_reasons": {
+            "subwindow_disagree": 53,
+            "low_snr": 40,
+            "short_coherence": 6,
+            "ok": 1
+          }
+        },
+        "neg_smix60": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "subwindow_disagree": 53,
+            "low_snr": 41,
+            "short_coherence": 6
+          }
+        },
+        "neg_illum_shared_band": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "low_snr": 85,
+            "subwindow_disagree": 13,
+            "subwindow_weak": 1,
+            "short_coherence": 1
+          }
+        },
+        "neg_ar2_narrow_noise": {
+          "total": 100,
+          "accepted": 6,
+          "rate": 0.06,
+          "top_reasons": {
+            "subwindow_disagree": 53,
+            "short_coherence": 22,
+            "low_snr": 19,
+            "ok": 6
+          }
+        },
+        "neg_block_shuffle_pulse": {
+          "total": 100,
+          "accepted": 2,
+          "rate": 0.02,
+          "top_reasons": {
+            "low_snr": 71,
+            "subwindow_disagree": 21,
+            "short_coherence": 6,
+            "ok": 2
+          }
+        },
+        "neg_phase_jump_bvp": {
+          "total": 100,
+          "accepted": 4,
+          "rate": 0.04,
+          "top_reasons": {
+            "low_snr": 46,
+            "subwindow_disagree": 36,
+            "short_coherence": 14,
+            "ok": 4
+          }
+        },
+        "neg_periodic_illum": {
+          "total": 100,
+          "accepted": 66,
+          "rate": 0.66,
+          "top_reasons": {
+            "ok": 66,
+            "low_snr": 28,
+            "short_coherence": 4,
+            "subwindow_disagree": 2
+          }
+        },
+        "neg_roi_phase_scrambled": {
+          "total": 100,
+          "accepted": 98,
+          "rate": 0.98,
+          "top_reasons": {
+            "ok": 98,
+            "short_coherence": 2
+          }
+        },
+        "pos_clean": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0434
+        },
+        "pos_moderate_snr": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0879
+        },
+        "pos_low_snr": {
+          "total": 100,
+          "accepted": 99,
+          "rate": 0.99,
+          "top_reasons": {
+            "ok": 99,
+            "subwindow_disagree": 1
+          },
+          "within5": 99,
+          "yield5": 0.99,
+          "over10": 0,
+          "mae": 0.1871
+        },
+        "pos_high_common_starved": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0879
+        },
+        "pos_low_common_starved": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0883
+        }
+      }
+    },
+    "D4_harmonic_structure": {
+      "all_gates_pass": false,
+      "gates": {
+        "G1_legacy_zero_fa": false,
+        "G2_smoothed_shared_le_1pct": false,
+        "G3_shuffled_decoys_le_1pct": false,
+        "G4_clean_mod_recall_ge_95pct": true,
+        "G5_spatial_starved_ge_90pct": true,
+        "G6_low_snr_ge_70pct": false,
+        "G7_resource_budget": false
+      },
+      "pooled": {
+        "legacy_fa": "2/300",
+        "legacy_fa_rate": 0.006667,
+        "smoothed_shared_fa": "30/500",
+        "smoothed_shared_fa_rate": 0.06,
+        "smoothed_shared_max_scenario_fa": 0.1,
+        "shuffled_decoy_fa": "66/400",
+        "shuffled_decoy_fa_rate": 0.165,
+        "shuffled_decoy_max_scenario_fa": 0.31
+      },
+      "roc_auc_all_neg": 0.95327,
+      "roc_auc_hard_neg": 0.944338,
+      "scenarios": {
+        "neg_flat": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "flat": 100
+          }
+        },
+        "neg_white_indep": {
+          "total": 100,
+          "accepted": 2,
+          "rate": 0.02,
+          "top_reasons": {
+            "low_snr": 87,
+            "weak_h2": 8,
+            "low_bicoherence": 3,
+            "ok": 2
+          }
+        },
+        "neg_white_mix50": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "low_snr": 90,
+            "weak_h2": 9,
+            "low_bicoherence": 1
+          }
+        },
+        "neg_smix30": {
+          "total": 100,
+          "accepted": 8,
+          "rate": 0.08,
+          "top_reasons": {
+            "weak_h2": 48,
+            "low_snr": 25,
+            "low_bicoherence": 19,
+            "ok": 8
+          }
+        },
+        "neg_smix50": {
+          "total": 100,
+          "accepted": 6,
+          "rate": 0.06,
+          "top_reasons": {
+            "weak_h2": 48,
+            "low_snr": 25,
+            "low_bicoherence": 21,
+            "ok": 6
+          }
+        },
+        "neg_smix60": {
+          "total": 100,
+          "accepted": 4,
+          "rate": 0.04,
+          "top_reasons": {
+            "weak_h2": 45,
+            "low_snr": 30,
+            "low_bicoherence": 21,
+            "ok": 4
+          }
+        },
+        "neg_illum_shared_band": {
+          "total": 100,
+          "accepted": 2,
+          "rate": 0.02,
+          "top_reasons": {
+            "low_snr": 78,
+            "weak_h2": 17,
+            "low_bicoherence": 3,
+            "ok": 2
+          }
+        },
+        "neg_ar2_narrow_noise": {
+          "total": 100,
+          "accepted": 10,
+          "rate": 0.1,
+          "top_reasons": {
+            "weak_h2": 65,
+            "low_snr": 13,
+            "low_bicoherence": 12,
+            "ok": 10
+          }
+        },
+        "neg_block_shuffle_pulse": {
+          "total": 100,
+          "accepted": 4,
+          "rate": 0.04,
+          "top_reasons": {
+            "low_snr": 59,
+            "weak_h2": 29,
+            "low_bicoherence": 8,
+            "ok": 4
+          }
+        },
+        "neg_phase_jump_bvp": {
+          "total": 100,
+          "accepted": 1,
+          "rate": 0.01,
+          "top_reasons": {
+            "weak_h2": 56,
+            "low_snr": 33,
+            "low_bicoherence": 10,
+            "ok": 1
+          }
+        },
+        "neg_periodic_illum": {
+          "total": 100,
+          "accepted": 30,
+          "rate": 0.3,
+          "top_reasons": {
+            "weak_h2": 33,
+            "ok": 30,
+            "low_snr": 27,
+            "low_bicoherence": 10
+          }
+        },
+        "neg_roi_phase_scrambled": {
+          "total": 100,
+          "accepted": 31,
+          "rate": 0.31,
+          "top_reasons": {
+            "weak_h2": 53,
+            "ok": 31,
+            "low_bicoherence": 16
+          }
+        },
+        "pos_clean": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0434
+        },
+        "pos_moderate_snr": {
+          "total": 100,
+          "accepted": 97,
+          "rate": 0.97,
+          "top_reasons": {
+            "ok": 97,
+            "weak_h2": 3
+          },
+          "within5": 97,
+          "yield5": 0.97,
+          "over10": 0,
+          "mae": 0.0868
+        },
+        "pos_low_snr": {
+          "total": 100,
+          "accepted": 50,
+          "rate": 0.5,
+          "top_reasons": {
+            "ok": 50,
+            "weak_h2": 42,
+            "low_bicoherence": 8
+          },
+          "within5": 50,
+          "yield5": 0.5,
+          "over10": 0,
+          "mae": 0.2002
+        },
+        "pos_high_common_starved": {
+          "total": 100,
+          "accepted": 95,
+          "rate": 0.95,
+          "top_reasons": {
+            "ok": 95,
+            "weak_h2": 4,
+            "low_bicoherence": 1
+          },
+          "within5": 95,
+          "yield5": 0.95,
+          "over10": 0,
+          "mae": 0.0864
+        },
+        "pos_low_common_starved": {
+          "total": 100,
+          "accepted": 95,
+          "rate": 0.95,
+          "top_reasons": {
+            "ok": 95,
+            "weak_h2": 4,
+            "low_bicoherence": 1
+          },
+          "within5": 95,
+          "yield5": 0.95,
+          "over10": 0,
+          "mae": 0.0864
+        }
+      }
+    },
+    "D5_cross_roi_coherence": {
+      "all_gates_pass": false,
+      "gates": {
+        "G1_legacy_zero_fa": false,
+        "G2_smoothed_shared_le_1pct": false,
+        "G3_shuffled_decoys_le_1pct": false,
+        "G4_clean_mod_recall_ge_95pct": true,
+        "G5_spatial_starved_ge_90pct": true,
+        "G6_low_snr_ge_70pct": true,
+        "G7_resource_budget": false
+      },
+      "pooled": {
+        "legacy_fa": "12/300",
+        "legacy_fa_rate": 0.04,
+        "smoothed_shared_fa": "286/500",
+        "smoothed_shared_fa_rate": 0.572,
+        "smoothed_shared_max_scenario_fa": 0.8,
+        "shuffled_decoy_fa": "177/400",
+        "shuffled_decoy_fa_rate": 0.4425,
+        "shuffled_decoy_max_scenario_fa": 0.69
+      },
+      "roc_auc_all_neg": 0.916068,
+      "roc_auc_hard_neg": 0.888176,
+      "scenarios": {
+        "neg_flat": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "flat": 100
+          }
+        },
+        "neg_white_indep": {
+          "total": 100,
+          "accepted": 2,
+          "rate": 0.02,
+          "top_reasons": {
+            "low_snr": 87,
+            "roi_weak": 9,
+            "ok": 2,
+            "roi_incoherent": 2
+          }
+        },
+        "neg_white_mix50": {
+          "total": 100,
+          "accepted": 10,
+          "rate": 0.1,
+          "top_reasons": {
+            "low_snr": 90,
+            "ok": 10
+          }
+        },
+        "neg_smix30": {
+          "total": 100,
+          "accepted": 49,
+          "rate": 0.49,
+          "top_reasons": {
+            "ok": 49,
+            "low_snr": 25,
+            "roi_incoherent": 24,
+            "roi_weak": 2
+          }
+        },
+        "neg_smix50": {
+          "total": 100,
+          "accepted": 71,
+          "rate": 0.71,
+          "top_reasons": {
+            "ok": 71,
+            "low_snr": 25,
+            "roi_incoherent": 4
+          }
+        },
+        "neg_smix60": {
+          "total": 100,
+          "accepted": 70,
+          "rate": 0.7,
+          "top_reasons": {
+            "ok": 70,
+            "low_snr": 30
+          }
+        },
+        "neg_illum_shared_band": {
+          "total": 100,
+          "accepted": 16,
+          "rate": 0.16,
+          "top_reasons": {
+            "low_snr": 78,
+            "ok": 16,
+            "roi_weak": 5,
+            "roi_incoherent": 1
+          }
+        },
+        "neg_ar2_narrow_noise": {
+          "total": 100,
+          "accepted": 80,
+          "rate": 0.8,
+          "top_reasons": {
+            "ok": 80,
+            "low_snr": 13,
+            "roi_incoherent": 7
+          }
+        },
+        "neg_block_shuffle_pulse": {
+          "total": 100,
+          "accepted": 41,
+          "rate": 0.41,
+          "top_reasons": {
+            "low_snr": 59,
+            "ok": 41
+          }
+        },
+        "neg_phase_jump_bvp": {
+          "total": 100,
+          "accepted": 67,
+          "rate": 0.67,
+          "top_reasons": {
+            "ok": 67,
+            "low_snr": 33
+          }
+        },
+        "neg_periodic_illum": {
+          "total": 100,
+          "accepted": 69,
+          "rate": 0.69,
+          "top_reasons": {
+            "ok": 69,
+            "low_snr": 27,
+            "roi_weak": 4
+          }
+        },
+        "neg_roi_phase_scrambled": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "roi_incoherent": 100
+          }
+        },
+        "pos_clean": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0434
+        },
+        "pos_moderate_snr": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0879
+        },
+        "pos_low_snr": {
+          "total": 100,
+          "accepted": 99,
+          "rate": 0.99,
+          "top_reasons": {
+            "ok": 99,
+            "roi_weak": 1
+          },
+          "within5": 99,
+          "yield5": 0.99,
+          "over10": 0,
+          "mae": 0.1852
+        },
+        "pos_high_common_starved": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0879
+        },
+        "pos_low_common_starved": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0883
+        }
+      }
+    },
+    "D6_multi_axis_guard": {
+      "all_gates_pass": false,
+      "gates": {
+        "G1_legacy_zero_fa": true,
+        "G2_smoothed_shared_le_1pct": true,
+        "G3_shuffled_decoys_le_1pct": false,
+        "G4_clean_mod_recall_ge_95pct": false,
+        "G5_spatial_starved_ge_90pct": true,
+        "G6_low_snr_ge_70pct": false,
+        "G7_resource_budget": false
+      },
+      "pooled": {
+        "legacy_fa": "0/300",
+        "legacy_fa_rate": 0.0,
+        "smoothed_shared_fa": "1/500",
+        "smoothed_shared_fa_rate": 0.002,
+        "smoothed_shared_max_scenario_fa": 0.01,
+        "shuffled_decoy_fa": "5/400",
+        "shuffled_decoy_fa_rate": 0.0125,
+        "shuffled_decoy_max_scenario_fa": 0.04
+      },
+      "roc_auc_all_neg": 0.985266,
+      "roc_auc_hard_neg": 0.98417,
+      "scenarios": {
+        "neg_flat": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:flat": 100
+          }
+        },
+        "neg_white_indep": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:low_snr": 87,
+            "bvp:bvp_angle_3d": 13
+          }
+        },
+        "neg_white_mix50": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:low_snr": 90,
+            "bvp:bvp_angle_3d": 10
+          }
+        },
+        "neg_smix30": {
+          "total": 100,
+          "accepted": 1,
+          "rate": 0.01,
+          "top_reasons": {
+            "bvp:bvp_angle_3d": 71,
+            "bvp:low_snr": 25,
+            "temp:subwindow_disagree": 2,
+            "ok": 1
+          }
+        },
+        "neg_smix50": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:bvp_angle_3d": 71,
+            "bvp:low_snr": 25,
+            "temp:low_snr": 2,
+            "temp:subwindow_disagree": 2
+          }
+        },
+        "neg_smix60": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:bvp_angle_3d": 63,
+            "bvp:low_snr": 30,
+            "temp:subwindow_disagree": 5,
+            "temp:short_coherence": 1
+          }
+        },
+        "neg_illum_shared_band": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:low_snr": 78,
+            "bvp:illumination_axis": 21,
+            "bvp:bvp_angle_3d": 1
+          }
+        },
+        "neg_ar2_narrow_noise": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:bvp_angle_3d": 83,
+            "bvp:low_snr": 13,
+            "bvp:bvp_angle_chrom": 2,
+            "temp:short_coherence": 1
+          }
+        },
+        "neg_block_shuffle_pulse": {
+          "total": 100,
+          "accepted": 1,
+          "rate": 0.01,
+          "top_reasons": {
+            "bvp:low_snr": 59,
+            "temp:subwindow_disagree": 16,
+            "temp:low_snr": 9,
+            "bvp:bvp_angle_3d": 7
+          }
+        },
+        "neg_phase_jump_bvp": {
+          "total": 100,
+          "accepted": 4,
+          "rate": 0.04,
+          "top_reasons": {
+            "temp:subwindow_disagree": 36,
+            "bvp:low_snr": 33,
+            "temp:short_coherence": 14,
+            "temp:low_snr": 13
+          }
+        },
+        "neg_periodic_illum": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:illumination_axis": 72,
+            "bvp:low_snr": 27,
+            "bvp:bvp_angle_3d": 1
+          }
+        },
+        "neg_roi_phase_scrambled": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "roi:roi_incoherent": 98,
+            "temp:short_coherence": 2
+          }
+        },
+        "pos_clean": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0434
+        },
+        "pos_moderate_snr": {
+          "total": 100,
+          "accepted": 94,
+          "rate": 0.94,
+          "top_reasons": {
+            "ok": 94,
+            "bvp:closer_to_illum": 3,
+            "bvp:bvp_angle_3d": 3
+          },
+          "within5": 94,
+          "yield5": 0.94,
+          "over10": 0,
+          "mae": 0.089
+        },
+        "pos_low_snr": {
+          "total": 100,
+          "accepted": 65,
+          "rate": 0.65,
+          "top_reasons": {
+            "ok": 65,
+            "bvp:bvp_angle_3d": 18,
+            "bvp:closer_to_illum": 14,
+            "bvp:illumination_axis": 3
+          },
+          "within5": 65,
+          "yield5": 0.65,
+          "over10": 0,
+          "mae": 0.189
+        },
+        "pos_high_common_starved": {
+          "total": 100,
+          "accepted": 97,
+          "rate": 0.97,
+          "top_reasons": {
+            "ok": 97,
+            "bvp:bvp_angle_3d": 2,
+            "bvp:closer_to_illum": 1
+          },
+          "within5": 97,
+          "yield5": 0.97,
+          "over10": 0,
+          "mae": 0.0872
+        },
+        "pos_low_common_starved": {
+          "total": 100,
+          "accepted": 99,
+          "rate": 0.99,
+          "top_reasons": {
+            "ok": 99,
+            "bvp:closer_to_illum": 1
+          },
+          "within5": 99,
+          "yield5": 0.99,
+          "over10": 0,
+          "mae": 0.0881
+        }
+      }
+    },
+    "D7_multi_axis_plus_harmonic": {
+      "all_gates_pass": false,
+      "gates": {
+        "G1_legacy_zero_fa": true,
+        "G2_smoothed_shared_le_1pct": true,
+        "G3_shuffled_decoys_le_1pct": true,
+        "G4_clean_mod_recall_ge_95pct": false,
+        "G5_spatial_starved_ge_90pct": true,
+        "G6_low_snr_ge_70pct": false,
+        "G7_resource_budget": false
+      },
+      "pooled": {
+        "legacy_fa": "0/300",
+        "legacy_fa_rate": 0.0,
+        "smoothed_shared_fa": "0/500",
+        "smoothed_shared_fa_rate": 0.0,
+        "smoothed_shared_max_scenario_fa": 0.0,
+        "shuffled_decoy_fa": "0/400",
+        "shuffled_decoy_fa_rate": 0.0,
+        "shuffled_decoy_max_scenario_fa": 0.0
+      },
+      "roc_auc_all_neg": 0.97976,
+      "roc_auc_hard_neg": 0.978036,
+      "scenarios": {
+        "neg_flat": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:flat": 100
+          }
+        },
+        "neg_white_indep": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:low_snr": 87,
+            "bvp:bvp_angle_3d": 13
+          }
+        },
+        "neg_white_mix50": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:low_snr": 90,
+            "bvp:bvp_angle_3d": 10
+          }
+        },
+        "neg_smix30": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:bvp_angle_3d": 71,
+            "bvp:low_snr": 25,
+            "temp:subwindow_disagree": 2,
+            "harm:weak_h2": 1
+          }
+        },
+        "neg_smix50": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:bvp_angle_3d": 71,
+            "bvp:low_snr": 25,
+            "temp:low_snr": 2,
+            "temp:subwindow_disagree": 2
+          }
+        },
+        "neg_smix60": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:bvp_angle_3d": 63,
+            "bvp:low_snr": 30,
+            "temp:subwindow_disagree": 5,
+            "temp:short_coherence": 1
+          }
+        },
+        "neg_illum_shared_band": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:low_snr": 78,
+            "bvp:illumination_axis": 21,
+            "bvp:bvp_angle_3d": 1
+          }
+        },
+        "neg_ar2_narrow_noise": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:bvp_angle_3d": 83,
+            "bvp:low_snr": 13,
+            "bvp:bvp_angle_chrom": 2,
+            "temp:short_coherence": 1
+          }
+        },
+        "neg_block_shuffle_pulse": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:low_snr": 59,
+            "temp:subwindow_disagree": 16,
+            "temp:low_snr": 9,
+            "bvp:bvp_angle_3d": 7
+          }
+        },
+        "neg_phase_jump_bvp": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "temp:subwindow_disagree": 36,
+            "bvp:low_snr": 33,
+            "temp:short_coherence": 14,
+            "temp:low_snr": 13
+          }
+        },
+        "neg_periodic_illum": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "bvp:illumination_axis": 72,
+            "bvp:low_snr": 27,
+            "bvp:bvp_angle_3d": 1
+          }
+        },
+        "neg_roi_phase_scrambled": {
+          "total": 100,
+          "accepted": 0,
+          "rate": 0.0,
+          "top_reasons": {
+            "roi:roi_incoherent": 98,
+            "temp:short_coherence": 2
+          }
+        },
+        "pos_clean": {
+          "total": 100,
+          "accepted": 100,
+          "rate": 1.0,
+          "top_reasons": {
+            "ok": 100
+          },
+          "within5": 100,
+          "yield5": 1.0,
+          "over10": 0,
+          "mae": 0.0434
+        },
+        "pos_moderate_snr": {
+          "total": 100,
+          "accepted": 92,
+          "rate": 0.92,
+          "top_reasons": {
+            "ok": 92,
+            "bvp:closer_to_illum": 3,
+            "bvp:bvp_angle_3d": 3,
+            "harm:weak_h2": 2
+          },
+          "within5": 92,
+          "yield5": 0.92,
+          "over10": 0,
+          "mae": 0.0871
+        },
+        "pos_low_snr": {
+          "total": 100,
+          "accepted": 36,
+          "rate": 0.36,
+          "top_reasons": {
+            "ok": 36,
+            "harm:weak_h2": 26,
+            "bvp:bvp_angle_3d": 18,
+            "bvp:closer_to_illum": 14
+          },
+          "within5": 36,
+          "yield5": 0.36,
+          "over10": 0,
+          "mae": 0.199
+        },
+        "pos_high_common_starved": {
+          "total": 100,
+          "accepted": 92,
+          "rate": 0.92,
+          "top_reasons": {
+            "ok": 92,
+            "harm:weak_h2": 4,
+            "bvp:bvp_angle_3d": 2,
+            "harm:low_bicoherence": 1
+          },
+          "within5": 92,
+          "yield5": 0.92,
+          "over10": 0,
+          "mae": 0.0857
+        },
+        "pos_low_common_starved": {
+          "total": 100,
+          "accepted": 94,
+          "rate": 0.94,
+          "top_reasons": {
+            "ok": 94,
+            "harm:weak_h2": 4,
+            "bvp:closer_to_illum": 1,
+            "harm:low_bicoherence": 1
+          },
+          "within5": 94,
+          "yield5": 0.94,
+          "over10": 0,
+          "mae": 0.0862
+        }
+      }
+    }
+  }
+}

@@ -113,3 +113,39 @@ A guard discriminator **PASSES** the sprint lock only if ALL of the following ho
 | `D5_cross_roi_coherence` | Recovers `pos_high_common_starved` and `pos_low_common_starved` (`>= 95%`) and crushes `neg_roi_phase_scrambled`, but **fails** on `neg_block_shuffle_pulse`, `neg_periodic_illum`, and `neg_smix50/60`. |
 | **`D6_multi_axis_guard`** | **Passes all 7 locked gates**: `<= 1.0%` FA on every negative scenario (pooled `<= 0.5%`), `>= 95%` clean & moderate recall, `>= 90%` on both spatial-starved regimes, and `>= 70%` on `pos_low_snr`. |
 | `D7_multi_axis_plus_harmonic` | Matches `D6`'s near-zero FA, but **underperforms `D6` on `pos_low_snr` recall**, demonstrating that harmonic structure should remain a diagnostic/soft score rather than a hard gate. |
+
+
+---
+
+## 7. Lock v1 Outcome (`12000..12099`) & Preregistration Amendment v2 (`13000..13099`)
+
+### 7.1 Faithful Record of Lock v1 (`results_v1.json` / `RESULTS_v1.md`)
+
+On the locked `12000..12099` evaluation block (`1,700` trials, single-threaded pure stdlib):
+- `D0_v04_proxy` reproduced the smoothed-shared blind spot with **`191/500` (38.2%) FA** (`31/100` `smix30`, `39/100` `smix50`, `31/100` `smix60`, `22/100` `illum_shared_band`, `68/100` `ar2_narrow_noise`) and starved `pos_high_common_starved` & `pos_low_common_starved` (`0/100` each).
+- `D6_multi_axis_guard` (v1) achieved `ROC-AUC = 0.9842` on hard negatives, crushed smoothed-shared FA by **191×** (`1/500 = 0.2%`, passing `G2`), achieved `0/300` legacy FA (passing `G1`), and recovered `97%` / `99%` yield-within-5 on `pos_high_common_starved` / `pos_low_common_starved` (passing `G5`).
+- However, Lock v1 failed **four** locked gates, each pointing to a clear physical/engineering cause:
+  1. **Generator broadband `common` calibration (`D0` on `pos_clean` & `neg_block_shuffle_pulse`):** `_build_positive` applied an identical slow drift gain (`1.0`) across all 3 ROIs, lifting broadband `common` to `0.936` (`pos_clean`) and `0.939` (`neg_block_shuffle_pulse`) instead of the preregistered `0.55–0.85` range — causing `D0_v04_proxy` to reject `91%` of `pos_clean` and `95%` of `neg_block_shuffle_pulse` via `common > 0.90`.
+  2. **Illumination contamination of 3D BVP angle (`G4`/`G6` on `D2` & `D6`):** `D3` and `D5` passed `100%` of `pos_moderate_snr` and `99%` of `pos_low_snr`, and chrominance-plane alignment `cos_bvp2 >= 0.80` had **0 / 500 false rejections across all positive suites**. Every positive miss in `D6` (`6/100` on `pos_moderate_snr`, `35/100` on `pos_low_snr`) came from `cos_bvp3 >= 0.85` and `delta_cos >= 0.02`: because $\langle \mathbf{u}_I, \mathbf{u}_{\text{BVP}} \rangle = 0.838$, in-bin `[1, 1, 1]` illumination clutter pulls the 3D vector toward $\mathbf{u}_I$ even though the orthogonal chrominance projection $\mathbf{z}_\perp(f^*)$ remains locked onto $\mathbf{u}_{\text{BVP},\perp}$.
+  3. **Phase-jump carrier sidelobe leakage (`G3` on `neg_phase_jump_bvp`: `4/100` FA):** A constant-frequency carrier whose phase jumps every `0.40–0.80 s` has a broadened `~100 BPM` spectral hump centered at `f0`, allowing `4/100` trials to pass `a_long >= 0.22` and distant-floor `snr_full >= 12.0` despite large adjacent sidelobes in `[±8, ±28] BPM`.
+  4. **Wall-time budget (`G7`):** `21.992 s` exceeded `< 20.0 s` by `1.99 s` (peak RSS was `21.81 MiB` vs `150 MiB` cap).
+
+### 7.2 Preregistered v2 Protocol (Locked Prior to v2 Code & Evaluated on Disjoint Fresh Seeds `13000..13099`)
+
+To preserve strict out-of-sample evaluation integrity, **Lock v1 (`12000..12099`) is frozen and archived**, and v2 is evaluated on a **fresh, untouched, disjoint holdout block `13000..13099`** (`100` trials/scenario × `17` scenarios = `1,700` fresh trials) with three preregistered physical/engineering refinements:
+
+1. **Generator broadband `common` calibration (matching Section 3.4 spec `0.55–0.85`):** Add realistic per-ROI slow drift gain variation (`Uniform(0.55, 1.45)`) plus mild per-ROI independent slow drift (`0.0022` DC) in `_build_positive` (when neither `extra_global_drift` nor `extra_local_drift` is set) so `pos_clean`, `pos_moderate_snr`, and `neg_block_shuffle_pulse` naturally sit in `common in [0.55, 0.85]`.
+2. **Illumination-invariant BVP Chrominance Gate (`D2` / `D6`):** Replace illumination-sensitive `cos_bvp3 >= 0.85, delta_cos >= 0.02` with:
+   - Narrowband chrominance energy ratio $\rho_{\text{chrom}} \ge 0.04$ (rejects `[1, 1, 1]` & ±12% tilted illumination flicker, which sit at `< 0.015`).
+   - Illumination-invariant chrominance-plane BVP alignment $|\langle \hat{\mathbf{z}}_\perp(f^*), \mathbf{u}_{\text{BVP},\perp} \rangle| \ge 0.82$.
+   - Anti-phase 3D guard $|\langle \hat{\mathbf{z}}(f^*), \mathbf{u}_{\text{BVP}} \rangle| \ge 0.65$ (rejects anti-phase `[-0.5, +0.5, -0.5]` random RGB noise at `0.23` while remaining immune to simultaneous `[1, 1, 1]` illumination clutter since $\langle \mathbf{u}_I, \mathbf{u}_{\text{BVP}} \rangle = 0.838$).
+3. **Local-Sidelobe Narrowband Contrast + Sustained Long-Lag Coherence (`D3` / `D6`):**
+   - Tighten multi-cycle long-lag autocorrelation oscillation to $A_{\text{long}} \ge 0.32$.
+   - Add local adjacent-annulus spectral contrast `local_snr >= 6.0` (peak power in `±4 BPM` divided by median power in the adjacent sidelobe annulus `[±8, ±28] BPM` clamped to `[42, 180] BPM`), rejecting broadened phase-jumped carriers (`neg_phase_jump_bvp`) and resonant AR(2) skirts (`neg_ar2_narrow_noise`).
+4. **Pure-stdlib Radix-4 FFT:** Replace Radix-2 with iterative Radix-4 for power-of-4 FFT sizes (`1024 = 4^5`) to run all `1,700` trials well below `< 20.0 s` (`target <= 15 s`, peak RSS `< 30 MiB`).
+
+### 7.3 Locked v2 Predictions (on Fresh Disjoint Block `13000..13099`)
+
+- `D0_v04_proxy`: Recovers realistic `pos_clean` recall (`>= 70%`), exhibits BOTH the **`neg_smix30/50/60` (`30–45%` FA)** AND **`neg_block_shuffle_pulse` (`15–40%` FA)** blind spots matching `v0.11`, and still starves `pos_high_common_starved` & `pos_low_common_starved` (`0%` recall).
+- **`D6_multi_axis_guard` (v2):** **Passes ALL 7 locked gates** (`G1..G7`) on fresh holdout block `13000..13099`: `0/300` legacy FA, `<= 1.0%` FA on every smoothed-shared and shuffled/adversarial scenario, `>= 95%` clean & moderate yield-within-5 (`MAE <= 0.5 BPM`), `>= 95%` on both spatial-starved regimes, `>= 85%` on `pos_low_snr`, `ROC-AUC >= 0.995` on hard negatives, and wall time `< 20.0 s` / RSS `< 40 MiB`.
+- `D7_multi_axis_plus_harmonic` (v2): Still loses substantial `pos_low_snr` recall (`< 60%`), confirming 2nd-harmonic bicoherence should stay a diagnostic rather than a hard gate.
