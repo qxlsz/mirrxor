@@ -2216,6 +2216,59 @@ Executed strictly serially/single-threaded (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_T
 - **Unsandboxed `mac_app.test_offline` + `mac_app.test_portability`:** **19/19 passed** (`0` skipped, `0` failures, `0` errors; `33.88 s` wall, `290.0 MiB` max RSS / `29.7 MiB` peak footprint), verifying `offline.sb` loopback-only isolation, `Build.command` 12-step cutoff gating `mac_app.test_vision_roi_integration`, and compiled `Camera.dylib` (`Camera.swift` + `CameraISPGuard.swift` + `VisionFaceROI.swift`) Mach-O metadata (`arm64`, `@rpath/Camera.dylib`, `min_macos 15.0`, Apple system frameworks only).
 - **Integration decision:** **Go (`V1`–`V6` all passed).** Ready for owner camera bench testing under `MIRRXOR_VISION_ROI=1` while keeping default production capture (`MIRRXOR_VISION_ROI=0`) 100% preserved.
 
+---
+
+## v0.4.2 Hardening Lock (`qxlsz/sprint-mac-v042-hardened`)
+
+Preregistered BEFORE editing any production `mac_app/` Swift or Python file, atop `origin/qxlsz/sprint-mac-vision-integration` (`03e395d`) cleanly merged with `origin/main` (`ff7b5dc`, preserving Pentagram Mirror MX `mac_app/assets/MirrXor-icon.svg`, `mac_app/icon.py`, and `mac_app/test_icon.py`), with Claude Opus 5.6's adversarial audit suite `mac_app/test_v042_audit.py` imported byte-identically from `origin/qxlsz/sprint-mac-v042-audit` (`02d06e3`, SHA-256 `5dfad707680f16ae8ba681234d1570bb41e9208c278f5380501f6ade23205941`).
+
+### Scope & Non-Goals
+- **Strict scope:** Only touch `mac_app/` and `docs/mac-camera-preflight.md`. Keep `mac_app/test_v042_audit.py` byte-identical to `02d06e3` (zero weakened assertions).
+- **Non-goals / held items:** Do NOT bump version from `0.4.1` to `0.4.2` (`P3`) or build a `.dmg` until cross-model re-audit completes. Keep `Personalize` paused (`PAUSED = True`), microphone input OFF, and `MIRRXOR_VISION_ROI` OFF by default.
+
+### Locked Fixes — All 7 High Release Blockers (`MAC_V042_AUDIT_GATE=1`)
+1. **S1 — USB webcam discrete frame rates (`mac_app/CameraISPGuard.swift`, `mac_app/test_camera_bridge.swift`, `mac_app/test_camera_isp_guard.py`):**
+   - Add `func listedFrameDuration(closestTo duration: CMTime) -> CMTime` to `CameraISPDeviceControlling`.
+   - On `AVFoundationDeviceAdapter`, clamp `duration` into each `videoSupportedFrameRateRanges` `[minFrameDuration, maxFrameDuration]` interval and return the nearest listed `CMTime`.
+   - In `applyCFRLock`, set `targetDuration = device.listedFrameDuration(closestTo: cmTimeForFPS(selectedFPS))` so USB webcams listing discrete rates such as `30.000030 fps` (`333333/10_000_000`, e.g. Logitech C920) never trigger an uncaught `NSInvalidArgumentException`.
+   - Upgrade `mac_app/test_camera_bridge.swift` stand-in `FrameRateRange` to carry real `minFrameDuration`/`maxFrameDuration` and validate written frame durations against listed ranges; add a C920 `333333/10_000_000` test in `mac_app/test_camera_isp_guard.py`.
+2. **F1 — Lone user leaning sideways falsely triggers `"multiple_faces"` (`mac_app/capture.py`):**
+   - Track `_last_detect_count` in `FaceLockGuard` on each detector tick.
+   - When `PrimaryFaceLock` enters `REACQUIRE_OR_RESET` with a multi-face reset reason (e.g. `unmatched_foreground_replacement`), emit `"multiple_faces"` ONLY when `_last_detect_count > 1`; otherwise emit `"motion"` so a lone user leaning sideways only restarts the window and never stops capture or blames other people.
+3. **F2 — Two people present at startup missed (`mac_app/capture.py`, `mac_app/face_lock.py`):**
+   - Add helper `is_multi_face_acquisition_reason(reason)` covering `acq_overlapping_faces`, `acq_insufficient_clearance`, and `acq_competing_foreground_face` (including `acq_aborted:*`).
+   - When `_last_detect_count > 1` and `lock_state == UNLOCKED` with a multi-face acquisition refusal, emit `"multiple_faces"` immediately instead of `"face"`.
+4. **F3 — Bystander measured after locked user looks away (`mac_app/capture.py`):**
+   - Track `_seen_second_face` in `FaceLockGuard` (set when `len(detections) > 1` on any detector tick; cleared on `reset()`).
+   - Once `_seen_second_face` is True and `lock.identity_epoch > 0`, losing the primary lock while any face remains in view (`_last_detect_count > 0`) emits `"multiple_faces"` and halts capture rather than acquiring and measuring the bystander.
+5. **L1 & L2 — Coverage totals erased on every epoch bump (`mac_app/session_quality.py`, `mac_app/test_face_lock.py`, `mac_app/test_short_window_pos.py`):**
+   - Change `SessionQualityTracker.record_identity_epoch_reset(t)` to clear ONLY active-reading freshness/provisional cursors (`_fresh_age = None`, `_stale_counted_for_reading = False`, `_active_is_early_provisional = False`, `_active_is_masked = False`) instead of calling `self.reset()`.
+   - Cumulative session durations, event counts, and missed-detection totals persist across lock acquisitions, resets, and multi-face stops so Session card parts and exported trace JSON `capture` totals add up to the session timer.
+   - Update the 3 existing tests (`test_face_lock.py`, `test_short_window_pos.py`) that demanded erasure on epoch reset to verify preservation of cumulative totals while active reading freshness/aged display clears.
+6. **W1 — Smoothed noise false early reading (`mac_app/short_window_pos.py`, `mac_app/test_short_window_pos.py`):**
+   - Raise `STRICT_SHARE` for short windows (`< 20 s`) from `0.35` to `0.50`: `{20: 0.35, 16: 0.50, 12: 0.50, 10: 0.50}`.
+   - Update `test_short_window_pos.py` locked constant assertion accordingly.
+
+### Locked Safe Medium & Low Hardening Fixes
+- **S2 (`mac_app/CameraISPGuard.swift`, `mac_app/test_camera_isp_guard.py`):** In `restoreOnTeardown()`, restore `systemEffects.isCenterStageEnabled = saved.enabled` BEFORE switching `systemEffects.centerStageControlMode = .user` so the user's Center Stage switch is preserved without illegal writes; verify in `test_camera_isp_guard.py`.
+- **S5 (`mac_app/CameraISPGuard.swift`):** In `evaluateStatus(device:avLockOverride:)`, re-verify live device frame-duration validity (`activeVideoMinFrameDuration.isValid && activeVideoMaxFrameDuration.isValid`, or locked input duration when active) so `cfr.is_locked` flips to `false` if macOS drops the frame-rate lock.
+- **S8 (`mac_app/isp_guard_bridge.py`):** Guard `severity` and `device_class` with `isinstance(..., str)` before set membership checks (preventing `TypeError` on unhashable JSON values) and reject `bool`/non-finite `applied_fps` while keeping pure stdlib imports unchanged.
+- **F7 (`mac_app/face_lock.py`):** Clear `_last_t = None` and `_reset_start_t = None` in `PrimaryFaceLock.reset()` so reset forgets the previous monotonic clock.
+- **F9 (`mac_app/capture.py`, `mac_app/camera_status.py`, `mac_app/session_quality.py`):** Emit `"move_to_center"` (instead of `"face"`) when `PrimaryFaceLock` declines acquisition strictly due to `acq_near_frame_edge` / `acq_aborted:acq_near_frame_edge`, surfacing `"Move to the center of the frame."` in UI guidance.
+- **L4 (`mac_app/session.py`):** In `Session.append()`, infer `early = True` and `provisional = True` whenever `window_seconds < 20` or `(end - start) < 19.95`, even if flags were stripped.
+- **L6 (`mac_app/session.py`, `mac_app/app.py`, `mac_app/comparison.py`):** Record `identity_epoch` on `Window` rows whenever `Dashboard._apply_face_lock` tracks an active face-lock epoch, and export `"identity_epoch"` on trace window rows when set (never in `SessionQualityTracker` summaries) so person changes are auditable in exported traces.
+- **L7 (`mac_app/app.py`):** Pause an active `self.profile` if `identity_epoch` advances after a previously established lock (`prev_epoch > 0`), adding defense-in-depth alongside `profile_ui.PAUSED = True`.
+- **L9 (`mac_app/app.py`, `mac_app/session.py`, `mac_app/comparison.py`):** Attach allowlisted, device-ID-free `active_distorting_effects` tokens (strictly filtered to `{"studio_light", "portrait_effect", "background_replacement", "reaction_in_progress", "center_stage"}`) to trace window rows when active during capture (zero device name/ID leakage, preserving `L8`).
+- **F4, L5, P9 (`mac_app/README.md`, `mac_app/README-First-Run.txt`):** Update documentation for multi-face privacy stops vs distant background passersby (`F4`), Schema 1 `early`/`masked`/`provisional`/`window_seconds` and relative `start_s` fields (`L5`), and the 10 s early provisional estimate (`P9`), while keeping version `0.4.1`.
+- **Deferred items:** `P3` (version bump held at `0.4.1` per sprint scope), `P7` (consented human check pending owner sessions), `S6` (`isp_guard_evaluate_synthetic_json` retained for offline Swift↔Python contract test coverage), and `F5`/`W8`/`W14` (deferred pending dedicated coast/masked-BPM follow-up).
+
+### Required Verification Gates (Phase 2)
+1. `MAC_V042_AUDIT_GATE=1` on UNMODIFIED `mac_app/test_v042_audit.py` (byte-identical to `02d06e3`): **50/50 pass**.
+2. `swiftc -j 1 -num-threads 1 -typecheck -warnings-as-errors` on all 3 Swift files (`Camera.swift`, `CameraISPGuard.swift`, `VisionFaceROI.swift`) for both `arm64-apple-macos15.0` and host SDK: **exit 0, 0 warnings**.
+3. `mac_app.portability --source .`: **0 errors, 0 warnings**; `mac_app.test_icon`: **pass**.
+4. Full `mac_app` sandboxed suite under `mac_app/offline.sb` (forward & reverse) + unsandboxed `mac_app.test_offline` + `mac_app.test_portability`: **0 failures, 0 errors**.
+
+
 
 
 
