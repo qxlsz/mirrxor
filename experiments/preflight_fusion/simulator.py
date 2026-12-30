@@ -224,7 +224,39 @@ SCENARIO_SPECS: Tuple[ScenarioSpec, ...] = (
     ),
 )
 
-SCENARIO_MAP: Dict[str, ScenarioSpec] = {s.scenario_id: s for s in SCENARIO_SPECS}
+SEAM_SCENARIO_SPECS: Tuple[ScenarioSpec, ...] = (
+    ScenarioSpec(
+        "T01_talking_plus_awb_step", "must_abstain", _balanced(8, 8, 8),
+        "Seam 1: Expressive talking + simultaneous global ISP AWB gain step (must abstain; 0% leakage)",
+    ),
+    ScenarioSpec(
+        "T02_talking_only_expressive_cheeks", "recoverable", _balanced(8, 8, 8),
+        "Seam 1: Expressive talking with bilateral cheek-folding shifts, no AWB step (P1 recovery; 0% FVR)",
+    ),
+    ScenarioSpec(
+        "T03_tungsten_fst56_high_b_noise", "clean", _balanced(0, 0, 24),
+        "Seam 2a: Dim 2700K tungsten + elevated B-channel read noise + mild motion, FST V-VI (0% FVR)",
+    ),
+    ScenarioSpec(
+        "T04_tungsten_fst12_high_b_noise", "clean", _balanced(24, 0, 0),
+        "Seam 2a: Matched FST I-II control under dim 2700K tungsten + elevated B-channel read noise",
+    ),
+    ScenarioSpec(
+        "T05_tungsten_fst56_1tile_interference", "recoverable", _balanced(0, 0, 24),
+        "Seam 2a+2b: Dim 2700K tungsten + FST V-VI + localized 1-tile chromatic interference (0% FVR, 0% WL)",
+    ),
+    ScenarioSpec(
+        "T06_tungsten_dark_chromatic_swing", "must_abstain", _balanced(8, 8, 8),
+        "Seam 2 safety: Dim 2700K tungsten + dark-room 0.8% dynamic chromatic screen swing (0% FAR)",
+    ),
+    ScenarioSpec(
+        "T07_tungsten_whole_cheek_gradient", "must_abstain", _balanced(8, 8, 8),
+        "Seam 2 safety: Dim 2700K tungsten + whole-cheek (2-tile) lateral chromatic lighting gradient (0% FAR)",
+    ),
+)
+
+ALL_SCENARIO_SPECS: Tuple[ScenarioSpec, ...] = SCENARIO_SPECS + SEAM_SCENARIO_SPECS
+SCENARIO_MAP: Dict[str, ScenarioSpec] = {s.scenario_id: s for s in ALL_SCENARIO_SPECS}
 
 
 # Pre-generated standard-normal pool for blazingly fast deterministic noise injection
@@ -418,6 +450,13 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
     glare_1cheek_occl = False
     seam_1tile_flicker = False
     stress_2tile_refl = False
+    b_noise_mult = 1.0
+    talking_high_syllabic = False
+    talking_expressive_plateau = False
+    awb_margin_step = False
+    tungsten_1tile_idx: Optional[int] = None
+    cool_blue_swing = False
+    whole_cheek_tiles: Tuple[int, ...] = ()
 
     if scenario_id == "C01_clean_xdr_fst1_6":
         illum_key = "xdr_static"
@@ -484,6 +523,46 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
         bg_luma_base = rng.uniform(42.0, 62.0)
         stress_2tile_refl = True
         mild_jaw = True
+    elif scenario_id == "T01_talking_plus_awb_step":
+        illum_key = "xdr_static"
+        lux = rng.uniform(54.0, 74.0)
+        bg_luma_base = rng.uniform(50.0, 75.0)
+        talking_mode = True
+        talking_high_syllabic = True
+        awb_step_on = True
+        awb_margin_step = True
+    elif scenario_id == "T02_talking_only_expressive_cheeks":
+        illum_key = "xdr_static"
+        lux = rng.uniform(54.0, 74.0)
+        bg_luma_base = rng.uniform(50.0, 75.0)
+        talking_mode = True
+        talking_expressive_plateau = True
+    elif scenario_id in ("T03_tungsten_fst56_high_b_noise", "T04_tungsten_fst12_high_b_noise"):
+        illum_key = "tungsten_2700k"
+        lux = rng.uniform(32.0, 42.0)
+        bg_luma_base = rng.uniform(42.0, 62.0)
+        mild_motion = True
+        b_noise_mult = 2.6
+    elif scenario_id == "T05_tungsten_fst56_1tile_interference":
+        illum_key = "tungsten_2700k"
+        lux = rng.uniform(32.0, 42.0)
+        bg_luma_base = rng.uniform(42.0, 62.0)
+        mild_motion = True
+        b_noise_mult = 2.6
+        tungsten_1tile_idx = (3, 4, 5, 6)[trial_idx % 4]
+    elif scenario_id == "T06_tungsten_dark_chromatic_swing":
+        illum_key = "tungsten_2700k"
+        lux = rng.uniform(22.0, 30.0)
+        bg_luma_base = rng.uniform(14.0, 20.0)
+        b_noise_mult = 2.2
+        screen_glow_amp = 0.008
+        cool_blue_swing = (trial_idx % 2 == 1)
+    elif scenario_id == "T07_tungsten_whole_cheek_gradient":
+        illum_key = "tungsten_2700k"
+        lux = rng.uniform(34.0, 44.0)
+        bg_luma_base = rng.uniform(42.0, 62.0)
+        b_noise_mult = 2.2
+        whole_cheek_tiles = (3, 4) if (trial_idx % 2 == 0) else (5, 6)
 
     illum = ILLUMINANTS[illum_key]
 
@@ -506,9 +585,9 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
         decoy_bpm = _pick_separated_bpm(rng, 82.0, 98.0, hr_true_bpm, min_sep=20.0)
     elif screen_glow_amp > 0.0:
         decoy_bpm = _pick_separated_bpm(rng, 58.0, 138.0, hr_true_bpm, min_sep=22.0)
-    elif seam_1tile_flicker:
+    elif seam_1tile_flicker or tungsten_1tile_idx is not None:
         decoy_bpm = _pick_separated_bpm(rng, 60.0, 140.0, hr_true_bpm, min_sep=22.0)
-    elif stress_2tile_refl:
+    elif stress_2tile_refl or whole_cheek_tiles:
         decoy_bpm = _pick_separated_bpm(rng, 60.0, 138.0, hr_true_bpm, min_sep=22.0)
 
     # 3. Skin DC levels & sensor noise (anchored to 2746812 square-root AE curve)
@@ -625,10 +704,47 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
                 + 0.28 * math.sin(2.0 * TWO_PI * f_scr * t + scr_phase + 0.5)
             )
 
-    # 7. Brief AWB step waveform (A05)
-    awb_t0 = rng.randint(150, 420)
-    awb_dr = rng.uniform(0.048, 0.068) * rng.choice([-1.0, 1.0])
-    awb_db = -awb_dr * rng.uniform(0.85, 1.15)
+    # 7. Brief AWB step waveform (A05 or T01)
+    if awb_margin_step:
+        awb_t0 = rng.randint(100, 140) if (trial_idx % 2 == 0) else rng.randint(460, 500)
+        # Camera ISP green-magenta AWB tint step at Hann margin (CG4 e_bg < 0.0028)
+        awb_dr = rng.uniform(0.038, 0.048) * rng.choice([-1.0, 1.0])
+        awb_db = awb_dr * rng.uniform(0.42, 0.52)
+    else:
+        awb_t0 = rng.randint(150, 420)
+        awb_dr = rng.uniform(0.048, 0.068) * rng.choice([-1.0, 1.0])
+        awb_db = -awb_dr * rng.uniform(0.85, 1.15)
+
+    # Extra expressive speech cheek-folding patterns for Seam-1 targeted stress (T01, T02)
+    if talking_high_syllabic:
+        # Natural conversational utterance cheek-fold transition overlapping awb_t0
+        # counteracts the ISP tint step on deformed cheeks (ROI 1 & ROI 2) while leaving
+        # rigid upper-forehead + glabella sub-tiles (0, 1, 2) fully exposed to the AWB step.
+        # Keep HF syllabic ripple moderate so shf_g stays well below CG3 Tier-2 (0.0055).
+        sf1 = rng.uniform(2.8, 3.6)
+        sp1 = rng.uniform(0.0, TWO_PI)
+        for i, t in enumerate(times):
+            syll_mod = 0.008 * math.sin(TWO_PI * sf1 * t + sp1)
+            u_fold = 0.5 * (1.0 + math.tanh((i - awb_t0) / 8.0))
+            cheek_deform_wave[i] += syll_mod + (awb_dr / 1.10) * u_fold
+    elif talking_expressive_plateau:
+        # Sustained bilateral utterance-onset cheek-raise plateaus (~4.8-5.8% along U_JAW_SHADOW,
+        # 2.4-3.4 s duration, ~0.15 s cosine ramp edges -> trips coarse 2-of-3 AWB quorum on
+        # ROI 1 & ROI 2 while staying below CG4 cardiac ceiling).
+        p_starts = (rng.randint(85, 145), rng.randint(320, 405))
+        for st in p_starts:
+            dur = rng.randint(75, 102)
+            ramp = 5
+            amp_p = rng.uniform(0.048, 0.058)
+            en = min(N_FRAMES - 15, st + dur)
+            for i in range(st, en):
+                if i < st + ramp:
+                    w = 0.5 * (1.0 - math.cos(math.pi * (i - st) / float(ramp)))
+                elif i >= en - ramp:
+                    w = 0.5 * (1.0 - math.cos(math.pi * (en - i) / float(ramp)))
+                else:
+                    w = 1.0
+                cheek_deform_wave[i] += amp_p * w
 
     # 8. Global 1% drift waveform (A06 null photo)
     drift_f_slow = rng.uniform(0.09, 0.16)
@@ -644,13 +760,14 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
                 + 0.35 * math.sin(TWO_PI * drift_f_card * t + drift_p2)
             )
 
-    # 9. Localized 1-tile flicker decoy waveform (S01)
+    # 9. Localized 1-tile flicker decoy (S01 / T05) or whole-cheek lateral gradient (T07)
     s01_wave = [0.0] * N_FRAMES
-    if seam_1tile_flicker and decoy_bpm is not None:
+    if (seam_1tile_flicker or tungsten_1tile_idx is not None or whole_cheek_tiles) and decoy_bpm is not None:
         f_d = decoy_bpm / 60.0
         p_d = rng.uniform(0.0, TWO_PI)
+        amp_d = 0.014 if seam_1tile_flicker else (0.013 if tungsten_1tile_idx is not None else 0.011)
         for i, t in enumerate(times):
-            s01_wave[i] = 0.014 * math.sin(TWO_PI * f_d * t + p_d)
+            s01_wave[i] = amp_d * math.sin(TWO_PI * f_d * t + p_d)
 
     # 10. Generate the 7 anatomical skin sub-tiles
     tiles_raw: List[TileRGB] = []
@@ -675,7 +792,7 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
         # Sensor relative noise per channel
         nr_std = _chan_noise_std(dc_r, 1.0, illum.ccm_noise_mult)
         ng_std = _chan_noise_std(dc_g, 1.0, illum.ccm_noise_mult)
-        nb_std = _chan_noise_std(dc_b, illum.awb_b_gain, illum.ccm_noise_mult)
+        nb_std = _chan_noise_std(dc_b, illum.awb_b_gain, illum.ccm_noise_mult) * b_noise_mult
         if (glare_1cheek_occl or seam_1tile_flicker) and k == 4:
             nr_std *= 2.2
             ng_std *= 2.2
@@ -737,12 +854,17 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
                 mg += U_JAW_SHADOW[1] * fd
                 mb += U_JAW_SHADOW[2] * fd
 
-            # Dynamic dark-room screen glow (A03): chromatic swing across skin
+            # Dynamic dark-room screen glow (A03 / T06): chromatic swing across skin
             if screen_glow_amp > 0.0:
                 sg = screen_glow_amp * scr_wave[i]
-                mr += 1.15 * sg
-                mg -= 0.65 * sg
-                mb += 1.45 * sg
+                if cool_blue_swing:
+                    mr -= 0.40 * sg
+                    mg -= 0.20 * sg
+                    mb += 1.85 * sg
+                else:
+                    mr += 1.15 * sg
+                    mg -= 0.65 * sg
+                    mb += 1.45 * sg
 
             # 2-tile correlated screen reflection on upper malar cheeks (S02)
             if stress_2tile_refl and k in (3, 5):
@@ -751,12 +873,18 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
                 mg -= 0.70 * sr
                 mb += 1.35 * sr
 
-            # Localized 1-tile flicker decoy on rc_lower (S01)
-            if seam_1tile_flicker and k == 6:
+            # Localized 1-tile interference (S01 on rc_lower, T05 on tungsten_1tile_idx)
+            # or whole-cheek 2-tile lateral lighting gradient (T07)
+            if (seam_1tile_flicker and k == 6) or (tungsten_1tile_idx is not None and k == tungsten_1tile_idx):
                 d1 = s01_wave[i]
                 mr += 0.90 * d1
                 mg -= 0.85 * d1
                 mb += 1.10 * d1
+            elif whole_cheek_tiles and k in whole_cheek_tiles:
+                d1 = s01_wave[i]
+                mr += 0.90 * d1
+                mg -= 0.85 * d1
+                mb += 1.05 * d1
 
             # Brief AWB step (A05)
             if awb_step_on and i >= awb_t0:
@@ -830,9 +958,14 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
             if screen_glow_amp > 0.0:
                 # Dynamic dark-room screen glow illuminates background periphery strongly
                 sg = screen_glow_amp * 0.85 * scr_wave[i]
-                mr += 1.15 * sg
-                mg -= 0.65 * sg
-                mb += 1.45 * sg
+                if cool_blue_swing:
+                    mr -= 0.40 * sg
+                    mg -= 0.20 * sg
+                    mb += 1.85 * sg
+                else:
+                    mr += 1.15 * sg
+                    mg -= 0.65 * sg
+                    mb += 1.45 * sg
             elif stress_2tile_refl:
                 # Faint screen spill on background wall (~0.25% AC/DC)
                 sr = 0.0028 * scr_wave[i]
@@ -925,14 +1058,25 @@ def generate_trial(split: str, scenario_id: str, trial_idx: int, seed: int) -> C
 
 
 def iter_split_trials(split: str) -> Iterator[CompoundTrial]:
-    """Yield all 336 deterministic trials for 'primary' or 'heldout' (strictly disjoint seeds)."""
+    """Yield deterministic trials for 'primary' (336), 'heldout' (336), or 'v2_unseen' (504)."""
     if split == "primary":
-        seed_base = 1000
-    elif split == "heldout":
-        seed_base = 2000
-    else:
-        raise ValueError(f"Unknown split: {split!r}")
-
-    for spec in SCENARIO_SPECS:
-        for idx in range(len(spec.fst_schedule)):
-            yield generate_trial(split, spec.scenario_id, idx, seed_base + idx)
+        for spec in SCENARIO_SPECS:
+            for idx in range(len(spec.fst_schedule)):
+                yield generate_trial(split, spec.scenario_id, idx, 1000 + idx)
+        return
+    if split == "heldout":
+        for spec in SCENARIO_SPECS:
+            for idx in range(len(spec.fst_schedule)):
+                yield generate_trial(split, spec.scenario_id, idx, 2000 + idx)
+        return
+    if split == "v2_unseen":
+        # Strictly disjoint unseen seeds within 50000..50099:
+        # 50000..50035 for the 13 original scenarios (n=336), 50040..50063 for T01..T07 (n=168).
+        for spec in SCENARIO_SPECS:
+            for idx in range(len(spec.fst_schedule)):
+                yield generate_trial(split, spec.scenario_id, idx, 50000 + idx)
+        for spec in SEAM_SCENARIO_SPECS:
+            for idx in range(len(spec.fst_schedule)):
+                yield generate_trial(split, spec.scenario_id, idx, 50040 + idx)
+        return
+    raise ValueError(f"Unknown split: {split!r}")

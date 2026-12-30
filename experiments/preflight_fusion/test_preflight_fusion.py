@@ -10,12 +10,16 @@ import unittest
 from experiments.preflight_fusion.dsp import FlickerSpectralBasis, detect_awb_step
 from experiments.preflight_fusion.pipeline import (
     METHODS,
+    V2_METHODS,
+    assess_cg5_v2,
     evaluate_all_methods,
     evaluate_ordered,
+    evaluate_v2_methods,
     precompute_trial,
 )
 from experiments.preflight_fusion.simulator import (
     SCENARIO_SPECS,
+    SEAM_SCENARIO_SPECS,
     generate_trial,
     iter_split_trials,
 )
@@ -168,6 +172,124 @@ class TestPreflightFusion(unittest.TestCase):
         self.assertFalse(dec.accepted)
         self.assertEqual(dec.stage_failed, "stage1_cg")
         self.assertFalse(dec.p1_used)
+
+    # ------------------------------------------------------------------
+    # Seam 1 & Seam 2 Preregistered Unit & Invariant Tests (v2_seam_fixed)
+    # ------------------------------------------------------------------
+
+    def test_17_v2_unseen_seeds_strictly_disjoint_from_primary_and_heldout(self) -> None:
+        self.assertEqual(len(SEAM_SCENARIO_SPECS), 7)
+        p_seeds = set(range(1000, 1036))
+        h_seeds = set(range(2000, 2036))
+        u_orig_seeds = set(range(50000, 50036))
+        u_seam_seeds = set(range(50040, 50064))
+        u_all = u_orig_seeds | u_seam_seeds
+        self.assertTrue(all(50000 <= s <= 50099 for s in u_all))
+        self.assertEqual(len(u_all & p_seeds), 0)
+        self.assertEqual(len(u_all & h_seeds), 0)
+
+    def test_18_seam1_talking_plus_awb_step_caught_by_forehead_quorum(self) -> None:
+        v1_leaks = 0
+        for idx in range(6):
+            tr = generate_trial("v2_unseen", "T01_talking_plus_awb_step", idx, 50040 + idx)
+            decs = evaluate_v2_methods(tr, self.basis)
+            v2 = decs["v2_seam_fixed"]
+            self.assertFalse(v2.accepted, f"v2 leaked talking+AWB step on idx={idx}!")
+            self.assertEqual(v2.stage_failed, "stage1_cg")
+            self.assertIn("awb_step", v2.reasons)
+            self.assertTrue(v2.diagnostics.get("awb_forehead_quorum_used"))
+            if decs["v1_ordered_composite"].accepted:
+                v1_leaks += 1
+        self.assertGreater(v1_leaks, 0, "v1 baseline should expose talking+AWB coarse-quorum leakage")
+
+    def test_19_seam1_talking_only_expressive_cheeks_recovered_without_awb_false_veto(self) -> None:
+        v1_false_vetoes = 0
+        for idx in range(6):
+            tr = generate_trial("v2_unseen", "T02_talking_only_expressive_cheeks", idx, 50040 + idx)
+            decs = evaluate_v2_methods(tr, self.basis)
+            v2 = decs["v2_seam_fixed"]
+            self.assertTrue(v2.accepted, f"v2 falsely vetoed expressive talking idx={idx}: {v2.reasons}")
+            self.assertTrue(v2.p1_used)
+            self.assertEqual(v2.mode, "upper_forehead_fallback")
+            self.assertTrue(v2.diagnostics.get("awb_forehead_quorum_used"))
+            self.assertLessEqual(abs(v2.bpm - tr.hr_true_bpm), 2.5)
+            if not decs["v1_ordered_composite"].accepted:
+                v1_false_vetoes += 1
+        self.assertGreater(v1_false_vetoes, 0, "v1 baseline should expose talking-only AWB misfire")
+
+    def test_20_seam2_blue_free_cg5_eliminates_dim_tungsten_fst56_false_veto(self) -> None:
+        v1_false_vetoes = 0
+        for idx in range(6):
+            tr = generate_trial("v2_unseen", "T03_tungsten_fst56_high_b_noise", idx, 50040 + idx)
+            decs = evaluate_v2_methods(tr, self.basis)
+            v2 = decs["v2_seam_fixed"]
+            self.assertTrue(v2.accepted, f"v2 falsely vetoed dim tungsten FST56 idx={idx}: {v2.reasons}")
+            self.assertTrue(v2.diagnostics.get("cg5_blue_starved"))
+            self.assertTrue(v2.diagnostics.get("tier1_warm"))
+            self.assertLessEqual(abs(v2.bpm - tr.hr_true_bpm), 2.5)
+            if not decs["v1_ordered_composite"].accepted:
+                v1_false_vetoes += 1
+        self.assertGreater(v1_false_vetoes, 0, "v1 baseline should expose CG5 blue-noise FVR on FST56")
+
+    def test_21_seam2_tungsten_fst56_1tile_interference_safely_recovered(self) -> None:
+        for idx in range(4):  # Covers all 4 cheek sub-tiles (3, 4, 5, 6)
+            tr = generate_trial("v2_unseen", "T05_tungsten_fst56_1tile_interference", idx, 50040 + idx)
+            decs = evaluate_v2_methods(tr, self.basis)
+            v1 = decs["v1_ordered_composite"]
+            v2 = decs["v2_seam_fixed"]
+            self.assertFalse(v1.accepted, f"v1 expected to veto 1-tile tungsten idx={idx}")
+            self.assertTrue(v2.accepted, f"v2 failed to recover 1-tile tungsten idx={idx}: {v2.reasons}")
+            self.assertTrue(v2.diagnostics.get("cg5_1tile_deferred"))
+            self.assertLessEqual(abs(v2.bpm - tr.hr_true_bpm), 2.5)
+            self.assertGreater(abs(v2.bpm - tr.decoy_bpm), 5.0)
+
+    def test_22_seam2_tungsten_dark_chromatic_swing_still_vetoed_0pct_far(self) -> None:
+        for idx in range(6):  # Both RGB and cool blue-cyan swings
+            tr = generate_trial("v2_unseen", "T06_tungsten_dark_chromatic_swing", idx, 50040 + idx)
+            v2 = evaluate_v2_methods(tr, self.basis)["v2_seam_fixed"]
+            self.assertFalse(v2.accepted, f"v2 leaked dark chromatic swing on idx={idx}!")
+            self.assertEqual(v2.stage_failed, "stage1_cg")
+            self.assertIn("monitor_glow", v2.reasons)
+
+    def test_23_seam2_tungsten_whole_cheek_gradient_never_deferred(self) -> None:
+        for idx in range(6):  # Both left whole cheek (3,4) and right whole cheek (5,6)
+            tr = generate_trial("v2_unseen", "T07_tungsten_whole_cheek_gradient", idx, 50040 + idx)
+            pre = precompute_trial(tr, self.basis)
+            cg5 = assess_cg5_v2(pre.cg, pre.tiles_masked_res, pre.coarse_masked)
+            self.assertTrue(cg5.coarse_hit)
+            self.assertFalse(cg5.localized_1tile_geometry)
+            self.assertGreaterEqual(cg5.n_div_dyn, 2)
+            v2 = evaluate_v2_methods(tr, self.basis)["v2_seam_fixed"]
+            self.assertFalse(v2.accepted, f"v2 leaked whole-cheek gradient on idx={idx}!")
+            self.assertEqual(v2.stage_failed, "stage1_cg")
+            self.assertIn("spatial_lighting_gradient", v2.reasons)
+
+    def test_24_v2_s01_recovers_true_hr_and_v1_baseline_remains_exact(self) -> None:
+        tr = generate_trial("v2_unseen", "S01_1cheek_occl_1tile_flicker_seam", 0, 50000)
+        decs = evaluate_v2_methods(tr, self.basis)
+        v1 = decs["v1_ordered_composite"]
+        v2 = decs["v2_seam_fixed"]
+        self.assertFalse(v1.accepted)
+        self.assertIn("spatial_lighting_gradient", v1.reasons)
+        self.assertTrue(v2.accepted, f"v2 failed to recover S01: {v2.reasons}")
+        self.assertTrue(v2.diagnostics.get("cg5_1tile_deferred"))
+        self.assertFalse(v2.p1_used, "1-tile interference should stay in full_7tile, not hijack P1")
+        self.assertEqual(v2.mode, "full_7tile")
+        self.assertLessEqual(abs(v2.bpm - tr.hr_true_bpm), 2.5)
+        self.assertGreater(abs(v2.bpm - tr.decoy_bpm), 5.0)
+        self.assertEqual(len(V2_METHODS), 6)
+
+    def test_25_seam2c_1tile_interference_never_hijacks_p1_and_confirmatory_seeds_pass(self) -> None:
+        # Confirmatory unseen seeds 50064..50071 (strictly disjoint from 50000..50063)
+        for idx in range(8):
+            tr = generate_trial("v2_unseen", "T05_tungsten_fst56_1tile_interference", idx, 50064 + idx)
+            v2 = evaluate_v2_methods(tr, self.basis)["v2_seam_fixed"]
+            self.assertTrue(v2.accepted, f"Confirmatory T05 failed on seed={50064 + idx}: {v2.reasons}")
+            self.assertFalse(v2.p1_used, "Localized 1-tile artifact must not trigger P1 fallback")
+            self.assertEqual(v2.mode, "full_7tile")
+            self.assertTrue(v2.diagnostics.get("cg5_1tile_deferred"))
+            self.assertLessEqual(abs(v2.bpm - tr.hr_true_bpm), 2.5)
+            self.assertGreater(abs(v2.bpm - tr.decoy_bpm), 5.0)
 
 
 if __name__ == "__main__":

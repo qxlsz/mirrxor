@@ -105,6 +105,20 @@ METHODS: Tuple[str, ...] = (
     "ablation_p1_bypass_bug",
 )
 
+V2_METHODS: Tuple[str, ...] = (
+    "legacy_3roi_pos",
+    "naive_parallel_and",
+    "v1_ordered_composite",
+    "v2_seam1_only",
+    "v2_seam2_only",
+    "v2_seam_fixed",
+)
+
+# Locked Seam-2 CG5 1-tile isolation threshold (sqrt(2) * 0.0040 ~ 0.00566)
+CG5_TILE_DYN_THR: float = 0.0055
+CG5_STATIC_THR: float = 0.25
+CG5_DYN_THR: float = 0.0040
+
 
 @dataclass(frozen=True)
 class PipelineDecision:
@@ -232,11 +246,27 @@ class CGObservables:
     e_skin_cardiac: float
     delta_c_lr_static: float
     delta_c_lr_dyn: float
+    delta_c_lr_static_rg: float
+    delta_c_lr_dyn_rg: float
+    blue_starved: bool
     awb_step_masked: bool
     pre_reasons: Tuple[str, ...]
     tier1_warm: bool
     dropped_forehead: bool
     ux_advisories: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class CG5V2Assessment:
+    blue_starved: bool
+    eff_static: float
+    eff_dyn: float
+    coarse_hit: bool
+    localized_1tile_geometry: bool
+    min_pair_dyn: float
+    min_pair_static: float
+    n_div_dyn: int
+    n_div_static: int
 
 
 def _log_series(arr: Sequence[float]) -> List[float]:
@@ -325,11 +355,14 @@ def compute_cg_observables(
     # CG5: Left cheek vs Right cheek spatial chromaticity divergence
     diff_rg = [log_rg_rois[1][t] - log_rg_rois[2][t] for t in range(N_FRAMES)]
     diff_bg = [log_bg_rois[1][t] - log_bg_rois[2][t] for t in range(N_FRAMES)]
-    delta_c_lr_static = max(abs(median_fast(diff_rg)), abs(median_fast(diff_bg)))
+    delta_c_lr_static_rg = abs(median_fast(diff_rg))
+    delta_c_lr_static = max(delta_c_lr_static_rg, abs(median_fast(diff_bg)))
     p_drg, p_dbg = rfft_power_pair_2048(diff_rg, diff_bg, apply_hann=True)
-    delta_c_lr_dyn = math.sqrt(
-        max(cardiac_band_var_from_power(p_drg) + cardiac_band_var_from_power(p_dbg), 0.0)
-    )
+    var_drg = max(cardiac_band_var_from_power(p_drg), 0.0)
+    var_dbg = max(cardiac_band_var_from_power(p_dbg), 0.0)
+    delta_c_lr_dyn_rg = math.sqrt(var_drg)
+    delta_c_lr_dyn = math.sqrt(var_drg + var_dbg)
+    blue_starved = (rho_b > 2.5) or (c_bg_med < -0.55)
 
     awb_step_masked = detect_awb_step(coarse_masked)
 
@@ -406,11 +439,121 @@ def compute_cg_observables(
         e_skin_cardiac=e_skin_cardiac,
         delta_c_lr_static=delta_c_lr_static,
         delta_c_lr_dyn=delta_c_lr_dyn,
+        delta_c_lr_static_rg=delta_c_lr_static_rg,
+        delta_c_lr_dyn_rg=delta_c_lr_dyn_rg,
+        blue_starved=blue_starved,
         awb_step_masked=awb_step_masked,
         pre_reasons=tuple(reasons),
         tier1_warm=tier1_warm,
         dropped_forehead=dropped_forehead,
         ux_advisories=tuple(ux),
+    )
+
+
+def _pair_chromatic_div(
+    rg_a: Sequence[float],
+    bg_a: Optional[Sequence[float]],
+    rg_b: Sequence[float],
+    bg_b: Optional[Sequence[float]],
+    blue_starved: bool,
+) -> Tuple[float, float]:
+    """Compute effective (static, cardiac-band dynamic) chromaticity divergence between 2 regions."""
+    drg = [rg_a[t] - rg_b[t] for t in range(N_FRAMES)]
+    if blue_starved or bg_a is None or bg_b is None:
+        stat = abs(median_fast(drg))
+        p_rg = rfft_power(drg, N_FFT_FULL)
+        dyn = math.sqrt(max(cardiac_band_var_from_power(p_rg), 0.0))
+        return stat, dyn
+    dbg = [bg_a[t] - bg_b[t] for t in range(N_FRAMES)]
+    stat = max(abs(median_fast(drg)), abs(median_fast(dbg)))
+    p_rg, p_bg = rfft_power_pair_2048(drg, dbg, apply_hann=True)
+    dyn = math.sqrt(
+        max(cardiac_band_var_from_power(p_rg) + cardiac_band_var_from_power(p_bg), 0.0)
+    )
+    return stat, dyn
+
+
+def assess_cg5_v2(
+    cg: CGObservables,
+    tiles_masked: Sequence[TileRGB],
+    coarse_masked: Tuple[TileRGB, TileRGB, TileRGB],
+) -> CG5V2Assessment:
+    """Seam-2 blue-free CG5 & 2x2 cross-cheek localized 1-tile isolation assessment."""
+    blue_starved = cg.blue_starved
+    eff_stat = cg.delta_c_lr_static_rg if blue_starved else cg.delta_c_lr_static
+    eff_dyn = cg.delta_c_lr_dyn_rg if blue_starved else cg.delta_c_lr_dyn
+    coarse_hit = (eff_stat > CG5_STATIC_THR) or (eff_dyn > CG5_DYN_THR)
+    if not coarse_hit:
+        return CG5V2Assessment(
+            blue_starved=blue_starved,
+            eff_static=eff_stat,
+            eff_dyn=eff_dyn,
+            coarse_hit=False,
+            localized_1tile_geometry=False,
+            min_pair_dyn=eff_dyn,
+            min_pair_static=eff_stat,
+            n_div_dyn=0,
+            n_div_static=0,
+        )
+
+    # Extract log chromaticity for pooled forehead (ROI 0) and 4 cheek sub-tiles (3, 4, 5, 6)
+    fh_r, fh_g, fh_b = coarse_masked[0]
+    fh_lr, fh_lg = _log_series(fh_r), _log_series(fh_g)
+    fh_rg = [fh_lr[t] - fh_lg[t] for t in range(N_FRAMES)]
+    fh_bg: Optional[List[float]] = None
+    if not blue_starved:
+        fh_lb = _log_series(fh_b)
+        fh_bg = [fh_lb[t] - fh_lg[t] for t in range(N_FRAMES)]
+
+    ch_rg: Dict[int, List[float]] = {}
+    ch_bg: Dict[int, Optional[List[float]]] = {}
+    for k in (3, 4, 5, 6):
+        rr, gg, bb = tiles_masked[k]
+        lr, lg = _log_series(rr), _log_series(gg)
+        ch_rg[k] = [lr[t] - lg[t] for t in range(N_FRAMES)]
+        if not blue_starved:
+            lb = _log_series(bb)
+            ch_bg[k] = [lb[t] - lg[t] for t in range(N_FRAMES)]
+        else:
+            ch_bg[k] = None
+
+    # 1. Cross-cheek 2x2 pairwise minimum divergence (L={3,4} vs R={5,6})
+    min_pair_stat = float("inf")
+    min_pair_dyn = float("inf")
+    for li in (3, 4):
+        for rj in (5, 6):
+            st, dy = _pair_chromatic_div(ch_rg[li], ch_bg[li], ch_rg[rj], ch_bg[rj], blue_starved)
+            if st < min_pair_stat:
+                min_pair_stat = st
+            if dy < min_pair_dyn:
+                min_pair_dyn = dy
+
+    # 2. Forehead-referenced cheek sub-tile outlier count
+    n_div_dyn = 0
+    n_div_static = 0
+    for k in (3, 4, 5, 6):
+        st, dy = _pair_chromatic_div(ch_rg[k], ch_bg[k], fh_rg, fh_bg, blue_starved)
+        if dy > CG5_TILE_DYN_THR:
+            n_div_dyn += 1
+        if st > CG5_STATIC_THR:
+            n_div_static += 1
+
+    localized_1tile_geometry = (
+        min_pair_dyn <= CG5_DYN_THR
+        and min_pair_stat <= CG5_STATIC_THR
+        and n_div_dyn <= 1
+        and n_div_static <= 1
+    )
+    return CG5V2Assessment(
+        blue_starved=blue_starved,
+        eff_static=eff_stat,
+        eff_dyn=eff_dyn,
+        coarse_hit=True,
+        localized_1tile_geometry=localized_1tile_geometry,
+        min_pair_dyn=min_pair_dyn,
+        min_pair_static=min_pair_stat,
+        n_div_dyn=n_div_dyn,
+        n_div_static=n_div_static,
     )
 
 
@@ -655,6 +798,7 @@ class KinematicSummary:
     forehead_skin_p10: float
     cheek_skin_p10: float
     cheek_vs_forehead_ratio: float
+    cheek_vs_forehead_ratio_robust: float
 
 
 def summarize_kinematics(trial: CompoundTrial, tiles_pos_rms: Sequence[float]) -> KinematicSummary:
@@ -699,6 +843,9 @@ def summarize_kinematics(trial: CompoundTrial, tiles_pos_rms: Sequence[float]) -
     fh_rms = (tiles_pos_rms[0] + tiles_pos_rms[1] + tiles_pos_rms[2]) / 3.0
     ch_rms = 0.25 * (tiles_pos_rms[3] + tiles_pos_rms[4] + tiles_pos_rms[5] + tiles_pos_rms[6])
     cheek_vs_fh = ch_rms / max(1e-6, fh_rms)
+    fh_rms_med = median_fast(tiles_pos_rms[0:3])
+    ch_rms_med = median_fast(tiles_pos_rms[3:7])
+    cheek_vs_fh_robust = ch_rms_med / max(1e-6, fh_rms_med)
 
     return KinematicSummary(
         jaw_rms=jaw_rms,
@@ -735,6 +882,7 @@ def summarize_kinematics(trial: CompoundTrial, tiles_pos_rms: Sequence[float]) -
         forehead_skin_p10=percentile(kin.forehead_skin_frac, 10.0),
         cheek_skin_p10=percentile(kin.cheek_skin_frac, 10.0),
         cheek_vs_forehead_ratio=cheek_vs_fh,
+        cheek_vs_forehead_ratio_robust=cheek_vs_fh_robust,
     )
 
 
@@ -775,13 +923,14 @@ def check_p0_kinematic_veto(kin: KinematicSummary, bpm_cand: Optional[int]) -> L
     return reasons
 
 
-def lower_face_deformed(kin: KinematicSummary) -> bool:
+def lower_face_deformed(kin: KinematicSummary, robust_1tile: bool = False) -> bool:
+    ch_fh = kin.cheek_vs_forehead_ratio_robust if robust_1tile else kin.cheek_vs_forehead_ratio
     return (
         kin.jaw_rms >= 0.018
         or kin.mar_rms >= 0.025
         or kin.lip_strain_rms >= 0.022
         or kin.lip_strain_mean_abs >= 0.045
-        or kin.cheek_vs_forehead_ratio >= 2.3
+        or ch_fh >= 2.3
         or kin.cheek_skin_p10 < 0.70
     )
 
@@ -1014,6 +1163,8 @@ class PrecomputedTrial:
     amb_flicker_cache: Optional[Tuple[List[str], Dict[str, float]]] = None
     stage3_cache: Dict[Tuple[Any, ...], Tuple[Optional[float], float, Optional[str], List[float], float, int]] = field(default_factory=dict)
     post_flicker_cache: Dict[Tuple[Any, ...], Tuple[List[str], Dict[str, float]]] = field(default_factory=dict)
+    awb_step_forehead_cache: Optional[bool] = None
+    cg5_v2_cache: Optional[CG5V2Assessment] = None
 
 
 def precompute_trial(trial: CompoundTrial, basis: FlickerSpectralBasis) -> PrecomputedTrial:
@@ -1342,8 +1493,10 @@ def evaluate_ordered(
     enable_jaw: bool = True,
     enable_soft_7tile: bool = True,
     p1_bypass_bug: bool = False,
+    fix_seam1_awb: bool = False,
+    fix_seam2_cg5: bool = False,
 ) -> PipelineDecision:
-    """Execute the locked 3-stage ordered composite pipeline (or controlled ablation)."""
+    """Execute the locked 3-stage ordered composite pipeline (or controlled ablation / v2 seam-fixed)."""
     cg = pre.cg
     kin = pre.kin
     ux = cg.ux_advisories if enable_cg else ()
@@ -1376,16 +1529,65 @@ def evaluate_ordered(
     # 1b. Screen-glow & low-CRI Capture Gates CG1-CG6 + detect_awb_step
     dropped_forehead = False
     tier1_warm = False
+    awb_fh_quorum_used = False
+    cg5_1tile_deferred = False
+    cg5_v2: Optional[CG5V2Assessment] = None
     if enable_cg:
-        if cg.pre_reasons:
+        if not fix_seam1_awb and not fix_seam2_cg5:
+            stage1_cg_reasons = cg.pre_reasons
+        else:
+            reasons_v2: List[str] = []
+            # Seam 1: Forehead + glabella 3-sub-tile AWB quorum when cheeks are kinematically deformed
+            if fix_seam1_awb and enable_jaw and lower_face_deformed(kin, robust_1tile=fix_seam2_cg5) and (not cg.dropped_forehead):
+                awb_fh_quorum_used = True
+                if pre.awb_step_forehead_cache is None:
+                    pre.awb_step_forehead_cache = detect_awb_step(
+                        (pre.tiles_masked_res[0], pre.tiles_masked_res[1], pre.tiles_masked_res[2])
+                    )
+                awb_hit = pre.awb_step_forehead_cache
+            else:
+                awb_hit = cg.awb_step_masked
+            if awb_hit:
+                reasons_v2.append("awb_step")
+
+            for r in cg.pre_reasons:
+                if r not in ("awb_step", "spatial_lighting_gradient"):
+                    reasons_v2.append(r)
+
+            # Seam 2: Blue-free CG5 under blue starvation + 2x2 cross-cheek 1-tile isolation deferral
+            if fix_seam2_cg5:
+                if pre.cg5_v2_cache is None:
+                    pre.cg5_v2_cache = assess_cg5_v2(cg, pre.tiles_masked_res, pre.coarse_masked)
+                cg5_v2 = pre.cg5_v2_cache
+                if cg5_v2.coarse_hit:
+                    if enable_soft_7tile and cg5_v2.localized_1tile_geometry:
+                        cg5_1tile_deferred = True
+                    else:
+                        reasons_v2.append("spatial_lighting_gradient")
+            elif "spatial_lighting_gradient" in cg.pre_reasons:
+                reasons_v2.append("spatial_lighting_gradient")
+
+            stage1_cg_reasons = tuple(reasons_v2)
+
+        if stage1_cg_reasons:
+            diag_cg: Dict[str, Any] = {
+                "awb_forehead_quorum_used": awb_fh_quorum_used,
+                "cg5_blue_starved": cg.blue_starved,
+                "cg5_1tile_deferred": cg5_1tile_deferred,
+            }
+            if cg5_v2 is not None:
+                diag_cg["cg5_eff_dyn"] = round(cg5_v2.eff_dyn, 5)
+                diag_cg["cg5_min_pair_dyn"] = round(cg5_v2.min_pair_dyn, 5)
+                diag_cg["cg5_n_div_dyn"] = cg5_v2.n_div_dyn
             return PipelineDecision(
                 method=method,
                 accepted=False,
                 bpm=None,
                 mode="vetoed",
                 stage_failed="stage1_cg",
-                reasons=cg.pre_reasons,
+                reasons=stage1_cg_reasons,
                 ux_advisories=ux,
+                diagnostics=diag_cg,
             )
         dropped_forehead = cg.dropped_forehead
         tier1_warm = cg.tier1_warm
@@ -1425,7 +1627,7 @@ def evaluate_ordered(
                 stage_failed="stage2_jaw", reasons=tuple(global_p0), ux_advisories=ux,
             )
 
-        if lower_face_deformed(kin):
+        if lower_face_deformed(kin, robust_1tile=fix_seam2_cg5):
             guard_reasons: List[str] = []
             if dropped_forehead or kin.forehead_skin_p10 < 0.80:
                 guard_reasons.append("forehead_occluded")
@@ -1583,6 +1785,9 @@ def evaluate_ordered(
             "support_tiles": support_tiles,
             "tier1_warm": tier1_warm,
             "vfr_danger": pre.vfr_danger,
+            "awb_forehead_quorum_used": awb_fh_quorum_used,
+            "cg5_blue_starved": cg.blue_starved,
+            "cg5_1tile_deferred": cg5_1tile_deferred,
         },
     )
 
@@ -1599,4 +1804,17 @@ def evaluate_all_methods(trial: CompoundTrial, basis: FlickerSpectralBasis) -> D
         "ablation_no_jaw_p0p1": evaluate_ordered(pre, basis, "ablation_no_jaw_p0p1", enable_jaw=False),
         "ablation_no_soft_7tile": evaluate_ordered(pre, basis, "ablation_no_soft_7tile", enable_soft_7tile=False),
         "ablation_p1_bypass_bug": evaluate_ordered(pre, basis, "ablation_p1_bypass_bug", p1_bypass_bug=True),
+    }
+
+
+def evaluate_v2_methods(trial: CompoundTrial, basis: FlickerSpectralBasis) -> Dict[str, PipelineDecision]:
+    """Evaluate v1 vs v2 seam-fixed comparators & single-seam ablations sharing precomputation."""
+    pre = precompute_trial(trial, basis)
+    return {
+        "legacy_3roi_pos": _eval_legacy_3roi(pre),
+        "naive_parallel_and": _eval_naive_parallel_and(pre, basis),
+        "v1_ordered_composite": evaluate_ordered(pre, basis, "v1_ordered_composite"),
+        "v2_seam1_only": evaluate_ordered(pre, basis, "v2_seam1_only", fix_seam1_awb=True, fix_seam2_cg5=False),
+        "v2_seam2_only": evaluate_ordered(pre, basis, "v2_seam2_only", fix_seam1_awb=False, fix_seam2_cg5=True),
+        "v2_seam_fixed": evaluate_ordered(pre, basis, "v2_seam_fixed", fix_seam1_awb=True, fix_seam2_cg5=True),
     }
