@@ -1,6 +1,6 @@
-# Preregistration Lock: macOS Apple Vision 76-Point ROI & Jaw-Kinematics Prototype
+# macOS Apple Vision 76-Point ROI & Jaw-Kinematics Prototype
 
-> **Status:** PHASE 1 PREREGISTRATION LOCK (committed and pushed **prior** to writing any Swift or Python code)  
+> **Status:** PHASE 2 COMPLETED — ALL VERIFICATION GATES PASSED (Phase 1 preregistration locked verbatim in `3e29719` prior to code)  
 > **Date:** 2026-12-29 · **Branch:** `qxlsz/sprint-mac-vision-roi` (base `origin/main` `19f8449`)  
 > **Reference Architecture:** `origin/qxlsz/sprint-lightweight-face-roi:docs/lightweight-face-roi-tracking.md` (`c92813e`)  
 > **Downstream Contracts:** `PrimaryFaceLock` (`56220c1`), microphone-free `jaw_veto` (`1b43878`), LED PWM `flicker_veto` (`923f375`)  
@@ -141,3 +141,80 @@ Exported per frame on the primary face (strictly microphone-free, scale- and rol
 | **G2 — Swift Offline Deterministic Suite** | Compiled Swift test executable (`VisionFaceROI.swift` + `test_vision_roi.swift`, built in `$TMPDIR`) | `>= 15` passing tests covering coordinate flip, roll rotation, glasses exclusion, hairline/nostril/mouth exclusion, extreme yaw/pitch fail-closed, multi-face deterministic sorting, NaN/empty landmark guard, keyframe-to-tracker reset cadence, discontinuity reset, background strip row-alignment & bystander exclusion, and jaw-aperture scale & roll invariance |
 | **G3 — Python Bridge & C-ABI/JSON Parity** | `python3 -B -m unittest -v experiments/mac_vision_roi/test_vision_roi_bridge.py` against compiled `libvision_face_roi.dylib` | `>= 10` passing tests matching Swift C-ABI JSON output within `<= 1e-6` across geometry, kinematics, background strips, multi-face candidates, fail-closed edge cases, and multi-frame cadence sequences |
 | **G4 — Politeness & Hygiene** | Single-threaded execution (`OMP_NUM_THREADS=1 ...`), external caches only under `/Volumes/bujji1/delete_me_qxlsz/mirrxor`, peak RSS `< 180 MB` (`/usr/bin/time -l`), `$TMPDIR` deleted before commit, zero changes outside `experiments/mac_vision_roi/` | All metrics logged verbatim in Phase 2 results |
+
+---
+
+## 6. Phase 2 Verification Results
+
+All verification commands were executed serially (single-threaded: `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`) with all temporary files and Swift/Clang module caches restricted to `/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/mac-vision-roi`, measured with `/usr/bin/time -l` on Apple Silicon (`MacOSX.sdk 27.3`, Apple Swift `6.4.4`, Python `3.9.6`):
+
+| Gate | Command / Suite | Result | Wall Time | Peak RSS (`/usr/bin/time -l`) | Status |
+|---|---|---|---:|---:|---|
+| **G1A** | `swiftc -typecheck -warnings-as-errors -target arm64-apple-macos15.0` (`VisionFaceROI.swift`) | `0` errors, `0` warnings | `0.83 s` | `180,846,592 B` (`172.47 MiB`) | **PASS** |
+| **G1B** | `swiftc -typecheck -warnings-as-errors` (default host SDK `arm64-apple-macosx27.3.0`) | `0` errors, `0` warnings | `0.60 s` | `181,370,880 B` (`172.97 MiB`) | **PASS** |
+| **G2** | Compiled Swift offline test executable (`test_vision_roi`, `-O -warnings-as-errors -target arm64-apple-macos15.0`) | **`18/18` passed** (gate `>= 15`) | `0.10 s` | `6,619,136 B` (`6.31 MiB`) | **PASS** |
+| **G3** | Python bridge & C-ABI/JSON parity suite (`test_vision_roi_bridge.py` vs compiled `libvision_face_roi.dylib`) | **`12/12` passed** (gate `>= 10`, `<= 1e-6` parity across single-frame geometry, kinematics, background strips, fail-closed guards & multi-frame cadence) | `0.28 s` (`0.116 s` unittest) | `34,029,568 B` (`32.45 MiB`) | **PASS** |
+| **G4** | Scope, cache hygiene & zero camera access | External cache only; `$TMPDIR` deleted before commit; `git diff --name-only` restricted to `experiments/mac_vision_roi/` | — | Max `< 173 MiB` (`< 180 MiB` cap) | **PASS** |
+
+### 6.1 SDK Finding Captured During Typecheck
+
+- In the macOS Swift Vision overlay, `VNFaceObservation.faceCaptureQuality` is bridged as `Float?` (not `NSNumber?`, unlike `roll`, `yaw`, and `pitch`). `LiveAppleVisionProvider` converts `faceCaptureQuality` via `Double($0)` and `roll`/`yaw`/`pitch` via `$0.doubleValue * (180.0 / Double.pi)`. Zero `API_UNAVAILABLE(macos)` symbols exist anywhere in `VisionFaceROI.swift`.
+
+### 6.2 Reproduction Commands
+
+```sh
+set -euo pipefail
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+export TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/mac-vision-roi
+export XDG_CACHE_HOME=/Volumes/bujji1/delete_me_qxlsz/mirrxor/cache
+export CLANG_MODULE_CACHE_PATH="$TMPDIR/clang-mod"
+export SWIFT_MODULE_CACHE_PATH="$TMPDIR/swift-mod"
+export PYTHONPYCACHEPREFIX="$TMPDIR/pycache"
+mkdir -p "$TMPDIR" "$XDG_CACHE_HOME" "$CLANG_MODULE_CACHE_PATH" "$SWIFT_MODULE_CACHE_PATH" "$PYTHONPYCACHEPREFIX"
+trap 'rm -rf "$TMPDIR"' EXIT
+
+swiftc -typecheck -warnings-as-errors -target arm64-apple-macos15.0 \
+  -module-cache-path "$SWIFT_MODULE_CACHE_PATH" \
+  experiments/mac_vision_roi/VisionFaceROI.swift
+
+swiftc -typecheck -warnings-as-errors \
+  -module-cache-path "$SWIFT_MODULE_CACHE_PATH" \
+  experiments/mac_vision_roi/VisionFaceROI.swift
+
+swiftc -O -warnings-as-errors -target arm64-apple-macos15.0 \
+  -module-cache-path "$SWIFT_MODULE_CACHE_PATH" \
+  -o "$TMPDIR/test_vision_roi" \
+  experiments/mac_vision_roi/VisionFaceROI.swift \
+  experiments/mac_vision_roi/test_vision_roi.swift
+"$TMPDIR/test_vision_roi"
+
+swiftc -O -warnings-as-errors -emit-library -target arm64-apple-macos15.0 \
+  -module-cache-path "$SWIFT_MODULE_CACHE_PATH" \
+  -o "$TMPDIR/libvision_face_roi.dylib" \
+  experiments/mac_vision_roi/VisionFaceROI.swift
+VISION_ROI_DYLIB="$TMPDIR/libvision_face_roi.dylib" \
+  python3 -B -m unittest -v experiments/mac_vision_roi/test_vision_roi_bridge.py
+```
+
+---
+
+## 7. Staged `mac_app/Camera.swift` Integration Checklist (Follow-On Production PR)
+
+No production files were modified in this sprint. When promoting this prototype into `MirrXor.app`, execute the following staged checklist:
+
+1. **Build & Framework Link (`mac_app/Build.command`, `mac_app/Build-Public-DMG.command`):**
+   - Compile `VisionFaceROI.swift` alongside `mac_app/Camera.swift` into `.private/Camera.dylib` (`-target arm64-apple-macos15.0`, `-framework Vision`), keeping zero bundled weights (`0 B` added to app bundle).
+2. **Zero-Copy `CVPixelBuffer` Wiring (`mac_app/Camera.swift`):**
+   - Instantiate `VisionFaceROIPipeline(provider: LiveAppleVisionProvider())` inside `Camera` on `MirrXor.video` serial queue (`captureOutput(_:didOutput:from:)`), reusing the existing `CVPixelBuffer` before lock handoff.
+   - Call `pipeline.reset()` inside `Camera.teardown()` and on every discontinuity / interruption / disconnect event so `VNSequenceRequestHandler` state never leaks across sessions or sleep/wake boundaries.
+3. **C-ABI Extension (`mac_app/Camera.swift` & `mac_app/native.py`):**
+   - Export an additive `@_cdecl("pulse_read_vision_meta")` (or sidecar JSON buffer parameter on a new symbol) returning the compact per-frame `VisionROIFrameOutput` JSON without breaking existing `pulse_read` callers.
+   - Keep raw pixels strictly in memory; never persist face coordinates or landmarks to disk/logs (matching `mac_app/face_lock.py:face_lock_summary_payload` privacy rule).
+4. **Downstream Pipeline Wiring (`mac_app/capture.py`):**
+   - Feed `to_primary_face_lock_detections(output)` directly into `PrimaryFaceLock` (`56220c1`), replacing CPU OpenCV Haar on macOS.
+   - Feed `to_jaw_veto_sample(output)` (`jaw_aperture`, `mar`, `lip_strain`, `d_jaw`, `brow_height`, `yaw_deg`, `pitch_deg`) into `jaw_veto` (`1b43878`).
+   - Sample mean RGB over `forehead_glabella`, `left_cheek`, `right_cheek`, and `to_flicker_background_boxes(output)` (`left_background`, `right_background`) for POS/rPPG and LED flicker veto (`923f375` / `D7`).
+5. **Production Verification Gates:**
+   - Extend `mac_app/test_camera_bridge.swift` / `mac_app/test_camera_bridge.py` with a mock `VisionFrameProvider` (zero camera access) to verify teardown resets, discontinuity resets, and IPC payload contracts end-to-end.
+   - Run `sandbox-exec -f mac_app/offline.sb` live smoke test to verify `0` network calls and measure Apple Silicon p95 latency (`<= 4 ms/frame` amortized at 4 Hz keyframe / 30 Hz `.fast` track).
+
