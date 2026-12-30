@@ -10,16 +10,28 @@ from string import Template
 
 HERE = Path(__file__).resolve().parent
 ENCODES = {"avi": "Original", "28": "CRF 28", "43": "CRF 43"}
+BASE_LEDGER = "657ffef4210ce79bab00732a2bb13932f85eac49"
 V11_HEAD = "2a5b8cec555f18f002feb45ef54906f644b21b5616e626815118d2133e6614c0"
 V11_AUDIT = "bc161fcba27ba92dad5aa6a975807ae9fdfbb0ad"
-SNAPSHOT = "5ea6f5529afd9ab4047cf7f925cb47809b1ea0f3681e38d084d972efcf311dba"
-AUDIT = "825e88ab8c54b7070b283d94d7770901a1229d48"
-TRAINER = "0b5ccb7ad23b6f13fe1d6fb3b7fa5186d5ef005e"
+V12_HEAD = "5ea6f5529afd9ab4047cf7f925cb47809b1ea0f3681e38d084d972efcf311dba"
+V12_AUDIT = "825e88ab8c54b7070b283d94d7770901a1229d48"
+V12_TRAINER = "0b5ccb7ad23b6f13fe1d6fb3b7fa5186d5ef005e"
+SNAPSHOT = "736819872ce04cef5f15d4c5e9e9edfa59b5f27ce7617716eaf174d3b6dec6a9"
+AUDIT = "39c55f55d33373e4078f87856c96c6281121fcb2"
+TRAINER = "522c71d83f67b31128195a66c7727868b9d7a0c2"
+REPORT_SHA256 = "0b123590b13974d1613decf83bacb3054fe9913aef3dd4b92ce3631ab5618193"
 SUPPLEMENT = "b2ed5817598cd10f56ac6e158993fe37505adb67"
 
 
 def aggregate(revision, name):
     return subprocess.check_output(["git", "show", f"{revision}:{name}"])
+
+
+def default_ledger():
+    base = aggregate(BASE_LEDGER, "ratchet/ledger.jsonl").decode().splitlines()
+    entry = json.loads(aggregate(TRAINER, "v13_blood/evidence/ledger-entry.json"))
+    line = json.dumps(entry, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return "\n".join(base + [line])
 
 
 def count(n):
@@ -90,14 +102,17 @@ def checked(d, n):
 
 
 def trials(ledger, report):
-    # Sibling audits share v0.10. Validate both independently and combine display rows only.
-    sibling = aggregate(V11_AUDIT, "ratchet/ledger.jsonl").decode()
-    if sibling.splitlines()[:8] != ledger.splitlines()[:8]:
-        raise ValueError("Unexpected shared history")
-    prior = branch(sibling, report, V11_HEAD)
+    # Sibling audits (v0.11, v0.12, v0.13) share v0.10. Validate each chain independently and combine display rows only.
+    prefix = ledger.splitlines()[:8]
+    siblings = []
+    for revision, head in ((V11_AUDIT, V11_HEAD), (V12_AUDIT, V12_HEAD)):
+        sibling = aggregate(revision, "ratchet/ledger.jsonl").decode()
+        if sibling.splitlines()[:8] != prefix:
+            raise ValueError("Unexpected shared history")
+        siblings.append(branch(sibling, report, head))
     result = branch(ledger, report, SNAPSHOT)
     for key in ("summary", "detail"):
-        result[key].insert(7, prior[key][-1])
+        result[key][7:7] = [prior[key][-1] for prior in siblings]
         result[key] = "".join(result[key])
     return result
 
@@ -164,11 +179,20 @@ def branch(ledger, report, pinned):
 
 
 def build(ledger, report, empd, verified_head):
-    history = ledger.read_text() if ledger else aggregate(AUDIT, "ratchet/ledger.jsonl").decode()
+    history = ledger.read_text() if ledger else default_ledger()
     if json.loads(history.splitlines()[-1])["hash"] != verified_head:
         raise ValueError("Ledger differs from the independently reviewed head")
+    if ledger is None:
+        audit_counts = json.loads(aggregate(AUDIT, "v13_audit/counts.json"))
+        report_digest = hashlib.sha256(aggregate(TRAINER, "v13_blood/evidence/v0.13.json")).hexdigest()
+        if (audit_counts["verdict"] != "REJECTED CONFIRMED"
+                or audit_counts["cleanup"] != "CLEARED"
+                or audit_counts["judge"]["J3"]["public_report_sha256"] != REPORT_SHA256
+                or audit_counts["judge"]["J4"]["head"] != SNAPSHOT
+                or report_digest != REPORT_SHA256):
+            raise ValueError("v0.13 audit verification mismatch")
     result = trials(history, report.read_bytes() if report else aggregate(SUPPLEMENT, "v08/README.md"))
-    status = "HOLD" if result["name"] == "v0.12" else result["verdict"]
+    status = "rejected confirmed" if result["name"] == "v0.13" else result["verdict"]
     video = Path("pulse/video.py").read_text()
     regions = ast.literal_eval(re.search(r"^REGIONS = (.+)$", video, re.M)[1])
     if regions != [(.28, .13, .72, .30), (.15, .55, .41, .72), (.59, .55, .85, .72)]:
@@ -176,7 +200,7 @@ def build(ledger, report, empd, verified_head):
     boxes = "".join(f'<rect x="{x*100:g}" y="{y*100:g}" width="{(u-x)*100:g}" height="{(v-y)*100:g}"/>'
                     for x, y, u, v in regions)
     html = Template((HERE / "template.html").read_text()).substitute(
-        boxes=boxes, status=status, external=external(empd), **result)
+        boxes=boxes, status=status, report_sha256=REPORT_SHA256, external=external(empd), **result)
     (HERE / "pulse.html").write_text(html)
 
 

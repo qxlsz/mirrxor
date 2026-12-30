@@ -4,20 +4,34 @@ import json
 import unittest
 from pathlib import Path
 
-from build import AUDIT, TRAINER, V11_AUDIT, SUPPLEMENT, aggregate, SNAPSHOT, build, external, trials
+from build import (
+    AUDIT,
+    REPORT_SHA256,
+    SNAPSHOT,
+    SUPPLEMENT,
+    TRAINER,
+    V11_AUDIT,
+    V12_AUDIT,
+    V12_TRAINER,
+    aggregate,
+    build,
+    default_ledger,
+    external,
+    trials,
+)
 
 
 class TestImport(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.history = aggregate(AUDIT, "ratchet/ledger.jsonl").decode().splitlines()
+        cls.history = default_ledger().splitlines()
         cls.report = aggregate(SUPPLEMENT, "v08/README.md")
 
     def setUp(self):
         self.extra = json.loads(self.history[-1])
         self.extra["prev"] = self.extra.pop("hash")
         self.extra["seq"] += 1
-        self.extra["trial"]["id"] = "v0.13"
+        self.extra["trial"]["id"] = "v0.14"
 
     def append(self):
         raw = json.dumps(self.extra, sort_keys=True, separators=(",", ":")).encode()
@@ -27,30 +41,36 @@ class TestImport(unittest.TestCase):
     def test_continuation(self):
         result = self.append()
         summary, detail = result["summary"], result["detail"]
-        self.assertEqual(result["name"], "v0.13")
+        self.assertEqual(result["name"], "v0.14")
         self.assertIn("38</td><td>27", summary)
         self.assertIn("42</td><td>25", summary)
         self.assertIn("46</td><td>—", summary)
         self.assertIn("46</td><td>24", summary)
         self.assertIn("52</td><td>—", summary)
-        self.assertIn("v0.13", detail)
+        self.assertIn("v0.14", detail)
         self.assertIn("31 / 26 / 3", detail)
 
     def test_audited_counts(self):
         result = trials("\n".join(self.history), self.report)
         self.assertEqual(result["verdict"], "rejected")
-        self.assertEqual(result["name"], "v0.12")
+        self.assertEqual(result["name"], "v0.13")
         self.assertEqual([result[k] for k in ("accepted", "good", "bad", "false")],
-                         [170, 157, 6, 0])
-        evidence = json.loads(aggregate(AUDIT, "ratchet/evidence/v0.12.json"))
+                         [158, 145, 6, 0])
+        raw_evidence = aggregate(TRAINER, "v13_blood/evidence/v0.13.json")
+        self.assertEqual(hashlib.sha256(raw_evidence).hexdigest(), REPORT_SHA256)
+        evidence = json.loads(raw_evidence)
         entry = json.loads(self.history[-1])
-        self.assertEqual(entry["failed"], ["run"])
-        self.assertFalse(entry["run"]["witnessed"])
+        self.assertEqual(entry["failed"], ["overall_yield_gain"])
+        self.assertTrue(entry["run"]["witnessed"])
         self.assertEqual(entry["audit_verdicts"], ["no_improvement"])
-        self.assertEqual([gate["status"] for gate in entry["gates"]], ["pass"] * 15)
+        statuses = {g["gate"]: g["status"] for g in entry["gates"]}
+        self.assertEqual(len(statuses), 15)
+        self.assertEqual(statuses["overall_yield_gain"], "fail")
+        self.assertEqual(sum(v == "pass" for v in statuses.values()), 14)
         for key, data in entry["scorecard"]["encodes"].items():
-            self.assertEqual(data["paired"]["gained_good"], {"avi": 10, "28": 2, "43": 0}[key])
+            self.assertEqual(data["paired"]["gained_good"], 0)
             self.assertEqual(data["paired"]["lost_good"], 0)
+            self.assertEqual(data["candidate"], data["baseline"])
             self.assertEqual(data["candidate"], evidence["groups"]["combined"][key]["candidate"])
         positives = {"60", "90", "120"}
         fixtures = evidence["controls"]["0"]
@@ -66,34 +86,70 @@ class TestImport(unittest.TestCase):
             self.assertIn(count, "".join(audit.split()))
             self.assertIn(count, template)
         self.assertIn("23/28participantsunchanged", "".join(audit.split()))
-        self.assertIn("23 to 24 of 28 people", template)
+        self.assertIn("23/28 people", template)
 
-    def test_cross_model_audit(self):
-        audit = json.loads(aggregate(AUDIT, "v12_audit/counts.json"))
-        trainer = json.loads(aggregate(TRAINER, "v12/evidence/results.json"))
+    def test_v12_lighting_hold(self):
+        audit = json.loads(aggregate(V12_AUDIT, "v12_audit/counts.json"))
+        trainer = json.loads(aggregate(V12_TRAINER, "v12/evidence/results.json"))
         score = audit["score"]["counts"]
         self.assertEqual(score["windows"], trainer["windows"])
         self.assertEqual(score["moves"]["all"]["changed_or_lost"], 0)
         people = audit["score"]["people"]
         self.assertEqual([people[k] for k in ("gained", "lost", "largest_gain_of_one")], [6, 0, 3])
-        for key, size in dict(controls=1000, fresh=1000, hard=300, hard_v11=300, paired=518).items():
-            record = score["noise"][key]
-            self.assertEqual(record["head_only"], dict(total=size, accepted=0))
-            self.assertEqual(record["v04"], record["v12"])
         attack = audit["attack"]
         still = attack["LS"]["green moderate"]
         self.assertEqual([still[k] for k in ("windows", "v04", "v12")], [300, 16, 300])
         lamps = [v for k, v in attack["LP"].items() if k.startswith(("green", "magenta"))]
         self.assertEqual(sum(v["released"] for v in lamps), 257)
         self.assertEqual(sum(v["added_at_the_lamp"] for v in lamps), 252)
-        report = aggregate(AUDIT, "v12_audit/AUDIT_REPORT.md").decode()
+        report = aggregate(V12_AUDIT, "v12_audit/AUDIT_REPORT.md").decode()
         self.assertIn("12 of 40 cells", report)
         self.assertIn("HOLD. CLEANUP CLEARED.", report)
+
+    def test_v13_cross_model_audit(self):
+        audit = json.loads(aggregate(AUDIT, "v13_audit/counts.json"))
+        trainer = json.loads(aggregate(TRAINER, "v13_blood/counts.json"))
+        self.assertEqual(audit["verdict"], "REJECTED CONFIRMED")
+        self.assertEqual(audit["cleanup"], "CLEARED")
+        self.assertTrue(all(audit["rules"].values()))
+        self.assertEqual(audit["judge"]["J3"]["public_report_sha256"], REPORT_SHA256)
+        self.assertEqual(audit["judge"]["J4"]["head"], SNAPSHOT)
+        self.assertEqual(audit["judge"]["J4"]["gates"], 15)
+        self.assertEqual(audit["judge"]["J4"]["gates_passed"], 14)
+        self.assertEqual(audit["judge"]["J4"]["failed"], ["overall_yield_gain"])
+        self.assertEqual(audit["counts"]["R1_R2"]["differences"], 0)
+        self.assertEqual(trainer["windows"]["all"]["v13"], trainer["windows"]["all"]["v04"])
+        self.assertEqual(trainer["windows"]["all"]["v13"],
+                         dict(attempts=672, accepted=158, within5=145, over10=6, participants=23))
+        self.assertEqual(trainer["windows"]["all"]["head_only"]["accepted"], 0)
+        self.assertEqual(trainer["moves"]["all"]["released"], 0)
+        self.assertEqual(trainer["moves"]["all"]["changed_or_lost"], 0)
+        for key, size in dict(controls=1000, fresh=1000, hard=300, hard_v11=300, paired=518).items():
+            record = trainer["noise"][key]
+            self.assertEqual(record["head_only"]["negatives"], dict(total=size, accepted=0))
+            self.assertEqual(record["v04"]["negatives"], record["v13"]["negatives"])
+        self.assertEqual(trainer["noise"]["controls"]["head_only"]["positives_exact"], 0)
+        self.assertEqual(trainer["noise"]["fresh"]["head_only"]["positives_exact"], 0)
+        self.assertEqual(audit["counts"]["R4"]["negatives"], 3118)
+        self.assertEqual(audit["red_team"]["T1"]["summary"], trainer["redteam"]["summary"])
+        self.assertEqual(audit["red_team"]["T1"]["summary"],
+                         dict(total_cells=76, passed_cells=76, failed_cells=0, severe_cells=0, all_passed=True))
+        self.assertEqual(audit["red_team"]["T2"]["cells_passed_by_a_head_that_never_reads"], 76)
+        self.assertFalse(audit["causes"]["K1_coding_error"]["applies"])
+        self.assertFalse(audit["causes"]["K4_green_overlap"]["applies"])
+        self.assertEqual(audit["signals"]["S1"]["shape_frames_regions_colours"], {"598x15x3": 672})
+        report = aggregate(AUDIT, "v13_audit/AUDIT_REPORT.md").decode()
+        self.assertIn("REJECTED CONFIRMED. CLEANUP CLEARED.", report)
+        self.assertIn("598 frames × 15 regions × 3 colours", report)
+        self.assertIn("non-skin patch", report)
 
     def test_sibling_history(self):
         result = trials("\n".join(self.history), self.report)
         for table in ("summary", "detail"):
-            for name in ("v0.10", "v0.11", "v0.12"):
+            positions = [result[table].index(f"<th>{name}</th>")
+                         for name in ("v0.10", "v0.11", "v0.12", "v0.13")]
+            self.assertEqual(positions, sorted(positions))
+            for name in ("v0.10", "v0.11", "v0.12", "v0.13"):
                 self.assertEqual(result[table].count(f"<th>{name}</th>"), 1)
 
     def test_external_batches(self):
@@ -119,7 +175,7 @@ class TestImport(unittest.TestCase):
             self.append()
 
     def test_gate_mismatch(self):
-        self.extra["failed"].remove("run")
+        self.extra["failed"].remove("overall_yield_gain")
         with self.assertRaises(ValueError):
             self.append()
 

@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;margin:14px 0 10px;font-size:16px}
 th,td{padding:10px 6px;text-align:left;border-bottom:1px solid #e1e8ed}
 th:first-child{padding-left:0}
 thead th{font-size:13px;color:#486070;background:#f4f7f9}
-thead th:first-child, .dev tr:last-child th{padding-left:6px}
+thead th:first-child,.dev tr:first-child th,.detail tr:first-child th,.dev tr:last-child th,.detail tr:last-child th{padding-left:6px}
 .bars{width:19%}.bars div{height:7px;background:#edf1f4;border-radius:3px;margin:4px 0;overflow:hidden}
 i{display:block;height:100%;background:#566bc4}
 div+div>i{background:#009880}
@@ -40,7 +40,8 @@ td:last-child .pair{justify-content:space-around}
 td:last-child span{text-align:center}
 .dev tbody tr:first-child,.detail tbody tr:first-child{background:#f4f7f9}
 .controls{background:#fff2ea;color:#82391d;padding:12px 14px;margin-top:14px;border-radius:10px;font-size:15px;flex-wrap:wrap}
-footer{padding:16px 8px 0;font-size:14px}footer p+p{margin-top:6px;font-size:12px}
+footer{padding:16px 8px 0;font-size:14px;overflow-wrap:anywhere}footer p+p{margin-top:6px;font-size:12px}
+code{font:13px/1.4 ui-monospace,monospace;overflow-wrap:anywhere}
 @media(max-width:960px){.bars{display:none}.pair{display:grid;gap:2px}.pair span{width:auto}.signal{grid-template-columns:125px 1fr}.traces{grid-column:1/-1}.traces svg{max-width:310px}}
 @media(max-width:630px){main{padding:8px}header,section{padding:16px 12px}.heading,.top{align-items:start;flex-direction:column}h1{font-size:30px}h2{font-size:21px}.signal{grid-template-columns:28% 1fr}.face{width:100%}.signal strong{font-size:17px}.signal p,section p{font-size:14px}table,thead th{font-size:clamp(10px,2.9vw,14px)}td,th{padding:8px 2px}.pair span{padding:0}.pair{white-space:normal}.controls{display:grid}.legend{font-size:14px}}
 h3{margin:14px 0 4px;font-size:18px}
@@ -66,14 +67,14 @@ section p+p{margin-top:5px}
 .lamp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
 .lamp div{padding:14px 18px;background:#fff2ea;color:#82391d;border-radius:12px}
 .lamp strong{display:block;font-size:28px;letter-spacing:-1px}
-.dev tbody tr:last-child,.detail tbody tr:last-child{background:#e3f7f2}
+.dev tbody tr:last-child,.detail tbody tr:last-child{background:#fff4ee}
 @media(max-width:630px){.lamp{grid-template-columns:1fr}}
 </style>
 <main>
 <header>
 <div class="top">Home Chat &nbsp; / &nbsp; Pulse scorecard<b class="status">$name · $status</b></div>
 <h1>$name · $good of 672 attempts within 5 BPM</h1>
-<p>$name returned $accepted readings with $bad errors above 10 BPM. v0.4 returned 158 readings, 145 within 5 BPM and 6 with errors above 10 BPM.</p>
+<p>$name returned $accepted readings with $bad errors above 10 BPM. v0.4 remains the verified baseline at 158 readings, 145 within 5 BPM and 6 with errors above 10 BPM.</p>
 <div class="signal">
 <svg class="face" viewBox="-4 -4 108 108" role="img" aria-label="Detected face box with forehead and both cheek sampling rectangles">
 <g fill="none" stroke="#83aabb" stroke-width="1.3"><path d="M0 15V0H15M85 0H100V15M100 85V100H85M15 100H0V85"/>
@@ -91,27 +92,27 @@ Contact PPG
 <g stroke="#becaff" stroke-width="2.6"><use href="#ref"/><use href="#ref" x="60"/><use href="#ref" x="120"/><use href="#ref" x="180"/></g></svg></div>
 </div></header>
 <section>
-<h2>Why v0.12 is on hold</h2>
-<p>The independent audit reproduced every count. In 12 of 40 stress tests, v0.12 mistook weak or moderate green or magenta light for a pulse. v0.4 remains the baseline.</p>
+<h2>Why v0.13 was rejected · what v0.14 needs</h2>
+<p>Candidate v0.13 (BloodTorch chromatic-light-hardened head) was <b>REJECTED CONFIRMED</b> by independent cross-model audit (<code>39c55f5</code>, cleanup cleared, byte-identical public report SHA-256 <code>$report_sha256</code>). It reproduced v0.4 exactly (158/672 readings, 145/672 within 5 BPM, 6 over 10 BPM, 23/28 people) with 0 releases. <b>v0.4 remains the verified baseline.</b></p>
 <div class="lamp">
-<div><strong>300 / 300</strong>Still-face windows with no pulse produced a reading under moderate green light. v0.4 returned 16.</div>
-<div><strong>252 / 257</strong>New readings on real faces under green or magenta light matched the lamp’s rate.</div>
+<div><strong>0 / 672 releases</strong>Passed 0/3,118 standalone negatives and 76/76 unseen-seed chromatic red-team cells, but trivially silent: 0/672 FIT releases and 0/600 standalone positive tones (v0.4 alone passes 76/76).</div>
+<div><strong>15 face ROIs · 0 background</strong>Audit ruled out a coding bug and green-light overlap alone: real FIT blood is bluer than assumed (close to cyan light), and FIT <code>patch-*.npz</code> holds 15 face ROIs with no background.</div>
 </div>
-<p>The next audit should test lights that flicker at plausible pulse rates. White light and noise tests added no readings over v0.4.</p>
+<p><b>Path for v0.14:</b> lock a new extraction adding a non-skin background patch and enforce non-silent red-team gates (standalone positive-tone reads plus real-colour pulses alongside lamps) rather than hard face-colour vetoes, which drop 57% of right picks.</p>
 </section>
 <section>
 <h2>Development audit · MCD-rPPG</h2>
 <p>28 reused participants × 8 windows × 3 encodes. Yield and coverage include all 672 attempts, even when no reading was possible.</p>
 <table class="dev"><thead><tr><th>Trial</th><th>Decision</th><th>Within 5 BPM</th><th>Coverage</th><th>Errors<br>&gt;10 BPM</th><th>Locked<br>false / 1,000</th><th>Fresh A<br>false / 1,000</th><th>Locked<br>exact / 300</th></tr></thead>
 <tbody>$summary</tbody></table>
-<div class="controls"><b>12 more readings within 5 BPM · no readings lost</b>
-<div>Original video gained 10 (95 → 105), CRF 28 gained two (49 → 51) and CRF 43 stayed at one. Coverage rose from 23 to 24 of 28 people. Six people gained readings, at most three each.</div>
-<div>The independent ledger records rejection because the auditor checked frozen models without witnessing training. The separate lighting tests explain the hold.</div></div>
-<h3>Standalone v0.12 head · 0 false accepts in 3,118 negatives</h3>
-<p>The component that checks withheld attempts accepted none of 1,000 locked negatives, 1,000 fresh negatives, 300 fresh and 300 v0.11 smoothed shared-noise samples, or 518 shuffled FIT samples.</p>
-<p>The full model kept v0.4’s false accepts, including 143/300 on v0.11 smoothed noise and 109/518 on shuffled FIT. Independent seeds also exposed this weakness in v0.4 (136/300 and 111/518).</p>
+<div class="controls"><b>v0.13 emitted 0 releases (145 → 145 / 672 within 5 BPM) · v0.4 remains baseline</b>
+<div>v0.13 cleared 14 of 15 gates and kept every v0.4 reading (101 Original, 53 CRF 28, 4 CRF 43; 23/28 people), failing <code>overall_yield_gain</code>.</div>
+<div>Earlier v0.12 gained 12 within-5 readings (145 → 157, 23 → 24 people), but was held after independent lighting stress tests (<code>825e88a</code>) failed 12 of 40 cells (300/300 still-face green lamp reads; 252/257 real-face green or magenta lamp reads).</div></div>
+<h3>Standalone v0.13 head · 0 / 3,118 negatives &amp; 76 / 76 red-team cells (trivially silent)</h3>
+<p>The standalone v0.13 head accepted 0 of 3,118 negatives (1,000 locked, 1,000 fresh 1310000–1310099, 300 fresh and 300 v0.11 smoothed shared-noise, and 518 shuffled FIT) and passed 76 of 76 unseen-seed chromatic red-team cells (0 severe, 0 failed), while emitting 0 FIT releases and 0 of 600 standalone positive tones.</p>
+<p>Full v0.13 kept v0.4’s exact counts, including 1/1,000 fresh negatives, 125/300 fresh and 143/300 v0.11 smoothed noise, 109/518 shuffled FIT, and 300/300 locked and fresh positive tones. Independent seeds also exposed v0.4’s noise weakness (136/300 and 111/518).</p>
 <h3>Earlier supplemental controls</h3>
-<p> Fresh A used <b>880000–880099</b> for the v0.8 study. A dash means the study didn’t test that model.</p>
+<p>Fresh A used <b>880000–880099</b> for the v0.8 study. A dash means the study didn’t test that model.</p>
 <p>Fresh B used <b>990000–990099</b> for the v0.9 study. False accepts were <b>0 for v0.4, 56 for v0.8 and 74 for v0.9</b>. Fresh A and B recovered all 300 positives at 60/90/120 BPM for every model tested.</p>
 <p>Each set used 100 seeds per negative fixture (flat, white, smooth, shared, mix30/50/60 and 36/39/186 BPM).</p>
 </section>
@@ -129,5 +130,5 @@ Contact PPG
 <p>Only one person per batch had readings from both methods at CRF 28. Sparse coverage limits comparison.</p>
 </section>
 <footer><p><b>Research only.</b> Replay and holdout remain closed. Blood pressure, SpO₂, HRV, respiration and stress were unmeasured.</p>
-<p>Sources · Ratchet $head · Audit 825e88a · FIT 0b5ccb7 · Cleanup cleared · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
+<p>Sources · Ratchet $head · v0.13 Audit 39c55f5 · FIT 522c71d8 · Report SHA-256 $report_sha256 · Cleanup cleared · Prior audits 825e88a &amp; bc161fc · EMPD by Qian Feng et al. (CC BY 4.0), Zenodo 18765701 &amp; 18766031 · Aggregate counts only</p></footer>
 </main></html>
