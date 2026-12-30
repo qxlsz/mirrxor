@@ -181,3 +181,88 @@ Run one test class per process to stay under 180 MB.
 - **Added later**, marked in the suite and without influence on any verdict: the drawn face (F1R), Apple's own setter, looking away for 2 s, the stop by a second face in L2, and negative starts in L5.
 - **Run once, not in the suite:** the 200 extra noise sessions, weaker pulses, leaning towards the screen, short windows without the lock, and the rows W12 (research code), P2 (merge) and P8 (the stack's own tests).
 - **Memory:** the Python side stayed under 180 MB. The Swift compiler did not: 199 MB for the library, and 1.1 GB once for the first type check, while it built its module cache.
+
+## 10. The changes I tried
+
+They close S1, S2, F1, F2, F3, L1, L2 and W1 in a scratch copy of `d8fefff`, with gate 1 passing. They are a proof that small changes suffice, not a finished patch. After them, the tests named in 1.5, 1.6 and section 6 have to change.
+
+One side effect to weigh: after a single false detection of a second face, every later loss of the lock ends the capture.
+
+<details><summary>25 added and 6 removed lines</summary>
+
+```diff
+--- a/mac_app/CameraISPGuard.swift
++++ b/mac_app/CameraISPGuard.swift
+@@ -304,2 +304,3 @@
+     var minSupportedLockedVideoFrameDuration: CMTime { get }
++    func listed(_ duration: CMTime) -> CMTime
+ 
+@@ -447,2 +448,9 @@
+         return .invalid
++    }
++
++    /// The nearest duration that the active format lists. AVFoundation raises for any other.
++    public func listed(_ duration: CMTime) -> CMTime {
++        device.activeFormat.videoSupportedFrameRateRanges
++            .map { min(max(duration, $0.minFrameDuration), $0.maxFrameDuration) }
++            .min { abs(($0 - duration).seconds) < abs(($1 - duration).seconds) } ?? duration
+     }
+@@ -792,2 +800,3 @@
+             if saved.mode == .user {
++                systemEffects.isCenterStageEnabled = saved.enabled
+                 systemEffects.centerStageControlMode = .user
+@@ -877,3 +886,3 @@
+ 
+-        let targetDuration = cmTimeForFPS(selectedFPS)
++        let targetDuration = device.listed(cmTimeForFPS(selectedFPS))
+         var clearedAutoVFR = false
+@@ -1166,2 +1175,3 @@
+ 
++        func listed(_ duration: CMTime) -> CMTime { duration }
+         func lockForConfiguration() throws {}
+--- a/mac_app/capture.py
++++ b/mac_app/capture.py
+@@ -75,2 +75,4 @@
+         self.last_epoch_reset = False
++        self._faces = 0  # Faces in the newest detection.
++        self._crowd = False  # A second face was seen since Start.
+ 
+@@ -144,2 +146,4 @@
+             detections = detections_from_boxes(raw_faces, scale=scale)
++            self._faces = len(detections)
++            self._crowd = self._crowd or self._faces > 1
+         else:
+@@ -182,2 +186,6 @@
+ 
++        # F2 and F3: two faces without a clear main one, or any face after the locked one was lost beside another.
++        rivals = self._faces > 1 and out.lock_state == LockState.UNLOCKED.value and "acq_" in out.reason
++        if rivals or (self._crowd and self._faces and self.lock.identity_epoch):
++            return self._blank("multiple_faces")
+         if out.lock_state == LockState.ACQUIRING.value:
+@@ -185,3 +193,3 @@
+         if out.lock_state == LockState.REACQUIRE_OR_RESET.value and is_multi_face_reset_reason(out.reason):
+-            return self._blank("multiple_faces")
++            return self._blank("multiple_faces" if self._faces > 1 else "motion")  # F1: one face that moved.
+         return self._blank("face")
+--- a/mac_app/session_quality.py
++++ b/mac_app/session_quality.py
+@@ -654,5 +654,6 @@
+         """
+-        self.reset()
+-        if t is not None and _is_finite_number(t):
+-            self.record_start(float(t))
++        # L1 and L2: only the current reading ends. The session's totals stay.
++        self._fresh_age = None
++        self._stale_counted_for_reading = False
++        self._active_is_early_provisional = self._active_is_masked = False
+ 
+--- a/mac_app/short_window_pos.py
++++ b/mac_app/short_window_pos.py
+@@ -51,3 +51,3 @@
+ OUTLIER_FACTOR: float = 2.5
+-STRICT_SHARE: Mapping[int, float] = {20: 0.35, 16: 0.35, 12: 0.35, 10: 0.35}
++STRICT_SHARE: Mapping[int, float] = {20: 0.35, 16: 0.50, 12: 0.50, 10: 0.50}
+ MAX_LOST_FRACTION: float = 0.40
+```
+
+</details>
