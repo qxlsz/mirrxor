@@ -427,6 +427,8 @@ try {
   assert.match(csv, /session_stat,value/);
   assert.match(csv, /model,POS/);
   assert.match(csv, /watch_pairs,[1-9]\d*/);
+  assert.match(csv, /flicker_status,(clear|bg_unavailable|checking|vetoed)/);
+  assert.match(csv, /flicker_veto_count,0/);
   await check("#retain");
   await click("stop");
   await waitText("cam", "—");
@@ -605,6 +607,7 @@ try {
     await page.evaluate(() => document.getElementById("sessionStatsPanel").open),
     true,
   );
+  assert.equal(await page.textContent("#statFlicker"), "Standby");
   await page.click("#modelPanel > summary");
   const synthBundle = {
     format: "mirrxor-browser-weights-v1",

@@ -417,6 +417,44 @@ function renderStats(demo, active) {
   );
   setText("statModel", snap.modelName);
 
+  const flk = stats.flickerSnapshot();
+  let flickerLabel = "Standby";
+  if (demo) {
+    flickerLabel = "Demo";
+  } else if (active) {
+    if (flk.status === "vetoed") {
+      const codes = flk.triggers
+        .map((r) =>
+          r === "flicker_bg_peak"
+            ? "V1"
+            : r === "flicker_bg_msc"
+              ? "V2"
+              : r === "flicker_rs_banding"
+                ? "V3"
+                : r,
+        )
+        .join("/");
+      flickerLabel = codes ? "Vetoed (" + codes + ")" : "Vetoed";
+    } else if (flk.status === "clear") {
+      flickerLabel = flk.vfrDanger ? "Clear · VFR" : "Clear";
+    } else if (flk.status === "bg_unavailable") {
+      flickerLabel = flk.vfrDanger ? "No bg · VFR" : "No bg";
+    } else {
+      flickerLabel = "Checking";
+    }
+  }
+  setText("statFlicker", flickerLabel);
+  if ($("statFlicker")) {
+    $("statFlicker").title = active && !demo
+      ? "BG patches: " +
+        flk.bgPatches +
+        "/4 · VFR danger: " +
+        (flk.vfrDanger ? "yes" : "no") +
+        " · Vetoes: " +
+        flk.vetoCount
+      : "";
+  }
+
   const summaryBits = [
     snap.modelName,
     snap.fps > 0 ? Math.round(snap.fps) + " fps" : null,
@@ -670,6 +708,7 @@ for (const button of document.querySelectorAll("[data-dismiss]")) {
 $("export").onclick = () => {
   if (demoTimer || !history.length) return;
   const snap = stats.snapshot();
+  const flk = stats.flickerSnapshot();
   const csv = [
     "source,timestamp_ms,bpm,status",
     ...history.map((r) =>
@@ -688,6 +727,10 @@ $("export").onclick = () => {
     "mae_bpm," + (snap.maeBpm ?? ""),
     "bias_bpm," + (snap.biasBpm ?? ""),
     "fps," + snap.fps,
+    "flicker_status," + flk.status,
+    "flicker_veto_count," + flk.vetoCount,
+    "flicker_vfr_danger," + flk.vfrDanger,
+    "flicker_bg_patches," + flk.bgPatches,
   ];
   const link = document.createElement("a");
   link.download = "mirrxor-" + sessionStart + ".csv";

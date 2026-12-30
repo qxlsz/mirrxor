@@ -23,6 +23,9 @@ export const WITHHOLD_CAUSE_LABELS = Object.freeze({
   face: "no face",
   multiple_faces: "no face",
   lighting: "lighting",
+  flicker_bg_peak: "lighting",
+  flicker_bg_msc: "lighting",
+  flicker_rs_banding: "lighting",
   loop: "repeated frames",
   repeated_frame: "repeated frames",
   clock_drift: "clock drift",
@@ -74,6 +77,13 @@ export class SessionStats {
     this._absErrSum = 0;
     this._signedErrSum = 0;
     this._pairedKeys = new Set();
+    this.flickerStatus = "standby";
+    this.flickerVetoCount = 0;
+    this.flickerVfrDanger = false;
+    this.flickerBgPatches = 0;
+    this.flickerTriggers = [];
+    this.flickerBgMsc = null;
+    this.flickerRsRatio = null;
   }
 
   setModelName(name) {
@@ -88,6 +98,7 @@ export class SessionStats {
     this._lastTickMs = this._now();
     this._category = "warmup";
     this._cause = null;
+    this.flickerStatus = "checking";
   }
 
   stop() {
@@ -158,6 +169,21 @@ export class SessionStats {
       this.snrDb = Math.round(reading.snrDb * 10) / 10;
       this._snrSum += reading.snrDb;
       this._snrCount += 1;
+    }
+    if (reading.flicker && typeof reading.flicker === "object") {
+      const flk = reading.flicker;
+      if (typeof flk.status === "string") this.flickerStatus = flk.status;
+      if (flk.vetoed) this.flickerVetoCount += 1;
+      const meta = flk.metadata || {};
+      if (typeof meta.vfrDanger === "boolean") this.flickerVfrDanger = meta.vfrDanger;
+      if (Array.isArray(meta.bgValidPatches)) {
+        this.flickerBgPatches = meta.bgValidPatches.length;
+      }
+      this.flickerTriggers = Array.isArray(flk.triggers) ? [...flk.triggers] : [];
+      this.flickerBgMsc = Number.isFinite(meta.bgMscAtBpm) ? meta.bgMscAtBpm : null;
+      this.flickerRsRatio = Number.isFinite(meta.rsBandSnrAtBpm)
+        ? meta.rsBandSnrAtBpm
+        : null;
     }
 
     const st = reading.status;
@@ -232,6 +258,20 @@ export class SessionStats {
       biasBpm: this.biasBpm,
       modelName: this.modelName,
       fps: this.fps,
+    };
+  }
+
+  // Quiet ambient-flicker preflight telemetry for Settings UI and CSV export
+  // (kept separate from snapshot() to preserve the strict feedback report schema).
+  flickerSnapshot() {
+    return {
+      status: this.flickerStatus,
+      vetoCount: this.flickerVetoCount,
+      vfrDanger: this.flickerVfrDanger,
+      bgPatches: this.flickerBgPatches,
+      triggers: [...this.flickerTriggers],
+      bgMsc: this.flickerBgMsc,
+      rsRatio: this.flickerRsRatio,
     };
   }
 }
