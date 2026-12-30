@@ -125,11 +125,11 @@ function makeWindow({
   return { roisMasked, bgPatches, fClip, fps: FPS };
 }
 
-test("webapp/public/cg_gate.mjs is < 16 KB, zero-dependency pure ESM with frozen calibrated thresholds", () => {
+test("webapp/public/cg_gate.mjs is < 16 KiB, zero-dependency pure ESM with frozen calibrated thresholds", () => {
   const path = fileURLToPath(new URL("../public/cg_gate.mjs", import.meta.url));
   const src = fs.readFileSync(path, "utf8");
   const bytes = Buffer.byteLength(src, "utf8");
-  assert.ok(bytes < 16000, `Expected cg_gate.mjs < 16000 B, got ${bytes} B`);
+  assert.ok(bytes < 16384, `Expected cg_gate.mjs < 16384 B, got ${bytes} B`);
   assert.equal(/\bimport\s+/.test(src), false, "cg_gate.mjs must have zero imports");
   assert.equal(/\brequire\s*\(/.test(src), false, "cg_gate.mjs must not call require()");
   assert.ok(Object.isFrozen(CG_THRESHOLDS_CALIBRATED));

@@ -88,7 +88,7 @@ test("tracks capture quality telemetry from live camera readings and MediaRecord
   assert.equal(snap.captureWidth, 640);
   assert.equal(snap.captureHeight, 480);
   assert.equal(snap.captureBppf, null);
-  assert.equal(stats.captureLabel, "Uncompressed canvas · 640×480 @ 30 fps · Pass");
+  assert.equal(stats.captureLabel, "Camera frames · 640×480 @ 30 fps · Pass");
 
   // MediaRecorder 1080p30 Chromium 2.5 Mbps default -> reject
   stats.updateCapture({

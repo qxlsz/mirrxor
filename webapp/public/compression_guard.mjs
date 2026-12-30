@@ -1277,7 +1277,7 @@ export function evaluateBrowserCapture(input = {}) {
     statusText = 'Measuring fps';
   }
 
-  const bits = ['Uncompressed canvas', dims || null, statusText].filter(Boolean);
+  const bits = ['Camera frames', dims || null, statusText].filter(Boolean);
   return {
     pipeline: 'raw_canvas',
     verdict,

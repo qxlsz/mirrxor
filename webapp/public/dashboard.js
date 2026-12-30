@@ -398,6 +398,7 @@ function setText(id, value) {
 }
 
 function renderStats(demo, active) {
+  const camActive = !!camera;
   const snap = stats.snapshot();
   setText("statFresh", formatDuration(snap.freshSec));
   setText("statWarmup", formatDuration(snap.warmupSec));
@@ -411,7 +412,7 @@ function renderStats(demo, active) {
   setText("statFps", snap.fps > 0 ? snap.fps.toFixed(1) + " fps" : "—");
   setText(
     "statFace",
-    !active
+    !camActive
       ? "Standby"
       : stats.faceLocked
         ? "Locked (" + stats.trackerMode + ")"
@@ -442,7 +443,7 @@ function renderStats(demo, active) {
   let flickerLabel = "Standby";
   if (demo) {
     flickerLabel = "Demo";
-  } else if (active) {
+  } else if (camActive) {
     if (flk.status === "vetoed") {
       const codes = flk.triggers
         .map((r) =>
@@ -467,7 +468,7 @@ function renderStats(demo, active) {
   setText("statFlicker", flickerLabel);
   if ($("statFlicker")) {
     $("statFlicker").title =
-      active && !demo
+      camActive && !demo
         ? "BG patches: " +
           flk.bgPatches +
           "/4 · VFR danger: " +
@@ -479,7 +480,7 @@ function renderStats(demo, active) {
 
   setText(
     "statCapture",
-    demo ? "Synthetic demo (no camera)" : active ? stats.captureLabel : "Standby",
+    demo ? "Synthetic demo (no camera)" : camActive ? stats.captureLabel : "Standby",
   );
 
   const lightingRow = $("statLightingRow");
@@ -490,7 +491,7 @@ function renderStats(demo, active) {
       "statLightingHint",
       "Synthetic signal; live lighting preflight inactive.",
     );
-  } else if (!active) {
+  } else if (!camActive) {
     if (lightingRow?.dataset) lightingRow.dataset.severity = "standby";
     setText("statLighting", "Standby");
     setText(

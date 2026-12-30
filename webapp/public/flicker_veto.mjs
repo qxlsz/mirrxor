@@ -95,6 +95,12 @@ export const UNIFIED_FLOOR_CONFIG = Object.freeze({
 });
 
 const PATCH_NAMES = Object.freeze(["L1", "R1", "L2", "R2"]);
+// The brightness floors were set for the noise of the whole band. One line holds far less noise, so half of them is enough.
+const LINE_GAIN = 2;
+// Lamps stand out hundreds of times from neighbouring rates, chance peaks five to fifteen times.
+const SHARP = 30;
+const HANN200_SUM = 99.5;
+const HANN_ROWS_SUM = 15.5;
 
 function roundTo(val, digits) {
   if (!Number.isFinite(val)) return 0;
@@ -860,6 +866,69 @@ export class SpectralBasis {
   }
 }
 
+// Neighbouring rates that tell what the background does without a lamp at the candidate rate.
+const NEAR = [9, 12, 15, 18, 21, 24, 27, 30].flatMap((d) => [-d, d]);
+const span = (bpm, lo, hi) => {
+  const out = [];
+  for (let k = Math.max(lo, bpm - 3); k <= Math.min(hi, bpm + 3); k++) out.push(k);
+  return out;
+};
+
+// Strength of the brightness line at the candidate rate, and how far it stands out from neighbouring rates.
+// A lamp gives a sharp line. Sensor noise, drifting light and movement do not.
+export function lineAt(xs, bpm, basis = getDefaultBasis()) {
+  const dc = Math.abs(mean(xs));
+  if (dc < 1e-9) return { rms: 0, snr: 0 };
+  const w = basis._windowedCentered(boxcar3x2Decimate3(xs), basis.hann200);
+  const power = (k) => dot(w, basis._c200Dec.get(k)) ** 2 + dot(w, basis._s200Dec.get(k)) ** 2;
+  const peak = Math.max(...span(bpm, 42, 180).map(power));
+  const near = median(NEAR.map((d) => bpm + d).filter((k) => k >= 30 && k <= 210).map(power));
+  return {
+    rms: (LINE_GAIN * Math.SQRT2 * Math.sqrt(peak)) / (dc * HANN200_SUM),
+    snr: peak / Math.max(near, 1e-18),
+  };
+}
+
+// The same for travelling stripes: every vertical pattern is compared with itself at neighbouring rates.
+export function stripesAt(rows, bpm, basis = getDefaultBasis()) {
+  let dc = 0;
+  const series = rows.map((row) => {
+    dc += mean(row) / rows.length;
+    return basis._windowedCentered(boxcar3x2Decimate3(row), basis.hann200);
+  });
+  if (dc < 1e-9) return [0, 0];
+  const target = span(bpm, 39, 183);
+  const near = NEAR.map((d) => bpm + d).filter((k) => k >= 30 && k <= 210);
+  const spectrum = new Map(
+    [...target, ...near].map((k) => [
+      k,
+      series.map((w) => [dot(w, basis._c200Dec.get(k)), -dot(w, basis._s200Dec.get(k))]),
+    ]),
+  );
+  let best = [0, 0];
+  for (let m = 0; m < basis._cy.length; m++) {
+    for (const dir of [1, -1]) {
+      const power = (k) => {
+        let re = 0,
+          im = 0;
+        spectrum.get(k).forEach(([a, b], r) => {
+          const c = basis._cy[m][r],
+            s = dir * basis._sy[m][r];
+          re += a * c + b * s;
+          im += b * c - a * s;
+        });
+        return re * re + im * im;
+      };
+      const peak = Math.max(...target.map(power));
+      const rms = (LINE_GAIN * Math.SQRT2 * Math.sqrt(peak)) / (dc * HANN200_SUM * HANN_ROWS_SUM);
+      if (rms < 0.001) continue; // below the lowest brightness floor
+      const ratio = peak / Math.max(median(near.map(power)), 1e-18);
+      if (ratio >= SHARP && ratio > best[0]) best = [ratio, rms];
+    }
+  }
+  return best;
+}
+
 let _defaultBasis = null;
 export function getDefaultBasis() {
   if (!_defaultBasis) _defaultBasis = new SpectralBasis(N_RS_ROWS);
@@ -1168,7 +1237,12 @@ function maxMapValue(map) {
   return m === -Infinity ? 0.0 : m;
 }
 
-function computeBandEvidence(bpm, faceBandTraces, validPatches, bgResRgb, bgResY, basis) {
+function computeBandEvidence(bpm, faceBandTraces, validPatches, bgResRgb, bgResY, basis, onLine = false) {
+  const strength = (xs) => (onLine ? lineAt(xs, bpm, basis).rms : basis.inbandRmsRatio(xs));
+  const share = (xs, dc) => {
+    const [e, snr] = basis.localEnergyAndSnrAt(xs, bpm);
+    return onLine && lineAt(dc ? xs.map((v) => v + dc) : xs, bpm, basis).snr < SHARP ? [e, 0] : [e, snr];
+  };
   const f1Bins = [];
   for (let k = Math.max(42, bpm - 3); k <= Math.min(180, bpm + 3); k++) f1Bins.push(k);
   const f2Bins = [];
@@ -1212,10 +1286,7 @@ function computeBandEvidence(bpm, faceBandTraces, validPatches, bgResRgb, bgResY
     }
 
     const pBg = posTrace(br, bg, bb);
-    const v1Pairs = [
-      basis.localEnergyAndSnrAt(yBg, bpm),
-      basis.localEnergyAndSnrAt(pBg, bpm),
-    ];
+    const v1Pairs = [share(yBg, 0), share(pBg, 1)];
 
     const pFace = faceBandTraces[bandIdx];
     const pfDft = basis.welchSegmentDfts(pFace, mscBins);
@@ -1223,8 +1294,12 @@ function computeBandEvidence(bpm, faceBandTraces, validPatches, bgResRgb, bgResY
     const pbDft = basis.welchSegmentDfts(pBg, mscBins);
     const mscY = basis.welchMscFromDfts(pfDft, ybDft, mscBins);
     const mscP = basis.welchMscFromDfts(pfDft, pbDft, mscBins);
-    const v2MaxMsc = Math.max(maxMapValue(mscY), maxMapValue(mscP));
-    const v2Rms = basis.inbandRmsRatio(yBg);
+    // Coherence with the face counts only if the background has a line at this rate at all.
+    const v2MaxMsc =
+      onLine && lineAt(yBg, bpm, basis).snr < SHARP
+        ? 0
+        : Math.max(maxMapValue(mscY), maxMapValue(mscP));
+    const v2Rms = strength(yBg);
 
     let lrMsc = 1.0;
     let bothSidesV1Ok = true;
@@ -1243,8 +1318,8 @@ function computeBandEvidence(bpm, faceBandTraces, validPatches, bgResRgb, bgResY
         bothSidesV1Ok = snrL >= 4.0 && snrR >= 4.0;
         v2LMsc = maxMapValue(basis.welchMscFromDfts(pfDft, ylDft, f1Bins));
         v2RMsc = maxMapValue(basis.welchMscFromDfts(pfDft, yrDft, f1Bins));
-        v2LRms = basis.inbandRmsRatio(bgResY[lName]);
-        v2RRms = basis.inbandRmsRatio(bgResY[rName]);
+        v2LRms = strength(bgResY[lName]);
+        v2RRms = strength(bgResY[rName]);
       }
     }
 
@@ -1552,6 +1627,7 @@ export function evaluateFlickerPreflight(
         bgResRgb,
         bgResY,
         basis,
+        true,
       );
     }
 
@@ -1560,7 +1636,7 @@ export function evaluateFlickerPreflight(
       Array.isArray(rsRowLumaResampled) &&
       rsRowLumaResampled.length === N_RS_ROWS
     ) {
-      [rsRatio, rsRms] = basis.rsBanding2DMetrics(rsRowLumaResampled, inRangeBpm);
+      [rsRatio, rsRms] = stripesAt(rsRowLumaResampled, inRangeBpm, basis);
     }
   }
 

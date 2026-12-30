@@ -289,6 +289,24 @@ export function feedbackPanel($) {
           "No camera estimate available for this session.";
         return;
       }
+      const statBits = draft.stats
+        ? [
+            draft.stats.modelName,
+            draft.stats.captureWidth && draft.stats.captureHeight
+              ? draft.stats.captureWidth + "×" + draft.stats.captureHeight
+              : null,
+            draft.stats.flickerStatus
+              ? "flicker " + draft.stats.flickerStatus
+              : null,
+            draft.stats.cgStatus ? "lighting " + draft.stats.cgStatus : null,
+            draft.stats.trackerMode
+              ? "tracker " + draft.stats.trackerMode
+              : null,
+            "session stats",
+          ]
+            .filter(Boolean)
+            .join(", ")
+        : "";
       $("summary").textContent =
         "Last estimate · " +
         draft.estimatedBpm +
@@ -299,7 +317,7 @@ export function feedbackPanel($) {
         " readings over " +
         draft.trace.durationSec +
         " s" +
-        (draft.stats?.modelName ? " · " + draft.stats.modelName : "") +
+        (statBits ? " · Includes " + statBits : "") +
         " · Kept here for 30 minutes";
       $("draft").hidden = $("reportActions").hidden = false;
       expiry = setTimeout(clearDraft, 1800000);

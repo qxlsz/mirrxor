@@ -189,7 +189,7 @@ test("evaluateBrowserCapture handles live uncompressed canvas and MediaRecorder 
   assert.equal(rawPass.verdict, "pass");
   assert.equal(rawPass.pipeline, "raw_canvas");
   assert.equal(rawPass.bppf, null);
-  assert.equal(rawPass.label, "Uncompressed canvas · 640×480 @ 30 fps · Pass");
+  assert.equal(rawPass.label, "Camera frames · 640×480 @ 30 fps · Pass");
 
   const rawMeasuring = evaluateBrowserCapture({
     pipeline: "raw_canvas",

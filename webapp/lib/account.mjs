@@ -200,7 +200,7 @@ export function account(op, env = process.env, request = fetch) {
       let input;
       if (op === "submit" || op === "consent") {
         try {
-          input = await body(req);
+          input = await body(req, op === "submit" ? 2048 : 1024);
         } catch {
           return reply(400);
         }

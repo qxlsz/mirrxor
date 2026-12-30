@@ -277,7 +277,7 @@ export class KltFaceRoiTracker {
 		if (!est) return this._fail(cs.length ? "low_inliers" : "occlusion");
 		const inN = est.inl.length, inR = prevN ? inN / prevN : 0;
 		if (inN < o.minInliers || inR < o.minInlierRatio) return this._fail(inN < 3 ? "occlusion" : "low_inliers");
-		p.cx = cl(est.a * p.cx - est.b * p.cy + est.tx, 8, w - 8); p.cy = cl(est.b * p.cx + est.a * p.cy + est.ty, 8, h - 8);
+		const x=p.cx;p.cx=cl(est.a*x-est.b*p.cy+est.tx,8,w-8);p.cy=cl(est.b*x+est.a*p.cy+est.ty,8,h-8);
 		p.sc = cl(p.sc * est.sc, 0.45, 2.2); p.roll = cl(p.roll + est.roll, -0.7, 0.7);
 		this._mot = est.stepM; this._inN = inN; this._inR = inR;
 		const hasC = this._tpls(cP, fr, w, h, 2, 1), refS = [0, 0, 0], prvS = [0, 0, 0], chD = [0, 0, 0];

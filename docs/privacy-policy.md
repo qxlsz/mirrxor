@@ -65,7 +65,13 @@ Nothing leaves your device automatically. Each off-device feature requires a sep
 
 ### 3.6 Optional Numeric Feedback Summaries (`Send feedback`)
 - **Consent gate:** Off by default. Requires signing in with Google, explicitly enabling numeric sharing (`numericTraceOptIn`) and clicking **Save choices** (stored in Upstash Redis under `mx:user:<id>`), and then explicitly clicking **Send feedback** on a reviewed summary. Saving permissions alone sends no readings.
-- **What is sent:** A bounded JSON summary (maximum **1,024 bytes**) containing `estimatedBpm` (20–300), optional `wearableBpm` (20–300), `source` label, optional aggregate trace counts (`durationSec`, `samples`, `coverage`), optional plain-text `note` (maximum 280 characters—do not enter personally identifying details), and any linked `studioIngestId` receipt. Raw camera frames, full traces, and imported files are **never included**.
+- **What is sent:** A bounded JSON summary (maximum **2,048 bytes**) containing `estimatedBpm` (20–300), optional `wearableBpm` (20–300), `source` label, optional aggregate trace counts (`durationSec`, `samples`, `coverage`), optional plain-text `note` (maximum 280 characters—do not enter personally identifying details), any linked `studioIngestId` receipt, and optional numeric `stats` session statistics covering:
+  - **Core session statistics:** `freshSec`, `warmupSec`, `withheldSec`, `lostSec`, `topWithholdCause`, `snrDb`, `watchPairs`, `maeBpm`, `biasBpm`, `modelName`, and `fps`.
+  - **Camera capture & frame resolution:** `captureMode`, `captureVerdict`, `captureWidth`, `captureHeight`, and `captureBppf`.
+  - **Ambient flicker preflight:** `flickerStatus`, `flickerVetoCount`, `flickerVfrDanger`, and `flickerBgPatches`.
+  - **Lighting & screen glow preflight:** `cgPolicy`, `cgStatus`, `cgReason`, `cgBgVisible`, `cgWindows`, `cgFlaggedWindows`, and `cgGlowWindows`.
+  - **ROI tracker telemetry:** `trackerMode` and `trackerResets`.
+  Raw camera frames, full traces, and imported files are **never included**.
 - **Retention:** Stored in Upstash Redis under `mx:fb:<id>`, capped at your **latest 50 reports**, alongside up to **10** operator guidance notes (`mx:guidance:<id>`, maximum 500 characters each) displayed back to you.
 
 ### 3.7 Optional Separately-Consented Replay Clips (`Upload clip to Studio`)

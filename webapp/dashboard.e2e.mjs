@@ -449,7 +449,7 @@ try {
   await reach("#statCapture");
   assert.match(
     await page.textContent("#statCapture"),
-    /Uncompressed canvas · 160×160 @ \d+ fps · (Pass|Low fps \(<24\))/,
+    /Camera frames · 160×160 @ \d+ fps · (Pass|Low fps \(<24\))/,
   );
   assert.notEqual((await page.textContent("#statFlicker")).trim(), "Standby");
   assert.notEqual((await page.textContent("#statLighting")).trim(), "Standby");

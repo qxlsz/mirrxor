@@ -433,3 +433,57 @@ test("interrupted Studio requests never publish a receipt and clean up staging",
   for (let i = 0; i < 100 && files().length; i++) await delay(10);
   assert.deepEqual(files(), []);
 });
+
+test("feedback submit accepts up to 2048 B UTF-8 multilingual payloads while consent keeps 1024 B cap", async (t) => {
+  const { call, login } = await fixture(t);
+  await login();
+  assert.equal((await call("consent", flags)).status, 200);
+  const fullStats = {
+    freshSec: 600,
+    warmupSec: 20,
+    withheldSec: 40,
+    lostSec: 0,
+    topWithholdCause: "weak signal",
+    snrDb: 10.4,
+    watchPairs: 120,
+    maeBpm: 1.5,
+    biasBpm: -0.3,
+    modelName: "POS",
+    fps: 29.97,
+    captureMode: "raw_canvas",
+    captureVerdict: "pass",
+    captureWidth: 1280,
+    captureHeight: 720,
+    captureBppf: null,
+    flickerStatus: "clear",
+    flickerVetoCount: 0,
+    flickerVfrDanger: false,
+    flickerBgPatches: 4,
+    cgPolicy: "calibrated",
+    cgStatus: "ok",
+    cgReason: "none",
+    cgBgVisible: true,
+    cgWindows: 25,
+    cgFlaggedWindows: 0,
+    cgGlowWindows: 0,
+    trackerMode: "skin",
+    trackerResets: 0,
+  };
+  for (const ch of ["த", "क", "好", "д", "ب"]) {
+    const record = {
+      ...sample,
+      note: ch.repeat(180),
+      studioIngestId: "a".repeat(32),
+      stats: fullStats,
+    };
+    const bytes = Buffer.byteLength(JSON.stringify(record));
+    assert.ok(bytes > 1024 && bytes <= 2048, `Expected 1024 < ${bytes} <= 2048`);
+    assert.equal((await call("submit", record)).status, 201);
+  }
+  const oversized = { ...sample, note: "a".repeat(280), extra: "x".repeat(2000) };
+  assert.equal((await call("submit", oversized)).status, 400);
+  assert.equal(
+    (await call("consent", { ...flags, pad: "x".repeat(1024) })).status,
+    400,
+  );
+});

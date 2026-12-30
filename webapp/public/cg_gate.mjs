@@ -128,8 +128,8 @@ const[bRg,bBg]=fillLog(br,bgc,bb,n,15,0),[bxr,bxi,byr,byi]=rfft2(bRg,bBg,h.w,n),
 srR=c1[0];srB=c2[0];if(eK>eBg){eBg=eK;const w=c1[1]>=c2[1]?c1:c2;fBg=w[3];kap=w[4];}rSB=max(rSB,c1[2],c2[2]);
 }
 for(let t=0;t<n;t++){_ab[t]=awb[1][t]-awb[2][t];_m2[t]=awb[4][t]-awb[5][t];}
-const dS=max(abs(med(_ab,n)),abs(med(_m2,n))),[dxr,dxi,dyr,dyi]=rfft2(_ab,_m2,h.w,n);let pS=0;for(let k=kC0;k<=kC1;k++)pS+=p2(dxr,dxi,k)+p2(dyr,dyi,k);
-return{ok:!0,invalidReason:null,observables:{muR:mR,muG:mG,muB:mB,yRoi:yR,muMin:mM,yFace,yBg,fClip:fc,sigmaHfG:sG,sigmaHfB:sB,rhoB,cRg,cBg,eBgCardiac:eBg,rSkinBg:rSB,fPeakBgBpm:fBg,fPeakSkinBpm:pR.bpm,kappaBg:kap,eSkinCardiac:max(srR,srB),deltaCLrStatic:dS,deltaCLrDyn:sqrt(max(2/(N*h.e)*pS,0)),awbStepMasked:awbCh(awb,n),activePosBpm:pR.bpm,activePosSnr:pR.snrDb,activeTier1Bpm:t1B,activeTier1Snr:t1S}};
+const dS=max(abs(med(_ab,n)),abs(med(_m2,n))),[dxr,dxi,dyr,dyi]=rfft2(_ab,_m2,h.w,n);let pS=0,pH=0;for(let k=kC0;k<=kC1;k++)pS+=p2(dxr,dxi,k)+p2(dyr,dyi,k);for(let k=kH0;k<=kH1;k++)pH+=p2(dxr,dxi,k)+p2(dyr,dyi,k);const pN=pH*(kC1-kC0+1)/max(1,kH1-kH0+1);
+return{ok:!0,invalidReason:null,observables:{muR:mR,muG:mG,muB:mB,yRoi:yR,muMin:mM,yFace,yBg,fClip:fc,sigmaHfG:sG,sigmaHfB:sB,rhoB,cRg,cBg,eBgCardiac:eBg,rSkinBg:rSB,fPeakBgBpm:fBg,fPeakSkinBpm:pR.bpm,kappaBg:kap,eSkinCardiac:max(srR,srB),deltaCLrStatic:dS,deltaCLrDyn:sqrt(max(2/(N*h.e)*(pS-1.35*pN),0)),awbStepMasked:awbCh(awb,n),activePosBpm:pR.bpm,activePosSnr:pR.snrDb,activeTier1Bpm:t1B,activeTier1Snr:t1S}};
 }
 const HM=[['Exposure jump','Hold still while exposure settles.'],['Too dim','Add front light or light theme.'],['Strong glare','Tilt screen or lower brightness.'],['Colored light','Pause Night Shift or RGB lights.'],['Screen flicker','Pause video/scroll; stay static.'],['Uneven light','Use even front lighting.']];
 export function buildCoachingHint(x){
@@ -147,8 +147,8 @@ let hh=0,jh=0,ch=0,cg1,cg2,dfh,t1,t2,bgH,scH,cgH,cg4,sH,dH,cg5,fld,bpm=null,snrD
 if(!ok)R.push(iv);else{
 const{yRoi:Y,muG:G,muMin:M,sigmaHfG:S,fClip:C,cRg,cBg,yFace:yF,yBg:yB,eSkinCardiac:eS}=o;if(o.awbStepMasked)R.push(RK[0]);
 for(let r=0;r<3;r++){if(Y[r]<v[1]||G[r]<v[2]||M[r]<v[3])hh++;if(cal&&(Y[r]<v[4]||G[r]<v[5]||M[r]<v[6])&&S[r]>v[7])jh++;if(C[r]>v[8])ch++;}
-cg1=hh>1||(cal&&jh>1);cg2=ch>1;dfh=!cg2&&C[0]>v[9];if(cg1)R.push(RK[1]);if(cg2)R.push(RK[2]);
-t2=cRg>v[10]||cRg<v[11]||cBg>v[12]||cBg<v[13]||(cal&&med3(S)>v[14]);t1=!t2&&((cRg>v[15]&&cRg<=v[10])||cBg<v[16]||o.rhoB>v[17]);if(t2)R.push(RK[3]);
+cg1=hh>1||(cal&&(jh>1||med3(S)>v[14]));cg2=ch>1;dfh=!cg2&&C[0]>v[9];if(cg1)R.push(RK[1]);if(cg2)R.push(RK[2]);
+t2=cRg>v[10]||cRg<v[11]||cBg>v[12]||cBg<v[13];t1=!t2&&((cRg>v[15]&&cRg<=v[10])||cBg<v[16]||o.rhoB>v[17]);if(t2)R.push(RK[3]);
 bgH=o.eBgCardiac>v[18]&&(o.rSkinBg>v[19]||(abs(o.fPeakBgBpm-o.fPeakSkinBpm)<=v[20]&&(!cal||o.kappaBg>=v[21])));
 scH=eS>v[22];cgH=cal&&max(C[1],C[2])>v[23]&&eS>v[24];cg4=bgH||scH||cgH;if(cg4)R.push(RK[4]);
 sH=o.deltaCLrStatic>v[25];dH=o.deltaCLrDyn>v[26];cg5=sH||dH;if(cg5)R.push(RK[5]);

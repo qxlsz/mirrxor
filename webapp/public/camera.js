@@ -421,7 +421,8 @@ export function sampleBackgroundStrips(pixels, width, height, track) {
       const luma = 0.299 * r + 0.587 * g + 0.114 * b;
       const isClipped =
         r >= 250 || g >= 250 || b >= 250 || luma < 20 || luma > 235;
-      const isSkin = skinProbability(r, g, b) > 0;
+      const isSkin =
+        skinProbability(r, g, b) > 0 || (luma < 60 && r > g && r - b >= 8); // shaded dark skin stops being "skin" at 28
       const isValid = !isClipped && !isSkin;
 
       leftAllR += r;
@@ -484,7 +485,8 @@ export function sampleBackgroundStrips(pixels, width, height, track) {
       const luma = 0.299 * r + 0.587 * g + 0.114 * b;
       const isClipped =
         r >= 250 || g >= 250 || b >= 250 || luma < 20 || luma > 235;
-      const isSkin = skinProbability(r, g, b) > 0;
+      const isSkin =
+        skinProbability(r, g, b) > 0 || (luma < 60 && r > g && r - b >= 8); // shaded dark skin stops being "skin" at 28
       const isValid = !isClipped && !isSkin;
 
       rightAllR += r;
@@ -708,6 +710,13 @@ function resampleWindow(samples, end, bufs = createWindowBuffers()) {
     cgClip,
   } = bufs;
   let bgVisibleCount = 0;
+  // A row without usable pixels has no brightness. Keep its last one instead of reading it as black.
+  const held = Float64Array.from(
+    { length: N_RS_ROWS },
+    (_, r) =>
+      samples.find((s) => s.bgStrips.rsRowLuma[r] > 0)?.bgStrips.rsRowLuma[r] ??
+      0,
+  );
 
   let j = 0;
   for (let i = 0; i < WINDOW_SAMPLES; i++) {
@@ -745,7 +754,9 @@ function resampleWindow(samples, end, bufs = createWindowBuffers()) {
     const ra = a.bgStrips.rsRowLuma;
     const rb = b.bgStrips.rsRowLuma;
     for (let r = 0; r < N_RS_ROWS; r++) {
-      rsRowLumaResampled[r][i] = ra[r] + w * (rb[r] - ra[r]);
+      const from = ra[r] > 0 ? ra[r] : held[r],
+        to = rb[r] > 0 ? rb[r] : from;
+      rsRowLumaResampled[r][i] = held[r] = from + w * (to - from);
     }
 
     for (let k = 0; k < 2; k++) {
@@ -813,6 +824,32 @@ function resampleWindow(samples, end, bufs = createWindowBuffers()) {
   };
 }
 
+const TOO_DIM = Object.freeze({
+  policy: "calibrated",
+  accepted: false,
+  invalidInput: false,
+  bgVisible: false,
+  severity: "block",
+  headline: "Too dim",
+  message: "Add front light or light theme.",
+  reasons: ["low_light"],
+  advisories: ["recommend_light_theme"],
+  adaptiveMode: "standard_pos",
+});
+
+// Mean brightness of the middle of the picture, where a face would be.
+function centreLuma(pixels, width, height) {
+  let sum = 0,
+    n = 0;
+  for (let y = height >> 2; y < (height * 3) >> 2; y += 4) {
+    for (let x = (width * 3) >> 3; x < (width * 5) >> 3; x += 4) {
+      sum += pixelLuma(pixels, (y * width + x) * 4);
+      n++;
+    }
+  }
+  return sum / Math.max(1, n);
+}
+
 function sampleFrame(ctx, video, width, height, tracker, kltState, nowMs) {
   ctx.drawImage(video, 0, 0, width, height);
   const pixels = ctx.getImageData(0, 0, width, height).data;
@@ -830,7 +867,12 @@ function sampleFrame(ctx, video, width, height, tracker, kltState, nowMs) {
     return { track, reason: kltLossReason, colors: null };
   }
   if (!track.faceLocked && !track.skinPresent) {
-    return { track, reason: "no_face", colors: null };
+    return {
+      track,
+      reason: "no_face",
+      colors: null,
+      dim: centreLuma(pixels, width, height) < 40,
+    };
   }
   if (track.multipleFaces) {
     return { track, reason: "multiple_faces", colors: null };
@@ -871,6 +913,7 @@ function sampleFrame(ctx, video, width, height, tracker, kltState, nowMs) {
         track,
         reason: track.faceLocked ? "weak_signal" : "no_face",
         colors: null,
+        dim: centreLuma(pixels, width, height) < 40,
       };
     }
     colors.push(rgb.map((v) => v / count));
@@ -932,6 +975,7 @@ export async function startCamera(
     previousStatus,
     previousReason,
     previousResets = 0,
+    dimFrames = 0,
     smoothFps = 0,
     lastTrack = {
       rois: DEFAULT_ROIS.map((r) => [...r]),
@@ -968,6 +1012,8 @@ export async function startCamera(
     const resets = lastTrack.trackerResets ?? 0;
     if (
       status !== "ready" &&
+      !result.flicker &&
+      !result.lighting &&
       previousStatus === status &&
       previousReason === reason &&
       previousResets === resets
@@ -998,10 +1044,10 @@ export async function startCamera(
     });
   }
 
-  function reset(status = "stale", reason = null) {
+  function reset(status = "stale", reason = null, extra = {}) {
     samples.length = 0;
     last = published = undefined;
-    publish(status, { reason });
+    publish(status, { reason, ...extra });
   }
 
   function finish(state) {
@@ -1079,8 +1125,15 @@ export async function startCamera(
       onTrack({ ...lastTrack, fps: smoothFps, capture: captureMeta() });
 
       if (!data.colors) {
-        return reset("unreliable", data.reason || "no_face");
+        // Five dark seconds without a usable face: the light is the reason, and nothing else would tell.
+        dimFrames = data.dim ? dimFrames + 1 : 0;
+        return reset(
+          "unreliable",
+          data.reason || "no_face",
+          dimFrames === 150 ? { lighting: TOO_DIM } : {},
+        );
       }
+      dimFrames = 0;
 
       // Keep compact fingerprints for two minutes at 30 fps across resets.
       const repeated = history.has(data.hash);
@@ -1134,28 +1187,40 @@ export async function startCamera(
       } catch {
         lighting = null;
       }
-      const flicker = evaluateFlickerPreflight({
-        candidateBpm: result.bpm,
-        timesSec: win.timesSec,
-        faceRgbResampled: win.faceRgbResampled,
-        bgAlignedRgbResampled: win.bgAlignedRgbResampled,
-        bgHygiene: win.bgHygiene,
-        rsRowLumaResampled: win.rsRowLumaResampled,
-        rsAvailable: win.rsAvailable,
-      });
-      if (result.bpm != null && flicker.vetoed) {
+      let flickerOut = null;
+      try {
+        const flicker = evaluateFlickerPreflight({
+          candidateBpm: result.bpm,
+          timesSec: win.timesSec,
+          faceRgbResampled: win.faceRgbResampled,
+          bgAlignedRgbResampled: win.bgAlignedRgbResampled,
+          bgHygiene: win.bgHygiene,
+          rsRowLumaResampled: win.rsRowLumaResampled,
+          rsAvailable: win.rsAvailable,
+        });
+        flickerOut = flicker;
+      } catch {
+        flickerOut = {
+          status: "bg_unavailable",
+          vetoed: false,
+          triggers: [],
+          reason: null,
+          metadata: {},
+        };
+      }
+      if (result.bpm != null && flickerOut.vetoed) {
         return publish("unreliable", {
           ...result,
           bpm: null,
           trace: [],
-          reason: flicker.reason,
-          flicker,
+          reason: flickerOut.reason,
+          flicker: flickerOut,
           lighting,
         });
       }
       publish(result.bpm != null ? "ready" : "unreliable", {
         ...result,
-        flicker,
+        flicker: flickerOut,
         lighting,
       });
     } catch {
