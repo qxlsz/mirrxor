@@ -2,7 +2,7 @@
 
 Quick checks:  python3 -m unittest experiments.support.lag_alignment.test_lag_v2_audit
 One family:    python3 -m experiments.support.lag_alignment.test_lag_v2_audit shape --json FILE
-Families:      lag shape noise samples inputs web repairs
+Families:      lag shape noise samples inputs web repairs, and after (post-hoc, no verdict)
 
 Decisions come from the reviewed functions, unchanged. Tests marked expectedFailure state what
 the apps need and v2 does not do. They turn into "unexpected success" once it does.
@@ -77,6 +77,7 @@ RULES = {  # name: (policy, floor for halves, Watch guard on the moved 20 s wind
     "v1": ("P6", OLD, False),
     "v2 without guard": ("P5", NEW, True),
     "calibrated": ("P7", NEW, True),
+    "v2 with known lag": ("P8", NEW, True),
     "live today": ("P1", OLD, False),
     "delayed today": ("P2", OLD, False),
 }
@@ -476,7 +477,10 @@ def fmt(x):
     return f"{x[0]:.1f} [{x[1]:.1f}, {x[2]:.1f}]" if x[0] >= 10 else f"{x[0]:.2f} [{x[1]:.2f}, {x[2]:.2f}]"
 
 
-def attack(make, seeds, *, clock="per_reading", rules=tuple(RULES)):
+LOCKED_RULES = tuple(r for r in RULES if r != "v2 with known lag")
+
+
+def attack(make, seeds, *, clock="per_reading", rules=LOCKED_RULES):
     """Run every rule over the sessions of one attack. Also returns who is off, for v2."""
     tallies, off = {r: Tally() for r in rules}, []
     for i, seed in enumerate(seeds):
@@ -508,7 +512,7 @@ def show(name, out, limits):
               {k: round(v, 2) for k, v in out["wrong pairs, mean distance from truth"].items()})
 
 
-def run_pairs(attacks, seeds, clock="per_reading", rules=tuple(RULES)):
+def run_pairs(attacks, seeds, clock="per_reading", rules=LOCKED_RULES):
     report = {}
     for make, limits in attacks:
         out = report[make.__name__] = attack(make, seeds, clock=clock, rules=rules)
@@ -818,6 +822,52 @@ def run_repairs(n, first, windows, first_noise):
     return report
 
 
+# --- After the locked run: why, and how far --------------------------------------------------
+
+
+def with_lag(make, lag):
+    """The same heart rate as an attack, seen by a Watch with this lag or, at None, by a declared strap."""
+    def build(seed, i):
+        old = make(seed, i)
+        d, rng = old.data, _make_rng(f"{make.__name__}/after", seed)
+        extra = dict(strap=True, watch_noise=0.15) if lag is None else {}
+        return session(d.scenario_id, seed, rng, old.hr, seconds=d.duration_s, zones=old.zones, lag=lag or 0.0,
+                       kernel=("gamma2", "boxcar")[i // 2 % 2], **extra)
+    build.__name__ = f"{make.__name__}, " + ("declared strap" if lag is None else f"lag {lag:g} s")
+    return build
+
+
+def run_after(n, first, *_):
+    seeds, report = range(first, first + n), {}
+    for make in (one_dip, one_dip_uneven_watch, one_dip_slow_watch):  # Where in the dip do wrong pairs sit?
+        near, far = [0, 0], [0, 0]
+        for i, seed in enumerate(seeds):
+            case = make(seed, i)
+            for c in case.per_reading():
+                bucket = near if min(abs(c[3] - 10 - x) for x in DIPS) <= 2.5 else far
+                bucket[0] += is_wrong(decide(case, "v2", c))
+                bucket[1] += 1
+        report[f"{make.__name__}, wrong pairs by window centre"] = {"within 2.5 s of the dip": near, "elsewhere": far}
+        print(f"{make.__name__:22s} wrong: {near[0]} of {near[1]} centred within 2.5 s of a dip, {far[0]} of {far[1]} elsewhere")
+    by_lag = {0.0: [0, 0], 15.0: [0, 0]}
+    for i, seed in enumerate(seeds):
+        case = slow_watch_burst(seed, i)
+        for d in (decide(case, "v2", c) for c in case.per_reading()):
+            by_lag[case.data.tau_watch_true][0] += is_wrong(d)
+            by_lag[case.data.tau_watch_true][1] += d.accepted
+    report["slow_watch_burst, wrong of accepted by lag"] = by_lag
+    print("slow_watch_burst, wrong of accepted:", ", ".join(f"{w} of {k} at {t:g} s" for t, (w, k) in by_lag.items()))
+    known = ("v2", "v2 with known lag")
+    report.update(run_pairs(((f, PAIR) for f in (strap_as_watch, slow_watch_ramp, slow_watch_burst, one_dip,
+                                                 one_dip_slow_watch, guided_breathing)), seeds, rules=known))
+    report.update(run_pairs(((with_lag(f, 12.0), PAIR) for f in (slow_watch_ramp, slow_watch_burst, one_dip,
+                                                                guided_breathing)), seeds, rules=known))
+    report.update(run_pairs(((with_lag(f, None), PAIR) for f in (slow_watch_ramp, slow_watch_burst, one_dip,
+                                                                guided_breathing)), seeds,
+                            rules=("v2", "v2 without guard")))
+    return report
+
+
 # --- Quick checks ----------------------------------------------------------------------------
 
 
@@ -971,7 +1021,7 @@ class NeededBeforeIntegration(unittest.TestCase):
 
 def main(argv=None):
     families = {"lag": run_lag, "shape": run_shape, "noise": run_noise, "samples": run_samples,
-                "inputs": run_inputs, "web": run_web, "repairs": run_repairs}
+                "inputs": run_inputs, "web": run_web, "repairs": run_repairs, "after": run_after}
     ap = argparse.ArgumentParser(description="Run one family of the locked audit attacks.")
     ap.add_argument("family", choices=families)
     ap.add_argument("--json", type=Path, help="also write the numbers here")
