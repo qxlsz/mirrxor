@@ -37,6 +37,8 @@ try {
   context.on("weberror", (e) => errors.push(e.error().message));
   const viewer = await context.newPage();
   await viewer.goto(origin);
+  await viewer.click("#connect");
+  await viewer.click("#live > summary");
   await viewer.click("#pair");
   await viewer.waitForSelector("#qr:visible");
   const { size, pixels } = await viewer.locator("#qr").evaluate((img) => {
