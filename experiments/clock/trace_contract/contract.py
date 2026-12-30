@@ -179,10 +179,32 @@ class Receiver:
 
         `clocks` is this Mac's uptime and continuous time, read together at least once a second. Spans are on uptime.
         A reading that nobody vouches for still casts doubt where it fits, but may not be needed. So a window has to come
-        out complete both with such readings and without them.
+        out complete both with such readings and without them. And no reading without a time may fit into it.
         """
-        return [other if one["status"] == "complete" else one for one, other in zip(
+        fits, behind = self.fits(), [continuous - uptime for uptime, continuous in clocks] or [0]
+        windows = [other if one["status"] == "complete" else one for one, other in zip(
             self._matched(spans, clocks, ()), self._matched(spans, clocks, self.unconfirmed()))]
+        return [{"status": "unsure", "sample_ids": []} if window["status"] == "complete" and any(
+                    low <= end + max(behind) and high >= start + min(behind) for low, high in fits) else window
+                for window, (start, end) in zip(windows, spans)]
+
+    def fits(self):
+        """Every stretch in which the date of a reading without a time fits its own run, on the clock that stamps the lines.
+
+        The matcher counts on readings that come in order. One that comes late, after the Watch clock stepped back, has a
+        date that fits a later moment as well, and the matcher puts it there without a doubt.
+        """
+        timings, found = self.timer.timings(), []
+        for (run, number), timing in timings.items():
+            if isinstance(timing, bounds.Provisional):
+                continue
+            date = self.timer.readings[run, number][0]
+            for start, end, low, high, slack, stepped in self.timer.gaps[run]:
+                for least, most in ((low, low), (high, high)) if stepped else ((low, high),):
+                    earliest, latest = max(start, date - most - slack), min(end, date - least + slack)
+                    if earliest <= latest:
+                        found.append(self.timer._on_mac(run, earliest * 1e-6, latest * 1e-6))
+        return found
 
     def _matched(self, spans, clocks, without):
         matcher = clockmatch.Matcher()

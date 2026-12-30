@@ -2,6 +2,7 @@
 
 Run from experiments/clock with: python3 -m unittest -v trace_contract.test_contract
 """
+import collections
 import copy
 import importlib.util
 import json
@@ -401,6 +402,30 @@ class Sources(unittest.TestCase):
             self.assertEqual({tag for row, tag in zip(rows, tags(trace)) if row["start_s"] - 25 <= 50.5 <= row["end_s"] + 35}, {SOURCE})
             self.assertNotIn("complete", {row["watch_readings"]["status"] for row in rows if row["start_s"] <= 50.5 < row["end_s"]})
 
+    def test_a_late_reading_whose_date_the_clock_shows_again_leaves_its_window_open(self):
+        # From the second scoring. Measured at 50.5 and handed over at 125, after the Watch clock went back by 72.5 s at 99.
+        # Its date fits 123 as well, just after the reading before it, so it looks as if it came in order.
+        class WithoutFits(contract.Receiver):
+            def fits(self):
+                return []
+
+        script = simulate.Script().walk(10, 97)
+        late = {name: value for name, value in script.stamp(50.5, source_provenance="excluded").items()}
+        script.number, script.previous = late["number"] - 1, late["previous_sample_id"]
+        script.ahead = -72.5
+        script.walk(100, 124)
+        late.update(number=script.number + 1, previous_sample_id=script.previous)
+        script.number, script.previous = late["number"], late["sample_id"]
+        script.say(125, late)
+        script.walk(127, 300)
+        self.assertEqual(self.around(script, WithoutFits), {"status": "complete", "sample_ids": script.ids(42, 47, 52, 57)})
+        self.assertEqual(self.around(script, contract.Receiver), {"status": "unsure", "sample_ids": []})
+        self.assertEqual(tags(read(script, 13))[2], SOURCE)
+
+    @staticmethod
+    def around(script, kind):
+        return fed(script, kind).complete([(40, 60)], [(s, s) for s in range(320)])[0]
+
     def test_two_sources_with_one_date_are_two_readings(self):
         for first, second in (("excluded", "excluded"), ("eligible", "excluded"), ("excluded", "eligible"), ("unknown", "eligible")):
             script = simulate.Script().walk(10, 47)
@@ -618,6 +643,55 @@ class File(unittest.TestCase):
         self.assertEqual(contract.original(trace), made)
         # Readings from 12 to 197 surround the windows that begin at 37 and later, up to the last at 129.
         self.assertEqual([k for k, tag in enumerate(tags(trace)) if tag == STEADY], [*range(37, 130)])
+
+
+class Fuzzed(unittest.TestCase):
+    """Random faults and losses, judged by a rule that an independent reviewer wrote apart from contract.py."""
+
+    @staticmethod
+    def betrayed(arrived):
+        """Whether what arrived contradicts a faultless app. A number has one ID, and the link of the next is that ID."""
+        ids, numbers = collections.defaultdict(set), collections.defaultdict(set)
+        for stamp in arrived:
+            for number, sample in ((stamp["number"], stamp["sample_id"]), (stamp["number"] - 1, stamp.get("previous_sample_id"))):
+                if sample:
+                    ids[number].add(sample)
+                    numbers[sample].add(number)
+        return any(len(found) > 1 for found in (*ids.values(), *numbers.values()))
+
+    def test_no_wrong_window_where_an_arrived_line_gives_the_app_away(self):
+        rng, moments, spans = random.Random(99), range(12, 100, 5), [(a, a + 20) for a in range(20, 75, 3)]
+        seen = collections.Counter()
+        for _ in range(500):
+            script, given, arrived = simulate.Script(), [], []
+            faults, losses = rng.uniform(0, .3), rng.uniform(0, .5)
+            script.say(10)
+            for t in moments:
+                stamp = script.stamp(t)
+                if given and rng.random() < faults:  # some fields of an earlier stamp, and a state that may follow or not
+                    old, what = rng.choice(given[-3:]), rng.sample(self.STAMP, rng.randint(1, 3))
+                    stamp.update({name: old[name] for name in what if name in old})
+                    if stamp["number"] == 1:
+                        stamp.pop("previous_sample_id", None)
+                    else:
+                        stamp.setdefault("previous_sample_id", given[-1]["sample_id"])
+                    script.number = stamp["number"] if rng.random() < .5 else script.number
+                    script.previous = stamp["sample_id"] if rng.random() < .7 else script.previous
+                given.append(stamp)
+                if rng.random() >= losses:
+                    script.say(t + 1, stamp)
+                    arrived.append(stamp)
+                script.say(t + 2)
+            betrayed = self.betrayed(arrived)
+            seen["betrayed"] += betrayed
+            for (a, b), window in zip(spans, fed(script).complete(spans, [(s, s) for s in range(140)])):
+                if window["status"] == "complete":
+                    seen["complete"] += 1
+                    wrong = len(window["sample_ids"]) != sum(a <= t < b for t in moments)
+                    self.assertFalse(wrong and betrayed, (a, b))  # without a line that shows it nobody could know
+        self.assertGreater(min(seen["complete"], seen["betrayed"]), 100)
+
+    STAMP = ("number", "sample_id", "previous_sample_id")
 
 
 class Simulated(unittest.TestCase):

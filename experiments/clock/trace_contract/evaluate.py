@@ -1,4 +1,4 @@
-"""Run the locked trace contract comparison in PLAN.md and write results.json. Takes about 10 min on 2 processes.
+"""Run the locked trace contract comparison in PLAN.md and write results.json. Takes about 15 min on 2 processes.
 
 Run from experiments/clock with: python3 -m trace_contract.evaluate
 """
@@ -19,9 +19,9 @@ from bridge.simulate import EPOCH
 
 from trace_contract import contract, simulate, wire
 
-SEEDS, BROKEN_SEEDS = range(200, 400), range(20100, 20200)  # 0-199 failed, see PLAN.md
+SEEDS, BROKEN_SEEDS = range(400, 600), range(20200, 20300)  # 0-199 and 200-399 failed, see PLAN.md
 DEFECT = [(name, seed) for name in ("copies", "everything") for seed in evaluate_restarts.MIXED]  # where the old fault was
-FRESH = [(name, seed) for name in evaluate_restarts.SCENARIOS for seed in range(1000, 1100)]
+FRESH = [(name, seed) for name in evaluate_restarts.SCENARIOS for seed in range(2000, 2100)]
 # What a faulty app gives to two readings. As often as the old app did, or once per walk with the first one lost.
 REPEATS = ("number", "ID", "both")
 ONCE = (*REPEATS, "both, next one lost", "number, not counted on")
