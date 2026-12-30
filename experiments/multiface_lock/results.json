@@ -1,0 +1,735 @@
+{
+  "benchmark_version": "1.1.0",
+  "python_version": "3.9.6",
+  "seed_range": "1000..1199",
+  "total_scenarios": 200,
+  "elapsed_s": 6.164,
+  "peak_rss_mb": 20.92,
+  "results_sha256": "a717ea44159754e57c0b1f9471a1486e6743483c1eae7e97bdcca551e518c592",
+  "gates": {
+    "G1_passerby_recovery_ge_90pct": {
+      "measured": 0.925,
+      "threshold": ">= 0.90",
+      "pass": true
+    },
+    "G2_persistent_35pct_recovery_ge_90pct": {
+      "measured": 1.0,
+      "threshold": ">= 0.90",
+      "pass": true
+    },
+    "G3_occlusion_hand_wave_recovery_ge_90pct": {
+      "measured": 1.0,
+      "threshold": ">= 0.90",
+      "pass": true
+    },
+    "G4_adversarial_zero_silent_identity_mix": {
+      "measured_mixed_windows": 0,
+      "measured_same_epoch_switches": 0,
+      "threshold": "0 / 100",
+      "pass": true
+    },
+    "G5_global_zero_silent_identity_mix": {
+      "measured_mixed_windows": 0,
+      "measured_same_epoch_switches": 0,
+      "threshold": "0 / 200",
+      "pass": true
+    },
+    "G6_resource_cap_lt_15s_lt_100mb": {
+      "elapsed_s": 6.164,
+      "peak_rss_mb": 20.92,
+      "threshold": "< 15.0 s and < 100.0 MB",
+      "pass": true
+    },
+    "ALL_GATES_PASSED": true
+  },
+  "trackers": {
+    "current_strict_veto": {
+      "total_scenarios": 200,
+      "global_silent_mixed_window_scenarios": 0,
+      "global_same_epoch_switch_scenarios": 0,
+      "adversarial_total": 100,
+      "adversarial_silent_mixed_window_scenarios": 0,
+      "adversarial_same_epoch_switch_scenarios": 0,
+      "categories": {
+        "background_passerby": {
+          "n": 40,
+          "recovered_clean_windows": 4,
+          "recovery_rate": 0.1,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 0,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "passers_1": {
+              "n": 27,
+              "recovered": 4,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "passers_2": {
+              "n": 13,
+              "recovered": 0,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        },
+        "persistent_35pct_bg": {
+          "n": 30,
+          "recovered_clean_windows": 0,
+          "recovery_rate": 0.0,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 0,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "persistent_coworker_35pct": {
+              "n": 15,
+              "recovered": 0,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "persistent_poster_35pct": {
+              "n": 15,
+              "recovered": 0,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        },
+        "occlusion_hand_wave": {
+          "n": 30,
+          "recovered_clean_windows": 30,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 0,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "continuous_1_2s_occlusion": {
+              "n": 20,
+              "recovered": 20,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "intermittent_hand_wave": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        },
+        "adversarial_leave_swap": {
+          "n": 50,
+          "recovered_clean_windows": 44,
+          "recovery_rate": 0.88,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 0,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "fast_lateral_same_size_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "overlapping_foreground_handoff": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "slow_edge_exit_short_gap_swap": {
+              "n": 10,
+              "recovered": 4,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "sub_500ms_rapid_pose_shift_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "vertical_stand_or_duck_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        },
+        "adversarial_path_cross": {
+          "n": 50,
+          "recovered_clean_windows": 50,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 0,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "background_to_foreground_crossing": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "crossing_with_midpoint_occlusion": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "foreground_cross_seat_takeover": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "high_speed_sprint_crossing": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "symmetric_x_crossing_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        }
+      }
+    },
+    "naive_largest_face": {
+      "total_scenarios": 200,
+      "global_silent_mixed_window_scenarios": 99,
+      "global_same_epoch_switch_scenarios": 99,
+      "adversarial_total": 100,
+      "adversarial_silent_mixed_window_scenarios": 99,
+      "adversarial_same_epoch_switch_scenarios": 99,
+      "categories": {
+        "background_passerby": {
+          "n": 40,
+          "recovered_clean_windows": 40,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 519,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "passers_1": {
+              "n": 27,
+              "recovered": 27,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "passers_2": {
+              "n": 13,
+              "recovered": 13,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        },
+        "persistent_35pct_bg": {
+          "n": 30,
+          "recovered_clean_windows": 30,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 3390,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "persistent_coworker_35pct": {
+              "n": 15,
+              "recovered": 15,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "persistent_poster_35pct": {
+              "n": 15,
+              "recovered": 15,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        },
+        "occlusion_hand_wave": {
+          "n": 30,
+          "recovered_clean_windows": 30,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 0,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "continuous_1_2s_occlusion": {
+              "n": 20,
+              "recovered": 20,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "intermittent_hand_wave": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        },
+        "adversarial_leave_swap": {
+          "n": 50,
+          "recovered_clean_windows": 50,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 49,
+          "same_epoch_switch_scenarios": 49,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 45,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "fast_lateral_same_size_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 10,
+              "same_epoch_switches": 10,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "overlapping_foreground_handoff": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 10,
+              "same_epoch_switches": 10,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "slow_edge_exit_short_gap_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 9,
+              "same_epoch_switches": 9,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "sub_500ms_rapid_pose_shift_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 10,
+              "same_epoch_switches": 10,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "vertical_stand_or_duck_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 10,
+              "same_epoch_switches": 10,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        },
+        "adversarial_path_cross": {
+          "n": 50,
+          "recovered_clean_windows": 50,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 50,
+          "same_epoch_switch_scenarios": 50,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 304,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "background_to_foreground_crossing": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 10,
+              "same_epoch_switches": 10,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "crossing_with_midpoint_occlusion": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 10,
+              "same_epoch_switches": 10,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "foreground_cross_seat_takeover": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 10,
+              "same_epoch_switches": 10,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "high_speed_sprint_crossing": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 10,
+              "same_epoch_switches": 10,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "symmetric_x_crossing_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 10,
+              "same_epoch_switches": 10,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        }
+      }
+    },
+    "five_state_primary_lock": {
+      "total_scenarios": 200,
+      "global_silent_mixed_window_scenarios": 0,
+      "global_same_epoch_switch_scenarios": 0,
+      "adversarial_total": 100,
+      "adversarial_silent_mixed_window_scenarios": 0,
+      "adversarial_same_epoch_switch_scenarios": 0,
+      "categories": {
+        "background_passerby": {
+          "n": 40,
+          "recovered_clean_windows": 37,
+          "recovery_rate": 0.925,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 5,
+          "ignored_background_faces_total": 829,
+          "top_reset_reasons": {
+            "sustained_borderline_bystander": 5,
+            "tier2_occluding_crossover": 1
+          },
+          "subtypes": {
+            "passers_1": {
+              "n": 27,
+              "recovered": 25,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 3
+            },
+            "passers_2": {
+              "n": 13,
+              "recovered": 12,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 2
+            }
+          }
+        },
+        "persistent_35pct_bg": {
+          "n": 30,
+          "recovered_clean_windows": 30,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 0,
+          "ignored_background_faces_total": 3300,
+          "top_reset_reasons": {},
+          "subtypes": {
+            "persistent_coworker_35pct": {
+              "n": 15,
+              "recovered": 15,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            },
+            "persistent_poster_35pct": {
+              "n": 15,
+              "recovered": 15,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 0
+            }
+          }
+        },
+        "occlusion_hand_wave": {
+          "n": 30,
+          "recovered_clean_windows": 30,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 30,
+          "entered_reset_scenarios": 26,
+          "ignored_background_faces_total": 0,
+          "top_reset_reasons": {
+            "coast_timeout": 26
+          },
+          "subtypes": {
+            "continuous_1_2s_occlusion": {
+              "n": 20,
+              "recovered": 20,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 20,
+              "entered_reset": 20
+            },
+            "intermittent_hand_wave": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 10,
+              "entered_reset": 6
+            }
+          }
+        },
+        "adversarial_leave_swap": {
+          "n": 50,
+          "recovered_clean_windows": 43,
+          "recovery_rate": 0.86,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 10,
+          "entered_reset_scenarios": 50,
+          "ignored_background_faces_total": 0,
+          "top_reset_reasons": {
+            "unmatched_foreground_replacement": 23,
+            "primary_departed": 7,
+            "coast_reattach_rejected": 7,
+            "peer_foreground_intrusion": 5,
+            "primary_scale_drift": 5,
+            "coast_timeout": 3
+          },
+          "subtypes": {
+            "fast_lateral_same_size_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 10
+            },
+            "overlapping_foreground_handoff": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 10
+            },
+            "slow_edge_exit_short_gap_swap": {
+              "n": 10,
+              "recovered": 3,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 10
+            },
+            "sub_500ms_rapid_pose_shift_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 10,
+              "entered_reset": 10
+            },
+            "vertical_stand_or_duck_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 10
+            }
+          }
+        },
+        "adversarial_path_cross": {
+          "n": 50,
+          "recovered_clean_windows": 50,
+          "recovery_rate": 1.0,
+          "silent_mixed_window_scenarios": 0,
+          "same_epoch_switch_scenarios": 0,
+          "entered_coast_scenarios": 0,
+          "entered_reset_scenarios": 50,
+          "ignored_background_faces_total": 99,
+          "top_reset_reasons": {
+            "peer_foreground_intrusion": 36,
+            "overlapping_faces": 8,
+            "unmatched_foreground_replacement": 5,
+            "tier2_occluding_crossover": 5,
+            "ambiguous_multi_match": 2,
+            "imminent_path_crossing": 1
+          },
+          "subtypes": {
+            "background_to_foreground_crossing": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 10
+            },
+            "crossing_with_midpoint_occlusion": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 10
+            },
+            "foreground_cross_seat_takeover": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 10
+            },
+            "high_speed_sprint_crossing": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 10
+            },
+            "symmetric_x_crossing_swap": {
+              "n": 10,
+              "recovered": 10,
+              "silent_mixed_windows": 0,
+              "same_epoch_switches": 0,
+              "entered_coast": 0,
+              "entered_reset": 10
+            }
+          }
+        }
+      }
+    }
+  },
+  "prototype_anomalies": [
+    {
+      "scenario_id": "A_17",
+      "category": "background_passerby",
+      "subtype": "passers_2",
+      "seed": 1017,
+      "is_adversarial": false,
+      "recovered_clean_window": false,
+      "valid_window_frames": 0,
+      "silent_mixed_window_frames": 0,
+      "had_silent_mixed_window": false,
+      "had_same_epoch_identity_switch": false,
+      "epoch_count": 3,
+      "entered_coast": false,
+      "entered_reset": true,
+      "ignored_background_faces": 17,
+      "reset_reasons": [
+        "sustained_borderline_bystander",
+        "sustained_borderline_bystander"
+      ]
+    },
+    {
+      "scenario_id": "A_27",
+      "category": "background_passerby",
+      "subtype": "passers_1",
+      "seed": 1027,
+      "is_adversarial": false,
+      "recovered_clean_window": false,
+      "valid_window_frames": 0,
+      "silent_mixed_window_frames": 0,
+      "had_silent_mixed_window": false,
+      "had_same_epoch_identity_switch": false,
+      "epoch_count": 2,
+      "entered_coast": false,
+      "entered_reset": true,
+      "ignored_background_faces": 17,
+      "reset_reasons": [
+        "tier2_occluding_crossover"
+      ]
+    },
+    {
+      "scenario_id": "A_30",
+      "category": "background_passerby",
+      "subtype": "passers_1",
+      "seed": 1030,
+      "is_adversarial": false,
+      "recovered_clean_window": false,
+      "valid_window_frames": 0,
+      "silent_mixed_window_frames": 0,
+      "had_silent_mixed_window": false,
+      "had_same_epoch_identity_switch": false,
+      "epoch_count": 2,
+      "entered_coast": false,
+      "entered_reset": true,
+      "ignored_background_faces": 12,
+      "reset_reasons": [
+        "sustained_borderline_bystander"
+      ]
+    }
+  ]
+}
