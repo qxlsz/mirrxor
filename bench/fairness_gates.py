@@ -20,6 +20,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from . import SCHEMA
 from .schema import ValidationError, arm_name, validate_records
+from .score import protocol_context
 
 STRATA: Tuple[str, str, str] = ("L", "M", "D")
 _STRATA_SET = frozenset(STRATA)
@@ -252,7 +253,7 @@ def _validate_observation(obs: WindowObservation) -> WindowObservation:
             needs_copy = True
         if not (20.0 <= raw_bpm <= 300.0):
             raise ValidationError("raw_estimate_bpm out of [20, 300]")
-    elif est_bpm is not None:
+    if est_bpm is not None and raw_bpm != est_bpm:
         raw_bpm = est_bpm
         needs_copy = True
 
@@ -449,9 +450,14 @@ def from_bench_records(
             )
         else:
             est_bpm = chosen.get("bpm")
-            raw_bpm = chosen.get("raw_bpm")
-            if raw_bpm is None:
-                raw_bpm = est_bpm
+            # F3: accepted windows are judged by bpm; raw_bpm counts on refused windows only.
+            # Still propagate invalid raw_bpm if abstained (and validate if supplied).
+            raw_bpm_supplied = chosen.get("raw_bpm")
+            if raw_bpm_supplied is not None:
+                val_raw = _require_finite(raw_bpm_supplied, "raw_estimate_bpm")
+                if not (20.0 <= val_raw <= 300.0):
+                    raise ValidationError("raw_estimate_bpm out of [20, 300]")
+            raw_bpm = est_bpm if est_bpm is not None else raw_bpm_supplied
             reasons = tuple(chosen.get("reasons") or ())
             if est_bpm is None and not reasons:
                 reasons = ("unspecified_abstention",)
@@ -515,9 +521,10 @@ def _compute_risk_coverage(
 
     for obs in stratum_obs:
         w = 1.0 / (n_people * person_ref_counts[obs.person_id])
-        if obs.raw_estimate_bpm is not None and obs.quality_score is not None:
+        cand_bpm = obs.estimate_bpm if obs.estimate_bpm is not None else obs.raw_estimate_bpm
+        if cand_bpm is not None and obs.quality_score is not None:
             key = (1, obs.quality_score)
-            abs_err = abs(obs.raw_estimate_bpm - obs.reference_bpm)  # type: ignore[operator]
+            abs_err = abs(cand_bpm - obs.reference_bpm)  # type: ignore[operator]
             estimable_mass += w
         else:
             key = (0, float("-inf"))
@@ -641,19 +648,23 @@ def _per_gate_rejection_breakdown(
     """Compute 3xK participant-weighted per-gate rejection rates and disparate-impact flags."""
     reason_keys_set = set()
     stratum_person_totals: Dict[str, Dict[str, int]] = {}
+    stratum_person_abstained: Dict[str, Dict[str, int]] = {}
     stratum_reason_person_hits: Dict[str, Dict[str, Dict[str, int]]] = {}
 
     for s in STRATA:
         ptot: Dict[str, int] = defaultdict(int)
+        pabs: Dict[str, int] = defaultdict(int)
         rhits: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
         for obs in by_stratum.get(s, ()):
             pid = obs.person_id
             ptot[pid] += 1
             if obs.estimate_bpm is None:
+                pabs[pid] += 1
                 for reason in obs.rejection_reasons:
                     reason_keys_set.add(reason)
                     rhits[reason][pid] += 1
         stratum_person_totals[s] = ptot
+        stratum_person_abstained[s] = pabs
         stratum_reason_person_hits[s] = rhits
 
     table: Dict[str, Dict[str, Any]] = {}
@@ -684,6 +695,21 @@ def _per_gate_rejection_breakdown(
             "d_minus_l": d_minus_l,
             "disparate_impact_defect": is_defect,
         }
+
+    # F13: Splitting abstention reasons across many names cannot clear the defect list
+    # when overall abstention disparity exceeds DISPARATE_IMPACT_GATE_GAP.
+    if not defects:
+        total_rates: Dict[str, float] = {}
+        for s in STRATA:
+            ptot = stratum_person_totals[s]
+            n_people = len(ptot)
+            if n_people == 0:
+                total_rates[s] = 0.0
+            else:
+                pabs = stratum_person_abstained[s]
+                total_rates[s] = math.fsum(pabs.get(pid, 0) / tot for pid, tot in ptot.items()) / n_people
+        if max(total_rates.values()) - min(total_rates.values()) > DISPARATE_IMPACT_GATE_GAP + FLOAT_TOL:
+            defects.append("combined_abstention_reasons")
 
     return table, defects
 
@@ -886,17 +912,32 @@ def evaluate_fairness_gates(
     g4_d_minus_l = abstentions["D"] - abstentions["L"]
     g4_pass = g4_val <= thresholds.max_abstention_gap + FLOAT_TOL
 
-    # G5: Joint Risk-Coverage (AURC) Ratio
+    # G5: Joint Risk-Coverage (AURC) Ratio (hardened better-side floor, locked in HARDENING_PLAN.md)
     aurcs = {s: per_stratum_metrics[s]["aurc_bpm"] for s in STRATA}
-    g5_val = _aurc_ratio(max(aurcs.values()), min(aurcs.values()))
-    g5_d_over_l = _aurc_ratio(aurcs["D"], aurcs["L"])
-    g5_pass = math.isfinite(g5_val) and g5_val <= thresholds.max_aurc_ratio + FLOAT_TOL
+    eff_best_aurcs = {
+        s: (min(aurcs[s], maes[s]) if maes[s] is not None else aurcs[s])
+        for s in STRATA
+    }
+    has_estimable_evidence = all(
+        per_stratum_metrics[s]["estimable_coverage"] > 0.0 for s in STRATA
+    )
+    g5_val = _aurc_ratio(max(aurcs.values()), min(eff_best_aurcs.values()))
+    g5_d_over_l = _aurc_ratio(aurcs["D"], eff_best_aurcs["L"])
+    g5_pass = (
+        has_estimable_evidence
+        and math.isfinite(g5_val)
+        and g5_val <= thresholds.max_aurc_ratio + FLOAT_TOL
+    )
 
-    # G6: Uncalibrated Error at Fixed Matched Coverage c*
+    # G6: Uncalibrated Error at Fixed Matched Coverage c* (hardened better-side floor)
     matched = {s: per_stratum_metrics[s]["mae_at_matched_coverage_bpm"] for s in STRATA}
     if all(v is not None for v in matched.values()):
-        g6_val: Optional[float] = max(matched.values()) - min(matched.values())  # type: ignore[type-var]
-        g6_d_minus_l: Optional[float] = matched["D"] - matched["L"]  # type: ignore[operator]
+        eff_best_matched = {
+            s: (min(matched[s], maes[s]) if maes[s] is not None else matched[s])  # type: ignore[type-var]
+            for s in STRATA
+        }
+        g6_val: Optional[float] = max(matched.values()) - min(eff_best_matched.values())  # type: ignore[type-var, operator]
+        g6_d_minus_l: Optional[float] = matched["D"] - eff_best_matched["L"]  # type: ignore[operator]
         g6_pass = g6_val <= thresholds.max_matched_cov_mae_gap_bpm + FLOAT_TOL
     else:
         g6_val = None
@@ -1089,9 +1130,8 @@ def score_fairness_gates(
     suppress_small_groups: bool = True,
 ) -> Dict[str, Any]:
     """Score dual-metric fairness gates G1-G6 across arms on mirrxor-bench/1 records."""
-    test_records = [r for r in records if r.get("role", "test") == "test"]
-    if not test_records:
-        raise ValidationError("no test windows")
+    ctx = protocol_context(records)
+    test_records = ctx["test_records"]
 
     available_conditions = sorted({str(r["condition"]) for r in test_records})
     if condition is None:
@@ -1108,11 +1148,18 @@ def score_fairness_gates(
     if not target_arms:
         raise ValidationError("no test arms found")
 
+    is_app = ctx["is_applicable"]
     arm_reports: Dict[str, Any] = {}
     for arm_id in target_arms:
+        arm_cal_s = ctx["arm_cal"].get(arm_id, 0.0)
+        arm_records = (
+            [r for r in test_records if is_app(arm_cal_s, r["person_id"], r["day"])]
+            if arm_cal_s
+            else test_records
+        )
         if tier2_condition is None:
             obs = from_bench_records(
-                test_records,
+                arm_records,
                 arm=arm_id,
                 condition=resolved_condition,
                 stratum_key=stratum_key,
@@ -1134,7 +1181,7 @@ def score_fairness_gates(
             arm_reports[arm_id] = _apply_small_group_suppression(sc) if suppress_small_groups else sc
         else:
             obs = from_bench_records(
-                test_records,
+                arm_records,
                 arm=arm_id,
                 condition=None,
                 stratum_key=stratum_key,
@@ -1168,7 +1215,9 @@ def score_fairness_gates(
         "condition": resolved_condition,
         "tier2_condition": tier2_condition,
         "stratum_key": stratum_key,
+        "stratum_map": dict(sorted(stratum_map.items())) if stratum_map else None,
         "min_people_per_stratum": min_people_per_stratum,
+        "test_windows_excluded_in_sample": ctx["in_sample_windows_excluded"],
         "arms": arm_reports,
     })
 

@@ -408,7 +408,7 @@ Executed strictly single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL
 | `coverage_starving_abstainer` | 0/200 | 0/200 | 0/200 | 200/200 | 29.9% | 1.89 BPM | 8.19× |
 | `low_lux_only_degrader` | 199/200 | 0/200 | 0/200 | 200/200 | 91.9% | 1.90 BPM | 1.18× |
 | `quality_misranked_dark` | 0/200 | 0/200 | 0/200 | 200/200 | 87.2% | 3.22 BPM | 3.18× |
-| `zero_bias_high_variance_dark` | 0/200 | 0/200 | 0/200 | 200/200 | 92.0% | 11.00 BPM | 11.10× |
+| `zero_bias_high_variance_dark` | 0/200 | 0/200 | 0/200 | 0/200 | 92.0% | 11.00 BPM | 11.10× |
 
 - **Schema backward compatibility (B1–B2):** `bench/fixtures/synthetic_windows.jsonl` (`262` records without `raw_bpm`) validates and matches `bench/fixtures/synthetic_report.json` with zero changes; optional `raw_bpm` and `quality` flow cleanly through `bench/schema.py` into `bench/fairness_gates.py`, while invalid `raw_bpm` values fail closed without echoing field values.
 - **Coexistence with `origin/qxlsz/sprint-bench-change-gates` (`7d3b786`):** Additive `bench/fairness_gates.py`, `fairness-gates` CLI subcommand, `render.fairness_gates`, and `I-II`/`III-IV`/`V-VI` stratum aliases interoperate with `change_gates` records without touching `bench/score.py`.
@@ -469,3 +469,50 @@ the `E2` table correction are preregistered in
 [`HARDENING_PLAN.md`](HARDENING_PLAN.md) before any Python code in `bench/` is
 modified. The three earlier locked sections above (`f15f81f`, `d95737f`,
 `510b0d9`) remain unchanged for historical provenance.
+
+### Stated limits (post-hardening)
+
+- **Self-reported quality & refused `raw_bpm` (residual F1):** G5 and G6 rest on
+  what an arm reports about its own `quality` and refused-window `raw_bpm` and
+  cannot catch a dishonest arm that fabricates constant quality scores when its
+  accepted MAE gap already fits inside the ratio bound.
+- **CLI exit status (P3):** `change-gates` and `fairness-gates` exit with status
+  `0` after writing a valid JSON/Markdown report (even when arms fail) to remain
+  compatible with multi-arm files and existing CLI tests; callers must check the
+  JSON `passed` / `release_pass` / `joint_release_pass` fields.
+- **Cohort and protocol assumptions (C1, C2, C4, F6, C12):** Change gates G2–G4
+  assume representative responder spread (extreme outliers can leverage linear
+  slopes, C1), non-uniform active heart-rate targets (C2), and abstain budgets up
+  to 20% (allowing first-window lag abstention, C4); fairness gates G1–G6 alone
+  do not test within-person pulse tracking on static seated cohorts (F6 — pair
+  with `change-gates`); and at the minimum 10 people per subgroup floor, every
+  person must shift ≥10 BPM for evaluability (C12).
+- **Legacy command parity (P6-legacy, P7, P11-older):** The four older commands
+  (`validate`, `score`, `aggregate`, `export-v02`) preserve byte-for-byte parity
+  with `origin/main` (`19f8449` / `82d05c1`) on old-format inputs.
+
+### Post-hardening verification & re-audit readiness
+
+Executed strictly single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`), pure Python 3.9+ stdlib, caches
+and temp routed under `/Volumes/bujji1/delete_me_qxlsz/mirrxor`:
+
+- **Forward suite (107 tests: 91 original/unified + 16 hardening gate tests):**
+  **107/107 OK**, `18.373 s` (`18.48 s` real), peak RSS **`41.03 MiB`**
+  (`43,024,384` bytes).
+- **Reverse suite (107 tests reversed):** **107/107 OK**, `17.147 s` (`17.26 s`
+  real), peak RSS **`45.86 MiB`** (`48,087,040` bytes).
+- **Unmodified `bench/test_unified_audit.py` (44 tests):** **35 PASS, 1 SKIP
+  (`F9`)** in `6.719 s` (peak RSS **`37.77 MiB`**) — **8/8 High** (`P1, P2, C5,
+  F1, F2, F3, F4, F5`), **11/11 held** (including `P7` `OLDER_40` legacy
+  byte-parity), and **16/16 repaired Medium/Low** tests pass live; only the 8
+  stated-limit / legacy-parity-bound Medium/Low tests (`C1, C2, C4, C12, F6,
+  P3, P6-legacy, P11-older`) remain as documented in `HARDENING_PLAN.md`.
+- **200-cohort study on repaired High rows:** `honest_balanced` **199/200**
+  (unchanged); `F1` **9/200** (down from `196/200`); `F2a` **0/200** (down from
+  `144/200`); `F2b` **0/200** (down from `198/200`); `F3` **0/200** (down from
+  `191/200`); `F4` **FAIL** (`G5 4.992`); `F5` **FAIL** (`G5 2.800`); `C5`
+  missing `state` and missing `tone` **0/200** (all 200 refused fail-closed).
+- **Readiness verdict:** **READY FOR RE-AUDIT & FAST-FORWARD MERGE** onto
+  `origin/main` (`19f8449` merged cleanly; diff touches `bench/` only; `E2`
+  table cell fixed; all locked gates H1–H6 passed).

@@ -15,7 +15,7 @@ import statistics
 
 from . import SCHEMA
 from .schema import ValidationError, validate_records
-from .score import rounded
+from .score import protocol_context, rounded
 
 # Locked thresholds from bench/README.md.
 MIN_PEOPLE = 10
@@ -100,17 +100,16 @@ def pearson_r(x, y):
     return _clamp(cov / math.sqrt(sx * sy), -1.0, 1.0)
 
 
-def extract_change_rows(records, arm, condition="original", state_key="state",
-                        baseline_states=(REST_STATE,), active_states=None):
-    """Compute within-person reference and predicted deltas for one arm and condition.
-
-    Resting baselines are each person's median reference and predicted BPM over
-    jointly valid resting windows (valid reference and non-abstaining estimate).
-    Returns (rows, scheduled_active, discovered_active_states).
-    """
+def _extract_change_rows_detailed(records, arm, condition="original", state_key="state",
+                                  baseline_states=(REST_STATE,), active_states=None,
+                                  protocol_ctx=None, arm_cal_s=0.0):
+    """Compute within-person reference/predicted deltas plus rest & per-state coverage."""
     baseline_set = set(baseline_states)
     filtered = [r for r in records if r["role"] == "test" and r["condition"] == condition
                 and state_key in r["subgroups"]]
+    if arm_cal_s and protocol_ctx is not None:
+        is_app = protocol_ctx["is_applicable"]
+        filtered = [r for r in filtered if is_app(arm_cal_s, r["person_id"], r["day"])]
     if active_states is None:
         discovered = sorted({r["subgroups"][state_key] for r in filtered
                              if r["subgroups"][state_key] not in baseline_set})
@@ -120,14 +119,18 @@ def extract_change_rows(records, arm, condition="original", state_key="state",
 
     rest_refs = defaultdict(list)
     rest_preds = defaultdict(list)
+    scheduled_rest = 0
+    accepted_rest = 0
     for r in filtered:
         if r["reference_bpm"] is None:
             continue
         if r["subgroups"][state_key] not in baseline_set:
             continue
+        scheduled_rest += 1
         est = r["estimates"].get(arm)
         if est is None or est["bpm"] is None:
             continue
+        accepted_rest += 1
         person = r["person_id"]
         rest_refs[person].append(r["reference_bpm"])
         rest_preds[person].append(est["bpm"])
@@ -137,11 +140,13 @@ def extract_change_rows(records, arm, condition="original", state_key="state",
 
     rows = []
     scheduled_active = 0
+    state_scheduled = defaultdict(int)
     for r in filtered:
         state = r["subgroups"][state_key]
         if state not in active_set or r["reference_bpm"] is None:
             continue
         scheduled_active += 1
+        state_scheduled[state] += 1
         person = r["person_id"]
         est = r["estimates"].get(arm)
         if est is None or est["bpm"] is None or person not in zero_ref:
@@ -154,16 +159,32 @@ def extract_change_rows(records, arm, condition="original", state_key="state",
             reference=r["reference_bpm"] - zero_ref[person],
             predicted=est["bpm"] - zero_pred[person],
         ))
+    return rows, scheduled_active, discovered, scheduled_rest, accepted_rest, dict(state_scheduled)
+
+
+def extract_change_rows(records, arm, condition="original", state_key="state",
+                        baseline_states=(REST_STATE,), active_states=None):
+    """Compute within-person reference and predicted deltas for one arm and condition.
+
+    Resting baselines are each person's median reference and predicted BPM over
+    jointly valid resting windows (valid reference and non-abstaining estimate).
+    Returns (rows, scheduled_active, discovered_active_states).
+    """
+    rows, scheduled_active, discovered, _, _, _ = _extract_change_rows_detailed(
+        records, arm, condition=condition, state_key=state_key,
+        baseline_states=baseline_states, active_states=active_states)
     return rows, scheduled_active, discovered
 
 
-def _within_state_stats(rows, active_states):
+def _within_state_stats(rows, active_states, state_scheduled=None):
     """Slope and Pearson r across people on per-person mean deltas inside each state."""
     out = {}
     for state in active_states:
         by_person = defaultdict(lambda: ([], []))
+        accepted_windows = 0
         for r in rows:
             if r["state"] == state:
+                accepted_windows += 1
                 by_person[r["person"]][0].append(r["reference"])
                 by_person[r["person"]][1].append(r["predicted"])
         people = sorted(by_person)
@@ -173,13 +194,18 @@ def _within_state_stats(rows, active_states):
         st_r = pearson_r(xs, ys)
         passed = (st_slope is not None and st_slope >= MIN_WITHIN_SLOPE
                   and st_r is not None and st_r >= MIN_WITHIN_CORR)
-        out[state] = dict(
+        entry = dict(
             people=len(people),
             slope=st_slope,
             r=st_r,
             between_ref_sd=_sample_sd(xs),
             passed=passed,
         )
+        if state_scheduled is not None:
+            sched = state_scheduled.get(state, 0)
+            entry["scheduled"] = sched
+            entry["coverage"] = accepted_windows / sched if sched else None
+        out[state] = entry
     return out
 
 
@@ -244,7 +270,8 @@ def _missed_large_changes(rows):
 
 
 def evaluate_core_gates(rows, scheduled_active, active_states, min_people=MIN_PEOPLE,
-                        resamples=DEFAULT_RESAMPLES, seed=DEFAULT_BOOTSTRAP_SEED):
+                        resamples=DEFAULT_RESAMPLES, seed=DEFAULT_BOOTSTRAP_SEED,
+                        rest_scheduled=None, rest_accepted=None, state_scheduled=None):
     """Evaluate evaluability precondition, G2, and G3 on one set of change rows."""
     people_count = len({r["person"] for r in rows})
     coverage = len(rows) / scheduled_active if scheduled_active else 0.0
@@ -253,7 +280,7 @@ def evaluate_core_gates(rows, scheduled_active, active_states, min_people=MIN_PE
     preds = [r["predicted"] for r in rows]
     ref_sd = _sample_sd(refs)
 
-    within = _within_state_stats(rows, active_states) if active_states else {}
+    within = _within_state_stats(rows, active_states, state_scheduled=state_scheduled) if active_states else {}
     reasons = []
     if not active_states or not rows:
         reasons.append("no active change windows")
@@ -287,6 +314,11 @@ def evaluate_core_gates(rows, scheduled_active, active_states, min_people=MIN_PE
         ref_delta_sd=ref_sd,
         reasons=reasons,
     )
+    if rest_scheduled is not None:
+        precondition["rest_scheduled"] = rest_scheduled
+        precondition["rest_coverage"] = (
+            rest_accepted / rest_scheduled if rest_scheduled else None
+        )
     if not evaluable:
         blank = dict(passed=False, reason="not evaluable")
         return dict(evaluable=precondition, G2=blank, G3=blank, change_mae=None)
@@ -339,23 +371,72 @@ def evaluate_core_gates(rows, scheduled_active, active_states, min_people=MIN_PE
     return dict(evaluable=precondition, G2=g2, G3=g3, change_mae=arm_mae)
 
 
-def evaluate_arm(records, arm, baseline_condition="original", state_key="state",
-                 baseline_states=(REST_STATE,), active_states=None,
-                 subgroup_key="tone", min_people=MIN_PEOPLE,
-                 min_group_people=MIN_PEOPLE, resamples=DEFAULT_RESAMPLES,
-                 seed=DEFAULT_BOOTSTRAP_SEED):
-    """Evaluate evaluability, G2, G3, and G4 for one arm on validated bench records."""
-    conditions = sorted({r["condition"] for r in records if r["role"] == "test"},
+def _prepare_change_records(records, baseline_condition, state_key, subgroup_key):
+    """Validate protocol, exclude in-sample windows, and enforce label/timestamp integrity."""
+    ctx = protocol_context(records)
+    test_records = ctx["test_records"]
+
+    conditions = sorted({r["condition"] for r in test_records},
                         key=lambda c: (c != baseline_condition, c))
     if baseline_condition not in conditions:
         raise ValidationError("baseline condition is absent from test windows")
 
-    rows, scheduled_active, discovered = extract_change_rows(
-        records, arm, condition=baseline_condition, state_key=state_key,
-        baseline_states=baseline_states, active_states=active_states)
+    # C7: Reject duplicate (person_id, day, start_s, condition) timestamps across distinct window_ids.
+    seen_slots = set()
+    for r in test_records:
+        slot_key = (r["person_id"], r["day"], r["start_s"], r["condition"])
+        if slot_key in seen_slots:
+            raise ValidationError("duplicate window timestamp for a participant and condition")
+        seen_slots.add(slot_key)
+
+    # C5: Refuse partial state labels (some test windows carry state_key, others omit it).
+    state_present = sum(1 for r in test_records if state_key in r["subgroups"])
+    if 0 < state_present < len(test_records):
+        raise ValidationError("some test windows are missing the required state label")
+
+    # C5 + P4: Refuse partial subgroup labels, and refuse absent non-default subgroup_key.
+    base_records = [r for r in test_records if r["condition"] == baseline_condition]
+    sub_present = sum(1 for r in base_records if subgroup_key in r["subgroups"])
+    if 0 < sub_present < len(base_records):
+        raise ValidationError("some test windows are missing the subgroup label")
+    if sub_present == 0 and subgroup_key != "tone":
+        raise ValidationError("requested subgroup_key is absent from test windows")
+
+    # C6: Enforce person-level subgroup_key consistency (one subgroup label per participant).
+    person_group = {}
+    for r in test_records:
+        if subgroup_key in r["subgroups"]:
+            val = r["subgroups"][subgroup_key]
+            prev = person_group.get(r["person_id"])
+            if prev is not None and prev != val:
+                raise ValidationError("conflicting subgroup labels for a single participant")
+            person_group[r["person_id"]] = val
+
+    return ctx, test_records, conditions
+
+
+def evaluate_arm(records, arm, baseline_condition="original", state_key="state",
+                 baseline_states=(REST_STATE,), active_states=None,
+                 subgroup_key="tone", min_people=MIN_PEOPLE,
+                 min_group_people=MIN_PEOPLE, resamples=DEFAULT_RESAMPLES,
+                 seed=DEFAULT_BOOTSTRAP_SEED, _protocol_ctx=None, _test_records=None,
+                 _conditions=None):
+    """Evaluate evaluability, G2, G3, and G4 for one arm on validated bench records."""
+    if _protocol_ctx is None or _test_records is None or _conditions is None:
+        ctx, test_records, conditions = _prepare_change_records(
+            records, baseline_condition, state_key, subgroup_key)
+    else:
+        ctx, test_records, conditions = _protocol_ctx, _test_records, _conditions
+
+    arm_cal_s = ctx["arm_cal"].get(arm, 0.0)
+    rows, scheduled_active, discovered, rest_sched, rest_acc, state_sched = _extract_change_rows_detailed(
+        test_records, arm, condition=baseline_condition, state_key=state_key,
+        baseline_states=baseline_states, active_states=active_states,
+        protocol_ctx=ctx, arm_cal_s=arm_cal_s)
     core = evaluate_core_gates(
         rows, scheduled_active, discovered, min_people=min_people,
-        resamples=resamples, seed=seed)
+        resamples=resamples, seed=seed,
+        rest_scheduled=rest_sched, rest_accepted=rest_acc, state_scheduled=state_sched)
 
     if not core["evaluable"]["passed"]:
         g4 = dict(passed=False, reason="not evaluable")
@@ -364,51 +445,76 @@ def evaluate_arm(records, arm, baseline_condition="original", state_key="state",
         return dict(passed=False, failed=failed, **checks)
 
     # Axis 1: Subgroup (e.g., skin tone) consistency on baseline condition.
+    is_app = ctx["is_applicable"]
     base_active_records = [
-        r for r in records
-        if r["role"] == "test" and r["condition"] == baseline_condition
+        r for r in test_records
+        if r["condition"] == baseline_condition
         and r["reference_bpm"] is not None
         and r["subgroups"].get(state_key) in set(discovered)
+        and (not arm_cal_s or is_app(arm_cal_s, r["person_id"], r["day"]))
     ]
     group_names = sorted({r["subgroups"][subgroup_key] for r in base_active_records
                           if subgroup_key in r["subgroups"]})
     subgroup_axis = dict(evaluated=False, passed=None, key=subgroup_key,
-                         groups={}, change_mae_gap=None, reasons=[])
+                         groups={}, suppressed_groups=0, change_mae_gap=None, reasons=[])
     if len(group_names) >= 2:
         subgroup_axis["evaluated"] = True
+        group_rows_map = {
+            gname: [r for r in rows if r["subgroups"].get(subgroup_key) == gname]
+            for gname in group_names
+        }
+        group_people = {
+            gname: len({r["person"] for r in group_rows_map[gname]})
+            for gname in group_names
+        }
+        # C13: Suppress underpopulated groups (+ companion if exactly one falls short).
+        hidden = {g for g in group_names if group_people[g] < min_group_people}
+        if len(hidden) == 1 and len(group_names) > 1:
+            rest_groups = sorted((g for g in group_names if g not in hidden),
+                                 key=lambda g: (group_people[g], g))
+            hidden.add(rest_groups[0])
+        subgroup_axis["suppressed_groups"] = len(hidden)
+
         group_maes = []
         for gname in group_names:
-            g_rows = [r for r in rows if r["subgroups"].get(subgroup_key) == gname]
-            g_sched = sum(1 for r in base_active_records
-                          if r["subgroups"].get(subgroup_key) == gname)
-            g_people = len({r["person"] for r in g_rows})
+            g_rows = group_rows_map[gname]
+            g_sched_recs = [r for r in base_active_records
+                            if r["subgroups"].get(subgroup_key) == gname]
+            g_sched = len(g_sched_recs)
+            g_state_sched = defaultdict(int)
+            for r in g_sched_recs:
+                g_state_sched[r["subgroups"][state_key]] += 1
+            g_people = group_people[gname]
             if g_people < min_group_people:
-                subgroup_axis["reasons"].append(
-                    "%s has %d people (< %d)" % (gname, g_people, min_group_people))
+                subgroup_axis["reasons"].append("subgroup below min_group_people")
                 subgroup_axis["groups"][gname] = dict(
-                    people=g_people, change_mae=None, passed=False,
-                    failed=["evaluable"])
+                    suppressed=True, passed=False, failed=["evaluable"])
                 continue
             part = evaluate_core_gates(
                 g_rows, g_sched, discovered, min_people=min_group_people,
-                resamples=resamples, seed=seed)
+                resamples=resamples, seed=seed, state_scheduled=dict(g_state_sched))
             failed_sub = [k for k in ("evaluable", "G2", "G3") if not part[k]["passed"]]
-            subgroup_axis["groups"][gname] = dict(
-                people=g_people,
-                change_mae=part["change_mae"],
-                passed=not failed_sub,
-                failed=failed_sub,
-            )
+            if gname in hidden:
+                subgroup_axis["groups"][gname] = dict(
+                    suppressed=True, passed=not failed_sub, failed=failed_sub)
+            else:
+                subgroup_axis["groups"][gname] = dict(
+                    people=g_people,
+                    change_mae=part["change_mae"],
+                    passed=not failed_sub,
+                    failed=failed_sub,
+                )
             if part["change_mae"] is not None:
                 group_maes.append(part["change_mae"])
-        if len(group_maes) == len(group_names):
+        if len(group_maes) == len(group_names) and not hidden:
             gap = max(group_maes) - min(group_maes)
             subgroup_axis["change_mae_gap"] = gap
             if gap > MAX_SUBGROUP_CHANGE_MAE_GAP:
                 subgroup_axis["reasons"].append(
                     "change MAE gap %.2f exceeds %.1f BPM" % (gap, MAX_SUBGROUP_CHANGE_MAE_GAP))
         subgroup_axis["passed"] = (
-            not subgroup_axis["reasons"]
+            not hidden
+            and not subgroup_axis["reasons"]
             and all(g["passed"] for g in subgroup_axis["groups"].values())
             and subgroup_axis["change_mae_gap"] is not None
             and subgroup_axis["change_mae_gap"] <= MAX_SUBGROUP_CHANGE_MAE_GAP
@@ -423,12 +529,15 @@ def evaluate_arm(records, arm, baseline_condition="original", state_key="state",
         degradations = []
         base_mae = core["change_mae"]
         for cond in secondary:
-            c_rows, c_sched, _ = extract_change_rows(
-                records, arm, condition=cond, state_key=state_key,
-                baseline_states=baseline_states, active_states=discovered)
+            c_rows, c_sched, _, c_rest_sched, c_rest_acc, c_state_sched = _extract_change_rows_detailed(
+                test_records, arm, condition=cond, state_key=state_key,
+                baseline_states=baseline_states, active_states=discovered,
+                protocol_ctx=ctx, arm_cal_s=arm_cal_s)
             part = evaluate_core_gates(
                 c_rows, c_sched, discovered, min_people=min_people,
-                resamples=resamples, seed=seed)
+                resamples=resamples, seed=seed,
+                rest_scheduled=c_rest_sched, rest_accepted=c_rest_acc,
+                state_scheduled=c_state_sched)
             failed_cond = [k for k in ("evaluable", "G2", "G3") if not part[k]["passed"]]
             delta_mae = (None if part["change_mae"] is None or base_mae is None
                          else part["change_mae"] - base_mae)
@@ -475,9 +584,11 @@ def score_change_gates(records, baseline_condition="original", state_key="state"
                        min_group_people=MIN_PEOPLE, resamples=DEFAULT_RESAMPLES,
                        seed=DEFAULT_BOOTSTRAP_SEED):
     """Score G2 to G4 for every arm present in validated mirrxor-bench/1 records."""
+    ctx, test_records, conditions = _prepare_change_records(
+        records, baseline_condition, state_key, subgroup_key)
     arms = sorted({
         arm
-        for r in records if r["role"] == "test"
+        for r in test_records
         for arm in r["estimates"]
     })
     if not arms:
@@ -487,11 +598,10 @@ def score_change_gates(records, baseline_condition="original", state_key="state"
             records, arm, baseline_condition=baseline_condition, state_key=state_key,
             baseline_states=baseline_states, active_states=active_states,
             subgroup_key=subgroup_key, min_people=min_people,
-            min_group_people=min_group_people, resamples=resamples, seed=seed)
+            min_group_people=min_group_people, resamples=resamples, seed=seed,
+            _protocol_ctx=ctx, _test_records=test_records, _conditions=conditions)
         for arm in arms
     }
-    conditions = sorted({r["condition"] for r in records if r["role"] == "test"},
-                        key=lambda c: (c != baseline_condition, c))
     return rounded(dict(
         schema=SCHEMA,
         kind="pulse_change_gates",
@@ -500,6 +610,7 @@ def score_change_gates(records, baseline_condition="original", state_key="state"
         baseline_states=list(baseline_states),
         subgroup_key=subgroup_key,
         conditions=conditions,
+        test_windows_excluded_in_sample=ctx["in_sample_windows_excluded"],
         settings=dict(
             min_people=min_people,
             min_group_people=min_group_people,

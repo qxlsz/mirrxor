@@ -8,6 +8,7 @@ import ast
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import random
 import subprocess
@@ -304,6 +305,9 @@ class SyntheticCohortChecks(unittest.TestCase):
                 MKL_NUM_THREADS="1",
                 VECLIB_MAXIMUM_THREADS="1",
             )
+            for key in ("TMPDIR", "PYTHONPYCACHEPREFIX"):
+                if key in os.environ:
+                    env[key] = os.environ[key]
             proc = subprocess.run(
                 [sys.executable, "-c", code],
                 cwd=str(root), env=env, capture_output=True, text=True, check=True,

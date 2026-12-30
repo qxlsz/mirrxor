@@ -121,8 +121,12 @@ def main(argv=None):
                     parser.error("provide a windows file or --synthetic")
                 if args.min_people < 1 or args.min_group_people < 1:
                     parser.error("--min-people and --min-group-people must be at least 1")
+                try:
+                    loaded = schema.load(args.windows)
+                except (UnicodeDecodeError, OverflowError, RecursionError):
+                    raise schema.ValidationError("unreadable or malformed window file") from None
                 emit(change_gates.score_change_gates(
-                    schema.load(args.windows),
+                    loaded,
                     baseline_condition=args.baseline_condition,
                     state_key=args.state_key, subgroup_key=args.subgroup_key,
                     min_people=args.min_people, min_group_people=args.min_group_people,
@@ -148,8 +152,12 @@ def main(argv=None):
                     parser.error("--resamples must be >= 0")
                 seed = 42 if args.seed is None else args.seed
                 smap = fairness_gates.parse_stratum_map(args.stratum_map)
+                try:
+                    loaded = schema.load(args.windows)
+                except (UnicodeDecodeError, OverflowError, RecursionError):
+                    raise schema.ValidationError("unreadable or malformed window file") from None
                 emit(fairness_gates.score_fairness_gates(
-                    schema.load(args.windows),
+                    loaded,
                     arms=[args.arm] if args.arm else None,
                     tier=args.tier,
                     condition=args.condition,

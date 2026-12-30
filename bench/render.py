@@ -131,20 +131,49 @@ def change_gates(report):
             ))
         return "\n".join(out) + "\n"
 
+    settings = report.get("settings", {})
+    meta_parts = [
+        "Baseline condition `%s`, state key `%s`, subgroup key `%s`."
+        % (report["baseline_condition"], report["state_key"], report["subgroup_key"]),
+        "min people `%d`, min group people `%d`."
+        % (settings.get("min_people", 10), settings.get("min_group_people", 10)),
+    ]
+    excluded = report.get("test_windows_excluded_in_sample", 0)
+    if excluded:
+        meta_parts.append("In-sample test windows excluded: %d." % excluded)
     out = [
         "# MirrXor Bench · within-person pulse-change gates",
         "",
-        "Baseline condition `%s`, state key `%s`, subgroup key `%s`."
-        % (report["baseline_condition"], report["state_key"], report["subgroup_key"]),
+        " ".join(meta_parts),
         "",
     ]
     rows = []
     for arm, entry in report["arms"].items():
         g2, g3, g4 = entry["G2"], entry["G3"], entry["G4"]
+        axes_parts = []
+        sub = g4.get("subgroup") or {}
+        if sub.get("evaluated"):
+            g_bits = []
+            for gname, ginfo in sub.get("groups", {}).items():
+                if ginfo.get("suppressed"):
+                    g_bits.append("%s (suppressed)" % gname)
+                else:
+                    g_bits.append("%s (%d)" % (gname, ginfo.get("people", 0)))
+            if g_bits:
+                axes_parts.append("groups: " + ", ".join(g_bits))
+        enc = g4.get("encode") or {}
+        if enc.get("evaluated"):
+            e_bits = [
+                "%s (%d)" % (cname, cinfo.get("people", 0))
+                for cname, cinfo in enc.get("conditions", {}).items()
+            ]
+            if e_bits:
+                axes_parts.append("encodes: " + ", ".join(e_bits))
         rows.append([
             arm,
             "PASS" if entry["passed"] else "FAIL",
             "pass" if entry["evaluable"]["passed"] else "fail",
+            pct(entry["evaluable"].get("coverage")),
             "pass" if g2["passed"] else "fail",
             "pass" if g3["passed"] else "fail",
             "pass" if g4["passed"] else "fail",
@@ -153,18 +182,36 @@ def change_gates(report):
             num(g3.get("change_mae")),
             num(g3.get("skill_vs_rest")),
             num(g3.get("skill_vs_maneuver")),
+            "; ".join(axes_parts) if axes_parts else "–",
             ", ".join(entry["failed"]) if entry["failed"] else "–",
         ])
     out.append(table(
-        ["Arm", "Verdict", "Eval", "G2", "G3", "G4", "Slope", "r",
-         "Δ MAE", "Skill rest", "Skill man.", "Failed"],
+        ["Arm", "Verdict", "Eval", "Cov", "G2", "G3", "G4", "Slope", "r",
+         "Δ MAE", "Skill rest", "Skill man.", "Axes", "Failed"],
         rows,
     ))
     return "\n".join(out) + "\n"
 
 
+def _fairness_stratum_counts(sc):
+    win_parts = []
+    without_total = 0
+    any_suppressed = False
+    for s in ("L", "M", "D"):
+        info = sc["strata"].get(s, {})
+        if info.get("suppressed"):
+            win_parts.append("%s:suppressed" % s)
+            any_suppressed = True
+        else:
+            win_parts.append("%s:%d" % (s, info.get("n_ref_valid_windows", 0)))
+            without_total += info.get("people_without_estimates", 0)
+    without_str = "suppressed" if any_suppressed else str(without_total)
+    return "/".join(win_parts), without_str
+
+
 def _fairness_arm_row(arm, label, sc):
     gates = sc["gates"]
+    win_str, without_str = _fairness_stratum_counts(sc)
     return [
         arm if label is None else "%s (%s)" % (arm, label),
         "PASS" if sc["release_pass"] else "FAIL",
@@ -178,6 +225,8 @@ def _fairness_arm_row(arm, label, sc):
         num(gates["G1"]["value"]),
         pct(gates["G3"]["value"]),
         num(gates["G5"]["value"]),
+        win_str,
+        without_str,
         ", ".join(sc["disparate_impact_gate_defects"]) if sc["disparate_impact_gate_defects"] else "–",
     ]
 
@@ -211,9 +260,7 @@ def fairness_gates(report):
         ))
         return "\n".join(out) + "\n"
 
-    out = [
-        "# MirrXor Bench · dual-metric skin-tone fairness gates",
-        "",
+    header = [
         "Tier `%s`, condition `%s`%s, stratum key `%s`, min people/stratum `%d`."
         % (
             report["tier"],
@@ -222,6 +269,17 @@ def fairness_gates(report):
             report["stratum_key"],
             report["min_people_per_stratum"],
         ),
+    ]
+    smap = report.get("stratum_map")
+    if smap:
+        header.append("Stratum map: %s." % ", ".join("%s=%s" % item for item in sorted(smap.items())))
+    excluded = report.get("test_windows_excluded_in_sample", 0)
+    if excluded:
+        header.append("In-sample test windows excluded: %d." % excluded)
+    out = [
+        "# MirrXor Bench · dual-metric skin-tone fairness gates",
+        "",
+        " ".join(header),
         "",
     ]
     rows = []
@@ -233,7 +291,7 @@ def fairness_gates(report):
             rows.append(_fairness_arm_row(arm, None, entry))
     out.append(table(
         ["Arm", "Verdict", "Failure mode", "G1", "G2", "G3", "G4", "G5", "G6",
-         "Worst MAE", "Min cov", "AURC ratio", "Gate defects"],
+         "Worst MAE", "Min cov", "AURC ratio", "Windows (L/M/D)", "People without estimates", "Gate defects"],
         rows,
     ))
     return "\n".join(out) + "\n"

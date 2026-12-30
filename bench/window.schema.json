@@ -20,7 +20,7 @@
     "role": {"enum": ["fit", "calibration", "test"]},
     "condition": {"$ref": "#/$defs/token", "description": "Encode or capture condition, for example original or crf28."},
     "reference_bpm": {"$ref": "#/$defs/bpm", "description": "Independent contact reference. Null when the reference is unusable."},
-    "subgroups": {"type": "object", "propertyNames": {"$ref": "#/$defs/token"}, "additionalProperties": {"$ref": "#/$defs/token"}},
+    "subgroups": {"type": "object", "propertyNames": {"$ref": "#/$defs/token"}, "additionalProperties": {"type": "string", "pattern": "^(?:-[0-9]{1,32}(?:\\.[0-9]{1,31})?|[A-Za-z0-9][A-Za-z0-9_.:-]{0,63})$"}},
     "estimates": {
       "type": "array",
       "items": {
