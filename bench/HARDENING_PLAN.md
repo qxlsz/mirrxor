@@ -165,3 +165,30 @@ and $\text{G6} \le \tau_{\text{G6}} + 10^{-12}$ (`2.5 BPM` Tier 1, `4.5 BPM` Tie
 | **H4 (Dedicated hardening gate suite)** | New `bench/test_hardening_gates.py` passes 100% single-threaded forward and reverse, proving all 8 High attacks fail closed (including multi-cohort verification of F1/F2/F3/C5 and `honest_balanced` retention), all repaired Medium/Low checks, no ID leakage, strict JSON `allow_nan=False`, and legacy byte-parity. |
 | **H5 (Documentation integrity)** | `bench/README.md:411` fixed (`0/200`); the three previously locked README sections (`f15f81f`, `d95737f`, `510b0d9`) remain byte-identical; `bench/HARDENING_PLAN.md` stays unchanged after Phase 1 commit. |
 | **H6 (Scope, resources & attribution)** | Diff vs `origin/main` (`19f8449`) touches ONLY `bench/`; pure Python stdlib; strictly single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`); peak RSS `< 180 MB`; all temp/caches under `/Volumes/bujji1/delete_me_qxlsz/mirrxor`; every new commit has Author and Committer `qxlsz <qxlsz@users.noreply.github.com>`. |
+
+## Final GO Repair Lock (preregistered before code edits)
+
+Locked on `qxlsz/sprint-bench-unified-go` atop `origin/qxlsz/sprint-bench-unified-reaudit`
+(`949b1cd`) and **before editing any Python code in `bench/`**. All earlier sections of
+this file stay unchanged. Neither `bench/test_unified_audit.py`, `bench/test_unified_reaudit.py`,
+`bench/AUDIT_UNIFIED_*.md`, nor `bench/REAUDIT_*.md` will be modified.
+
+### Locked surgical repairs closing all 5 re-audit blockers
+
+| Blocker | File(s) | Exact locked change |
+|---|---|---|
+| **R1, R2** (also closes **R4a, R4b**) | `bench/change_gates.py` (`evaluate_arm`) | Discover `group_names` for the G4 subgroup axis from all labelled `role == "test"` records in the file (`records`), before filtering by `reference_bpm`, calibration applicability (`is_applicable`), active state, or in-sample exclusion (`test_records`). Any tone group whose participants vanish (null references, missing calibration, seated-only, or all excluded as in-sample) now stays in `group_names` with `0` scored people and fails G4 closed. |
+| **R6** | `bench/score.py` (`protocol_context`) | Keep the smallest `calibration_s` per formatted `arm` name (`arm_cal[arm] = min(arm_cal.get(arm, cal_s), cal_s)`) instead of overwriting with the last record read, making calibrated-arm applicability invariant to input line order when two `calibration_s` values format to the same `%g` arm label. |
+| **R3** | `bench/fairness_gates.py` (`score_fairness_gates`), `bench/render.py` (`_fairness_arm_row`, `fairness_gates`) | Report `people_without_calibration` (reference-valid test participants on the evaluated condition excluded for lack of calibration) on each arm scorecard in JSON (`people_without_calibration`) and as a `People without calibration` column in Markdown reports (both single-tier and multi-tier), without altering the locked G1–G6 rules or `C14` applicability semantics. |
+| **L3** | `bench/schema.py` (`_token`) | Restore the `19f8449` `_token(value)` line (`isinstance(value, str) and bool(TOKEN.match(value))`) while keeping `"\n" not in value` on `SIGNED_NUMBER_TOKEN` in `_subgroup_value`, restoring 100% byte-identical legacy CLI parity with `19f8449` on trailing-newline tokens without breaking `R9` schema agreement on signed numbers. |
+| **E5** (README hygiene) | `bench/README.md` (`## Run`) | Update the documented bench test invocation from `python3 -m unittest discover -s bench -t .` (which collects the unmodified audit suites with accepted stated-limit assertions and exits 1) to `python3 -m unittest bench.test_bench bench.test_export bench.test_change_gates bench.test_fairness_gates bench.test_unified_parity bench.test_hardening_gates`, which exits cleanly with status 0 while documenting the standalone audit commands separately. Keep the three previously locked README sections (`f15f81f`, `d95737f`, `510b0d9`) byte-identical. |
+
+### Locked GO verification gates
+
+| Gate | Requirement |
+|---|---|
+| **G-R1..R3,R6,L3** | 100% pass on all 5 re-audit blocker checks (`test_r1_null_references`, `test_r2_no_calibration`, `test_r3_no_calibration_in_the_fairness_gates`, `test_r6_almost_equal_seconds`, `test_l3_tokens_that_end_in_a_line_break`) plus `R4a`/`R4b` and all 11 held checks in unmodified `bench/test_unified_reaudit.py`, and all 8 High + 11 held + 16 repaired Medium/Low checks in unmodified `bench/test_unified_audit.py`. |
+| **G-Parity** | Strict byte-identical legacy CLI parity against `origin/main` (`19f8449`) across all 4 legacy commands (`validate`, `score`, `aggregate`, `export-v02`), including trailing-newline tokens (`L3`, 14/14 status 0), `test_unified_audit.py` `OLDER_40`, and `test_unified_reaudit.py` `OTHER_40` / full `older` comparison against `19f8449`. |
+| **G-Suite** | All 107 existing bench tests plus new focused `R1, R2, R3, R6, L3` regression tests in `bench/test_hardening_gates.py` pass 100% single-threaded in both forward and reverse order with peak RSS `< 150 MB`. |
+| **G-README** | The exact documented test command in `bench/README.md` runs cleanly and exits with status `0`; the three locked README sections remain byte-identical to `f15f81f`, `d95737f`, and `510b0d9`. |
+| **G-Git** | `git merge-base --is-ancestor origin/main HEAD` succeeds (`19f8449` exact ancestor, clean FF merge); diff vs `949b1cd` and vs `19f8449` touches ONLY `bench/`; `bench/test_unified_audit.py`, `bench/test_unified_reaudit.py`, `bench/AUDIT_UNIFIED_*.md`, and `bench/REAUDIT_*.md` have zero diff; every new commit has Author and Committer `qxlsz <qxlsz@users.noreply.github.com>`. |
