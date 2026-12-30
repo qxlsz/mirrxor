@@ -106,4 +106,87 @@ All methods share the exact same `O(N)` 1.6 s (`48`-frame) overlap-add POS extra
 
 ---
 
-*(Benchmark results and prediction scorecard will be appended below after execution without modifying §§1–5.)*
+---
+
+## 6. Executed Benchmark Results (`results.json`, 270 Deterministic Trials)
+
+> **Status:** COMPLETED — Full 9-scenario × 30-seed benchmark executed after preregistration lock (`daa852a`). All 9 unit tests pass (`0` production files modified; `Personalize` stays paused).
+> **Runtime & Resource Audit:** Single-threaded pure Python 3.9.6 standard library; wall time **`5.803 s`** (`gen = 1.519 s`, `eval = 4.282 s`), peak RSS **`21.66 MB`**, standalone `soft_quality_7tile` latency **`13.47 ms / 20 s window`**, bit-identical scenario & group outputs across repeated runs.
+
+### 6.1 Scenario-by-Scenario Comparison (`n = 30` seeds per scenario)
+
+For positive-pulse scenarios (`S01–S07`), cells report **Within-5-BPM Yield (`yield_w5`)** and **Accepted MAE** (or **Decoy Lock-On Rate** `L` on `S07`). For null scenarios (`S08–S09`), cells report **False-Acceptance Rate (`FAR`)**.
+
+| Scenario | Group | `uniform_3roi` (Baseline) | `hard_best_roi` | `soft_snr_only` (Ablation) | `soft_quality_7tile` (Proposed) | Corrupted / Decoy Weight (`soft_quality_7tile`) |
+|---|---|---:|---:|---:|---:|---:|
+| `S01_clean_fitzpatrick_ii_iii` | Clean | `100.0%` (`0.034`) | `100.0%` (`0.087`) | `100.0%` (`0.039`) | **`100.0%`** (`0.033`) | — |
+| `S02_half_face_window_shadow` | Partial Occ. | `3.3%` (`0.675`) | `100.0%` (`0.070`) | `100.0%` (`0.046`) | **`100.0%`** (`0.044`) | **`0.01%`** (3 shadowed) |
+| `S03_specular_glare_eyeglass_rim` | Partial Occ. | `3.3%` (`0.459`) | `100.0%` (`0.086`) | `100.0%` (`0.047`) | **`100.0%`** (`0.042`) | **`0.00%`** (2 glared) |
+| `S04_single_cheek_jaw_smile_motion` | Partial Occ. | `6.7%` (`18.098`) | `100.0%` (`0.084`) | `100.0%` (`0.045`) | **`100.0%`** (`0.038`) | **`0.02%`** (2 moving) |
+| `S05_fitzpatrick_v_vi_dark_skin` | Dark Skin | `3.3%` (`12.024`) | `53.3%` (`11.364`) | `76.7%` (`0.378`) | **`100.0%`** (`0.228`) | — |
+| `S06_fitzpatrick_v_vi_plus_shadow` | Dark Skin | `3.3%` (`23.386`) | `33.3%` (`11.128`) | `46.7%` (`5.844`) | **`73.3%`** (`0.264`, `0.0%` wrong) | **`5.68%`** (3 shadowed) |
+| `S07_decoy_flicker_plus_pulse` | Decoy + Pulse | `3.3%` / `96.7% L` | `0.0%` / `100.0% L` | `0.0%` / `100.0% L` | **`100.0%`** / **`0.0% L`** (`0.024`) | **`0.26%`** (1 decoy) |
+| `S08_decoy_flicker_no_pulse` | Decoy Null | `FAR 100.0%` | `FAR 100.0%` | `FAR 100.0%` | **`FAR 0.0%`** | `32.85%` (capped `<= 35%`, LOO-vetoed) |
+| `S09_clean_noise_only_null` | Noise Null | `FAR 0.0%` | `FAR 0.0%` | `FAR 0.0%` | **`FAR 0.0%`** | — |
+
+### 6.2 Grouped Summary (`Partial Occlusion` `n = 90`, `Dark Skin` `n = 60`)
+
+| Group | `uniform_3roi` | `hard_best_roi` | `soft_snr_only` | `soft_quality_7tile` | Key Takeaway |
+|---|---:|---:|---:|---:|---|
+| **Partial Occlusion (`S02–S04`)** | `4.4%` (`4.4%` wrong) | `100.0%` (`0.0%` wrong) | `100.0%` (`0.0%` wrong) | **`100.0%`** (`0.0%` wrong, `0.042` MAE) | **`+95.56 pp`** lift over uniform 3-ROI baseline |
+| **Fitzpatrick V–VI Dark Skin (`S05–S06`)** | `3.3%` (`8.3%` wrong) | `43.3%` (`25.0%` wrong) | `61.7%` (`8.3%` wrong) | **`86.7%`** (`0.0%` wrong, `0.243` MAE) | **`+83.34 pp`** vs. uniform; **`+43.34 pp`** vs. hard-best; `0.0%` wrong accepts |
+| **Adversarial Localized Flicker (`S07` / `S08`)** | `96.7% L` / `100.0% FAR` | `100.0% L` / `100.0% FAR` | `100.0% L` / `100.0% FAR` | **`0.0% L`** / **`0.0% FAR`** | Only method immune to single-tile bright chromatic flicker |
+
+---
+
+## 7. Locked Pass/Fail Gate Scorecard (5 / 5 PASS)
+
+| Gate | Locked Criterion | Observed (`soft_quality_7tile`) | Verdict |
+|---|---|---|---|
+| **G1 — Partial-Occlusion Lift (`S02–S04`)** | `yield_w5 >= 85.0%` AND `Δ vs. uniform_3roi >= +15.0 pp` | `100.0%` (`+95.56 pp` vs. `4.4%`) | **PASS** |
+| **G2 — Dark-Skin Lift (`S05–S06`)** | `yield_w5 >= 75.0%` AND `Δ >= +10.0 pp` vs. uniform AND `Δ >= +25.0 pp` vs. hard-best | `86.7%` (`+83.34 pp` vs. `3.3%`, `+43.34 pp` vs. `43.3%`) | **PASS** |
+| **G3 — Adversarial Flicker Safety (`S07` + `S08`)** | `S08 FAR <= 3.3%` & `<= uniform_3roi`; `S07 lock <= 3.3%` & `yield_w5 >= 85.0%` | `S08 FAR = 0.0%` (vs. `100.0%`); `S07 lock = 0.0%`, `yield_w5 = 100.0%` | **PASS** |
+| **G4 — Clean Control & Noise Null (`S01` + `S09`)** | `S01 yield_w5 >= 96.7%`, `MAE <= 1.5`, within `3.3 pp` of uniform; `S09 FAR <= 3.3%` | `S01 = 100.0%` (`MAE = 0.033`); `S09 FAR = 0.0%` | **PASS** |
+| **G5 — Resource, Determinism & Isolation** | Pure stdlib, single-threaded, `< 10.0 s`, `< 100 MB`, deterministic, isolated | `5.803 s`, `21.66 MB` RSS, bit-identical outputs, isolated | **PASS** |
+
+---
+
+## 8. Falsifiable Prediction Scorecard (6 / 6 SUPPORTED)
+
+| ID | Locked Prediction (`daa852a`) | Observed Outcome | Verdict |
+|---|---|---|---|
+| **P1** | `uniform_3roi` `< 70%` on `S02–S04` and `< 65%` on `S05–S06` | `4.4%` on `S02–S04`; `3.3%` on `S05–S06` | **SUPPORTED** |
+| **P2** | `hard_best_roi` beats uniform on `S02–S04` but `<= 50%` on `S05–S06`, `>= 80%` lock on `S07`, `>= 80%` FAR on `S08` | `100.0%` on `S02–S04`; `43.3%` on `S05–S06`; `100.0%` lock on `S07`; `100.0%` FAR on `S08` | **SUPPORTED** |
+| **P3** | `soft_snr_only` lifts `S02–S06` over uniform but fails G3 (`>= 50%` lock `S07`, `>= 60%` FAR `S08`) | `100.0%` (`S02–S04`), `61.7%` (`S05–S06`); `100.0%` lock `S07`, `100.0%` FAR `S08` | **SUPPORTED** |
+| **P4** | `soft_quality_7tile` clears all 5 gates G1–G5 simultaneously | **5 / 5 gates PASS** | **SUPPORTED** |
+| **P5** | Corrupted tile weight `< 10%` (`S02–S04`) and decoy weight `< 5%` (`S07`) | `S02 = 0.01%`, `S03 = 0.00%`, `S04 = 0.02%`, `S07 = 0.26%` | **SUPPORTED** |
+| **P6** | Pure-stdlib `soft_quality_7tile` latency `< 15 ms / 20 s window` | **`13.47 ms / window`** on 1 CPU thread | **SUPPORTED** |
+
+---
+
+## 9. Transparent Implementation & Physical Modeling Notes
+
+1. **Pixel-Averaged 8-Bit Sensor Quantization Clarification:** In real 8-bit webcams, integer rounding (`round`) occurs at the *pixel* level prior to spatial averaging across the `~256` pixels inside each anatomical sub-tile (not after averaging the tile mean, which would artificially inject `0.289` DN tile-level quantization noise larger than the `0.09` DN Fitzpatrick V–VI pulsatile signal). `synth.py` faithfully models the 256-pixel sub-tile mean of an 8-bit sensor (`[0.0, 255.0]` rail clamping with `1/256`-DN resolution and `~0.09` DN sub-tile read noise, elevated to `0.22–0.36` DN plus band-limited ISP chroma wander in deep shadows).
+2. **Exact `O(N)` POS & C-Level Pure-Stdlib DSP:** `dsp.py` implements an exact $O(N)$ prefix-sum overlap-add POS (`pos_rgb`, verified to `< 1e-10` against `pulse/pulse.py`'s $O(N \cdot L)$ reference in `test_multi_roi_weight.py`), a Pease constant-geometry radix-2 real FFT (`rfft_complex`, verified to `< 1e-9` against direct DFT), a dual-half 2×-decimated 256-pt complex FFT (`15/256 = 30/512 Hz/bin` with inverse-boxcar gain compensation), and a Parseval cardiac-band POS–CHROM / $(S_1, S_2)$ coherence kernel.
+3. **Why Both `q_xroi` AND the LOO Consensus Veto Are Required:** On `S07` (decoy + human pulse), pairwise cross-tile coherence `q_xroi` crushes the 1-tile decoy weight to `0.26%`, recovering the true HR with `0.024 BPM` MAE. On `S08` (decoy only, no human pulse), all tiles have `c_k ≈ 0`, so the strict `w_max = 0.35` cap limits decoy weight (`32.85%`) and the **Leave-One-Out Spatial Consensus Veto** removes the single flickering tile and rejects **`100%` (`30 / 30`)** of decoy-only windows.
+
+---
+
+## 10. Reproduction & Engineering Verdict
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp \
+PYTHONPYCACHEPREFIX=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/pycache \
+python3 -m unittest discover -s experiments/multi_roi_weight -v
+
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp \
+PYTHONPYCACHEPREFIX=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/pycache \
+python3 -m experiments.multi_roi_weight.bench
+```
+
+### Engineering Verdict: **GO for Offline Real-Video Shadow Validation (Keep `Personalize` Paused)**
+- **Label-free 7-sub-tile soft quality weighting with cross-tile coherence, `w_max = 0.35` cap, and LOO consensus veto** clears all 5 preregistered gates (`+95.6 pp` partial-occlusion yield, `+83.3 pp` dark-skin yield over uniform 3-ROI and `+43.3 pp` over hard single-best ROI, `0.0%` localized-flicker false accepts & decoy locks, `0.0%` wrong accepts on dark skin, `13.47 ms/window` in pure stdlib Python).
+- **Critical Caveat (Synthetic Ceiling):** Real-world webcam captures add multi-tile correlated lighting flicker (handled by MirrXor's row-aligned background veto `sprint-led-flicker-veto-proto`), non-rigid 3D head yaw, and landmark-tracker jitter across sub-tiles. Next step before any production change is an isolated offline replay on consented multi-skin-tone & asymmetric-lighting video datasets (`pulse/` evaluation harness) verifying that real-video landmark jitter does not degrade `q_xroi` or `loo_snr_db`.
+
