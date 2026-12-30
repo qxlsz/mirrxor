@@ -1,5 +1,8 @@
 # Training strategy for Mirror
 
+The browser track in this historical plan is deprecated. See the
+[Pulse model card](../pulse/README.md) for the current offline workflow.
+
 **First decision — can a camera recover pulse on unseen people after moderate compression?** Start with one consenting, seated adult, frontal RGB and a timed contact reference. Return research estimates in beats/minute (BPM) or a reason for withholding them. Keep audio off. Exclude diagnosis, clinical decisions, continuous monitoring, identity, covert capture and inference of unrelated health traits. The [ordered recipe](experiment-sequence.json) is a planning manifest. No new model was trained for this plan.
 
 ## Evidence already in the repository

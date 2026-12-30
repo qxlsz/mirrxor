@@ -1,154 +1,57 @@
----
-language:
-- en
-datasets:
-- kyegorov/mcd_rppg
-tags:
-- rppg
-- computer-vision
-- numpy
-- research
----
-
 # MirrXor
 
-See the [topic roadmap](ROADMAP.md), [v0.2 benchmark](MODEL-v02.md) and [transfer results](training/README.md).
-No weights are bundled. Run the training steps below before v0.1 inference.
+**Built by Blood**
 
-## Mirror v0.1 model card
+MirrXor is an experimental research platform for comparing webcam heart-rate estimates with wearable readings. The browser and public Mac app use POS (plane-orthogonal-to-skin) to isolate small changes in facial skin color and estimate beats per minute (BPM) from the strongest pulse rhythm. Allow about 20 seconds for a first estimate.
 
-Offline experimental pulse estimation from one consenting person's frontal video.
-**Raw POS outperformed the fitted model in this small test.** Neither is reliable
-for health decisions. Do not use for diagnosis, monitoring, surveillance,
-identity recognition or analysis of other people without their informed consent.
+Motion, lighting and camera processing can produce false readings. A wearable may sync late or average over a different interval. Even a close timestamp match is provisional. Use only with informed consent, never for diagnosis or health decisions.
 
-## Local inference
+## Where to start
 
-Tested on macOS arm64 with Python 3.9.6. Use Python 3.9–3.12 and a trusted
-local recording. An authorized local YouTube export works like any other
-supported MP4 or WebM. Check rights to the recording and obtain explicit consent
-for pulse analysis before passing `--consent`. The flag records no evidence
-of permission. The CLI processes only video, with no downloads, uploads, audio,
-transcripts, identity matching or stored face crops. Protect the output as
-sensitive data and delete it according to your consent agreement.
+- **[Web dashboard](https://mirrxor.com) · [Web guide](webapp/README.md)** — Start the camera without an account in the monochrome Century Gothic interface. Pair live at [`/pair`](https://mirrxor.com/pair) using the dashboard QR code, or choose **Keep camera windows** before measuring. After sync, compare readings in the inclusive `[start, end]` interval using the Apple Health Shortcut, Oura Ring OAuth2 or Android Health Connect exports. Paste or import CSV, JSON or XML locally. Google sign-in with PKCE lets you submit feedback and read guidance.
+- **[Mac guide](mac_app/README.md)** — Open `MirrXor.app` from `MirrXor-arm64.dmg` on Apple Silicon. Select a camera and choose **I consent · Start**. The passive display gives no hold-still prompts. During brief signal dips, a muted reading shows its age for up to 20 seconds. It never counts as a fresh comparison. **Personalize** remains paused.
+- **[iPhone and Apple Watch guide](watch_reference/README.md)** — **Desk · Health sync** reads heart rate from HealthKit with permission. Only readings identified as Apple Watch samples qualify. Unknown and excluded sources are skipped. Use **Link iPhone** on trusted Wi-Fi for the Mac. For the optional HTTPS relay, build the phone app with `WEB_RELAY_HOST=mirrxor.com` and select the web destination. Release builds leave the host blank by default.
 
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m unittest -v
-python mirror.py recording.mp4 --consent > pulse.json
-python mirror.py recording.webm --consent --format csv > pulse.csv
-```
+### One-scan Apple Watch sync
 
-Use one stationary, well-lit, unobstructed face for at least 20 seconds, ideally
-30 fps with minimal compression. The first video stream is decoded by PyAV.
-Timestamps are seconds relative to its first presentation timestamp. A trailing
-partial window shorter than 19.9 s abstains. End times for the last window
-approximate the final frame duration with 1/30 s.
-`--weights` defaults to the adjacent `weights.json`.
+On [mirrxor.com](https://mirrxor.com), install the signed **MirrXor Watch Sync** Shortcut once on your iPhone. For each sync, select **Show Apple Watch QR**, scan once and tap the banner, or choose **Run on this iPhone**. Approve Health access and the connection when prompted. Wait for the receipt. Run during capture or keep camera windows for later comparison. The dashboard compares overlapping heart-rate intervals and displays available blood oxygen separately.
 
-Illustrative CSV format in beats per minute.
+## What is recorded and what is sent
 
-```csv
-start_s,end_s,bpm,pos_bpm,quality,reasons
-0,20,75,74,0.25,
-```
+**By default, nothing is uploaded.** Camera frames stay on the device and are processed in memory. MirrXor does not save camera video or use the microphone. Live estimates need temporary memory. Loading the website still makes ordinary web requests.
 
-A flat gray WebM produced the following JSON. Abstention leaves both rates
-null (empty CSV fields). Multiple reasons are pipe-separated.
+### Local choices
 
-```json
-[{"start_s":0,"end_s":20,"bpm":null,"pos_bpm":null,"quality":0.0,"reasons":"insufficient_face"}]
-```
+| Choice | What stays on the device |
+| --- | --- |
+| Web camera | Up to 30 minutes of numeric readings in memory until **Stop**. **Keep camera windows** separately retains intervals for delayed comparison. **Export CSV** writes a local file. |
+| Web **In this tab** | Opt in before starting to review a summary after stopping. It includes the last estimate, a matching Watch reading if available, duration, sample count and coverage. It expires 30 minutes after Stop. |
+| Mac **Settings & Consent** | Typed, imported or linked wearable comparisons stay in memory. Enable **Comparison trace** before capture to record numeric windows, quality, withheld reasons and provisional pairs. Centered green samples are a separate choice. |
+| Mac **Preview** | After stopping, review and save local JSON. Preparing a research copy requires a separate checkbox and manual delivery. **Pairs UTC** exports a CSV with absolute times. Neither action uploads data. |
 
-## Method
+### Off-device choices
 
-OpenCV's bundled frontal Haar cascade redetects faces about every 120 ms.
-Exponential box smoothing tracks the forehead and two cheeks between detections.
-Fixed rectangles can include hair, eyes and background. The detector can miss
-brief appearances or falsely detect another face. No identity continuity is checked.
-Each independent 20 s window interpolates regional mean RGB to 30 Hz.
-[POS](https://doi.org/10.1109/TBME.2016.2609282) uses 1.6 s sliding
-normalization, projection and overlap-add. The baseline takes the strongest
-Hann spectral peak at 42–180 BPM on a zero-padded 1 BPM grid.
+Each feature requires a separate action. In **04 · Account & feedback → Sent from this device**, saving permissions updates the account without submitting a summary or clip.
 
-The fitted model combines six unit-sum power spectra in the order in
-`weights.json` (pooled POS, green, green minus red, then three regional POS
-signals). Ridge regression with penalty 0.1 and no intercept targets a Gaussian
-of width σ = 2 BPM at the reference peak. The highest weighted score wins.
-Weights are shared across frequency bins. No pretrained pulse model is used.
+| When you choose | What leaves the device |
+| --- | --- |
+| **Link iPhone** and start sharing | The phone sends BPM and timestamps directly to the Mac over local Wi-Fi with pinned TLS. |
+| Apple Watch Shortcut sync | The Shortcut sends up to 200 samples per type from the last hour, including times, values, units and sources, over HTTPS. **MirrXor and Redis can read these samples.** The QR grants write access. The dashboard holds the read token and requests deletion after receipt, cancellation, Stop or page exit. Session keys expire after ten minutes if cleanup is interrupted. |
+| Live web QR sharing via `/pair` | The phone encrypts readings end to end with AES-256-GCM. The key stays in the private link’s `#fragment` and is never sent to the relay. The relay sees ciphertext, timing and connection metadata. Anyone with the link can claim an unused invitation. |
+| **Compare Oura** | The HTTPS proxy receives session bounds and handles authorized Oura readings in memory. Camera readings and local imports stay in the tab. |
+| Google sign-in | Account identity associates consented feedback with you and returns guidance. Signing in sends no readings. |
+| Enable numeric sharing and select **Send feedback** | MirrXor receives the reviewed summary, source, optional note and any linked clip receipt. It retains the latest 50 reports. Raw frames, full traces and imported files are excluded. |
+| Enable replay sharing and select **Upload clip to Studio** | An existing MP4, MOV or WebM you select goes directly to [MirrXor Studio](tools/studio_ingest/README.md) for temporary staging. The operator must delete the staged file after download. The service does not automate or attest to deletion. |
+| **Check for updates** or enable **Auto-check updates at launch** | The Mac requests `GET https://mirrxor.com/api/mac-release`. Hosts see normal request metadata including IP, with no session measurements. Download requires another action. The app refuses Finder handoff unless the DMG matches the HTTPS manifest’s SHA-256. Installation is manual. |
 
-Both estimators share gates. Quality is the largest fraction of pooled POS
-band power in seven adjacent bins, zero when early gates prevent scoring.
-It is **not a probability of accuracy**. Rejections include quality below 0.18,
-POS standard deviation below 0.0001, fewer than 15 fps, under 90% face coverage,
-gaps over 210 ms, multiple detections, large box shifts or rapid color changes,
-abrupt grayscale changes, tiny images or faces, 8-pixel block artifacts and
-reported video bitrate below 0.005 bits/pixel/frame. Missing bitrate metadata
-disables that last test. Lighting flicker can trigger motion or cut flags.
-Periodic motion, edits and compression can still generate confident errors.
+## Stop sharing and delete data
 
-## Reproduce training and evaluation
+- **Web** — Stop capture, **Discard summary** and **Clear comparison**. Disconnect Oura and revoke access at Oura. Clear copied links and clipboard data.
+- **Account** — Turn off permissions and **Save choices**. **Revoke and delete feedback** disables both uploads and deletes reports and guidance. Signing out alone leaves them intact. Issued Studio upload tokens can remain valid for ten minutes.
+- **Clips** — Keep the upload receipt. Give the Studio operator the ingest ID and request deletion. Ask them to check staging and confirm removal in writing, including the status of downloaded copies and backups. Account deletion controls do not erase clips. Confirm the operator’s contact and retention terms before uploading.
+- **Mac and phone** — Use **Stop sharing** or **End link**. Reset, hide, minimize or close the Mac window to discard the session and turn off Trace. Clear the phone preview and revoke Health access in system settings. Uncheck automatic update checks to stop future requests.
+- **Files** — Delete exported CSV, JSON and research copies, empty Trash and remove any synced or backed-up copies separately. Stopping a link cannot recall data already delivered.
 
-Review the data terms below first. Use private storage outside cloud sync.
-The optional preparation step uses curl and FFmpeg with libx264 and libvpx
-(tested with FFmpeg 9.1). It downloads six paired recordings from a pinned
-dataset revision into ignored `.private/` and creates local transcodes.
-Use a fresh directory for those inputs. Delete the private data after testing.
-The experiment overwrites `weights.json` and `results.json`. Its console output
-contains per-recording values and should stay private.
+## Research archive
 
-```sh
-. .venv/bin/activate
-sh prepare.sh
-python experiment.py
-python mirror.py .private/demo.mp4 --consent --format csv
-python mirror.py .private/blank.webm --consent
-```
-
-Letters a–e denote the first five distinct frontal subjects sorted by source key.
-Each recording contributes its first eight disjoint 20 s windows. Training
-candidates were frontal after-exercise videos a, b, d and b before
-exercise. Motion/color gates excluded all windows of a and d. **Only 14
-of 32 windows, all from participant b, contributed to fitting.** Held-out
-after-exercise participants c and e contributed 16 windows per condition.
-The same windows recur across conditions. No personal calibration or future-day
-experiment was performed.
-
-Labels are the strongest Hann spectral peak of the independently measured
-synchronized contact PPG from `ppg_sync_npy`, interpolated at 30 Hz.
-The supplied vectors match video frame counts. We assume 29.9 samples/s
-over approximately 180 s. The b before and d AVI headers say 24 fps
-despite roughly 5,380 frames over 180 s in capture metadata. The experiment
-uses frame index / 29.9 for those two only. Alignment is approximate, with no
-manual waveform adjudication. Harmonics or unreliable reference peaks can bias
-these errors. The CLI trusts presentation timestamps.
-
-| Held-out input | Accepted | Coverage | POS MAE / RMSE (BPM) | Fitted MAE / RMSE (BPM) |
-|---|---:|---:|---:|---:|
-| Original AVI | 10/16 | 62.5% | 10.30 / 19.27 | 13.90 / 25.24 |
-| H.264 CRF 28 | 10/16 | 62.5% | 26.00 / 29.78 | 26.10 / 29.89 |
-| H.264 CRF 43 | 0/16 | 0% | undefined | undefined |
-
-Errors use accepted windows only. See `results.json` for gate counts, which
-can overlap. The low bitrate gate was added after seeing failures on CRF 43
-(11/16 accepted before gating, fitted MAE 37 BPM). That condition is a
-regression check. These exploratory results cannot establish generalization,
-fairness across skin tones or cameras, or accuracy on platform exports.
-Detector, codec and platform differences may change coverage and weights.
-
-## Rights and provenance
-
-Data credit goes to Egorov et al. (2025),
-[Gaze into the Heart](https://arxiv.org/pdf/2508.17924),
-[MCD-rPPG dataset and restrictions](https://huggingface.co/datasets/kyegorov/mcd_rppg),
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-The authors describe consent for study participation and processing.
-Their card lists rPPG research and excludes identification and surveillance.
-Changes include local re-encoding, windowing, spectral label extraction and
-training. No source recordings or reference traces are bundled. Dataset terms
-do not confer unrestricted rights to identifiable images. No separate
-distribution license for Mirror code or weights has been selected. Obtain
-rights clearance before publication. OpenCV provides the face detector under
-its bundled third-party terms.
+No private weights are included. The [Pulse research model](pulse/README.md) remains on hold. See the [expanded comparison](pulse/EXPANDED.md), [roadmap](ROADMAP.md), [v0.2 benchmark](MODEL-v02.md), [v0.1 model card and reproduction steps](MODEL-v01.md) and [transfer results](training/README.md).

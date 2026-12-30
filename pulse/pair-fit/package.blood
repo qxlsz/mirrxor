@@ -1,0 +1,5 @@
+Package {
+    name: "pulsefit"
+    entry: "pulsefit.main"
+    deps: [Dep { name: "bloodtorch", source: .Path { path: "../torch" } }]
+}

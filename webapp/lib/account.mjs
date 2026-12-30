@@ -1,0 +1,239 @@
+import { createHash, randomBytes } from "node:crypto";
+import { body, trusted } from "./relay.mjs";
+import { redis } from "./store.mjs";
+import { feedback } from "./feedback.mjs";
+import { sign, verify } from "./signed.mjs";
+
+const random = () => randomBytes(32).toString("base64url");
+const hash = (s) => createHash("sha256").update(s).digest("base64url");
+const cookie = (name, value, seconds) =>
+  name +
+  "=" +
+  value +
+  "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" +
+  seconds;
+const read = (req, name) =>
+  (req.headers.cookie || "")
+    .split(/;\s*/)
+    .find((c) => c.startsWith(name + "="))
+    ?.slice(name.length + 1);
+const sessionTTL = 86400;
+
+function studioURL(env) {
+  try {
+    const url = new URL(env.STUDIO_INGEST_URL);
+    if (
+      url.protocol === "https:" &&
+      url.href === url.origin + "/ingest" &&
+      env.STUDIO_INGEST_SHARED_SECRET?.length >= 32
+    )
+      return url.href;
+  } catch {}
+  return null;
+}
+
+async function googleProfile(request, fields) {
+  const options = { redirect: "error", signal: AbortSignal.timeout(8000) };
+  const exchange = await request("https://oauth2.googleapis.com/token", {
+    ...options,
+    method: "POST",
+    body: new URLSearchParams({ ...fields, grant_type: "authorization_code" }),
+  });
+  if (!exchange.ok) return null;
+  const { access_token } = await exchange.json();
+  if (typeof access_token !== "string" || !access_token) return null;
+  // Trust only the authenticated Google UserInfo response. Never decode an unverified ID token.
+  const info = await request(
+    "https://openidconnect.googleapis.com/v1/userinfo",
+    {
+      ...options,
+      headers: { Authorization: "Bearer " + access_token },
+    },
+  );
+  if (!info.ok) return null;
+  const { sub, name, email, email_verified } = await info.json();
+  if (
+    typeof sub !== "string" ||
+    !sub ||
+    email_verified !== true ||
+    typeof email !== "string" ||
+    !email ||
+    email.length > 254
+  )
+    return null;
+  return {
+    sub: hash("google:" + sub),
+    name: typeof name === "string" ? name.slice(0, 100) : "",
+    email,
+  };
+}
+
+export function account(op, env = process.env, request = fetch) {
+  return async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    const reply = (status, data = { error: "Request rejected" }) =>
+      res
+        .writeHead(status, { "Content-Type": "application/json" })
+        .end(JSON.stringify(data));
+    const redirect = (url) =>
+      res.writeHead(303, { Location: String(url) }).end();
+    try {
+      const {
+        PUBLIC_ORIGIN: origin,
+        GOOGLE_CLIENT_ID: client_id,
+        GOOGLE_CLIENT_SECRET: client_secret,
+      } = env;
+      const secret = env.SESSION_SECRET || client_secret;
+      const post = ["consent", "logout", "ingest-token", "submit"].includes(op);
+      if (req.method !== (post ? "POST" : "GET")) return reply(405);
+      if (op === "login" && (!client_id || !client_secret || !origin))
+        return reply(503, { error: "Google sign-in unavailable" });
+      if (
+        !trusted(req, origin) ||
+        (post && req.headers.origin !== origin) ||
+        (op !== "callback" &&
+          req.headers["sec-fetch-site"] &&
+          req.headers["sec-fetch-site"] !== "same-origin")
+      )
+        return reply(403);
+      const query = new URL(req.url, origin).searchParams;
+      if (op !== "callback" && query.size) return reply(400);
+      if (op === "logout") {
+        res.setHeader("Set-Cookie", cookie("mx_session", "", 0));
+        return reply(200, { signedIn: false });
+      }
+      if (op === "login" || op === "callback") {
+        if (!client_id || !client_secret) return reply(503);
+        const db = redis(env, request);
+        const redirect_uri = origin + "/api/auth/google/callback";
+        if (op === "login") {
+          const state = random(),
+            flow = random(),
+            verifier = random();
+          await db([
+            "SET",
+            "mx:gauth:" + state,
+            JSON.stringify({ binding: hash(flow), verifier }),
+            "EX",
+            600,
+            "NX",
+          ]);
+          res.setHeader("Set-Cookie", cookie("__Host-mx_flow", flow, 600));
+          const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+          url.search = new URLSearchParams({
+            client_id,
+            redirect_uri,
+            state,
+            scope: "openid email profile",
+            response_type: "code",
+            code_challenge: hash(verifier),
+            code_challenge_method: "S256",
+          });
+          return redirect(url);
+        }
+        const state = query.get("state"),
+          code = query.get("code"),
+          flow = read(req, "__Host-mx_flow");
+        if (
+          !code ||
+          query.getAll("code").length !== 1 ||
+          query.getAll("state").length !== 1 ||
+          ![state, flow].every((s) => /^[\w-]{43}$/.test(s))
+        )
+          return reply(400);
+        const code_verifier = await db([
+          "EVAL",
+          `
+          local raw=redis.call('GET',KEYS[1])
+          if not raw then return 0 end
+          local flow=cjson.decode(raw)
+          if flow.binding~=ARGV[1] then return 0 end
+          redis.call('DEL',KEYS[1])
+          return flow.verifier`,
+          1,
+          "mx:gauth:" + state,
+          hash(flow),
+        ]);
+        if (!code_verifier) return reply(400);
+        const profile = await googleProfile(request, {
+          client_id,
+          client_secret,
+          code,
+          code_verifier,
+          redirect_uri,
+        });
+        if (!profile) return reply(401);
+        res.setHeader("Set-Cookie", [
+          cookie("__Host-mx_flow", "", 0),
+          cookie(
+            "mx_session",
+            sign(secret, "session", profile, sessionTTL),
+            sessionTTL,
+          ),
+        ]);
+        return redirect("/");
+      }
+      const user = verify(
+        secret,
+        "session",
+        read(req, "mx_session"),
+        sessionTTL,
+      );
+      const url = studioURL(env);
+      const configured = !!(client_id && client_secret);
+      if (
+        req.headers["x-mx-account"] &&
+        req.headers["x-mx-account"] !== user?.sub
+      )
+        return reply(401);
+      if (!user)
+        return op === "me"
+          ? reply(200, {
+              configured,
+              signedIn: false,
+              user: null,
+              consent: { numericTraceOptIn: false, replayVideoOptIn: false },
+              ingestConfigured: !!url,
+            })
+          : reply(401);
+      let input;
+      if (op === "submit" || op === "consent") {
+        try {
+          input = await body(req);
+        } catch {
+          return reply(400);
+        }
+      }
+      const consent = await feedback(
+        redis(env, request),
+        user.sub,
+        op,
+        input,
+        reply,
+      );
+      if (op === "me")
+        return reply(200, {
+          configured,
+          signedIn: true,
+          user: { id: user.sub, name: user.name, email: user.email },
+          consent,
+          ingestConfigured: !!url,
+        });
+      if (op === "ingest-token") {
+        if (!url) return reply(503);
+        if (!consent.numericTraceOptIn && !consent.replayVideoOptIn)
+          return reply(403);
+        const token = sign(
+          env.STUDIO_INGEST_SHARED_SECRET,
+          "studio",
+          { sub: user.sub, ...consent },
+          600,
+        );
+        return reply(200, { url, token, expiresIn: 600 });
+      }
+    } catch {
+      return reply(503, { error: "Service unavailable" });
+    }
+  };
+}

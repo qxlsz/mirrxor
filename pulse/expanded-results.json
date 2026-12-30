@@ -1,0 +1,450 @@
+{
+  "fresh": {
+    "avi": {
+      "prior": {
+        "total": 64,
+        "accepted": 25,
+        "coverage": 0.390625,
+        "within5": 25,
+        "yield5": 0.390625,
+        "mae": 0.36,
+        "over10": 0,
+        "people_with_output": 6
+      },
+      "candidate": {
+        "total": 64,
+        "accepted": 28,
+        "coverage": 0.4375,
+        "within5": 26,
+        "yield5": 0.40625,
+        "mae": 1.0357142857142858,
+        "over10": 1,
+        "people_with_output": 7
+      },
+      "matched": 21,
+      "matched_mae": {
+        "prior": 0.3333333333333333,
+        "candidate": 0.3333333333333333
+      },
+      "new_over10": 1
+    },
+    "28": {
+      "prior": {
+        "total": 64,
+        "accepted": 7,
+        "coverage": 0.109375,
+        "within5": 7,
+        "yield5": 0.109375,
+        "mae": 0.5714285714285714,
+        "over10": 0,
+        "people_with_output": 3
+      },
+      "candidate": {
+        "total": 64,
+        "accepted": 20,
+        "coverage": 0.3125,
+        "within5": 16,
+        "yield5": 0.25,
+        "mae": 4.1,
+        "over10": 3,
+        "people_with_output": 6
+      },
+      "matched": 7,
+      "matched_mae": {
+        "prior": 0.5714285714285714,
+        "candidate": 0.5714285714285714
+      },
+      "new_over10": 3
+    },
+    "43": {
+      "prior": {
+        "total": 64,
+        "accepted": 0,
+        "coverage": 0.0,
+        "within5": 0,
+        "yield5": 0.0,
+        "mae": null,
+        "over10": 0,
+        "people_with_output": 0
+      },
+      "candidate": {
+        "total": 64,
+        "accepted": 2,
+        "coverage": 0.03125,
+        "within5": 0,
+        "yield5": 0.0,
+        "mae": 22.5,
+        "over10": 1,
+        "people_with_output": 1
+      },
+      "matched": 0,
+      "matched_mae": {
+        "prior": null,
+        "candidate": null
+      },
+      "new_over10": 1
+    }
+  },
+  "replay": {
+    "avi": {
+      "prior": {
+        "total": 80,
+        "accepted": 38,
+        "coverage": 0.475,
+        "within5": 36,
+        "yield5": 0.45,
+        "mae": 2.026315789473684,
+        "over10": 2,
+        "people_with_output": 9
+      },
+      "candidate": {
+        "total": 80,
+        "accepted": 42,
+        "coverage": 0.525,
+        "within5": 40,
+        "yield5": 0.5,
+        "mae": 1.7380952380952381,
+        "over10": 2,
+        "people_with_output": 9
+      },
+      "matched": 32,
+      "matched_mae": {
+        "prior": 1.3125,
+        "candidate": 1.34375
+      },
+      "new_over10": 1
+    },
+    "28": {
+      "prior": {
+        "total": 80,
+        "accepted": 17,
+        "coverage": 0.2125,
+        "within5": 13,
+        "yield5": 0.1625,
+        "mae": 6.529411764705882,
+        "over10": 4,
+        "people_with_output": 5
+      },
+      "candidate": {
+        "total": 80,
+        "accepted": 29,
+        "coverage": 0.3625,
+        "within5": 22,
+        "yield5": 0.275,
+        "mae": 7.379310344827586,
+        "over10": 7,
+        "people_with_output": 9
+      },
+      "matched": 14,
+      "matched_mae": {
+        "prior": 7.785714285714286,
+        "candidate": 7.785714285714286
+      },
+      "new_over10": 3
+    },
+    "43": {
+      "prior": {
+        "total": 80,
+        "accepted": 1,
+        "coverage": 0.0125,
+        "within5": 0,
+        "yield5": 0.0,
+        "mae": null,
+        "over10": 1,
+        "people_with_output": 1
+      },
+      "candidate": {
+        "total": 80,
+        "accepted": 3,
+        "coverage": 0.0375,
+        "within5": 1,
+        "yield5": 0.0125,
+        "mae": 15.0,
+        "over10": 2,
+        "people_with_output": 2
+      },
+      "matched": 0,
+      "matched_mae": {
+        "prior": null,
+        "candidate": null
+      },
+      "new_over10": 2
+    }
+  },
+  "fresh_controls": {
+    "flat": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "white": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "smooth": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "shared": {
+      "prior": {
+        "total": 100,
+        "accepted": 12
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "mix30": {
+      "prior": {
+        "total": 100,
+        "accepted": 15
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "mix50": {
+      "prior": {
+        "total": 100,
+        "accepted": 13
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "mix60": {
+      "prior": {
+        "total": 100,
+        "accepted": 11
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "36": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "39": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "186": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "60": {
+      "prior": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      }
+    },
+    "90": {
+      "prior": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      }
+    },
+    "120": {
+      "prior": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      }
+    }
+  },
+  "replay_controls": {
+    "flat": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "white": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "smooth": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "shared": {
+      "prior": {
+        "total": 100,
+        "accepted": 21
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "mix30": {
+      "prior": {
+        "total": 100,
+        "accepted": 13
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "mix50": {
+      "prior": {
+        "total": 100,
+        "accepted": 12
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "mix60": {
+      "prior": {
+        "total": 100,
+        "accepted": 17
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "36": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "39": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "186": {
+      "prior": {
+        "total": 100,
+        "accepted": 0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 0
+      }
+    },
+    "60": {
+      "prior": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      }
+    },
+    "90": {
+      "prior": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      }
+    },
+    "120": {
+      "prior": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      },
+      "candidate": {
+        "total": 100,
+        "accepted": 100,
+        "mae": 0.0
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+; Runs tests so that nothing leaves this Mac. See "Offline test sandbox" in docs/mac-camera-preflight.md.
+; sandbox-exec -D PRIVATE="$(pwd -P)/.private" -f mac_app/offline.sb <command>
+(version 1)
+(allow default)
+(deny device-camera device-microphone)
+(deny file-read* file-write* (subpath (param "PRIVATE")))
+
+; Allow connections by destination, never by local address. In a local rule 0.0.0.0 counts as
+; localhost, and that is the address of every socket that has not connected yet.
+(deny network*)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-bind network-inbound (local ip "localhost:*"))
+
+; A system service looks up names and sends the query itself. (deny network*) covers its Unix
+; socket but not this second way in.
+(deny mach-lookup (global-name "com.apple.dnssd.service"))

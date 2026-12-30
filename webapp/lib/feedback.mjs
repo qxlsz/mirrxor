@@ -1,0 +1,137 @@
+import { randomUUID } from "node:crypto";
+
+const flags = ["numericTraceOptIn", "replayVideoOptIn"];
+const only = (value, keys) =>
+  value &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  Object.keys(value).every((k) => keys.includes(k));
+export const validConsent = (value) =>
+  only(value, flags) && flags.every((k) => typeof value[k] === "boolean");
+const bpm = (n) => Number.isFinite(n) && n >= 20 && n <= 300;
+
+export function validFeedback(value) {
+  if (
+    !only(value, [
+      "estimatedBpm",
+      "wearableBpm",
+      "source",
+      "note",
+      "studioIngestId",
+      "trace",
+    ])
+  )
+    return false;
+  const {
+    estimatedBpm,
+    wearableBpm,
+    source,
+    note = "",
+    studioIngestId,
+    trace,
+  } = value;
+  if (
+    !bpm(estimatedBpm) ||
+    (wearableBpm != null && !bpm(wearableBpm)) ||
+    typeof source !== "string" ||
+    !/^[A-Za-z0-9 ._-]{1,40}$/.test(source) ||
+    !source.trim() ||
+    typeof note !== "string" ||
+    note.length > 280 ||
+    (studioIngestId !== undefined &&
+      (typeof studioIngestId !== "string" ||
+        !/^[a-f0-9]{32}$/.test(studioIngestId)))
+  )
+    return false;
+  return (
+    trace === undefined ||
+    (only(trace, ["durationSec", "samples", "coverage"]) &&
+      Number.isFinite(trace.durationSec) &&
+      trace.durationSec > 0 &&
+      trace.durationSec <= 86400 &&
+      Number.isInteger(trace.samples) &&
+      trace.samples > 0 &&
+      trace.samples <= 1000000 &&
+      Number.isFinite(trace.coverage) &&
+      trace.coverage >= 0 &&
+      trace.coverage <= 1)
+  );
+}
+
+// Serialize revocation with writes, so an in-flight submit cannot recreate deleted history.
+const transaction = `
+local user, history, notes = KEYS[1], KEYS[2], KEYS[3]
+local op = ARGV[1]
+if op == 'consent' then
+  local flags = cjson.decode(ARGV[2])
+  if not flags.numericTraceOptIn then redis.call('DEL',history,notes) end
+  if flags.numericTraceOptIn or flags.replayVideoOptIn then
+    redis.call('SET',user,ARGV[2])
+  else
+    redis.call('DEL',user)
+  end
+  return ARGV[2]
+end
+local raw = redis.call('GET',user) or '{"numericTraceOptIn":false,"replayVideoOptIn":false}'
+if op == 'submit' or op == 'history' then
+  if not cjson.decode(raw).numericTraceOptIn then return 0 end
+  if op == 'submit' then
+    redis.call('LPUSH',history,ARGV[2])
+    redis.call('LTRIM',history,0,49)
+    return 1
+  end
+  return {redis.call('LRANGE',history,0,49), redis.call('LRANGE',notes,0,9)}
+end
+return raw`;
+
+export async function feedback(db, sub, op, input, reply) {
+  const run = (data = null) =>
+    db([
+      "EVAL",
+      transaction,
+      3,
+      "mx:user:" + sub,
+      "mx:fb:" + sub,
+      "mx:guidance:" + sub,
+      op,
+      JSON.stringify(data),
+    ]);
+  if (op === "consent") {
+    if (!validConsent(input)) return reply(400);
+    return reply(200, { consent: JSON.parse(await run(input)) });
+  }
+  if (op === "submit") {
+    if (!validFeedback(input)) return reply(400);
+    const record = {
+      ...input,
+      id: randomUUID(),
+      createdAt: new Date().toISOString(),
+    };
+    return (await run(record)) ? reply(201, { record }) : reply(403);
+  }
+  if (op === "history") {
+    const rows = await run();
+    if (!rows) return reply(403);
+    const records = rows[0].map((s) => JSON.parse(s));
+    const paired = records.filter((r) => r.wearableBpm != null);
+    const summary = {
+      total: records.length,
+      paired: paired.length,
+      coverage: records.length ? paired.length / records.length : 0,
+      meanAbsoluteErrorBpm: paired.length
+        ? paired.reduce(
+            (sum, r) => sum + Math.abs(r.estimatedBpm - r.wearableBpm),
+            0,
+          ) / paired.length
+        : null,
+    };
+    return reply(200, {
+      records,
+      summary,
+      guidance: rows[1].map((s) => s.slice(0, 500)),
+    });
+  }
+  const flags = JSON.parse(await run());
+  if (!validConsent(flags)) throw Error();
+  return flags;
+}
