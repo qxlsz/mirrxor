@@ -1,0 +1,30 @@
+MirrXor browser-v1 Clean-Room Temporal rPPG Model
+Copyright (c) 2026 MirrXor Contributors (qxlsz)
+Licensed under the Apache License, Version 2.0.
+
+THIRD-PARTY DATASET ATTRIBUTION (GREEN PERMISSIVE TIER ONLY)
+
+This clean-room model was trained from scratch from random initialization using:
+1. First-party MirrXor synthetic optical physics and negative-control generators
+   (no external rights encumbrance).
+2. A disjoint high-ID subset of the Multi-Camera Dataset for Remote
+   Photoplethysmography (MCD-rPPG), licensed under Creative Commons Attribution
+   4.0 International (CC BY 4.0):
+   - Dataset: kyegorov/mcd_rppg (https://huggingface.co/datasets/kyegorov/mcd_rppg)
+   - Paper: K. Egorov et al., "Gaze into the Heart: A Multi-Camera Dataset for
+     Remote Photoplethysmography" (ACM MM 2025, arXiv:2508.17924)
+   - License: https://creativecommons.org/licenses/by/4.0/
+   - Modifications made during training: high-ID disjoint participant selection
+     (patient_id >= 3220, strictly excluding FIT/holdout ranks 1..64), automated
+     forehead/cheek 3-ROI RGB mean extraction via OpenCV Haar cascade, 30 Hz
+     resampling, 20 s non-overlapping windowing, contact PPG spectral peak
+     labeling, block-shuffled negative-control synthesis, and clean-room neural
+     parameter fitting.
+   - No raw video frames, face crops, contact PPG waveforms, subject IDs, or
+     biometric embeddings are included in the distributed model artifact.
+
+ZERO RESTRICTED OR NON-COMMERCIAL DATASETS USED
+No Red-tier or Yellow-tier datasets (including PURE, VIPL-HR, MMPD, COHFACE,
+BP4D+, RLAP-rPPG, SCAMPS, UBFC-rPPG, or MR-NIRP) and no external pretrained
+checkpoints (including RhythmFormer, PhysFormer, or frozen Pulse v0.4) were
+used in pretraining, fine-tuning, distillation, or threshold selection.

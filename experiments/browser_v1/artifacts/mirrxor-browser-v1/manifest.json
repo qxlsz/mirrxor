@@ -1,0 +1,207 @@
+{
+  "format": "mirrxor-browser-weights-v1",
+  "architecture": "temporal_conv1d",
+  "name": "MirrXor Browser v1",
+  "version": "1.0.0-cleanroom",
+  "license": "Apache-2.0",
+  "weights_file": "weights.bin",
+  "weights_sha256": "1bf642554feee82ec8212b6e178d69c0246c0cc94a7af75a070dff9d6e516f3c",
+  "layers": [
+    {
+      "type": "conv1d",
+      "in_channels": 9,
+      "out_channels": 12,
+      "kernel_size": 5,
+      "padding": 2,
+      "dilation": 1,
+      "weight": "c1.weight"
+    },
+    {
+      "type": "gelu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 12,
+      "out_channels": 10,
+      "kernel_size": 3,
+      "padding": 2,
+      "dilation": 2,
+      "weight": "c2.weight"
+    },
+    {
+      "type": "gelu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 10,
+      "out_channels": 10,
+      "kernel_size": 3,
+      "padding": 4,
+      "dilation": 4,
+      "weight": "c3.weight"
+    },
+    {
+      "type": "gelu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 10,
+      "out_channels": 8,
+      "kernel_size": 3,
+      "padding": 8,
+      "dilation": 8,
+      "weight": "c4.weight"
+    },
+    {
+      "type": "gelu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 8,
+      "out_channels": 8,
+      "kernel_size": 3,
+      "padding": 16,
+      "dilation": 16,
+      "weight": "c5.weight"
+    },
+    {
+      "type": "relu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 8,
+      "out_channels": 8,
+      "kernel_size": 3,
+      "padding": 32,
+      "dilation": 32,
+      "weight": "c6.weight"
+    },
+    {
+      "type": "relu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 8,
+      "out_channels": 1,
+      "kernel_size": 1,
+      "padding": 0,
+      "dilation": 1,
+      "weight": "c7.weight"
+    },
+    {
+      "type": "freq_head",
+      "mode": "waveform"
+    }
+  ],
+  "tensors": {
+    "c1.weight": {
+      "shape": [
+        12,
+        9,
+        5
+      ],
+      "dtype": "float32",
+      "byteOffset": 0,
+      "byteLength": 2160
+    },
+    "c2.weight": {
+      "shape": [
+        10,
+        12,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 2160,
+      "byteLength": 1440
+    },
+    "c3.weight": {
+      "shape": [
+        10,
+        10,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 3600,
+      "byteLength": 1200
+    },
+    "c4.weight": {
+      "shape": [
+        8,
+        10,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 4800,
+      "byteLength": 960
+    },
+    "c5.weight": {
+      "shape": [
+        8,
+        8,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 5760,
+      "byteLength": 768
+    },
+    "c6.weight": {
+      "shape": [
+        8,
+        8,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 6528,
+      "byteLength": 768
+    },
+    "c7.weight": {
+      "shape": [
+        1,
+        8,
+        1
+      ],
+      "dtype": "float32",
+      "byteOffset": 7296,
+      "byteLength": 32
+    }
+  },
+  "provenance": {
+    "clean_room": true,
+    "pretrained_weights_used": false,
+    "datasets": [
+      {
+        "name": "MirrXor Synthetic Optical Physics Generator v1",
+        "license": "Apache-2.0 (first-party)",
+        "train_seed_block": "1000..17999",
+        "dev_seed_block": "18000..18024"
+      },
+      {
+        "name": "MCD-rPPG (kyegorov/mcd_rppg)",
+        "license": "CC-BY-4.0",
+        "tier": "Green",
+        "train_patient_ids": [
+          3220,
+          3235,
+          3254,
+          3315,
+          3345,
+          3348
+        ],
+        "train_windows_used": 55,
+        "excluded_fit_holdout_ranks": "1..64 (patient_id <= 2110)"
+      }
+    ],
+    "training_seconds": 95.79,
+    "peak_rss_mb": 404.02,
+    "best_dev_metrics": {
+      "w5_rate": 0.98,
+      "pos_acc_rate": 0.98,
+      "mae": 0.24349019006603473,
+      "med_pos_amp": 0.53348,
+      "neg_fa_rate": 0.0,
+      "neg_fa_count": 0,
+      "neg_total": 325,
+      "score": 0.9678254904966982
+    }
+  }
+}
