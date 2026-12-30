@@ -1,12 +1,206 @@
 # Shorter webcam windows and bridging brief motion
 
-**Status: plan locked in `e046d3e`, code and thresholds frozen, final seeds not run
-yet.** Results will be added above the plan. The plan itself stays as it is.
-Anything done differently is listed under
-[Changes after the lock](#changes-after-the-lock) before the final run.
+**Mac app: Conditional-Go. Web app: No-Go until its own gate is fixed.**
 
-Synthetic signals only, Python standard library only. No camera, no recordings, no
-participant data. Research use. Nothing here is evidence about accuracy on people.
+Let the Mac app show an early number after 10 clean seconds. When a glance or a
+white-balance step spoils a few seconds, leave those out instead of withholding for 20 s,
+and bring the number back once the next 5 s confirm it. In simulated sessions like the
+owner's, a current number was then available 58% of the time instead of 12%. None of the
+937 added readings was more than 10 BPM off.
+
+The conditions: POS path only, masking never without confirmation, never across a lost
+face, a visible "early" label, and a silent check on real sessions before it is on by default.
+
+**All signals are synthetic.** They clear building this. They are no evidence about accuracy
+on people.
+
+The plan was locked in `e046d3e`. Code and thresholds were frozen in `0ade01f`, and the
+final seeds were run once after that. Every deviation is
+[listed](#changes-after-the-lock).
+
+## Result
+
+Seconds out of 83, mean of 12 `owner_like` sessions. The first row is the owner's real
+session.
+
+| | Current number | Warm-up | Withheld | First number | Added readings: mean error, over 10 BPM | Previous person's number after a swap |
+|---|---:|---:|---:|---:|---:|---:|
+| Owner's real session | 10 | 41 | 32 | | | |
+| S20, today's app | 9.7 | 40.0 | 33.3 | 20 s | | 2 of 12 |
+| S10, only a shorter window | 38.4 | 20.0 | 24.6 | 10 s | 2.10, 2.5% | 2 of 12 |
+| A10, only an early number | 36.8 | 20.5 | 25.7 | 10 s | 0.81, 0.0% | 2 of 12 |
+| M20, only masking | 39.4 | 40.0 | 3.6 | 20 s | 0.59, 0.0% | **12 of 12** |
+| A10M, both, as first planned | 58.8 | 20.6 | 3.6 | 10 s | 0.69, 0.0% | **12 of 12** |
+| **A10C, both, with confirmation** | **47.7** | 20.6 | 14.7 | 10 s | 0.68, 0.0% | 2 of 12 |
+
+After a lost face the number returns in 10 s instead of 20 s. After a white-balance step it
+returns in 5 s. Today it mostly did not return before the session ended.
+
+### What it shows
+
+- **Shortening the window alone is the wrong fix.** With today's gate scaled to the window,
+  false numbers on the four noise decoys fill 7.5% of the time at 10 s and 9.9% at 8 s,
+  against 1.7% today. On pulses with a strong second harmonic, readings over 10 BPM off go
+  from 5% to 14% and 17%. Changing only the constant `WINDOW` leaked about as much here and
+  accepted fewer real pulses, 79% against 84% of windows. It also switches a guard off
+  without a word. At 10 s or less `outside_band` can never fire.
+- **Masking alone opens a hole that the plan had missed.** If someone takes the seat without
+  a lost face, their skin colour looks like a white-balance step. Today that withholds the
+  window. The mask bridges it and keeps showing the previous person's rate. Over all 72 swap
+  sessions, development and final, this happened in 70. Today's app does it in 17.
+- **Confirmation closes the hole**, back to 17 of 72. It costs 11 of the 49 extra seconds.
+- **The early number has to pass a stricter gate, and that works.** On the four noise decoys
+  it accepted 3 of 1,313 windows. On the same 288 full windows from three of them, today's
+  gate accepted 51 and the strict gate none.
+- **Regular movement and light still fool the app**, in the same sessions as today.
+  One-sided periodic light passed as a pulse 45% of the time today and 47% with A10C. The web
+  app's background check stopped all of it and would be worth porting to the Mac.
+- **A10 is the simplest useful step.** It has no masking, needs no confirmation and brings 27
+  of the 38 extra seconds. It passed every safety gate and missed only the coverage gate, with
+  44.3% against 45%.
+
+The released app already keeps the last number on screen with its age. Counting that, some
+number is visible 35% of the time today and 73% with A10C.
+
+### Gates
+
+| Gate | A10C, Mac | A10M, Mac | A10S, web |
+|---|---|---|---|
+| G1 Coverage | pass, 57.5%, +45.9 points (42.7 to 48.5) | pass | pass, 56.9% |
+| G2 First reading | pass, 10 s | pass | pass |
+| G3 Added readings | pass, 0.68 BPM, 0 of 937 over 10 | pass | pass, 0.68 BPM, 0 of 1,657 |
+| G4 All readings | pass, over 10: 0.8% against 1.7% | pass | pass |
+| G5 Harmonics | pass, 0 added | pass | pass |
+| G6 No-pulse noise | pass, 0.2% of judged windows, 0.10% of the time | pass | pass |
+| G7 Periodic decoys | pass, none newly fooled | pass | **fail**, 2 sway sessions newly fooled |
+| G8 Switch with a lost face | pass, 0 of 8 | pass | pass |
+| G9 No regression on `still` | pass, 82.9% against 66.7% | pass | pass |
+| G10 Resources | pass, 18.7 s, 56 MB, one thread | same run | same run |
+| G11 Swap without a lost face | pass, 2 sessions and 12 s, same as today | **fail**, 12 sessions and 72 s | **fail**, 2 sessions against 0 |
+
+A10X, which also bridges a lost face, showed the previous person in 8 of 8 switches. That
+repeats the finding of `8ae9da4`. **Never bridge a lost face.**
+
+## Wiring it into the Mac app
+
+Only the POS path. The private ranker was fitted on 20 s windows and stays there. A
+sensible order is A10 first, then masking and confirmation together. Never ship masking
+without confirmation.
+
+| Where | What |
+|---|---|
+| `features.py`, `resample`, `power`, `_features` | Take the window length T. Today 600, 300, 1800 and the 20 in the gap check are fixed. Pad the spectrum to 90·T points, so that every width counted in bins scales by itself |
+| `features.py`, `detect_awb_step` | Return where the steps are, not only whether there is one. `resample` then hands the window on with them instead of dropping it |
+| `features.py`, `pos` | Accept one keep flag per 1.6 s block and set the pulse of dropped blocks to zero before overlap-add. Nothing else in POS changes |
+| New strict gate | Sections 5 and 6 of the plan, with signal share 0.35, plus the confirmation rule from the change log |
+| `stream.py`, `push` and `_evaluate` | Section 4. Today's path first, then one strict attempt on the longest admissible window of 20, 16, 12 or 10 s. No retry with a shorter one |
+| `session.py`, `comparison.py`, `session_quality.py`, `charts.py` | Carry the window length and a flag for early or bridged readings. Count them apart from Fresh, and never mix them into existing Watch errors. The trace drops signals that are not 200 samples long |
+| Label | "Early", not "provisional". The app already calls Watch pairs provisional |
+| Unchanged | Lost face, box jump, cut, frame gap, freeze and `RepeatGuard` still clear the history. Personalize stays paused |
+
+[estimator.py](estimator.py) and [policies.py](policies.py) are the reference. Each rule has a test.
+
+**Before it is on by default**, run it silently beside today's logic in consented sessions
+with a chest strap or finger sensor, in bright and dim light. I suggest at least 10
+sessions of 5 minutes. Switch it on if the added readings meet the project's target of at
+most 5 BPM mean error and 10% over 10 BPM ([strategy](../../docs/training-strategy.md)),
+and if a person who sits down never inherits a number more often than today.
+
+## The web app
+
+**Its own gate is the first problem.** Each 10 s half must hold 0.09 of the power in one 1 BPM
+bin. A perfect tone reaches 0.110. Ordinary pulse variation spreads the peak to
+0.058–0.085, so `camera.js` itself showed 2 numbers in 258 synthetic windows, and none on
+`still` faces. The planned web arm A10Mw shows early numbers and then goes silent at 20 s.
+
+A10S uses the strict gate at every length and keeps the background check. It reaches 57% on
+`owner_like` with 0.68 BPM mean error, and passes every gate when measured against today's
+Mac app. It fails G7 and G11 against today's web app, because an app that shows almost
+nothing is almost never fooled.
+
+1. Check on a real face whether the web app ever shows a number. If it does, the simulation is
+   too hard on it, and this section needs another look.
+2. If not, replace its acceptance rules with the strict gate. That means accepting the Mac
+   app's present risk with regular head movement, which is the owner's decision.
+3. Soften the reset after one bad frame. Until then masking has little left to bridge.
+
+## How far it stretches
+
+Added after the final run on new seeds, so it cannot change the verdict. Eight sessions per
+cell ([stress.json](stress.json)).
+
+| Harder sessions | Today | A10C | Added readings over 10 BPM |
+|---|---:|---:|---:|
+| As planned | 10% | 56% | 0 of 307 |
+| Dim: pulse × 0.6, sensor noise × 2 | 8% | 18% | 0 of 71 |
+| Restless: rate variation × 2 | 10% | 48% | 0 of 248 |
+| Busy: five more disturbances | 2% | 18% | 0 of 107 |
+| Swap with nearly the same skin | stale in 8 of 8 | stale in 8 of 8 | |
+
+**The gain needs light and some stillness.** In dim light or constant fidgeting it falls to
+11–16 points, by withholding and not by showing wrong numbers. A newcomer with nearly the
+same skin fools today's app and every arm alike.
+
+## Predictions
+
+11 of 18 held: P1, P4, P7, P8, P10, P11, P12 and P15 to P18. These did not:
+
+| # | Expected | Found |
+|---|---|---|
+| P2 | A10M 52–68%, M20 35–47% | 70.9% and 47.5%. A10 and S10 were in range |
+| P3 | Each idea alone adds 20–35 points | A10 32.6, but M20 35.8 |
+| P5 | An 8 s window accepts coloured noise 1.5 times as often as a 20 s window | 1.2 times, 35% against 29%. Fixed short windows leak mainly because they get to judge far more often |
+| P6 | m(10) between 0.40 and 0.60 | 0.35, the lowest allowed value |
+| P9 | Periodic decoys fool A10M about 10 s earlier | Same sessions, but a median of 0 s earlier. The strict gate mostly refuses them |
+| P13 | Masking puts more windows within 5 BPM than cutting | All four ways got all 29 windows within 5 BPM. A glance rarely moves the peak. It trips the raw-colour check. Cutting and splicing was the least exact, 1.5 BPM against 0.5 |
+| P14 | Welch no better than Hann by over 0.3 BPM at 8 s | 0.85 BPM better at 8 s and 0.30 at 10 s, without gates |
+
+## Run it
+
+Python 3.9 or later, standard library only. Use 3.12 or later to stay under 30 s. The app
+ships 3.13. Results are identical on 3.9.6, 3.12.16 and 3.13.18, and 3.9 takes 46 s.
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+python3.13 -m unittest experiments.short_window.test_short_window
+python3.13 -m experiments.short_window.test_short_window --reverse
+python3.13 -m experiments.short_window.bench final       # Rewrites results.json with the same numbers.
+python3.13 -m experiments.short_window.bench stress      # The same for stress.json.
+python3.13 -m experiments.short_window.bench calibrate   # The same for thresholds.json.
+```
+
+All tables per scenario and arm are in [results.json](results.json).
+
+[parity.json](parity.json) holds answers of the shipped code for the same frames. For the Mac
+they come from the app's own environment with NumPy, for each session `s` and second `t`:
+
+```python
+from macpulse import features as f
+keep = (times >= t-20) & (times < t)            # Frames of s, colours shaped (frames, 3, 3).
+flags = set()
+rgb = f.resample(times[keep]-(t-20), colors[keep], flags)
+if rgb is not None:                             # None means withheld, for example awb_step.
+    data = f.features(rgb)
+    scores = data[1][f.BPM]
+    answer = f._decide(f.measurements(data, scores), f.BASE_GATES)["bpm"]
+```
+
+For the web they come from `estimate` in `camera.js`, run in Node on the same frames.
+
+## Limits
+
+- Three colour averages per frame. No video, face detector, codec or camera driver. How often
+  a real detector loses a face, and what a real glance does to the colours, is assumed.
+- Sessions are the independent unit, not readings. No added reading was over 10 BPM off in any
+  of 48 sessions, which still allows up to 7% of sessions to have one.
+- Today's app is a port. It agrees with the shipped code on 98.4% of windows. Two shipped
+  checks were left out, `color_jump` and `stale_chroma`. Neither would have fired in any final
+  session, nor `color_jump` on any early or masked window that A10C showed.
+- The `owner_like` timeline fits the owner's split. It is not their recording.
+- Confirmation tests the rate, not the person. A newcomer with a similar rate passes, and the
+  number is then about right.
+- The masking rule was changed on development seeds after its first version failed. The final
+  seeds were not touched by that, but the generator is the same.
 
 ## Changes after the lock
 

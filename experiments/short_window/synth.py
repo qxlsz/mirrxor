@@ -72,9 +72,9 @@ def drift(rng, n, seconds, spread, fps=FPS):
     return out
 
 
-def heart(rng, seconds, bpm, breath, ramp=None):
+def heart(rng, seconds, bpm, breath, ramp=None, wander=1):
     """Cumulative beats every 0.1 s, with breathing and slow variation around `bpm`."""
-    fast, slow = rng.uniform(1, 4), rng.uniform(1, 3)
+    fast, slow = wander*rng.uniform(1, 4), wander*rng.uniform(1, 3)
     a, b = rng.uniform(0, TAU), rng.uniform(0, TAU)
     total, beats, last = rng.random(), [], None
     for i in range(10*seconds+11):
@@ -185,8 +185,13 @@ def tracked(scene, rng, start, events, glance=None):
     events.append(("glance" if glance else "expression", start, end+fall))
 
 
-def make(name, seed, eventful=True):
-    """Build one session. The same name and seed always give the same session."""
+def make(name, seed, eventful=True, stress=None):
+    """Build one session. The same arguments always give the same session.
+
+    `stress` makes it harder than planned: "dim" (weaker pulse, twice the sensor noise), "restless"
+    (twice the rate variation), "busy" (five more disturbances) or "alike" (a newcomer with nearly
+    the same skin).
+    """
     _, seconds, pulse = SCENARIOS[name]
     rng = Random(f"short-window/{name}/{seed}")
     times = frame_times(rng, seconds, name == "vfr")
@@ -212,6 +217,8 @@ def make(name, seed, eventful=True):
         shared, own, memory = total*math.sqrt(part), total*math.sqrt(1-part), rng.uniform(.15, .50)
     elif name == "n_hunting":
         unsteady = rng.uniform(.010, .020)
+    if stress == "dim":
+        strength, sensor = .6*strength, 2*sensor
     if steady:
         room, angle = drift(rng, n, 4, steady), rng.uniform(0, math.pi)
         for r in range(3):
@@ -288,6 +295,9 @@ def make(name, seed, eventful=True):
         scene.white_balance(at)
         events.append(("step", at, at))
         tracked(scene, rng, rng.uniform(62, 68), events)
+        if stress == "busy":
+            for at in (8, 34, 41, 57, 75):
+                tracked(scene, rng, at+rng.uniform(-1, 1), events)
     elif name == "awb_jumps":
         for low, high in ((13, 18), (28, 34), (44, 50)):
             at = rng.uniform(low, high)
@@ -322,10 +332,11 @@ def make(name, seed, eventful=True):
         elif name == "sway_pulse":
             while min(abs(bpm-decoy), abs(bpm-2*decoy)) < 15:
                 bpm = rng.uniform(58, 108)
-        beats.append(heart(rng, seconds, bpm, breath, ramp))
+        wander = 2 if stress == "restless" else 1
+        beats.append(heart(rng, seconds, bpm, breath, ramp, wander))
         if switch is not None:
             other = bpm+rng.uniform(18, 40)*(1 if bpm < 78 else -1)
-            beats.append(heart(rng, seconds, other, breath))
+            beats.append(heart(rng, seconds, other, breath, None, wander))
             if name == "swap" and seed % 2:
                 beats[1] = None  # Not a person but a picture, so any later number is false.
         third, a, b = rng.uniform(.03, .10), rng.uniform(0, TAU), rng.uniform(0, TAU)
@@ -344,7 +355,7 @@ def make(name, seed, eventful=True):
             i = bisect_left(times, (left+switch)/2)
             waves = [waves[0][:i]+waves[1][i:]]
             for c in range(3):  # Slightly different skin.
-                k = 1+rng.uniform(-.04, .04)
+                k = 1+(.01 if stress == "alike" else .04)*rng.uniform(-1, 1)
                 scene.gain[c] = scene.gain[c][:i]+[g*k for g in scene.gain[c][i:]]
 
     colors, gauss = [], rng.gauss

@@ -191,6 +191,62 @@ class Mask(unittest.TestCase):
         self.assertGreater(old, 0)  # Without confirmation the old rate would have been shown.
 
 
+    def test_a_brighter_cheek_is_masked_even_without_a_step(self):
+        def smile(t, r, v):  # One region brightens smoothly for 2 s. POS barely notices.
+            k = .06*synth.smooth((t-9)/.4)*(1-synth.smooth((t-11)/.4)) if r == 1 else 0
+            return [x*(1+k) for x in v]
+        s = Stream(tone(77, .25, change=smile))
+        self.assertEqual(s.stepped(0, 200), [])
+        keep = s.usable(0, 200)
+        dropped = [i for i, k in enumerate(keep) if not k]
+        self.assertTrue(dropped and all(90-BLOCK < i < 115 for i in dropped))
+        self.assertEqual(s.judge(0, 200).reason, "spatial_correlation")
+        self.assertTrue(s.judge(0, 200, keep).strict)
+
+
+class Gates(unittest.TestCase):
+    """Each condition of the strict gate, alone."""
+
+    @staticmethod
+    def with_waves(waves, rate=100):
+        """A pulse plus extra waves. `waves` gives (rate, strength per region)."""
+        def change(t, r, v):
+            extra = sum(size[r]*math.sin(2*math.pi*bpm/60*t+.7) for bpm, size in waves)
+            return [x+p*extra for x, p in zip(v, (.12, .55, .08))]
+        return Stream(tone(rate, .35, change=change)).judge(5, 205)  # Without noise the region check fails.
+
+    def test_power_at_half_the_rate(self):
+        weak, strong = self.with_waves([(50, (.4,)*3)]), self.with_waves([(50, (.85,)*3)])
+        self.assertEqual((weak.rate, weak.reason, weak.strict), (100, None, True))
+        self.assertEqual((strong.rate, strong.reason, strong.strict), (100, None, False))
+
+    def test_two_regions_must_agree(self):
+        one = self.with_waves([(100, (.3, -.6, -.7)), (140, (0, 1., 0)), (70, (0, 0, 1.))])
+        two = self.with_waves([(100, (.3, .1, -.7)), (70, (0, 0, 1.))])
+        self.assertEqual((one.rate, one.reason, one.strict), (100, None, False))
+        self.assertEqual((two.rate, two.reason, two.strict), (100, None, True))
+
+    def test_halves_must_agree(self):
+        def change(t, r, v):  # Halfway 80 BPM takes over, while 100 lingers at half strength.
+            wave = .9*math.sin(2*math.pi*80/60*t)-.5*math.sin(2*math.pi*100/60*t+1) if t > 10.5 else 0
+            return [x+p*(1+.1*r)*wave for x, p in zip(v, (.12, .55, .08))]
+        w = Stream(tone(100, .35, change=change)).judge(5, 205)
+        self.assertEqual((w.reason, w.strict), (None, False))
+
+    def test_signal_share(self):
+        w = self.with_waves([])
+        self.assertTrue(w.passes({20: w.share}) and not w.passes({20: w.share+.01}))
+
+    def test_the_web_app_refuses_light_that_pulses_in_the_background(self):
+        plain = tone(90)
+        lit = replace(plain, background=[v+.5*math.sin(2*math.pi*1.5*t) for v, t in zip(plain.background, plain.times)])
+        self.assertEqual((Stream(plain).web(10, 210), Stream(lit).web(10, 210)), (90, None))
+        self.assertEqual([Stream(lit).lit(10, 210, r) for r in (90, 60)], [True, False])
+        noisy = replace(tone(90, .25), background=lit.background)
+        a, b = (policies.decide(Stream(s), 14, policies.ARMS["A10S"], SHARE) for s in (tone(90, .25), noisy))
+        self.assertEqual((a.state, a.rate, b.state), ("fresh", 90, "warmup"))
+
+
 class Arms(unittest.TestCase):
     cases = ("owner_like", 1), ("owner_like", 4), ("awb_jumps", 0), ("expressions", 1), ("low_snr", 3), ("swap", 2), ("n_coloured", 2)
 
@@ -357,6 +413,61 @@ class Scoring(unittest.TestCase):
             for a in v["arms"].values():
                 self.assertAlmostEqual(a["fresh"]+a["warmup"]+a["withheld"], 1, 3)
         json.dumps(out, allow_nan=False)
+
+
+class Published(unittest.TestCase):
+    """The committed numbers, and the README tables made from them."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = json.loads((HERE/"results.json").read_text())
+        cls.lines = (HERE/"README.md").read_text().splitlines()
+
+    def row(self, start):
+        found = [x for x in self.lines if x.startswith(start)]
+        self.assertEqual(len(found), 1, start)
+        return [x.strip().strip("*") for x in found[0].strip("|").split("|")]
+
+    def test_a_scenario_repeats_the_committed_results(self):
+        saved = self.out["scenarios"]["still"]
+        first = self.out["seeds_from"]
+        self.assertEqual((first, self.out["share"]), (bench.FINAL, {str(k): v for k, v in SHARE.items()}))
+        rows = [bench.score(stream("still", seed), SHARE) for seed in range(first, first+saved["sessions"])]
+        for arm in ("S20", "S8", "A10C", "A10S"):
+            errors = [e for r in rows for e in r[arm]["errors"]]
+            self.assertEqual(bench.accuracy(errors), saved["arms"][arm]["all"])
+            self.assertAlmostEqual(sum(r[arm]["fresh"] for r in rows)/len(rows)/60, saved["arms"][arm]["fresh"], 4)
+
+    def test_the_verdict(self):
+        failed = {arm: [k for k, v in g.items() if not v["passed"]] for arm, g in self.out["gates"].items()}
+        self.assertEqual(failed["A10C"], [])
+        self.assertEqual(failed["A10S/S20"], [])
+        self.assertEqual((failed["A10M"], failed["A10"]), (["G11"], ["G1"]))
+        self.assertEqual((failed["A10S"], failed["A10Mw"]), (["G7", "G11"],)*2)
+        self.assertLess(self.out["run"]["seconds"], 30)
+        self.assertLess(self.out["run"]["peak_mb"], 200)
+
+    def test_result_table(self):
+        owner, swap = (self.out["scenarios"][n]["arms"] for n in ("owner_like", "swap"))
+        for arm in ("S20", "S10", "A10", "M20", "A10M", "A10C"):
+            _, fresh, warm, held, first, new, stale = self.row(("| **" if arm == "A10C" else "| ")+arm+", ")
+            self.assertEqual([float(x) for x in (fresh, warm, held)],
+                             [round(83*owner[arm][k], 1) for k in ("fresh", "warmup", "withheld")], arm)
+            self.assertEqual(first, f"{owner[arm]['first']:g} s")
+            self.assertEqual(stale, f"{swap[arm]['stale'][0]} of 12")
+            if arm != "S20":
+                got = self.out["pooled"][arm]["new"]
+                self.assertEqual(new, f"{got['mae']:.2f}, {100*got['over10']:.1f}%")
+
+    def test_stress_table(self):
+        kinds = json.loads((HERE/"stress.json").read_text())["kinds"]
+        for name, kind in (("As planned", "as planned"), ("Dim:", "dim"), ("Restless:", "restless"), ("Busy:", "busy")):
+            _, today, candidate, bad = self.row("| "+name)
+            arms = kinds[kind]
+            self.assertEqual((today, candidate), tuple(f"{100*arms[a]['fresh']:.0f}%" for a in ("S20", "A10C")))
+            new = arms["A10C"]["new"]
+            self.assertEqual(bad, f"{round(new['over10']*new['readings'])} of {new['readings']}")
+        self.assertEqual({tuple(kinds["alike"][a]["stale"][::2]) for a in ("S20", "A10C")}, {(8, 8)})
 
 
 class Isolation(unittest.TestCase):

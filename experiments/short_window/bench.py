@@ -3,6 +3,7 @@
     python3 -m experiments.short_window.bench calibrate   # Development seeds. Writes thresholds.json.
     python3 -m experiments.short_window.bench dev         # Development seeds. Prints only.
     python3 -m experiments.short_window.bench final       # Final seeds. Writes results.json.
+    python3 -m experiments.short_window.bench stress      # Harder sessions, after the final run. Writes stress.json.
 """
 from collections import Counter
 from itertools import accumulate
@@ -21,7 +22,7 @@ from .policies import ARMS, FRESH, FULL, LADDER, WARMUP, WITHHELD, timeline
 from .synth import SCENARIOS, make
 
 HERE = Path(__file__).resolve().parent
-DEV, FINAL = 0, 5000
+DEV, FINAL, STRESS = 0, 5000, 6000
 CALIBRATION = range(100, 140)
 NOISE = ("n_noise", "n_photo", "n_coloured", "n_hunting")
 PERIODIC = ("n_sway", "n_flicker")
@@ -361,6 +362,31 @@ def run(first, share, counts=None, names=SCENARIOS):
     return data
 
 
+def stress(share, first=STRESS, count=8):
+    """How far the result stretches. Added after the final run, so it cannot change the verdict."""
+    out = {}
+    for kind in ("as planned", "dim", "restless", "busy", "alike"):
+        found = {}
+        for name in ("owner_like", "n_coloured", "swap"):
+            if (kind, name) in (("busy", "swap"), ("alike", "owner_like"), ("alike", "n_coloured")):
+                continue
+            found[name] = [score(Stream(make(name, seed, stress=kind)), share) for seed in range(first, first+count)]
+        out[kind] = {}
+        for arm in ("S20", "A10", "A10M", "A10C", "A10S/S20"):
+            row = out[kind][arm] = {}
+            if "owner_like" in found:
+                rows = [x[arm] for x in found["owner_like"]]
+                new = accuracy([e for r in rows for e in r["errors"] if e[2]])
+                row.update(fresh=round(sum(r["fresh"] for r in rows)/(83*count), 4), all=accuracy([e for r in rows for e in r["errors"]]), new=new)
+                rows = [x[arm] for x in found["n_coloured"]]
+                row.update(noise_added=round(sum(r["added"] for r in rows)/(83*count), 5),
+                           noise_judged=sum(r["judged"] for r in rows), noise_passed=sum(r["strict"] for r in rows))
+            if "swap" in found:
+                rows = [x[arm] for x in found["swap"]]
+                row["stale"] = [sum(r["old"] > 0 for r in rows), sum(r["old"] for r in rows), count]
+    return dict(seeds_from=first, sessions=count, kinds=out)
+
+
 def show(out):
     """Print the main tables as Markdown."""
     pct = lambda x: "–" if x is None else f"{100*x:.1f}%"
@@ -400,7 +426,13 @@ def show(out):
 
 def main(command, *rest):
     began, cpu = time.perf_counter(), time.process_time()
-    if command == "calibrate":
+    if command == "stress":
+        found = stress(thresholds())
+        (HERE/"stress.json").write_text(json.dumps(found, indent=1)+"\n")
+        for kind, arms in found["kinds"].items():
+            for arm, row in arms.items():
+                print(f"{kind:11s}{arm:9s}", json.dumps(row))
+    elif command == "calibrate":
         found = calibrate()
         (HERE/"thresholds.json").write_text(json.dumps(found, indent=1)+"\n")
         print(json.dumps(found, indent=1))
