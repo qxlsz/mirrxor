@@ -3,6 +3,7 @@ import { account } from "./account.mjs";
 import { oura } from "./oura.mjs";
 import { endpoint } from "./relay.mjs";
 import macRelease from "./mac-release.mjs";
+import { studioRevokeDrain } from "./studio_revoke.mjs";
 
 // Match only the original path. Pass the request through intact, including
 // duplicate OAuth parameters and the relay's strict no-query checks.
@@ -33,6 +34,7 @@ const routes = new Map([
   ["/api/feedback/submit", [account, "submit"]],
   ["/api/feedback/guidance", [account, "history"]],
   ["/api/feedback/history", [account, "history"]],
+  ["/api/studio/revoke/drain", [studioRevokeDrain, "drain"]],
 ]);
 
 function modelConfig(req, res, env = process.env) {
@@ -59,7 +61,20 @@ function modelConfig(req, res, env = process.env) {
   res.end(JSON.stringify({ ok: true, publicModelUrl }));
 }
 
-export function dispatch(req, res, { env, request, relay } = {}) {
+export function dispatch(
+  req,
+  res,
+  {
+    env,
+    request,
+    relay,
+    revokeQueue,
+    allowLoopbackHttp,
+    clockSec,
+    revokeOptions,
+    feedbackDb,
+  } = {},
+) {
   const path = req.url.split("?", 1)[0];
   if (path === "/api/mac-release") return macRelease(req, res);
   if (path === "/api/model-config") return modelConfig(req, res, env);
@@ -69,6 +84,14 @@ export function dispatch(req, res, { env, request, relay } = {}) {
   const handler =
     factory === endpoint || factory === shortcut
       ? factory(op, relay)
-      : factory(op, env, request);
+      : factory === account || factory === studioRevokeDrain
+        ? factory(op, env, request, {
+            revokeQueue,
+            allowLoopbackHttp,
+            clockSec,
+            revokeOptions,
+            feedbackDb,
+          })
+        : factory(op, env, request);
   return handler(req, res);
 }

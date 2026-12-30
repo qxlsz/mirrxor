@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { dispatch } from "../lib/router.mjs";
 import { summarize } from "../public/account.mjs";
-import { sign } from "../lib/signed.mjs";
+import { sign, verify } from "../lib/signed.mjs";
 import { receiver } from "../../tools/studio_ingest/server.mjs";
 
 const origin = "https://mirrxor.com";
@@ -131,6 +131,23 @@ async function fixture(t) {
       if (req.url === "/redis.invalid/") {
         assert.equal(req.headers.authorization, "Bearer private-redis");
         return send({ result: execute(db, JSON.parse(data)) });
+      }
+      if (req.url === "/studio.example/revoke") {
+        assert.equal(req.method, "POST");
+        const bearer = /^Bearer (\S+)$/.exec(
+          req.headers.authorization || "",
+        )?.[1];
+        const claims = verify(
+          env.STUDIO_INGEST_SHARED_SECRET,
+          "studio-revoke",
+          bearer,
+          30,
+        );
+        assert.ok(claims);
+        assert.match(req.headers["idempotency-key"] || "", /^[0-9a-f]{64}$/);
+        const parsed = JSON.parse(data);
+        assert.deepEqual(Object.keys(parsed), ["revokedAt"]);
+        return send({ ok: true, revoked: true, sub: claims.sub });
       }
       if (req.url === "/oauth2.googleapis.com/token") {
         exchanges++;

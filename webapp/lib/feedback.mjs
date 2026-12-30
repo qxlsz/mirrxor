@@ -130,7 +130,7 @@ end
 return raw`;
 
 export async function feedback(db, sub, op, input, reply) {
-  const run = (data = null) =>
+  const run = (data = null, opOverride = op) =>
     db([
       "EVAL",
       transaction,
@@ -138,12 +138,29 @@ export async function feedback(db, sub, op, input, reply) {
       "mx:user:" + sub,
       "mx:fb:" + sub,
       "mx:guidance:" + sub,
-      op,
+      opOverride,
       JSON.stringify(data),
     ]);
   if (op === "consent") {
-    if (!validConsent(input)) return reply(400);
-    return reply(200, { consent: JSON.parse(await run(input)) });
+    if (!validConsent(input)) {
+      reply(400);
+      return null;
+    }
+    let withdrawn = false;
+    if (!input.numericTraceOptIn && !input.replayVideoOptIn) {
+      withdrawn = true;
+    } else if (!input.numericTraceOptIn || !input.replayVideoOptIn) {
+      const prev = JSON.parse(await run(null, "me"));
+      if (
+        validConsent(prev) &&
+        ((prev.numericTraceOptIn && !input.numericTraceOptIn) ||
+          (prev.replayVideoOptIn && !input.replayVideoOptIn))
+      ) {
+        withdrawn = true;
+      }
+    }
+    const consent = JSON.parse(await run(input));
+    return { consent, withdrawn };
   }
   if (op === "submit") {
     if (!validFeedback(input)) return reply(400);

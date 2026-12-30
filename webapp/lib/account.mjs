@@ -2,7 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { body, trusted } from "./relay.mjs";
 import { redis } from "./store.mjs";
 import { feedback } from "./feedback.mjs";
-import { sign, verify } from "./signed.mjs";
+import { sign, verify, now } from "./signed.mjs";
+import {
+  enqueueOrDeliverStudioRevocation,
+  createRedisRevokeQueueStore,
+  isRedisEnvConfigured,
+} from "./studio_revoke.mjs";
 
 const random = () => randomBytes(32).toString("base64url");
 const hash = (s) => createHash("sha256").update(s).digest("base64url");
@@ -68,7 +73,7 @@ async function googleProfile(request, fields) {
   };
 }
 
-export function account(op, env = process.env, request = fetch) {
+export function account(op, env = process.env, request = fetch, options = {}) {
   return async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
@@ -205,13 +210,50 @@ export function account(op, env = process.env, request = fetch) {
           return reply(400);
         }
       }
-      const consent = await feedback(
-        redis(env, request),
-        user.sub,
-        op,
-        input,
-        reply,
-      );
+      const db = options.feedbackDb ?? redis(env, request);
+      const outcome = await feedback(db, user.sub, op, input, reply);
+      if (op === "consent") {
+        if (!outcome) return;
+        const { consent, withdrawn } = outcome;
+        if (!withdrawn) {
+          return reply(200, { consent });
+        }
+        const queueStore =
+          options.revokeQueue ??
+          (isRedisEnvConfigured(env) ? createRedisRevokeQueueStore(db) : null);
+        const propagation = await enqueueOrDeliverStudioRevocation(env, {
+          sub: user.sub,
+          request,
+          store: queueStore,
+          clockSec: options.clockSec ?? now,
+          allowLoopbackHttp: Boolean(options.allowLoopbackHttp),
+          ...(options.revokeOptions || {}),
+        });
+        if (!propagation.ok) {
+          return reply(propagation.httpStatus, {
+            error:
+              propagation.status === "dead_lettered"
+                ? "Studio revocation rejected"
+                : "Service unavailable",
+            consent,
+            studioRevocation: {
+              status: propagation.status,
+              ...(propagation.idempotencyKey
+                ? { idempotencyKey: propagation.idempotencyKey }
+                : {}),
+            },
+          });
+        }
+        const studioRevocation = { status: propagation.status };
+        if (propagation.idempotencyKey) {
+          studioRevocation.idempotencyKey = propagation.idempotencyKey;
+        }
+        if (propagation.nextAttemptAt !== undefined) {
+          studioRevocation.nextAttemptAt = propagation.nextAttemptAt;
+        }
+        return reply(propagation.httpStatus, { consent, studioRevocation });
+      }
+      const consent = outcome;
       if (op === "me")
         return reply(200, {
           configured,
