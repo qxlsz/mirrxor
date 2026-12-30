@@ -6,7 +6,7 @@ labels from experiments/support/steady_gate.py, all unchanged. This module keeps
 
     receiver = Receiver(mac_clock_run_id)
     receiver.receive(line, elapsed_us)           # every line, with this Mac's clock read just after it
-    trace = receiver.trace(app, origin, clocks)  # app is the schema 1 trace of mac_app/comparison.py at 5ba3b0e
+    trace = receiver.trace(app, starts, clocks)  # app is the schema 1 trace of mac_app/comparison.py at 5ba3b0e
     check(trace)                                 # anyone can do this later with the file alone
 
 Every label is provisional. No device has produced one of these lines yet.
@@ -25,11 +25,19 @@ from trace_contract import wire
 BEFORE, AFTER = gate.GateConfig().bracket_pre_s, gate.GateConfig().bracket_post_s  # what the gate looks at, in seconds
 WHY_UNTIMED = ("epoch", "stepped", "unanswered", "repeated", "no_watch_clock")
 WINDOWS = ("complete", "waiting", "unsure", "gap", "broken")
+DAY = 86_400_000  # milliseconds
 
+# All that mac_app/comparison.py at 5ba3b0e can write.
 _TRACE = {"schema_version", "decoder", "purpose", "camera_category", "max_lag_s", "windows"}
 _ROW = {"start_s", "end_s", "status", "reasons", "quality", "camera_bpm", "watch"}
-_SAMPLE = {"sample_id", "previous_sample_id", "number", "watch_clock_run_id", "workout_mode", "source_provenance", "bpm",
-           "clock_bound_ms", "clock_status", "received_ms"}
+_PAIR = {"bpm", "source", "observed_s", "end_minus_observed_s", "age_at_receipt_s", "provisional", "uncertainty"}
+CAMERAS = ("Mac webcam", "iPhone Continuity Camera", "Other / unknown")
+REASONS = set("""short low_fps face gap color_jump flat outside_band stale_chroma edge temporal_noise spatial_correlation unstable
+                 pos_disagreement weak_consensus weak_peak competing_peak other""".split())
+_WORDS = {"Pulse v0.4", "research handback", "local only", *CAMERAS, "accepted", "withheld", *REASONS, "relay", "csv", "typed",
+          "typing time, possible repeat", "unknown Watch clock offset and measurement interval"}
+SAMPLE = ["sample_id", "previous_sample_id", "number", "watch_clock_run_id", "workout_mode", "source_provenance", "bpm",
+          "clock_bound_ms", "clock_status", "received_ms"]  # one entry of watch_samples
 _EMPTY = dict.fromkeys(("label_bpm", "interval_low_bpm", "interval_high_bpm", "max_gap_s", "median_gap_s", "slope_bpm_s",
                         "spread_bpm", "camera_minus_steady_bpm", "live_watch_minus_steady_bpm"))
 
@@ -37,8 +45,31 @@ Stamp = collections.namedtuple("Stamp", "run number previous date workout source
 
 
 class _Timer(bounds.Bridge):
-    """Rule 2. The gate puts its own limit on a bound, so none is needed here."""
+    """Rule 2 with one more refusal. The gate puts its own limit on a bound, so none is needed here.
+
+    An app that starts again may be handed a reading from before. If the Watch clock stepped back in between, its date
+    looks like a later moment. So a date that an earlier run may have shown is refused, as rule 3 does within one ID.
+    """
     limit = math.inf
+
+    def _settle(self):
+        super()._settle()
+        self.shown, latest, reached = {}, -math.inf, 0  # run -> the latest date shown before it began, in Unix microseconds
+        last = None
+        for walk, pairs in sorted(self.pairs.items(), key=lambda item: self._sent(item[0], min(item[1]))[1]):
+            if last is not None:
+                since = max(self._sent(walk, min(pairs))[1] - reached, 0)  # at the most, since the run before this spoke last
+                latest = max(latest, last + since * (1 + clockmatch.SLEW) * 1e6 + bounds.PAIR * 1e6)
+            self.shown[walk] = latest
+            latest, last = max(latest, *(wall for _, wall in pairs)), max(pairs)[1]
+            reached = max(reached, self._sent(walk, max(pairs))[0])
+
+    def _sent(self, walk, pair):
+        """The earliest and latest moment, on this Mac's clock, at which a run read this pair of clocks."""
+        return self._on_mac(walk, pair[0] * 1e-6, pair[0] * 1e-6)
+
+    def _measured(self, walk, date, sent, wall):
+        return None if date <= self.shown[walk] else super()._measured(walk, date, sent, wall)
 
 
 class Receiver:
@@ -110,8 +141,20 @@ class Receiver:
             owner.get((stamp.run, stamp.number - 1), stamp.previous) != stamp.previous
             or any((other.run, other.number) != (stamp.run, stamp.number - 1) for other in self.stamps.get(stamp.previous, ())))}
 
-    def samples(self, origin):
-        """List every reading that arrived, once each. Times are whole milliseconds after `origin`, rounded outwards."""
+    def unconfirmed(self):
+        """Readings that the next one does not vouch for, as (run, number) in rule 2's names.
+
+        An app that gives a stamp twice goes on counting. So the number after the repeated one is missing, or belongs to
+        a reading from before it and has an earlier date.
+        """
+        dates = {key: date for key, (date, _) in self.timer.readings.items()}
+        return {(run, number) for (run, number), date in dates.items() if dates.get((run, number + 1), -1) < date}
+
+    def samples(self, origin, slack=0):
+        """List every reading that arrived, once each. Times are whole milliseconds after `origin`, rounded outwards.
+
+        `origin` is on the clock that stamps the lines, and up to `slack` seconds later.
+        """
         timings, doubtful, listed = self.timer.timings(), self.doubtful(), []
         for sample in sorted(self.stamps, key=lambda sample: (self.arrived[sample], sample)):
             stamp, *others = sorted(self.stamps[sample], key=repr)
@@ -121,7 +164,7 @@ class Receiver:
                 if isinstance(timing, bounds.Refused):
                     status = timing.why
                 else:
-                    bound = [math.floor((timing.at - timing.error - origin) * 1000),
+                    bound = [math.floor((timing.at - timing.error - origin - slack) * 1000),
                              math.ceil((timing.at + timing.error - origin) * 1000)]
             listed.append({
                 "sample_id": sample, "previous_sample_id": stamp.previous, "number": stamp.number,
@@ -134,11 +177,27 @@ class Receiver:
         """Say for each (start, end) which readings were measured in it, if none can be missing.
 
         `clocks` is this Mac's uptime and continuous time, read together at least once a second. Spans are on uptime.
+        A reading that nobody vouches for still casts doubt where it fits, but may not be needed. So a window has to come
+        out complete both with such readings and without them.
         """
+        return [other if one["status"] == "complete" else one for one, other in zip(
+            self._matched(spans, clocks, ()), self._matched(spans, clocks, self.unconfirmed()))]
+
+    def _matched(self, spans, clocks, without):
         matcher = clockmatch.Matcher()
         for uptime, continuous in clocks:
             matcher.mac_clocks(uptime, continuous)
         self.timer.feed(matcher)
+        for run, number in without:
+            del matcher.runs[run].readings[number]
+        for run in matcher.runs.values():
+            # Two sources can give a reading the same date. The matcher would take the second for the first, sent again.
+            dates = set()
+            for number, reading in sorted(run.readings.items()):
+                while reading.stamp in dates:
+                    reading = reading._replace(stamp=reading.stamp + 1e-6)
+                dates.add(reading.stamp)
+                run.readings[number] = reading
         for run in self.doubtful():
             matcher.runs[self._name(run)].conflict = True
         owner = {(self._name(stamp.run), stamp.number): sample
@@ -147,11 +206,45 @@ class Receiver:
                  "sample_ids": [owner[placed.run, placed.number] for placed in window.readings]}
                 for window in matcher.match(spans)]
 
-    def trace(self, app, origin, clocks):
-        """Return the app's schema 1 trace as schema 2. `origin` is where its time axis starts on this Mac's clock."""
-        made = label(app, self.samples(origin))
-        spans = [(row["start_s"] + origin, row["end_s"] + origin) for row in app["windows"]]
+    def adrift(self, samples):
+        """Readings from before their own run began, or with no Watch clock, as (date, when it arrived in ms).
+
+        Another run may have been going when one was measured, and its count knows nothing of it. The same measurement
+        listed with a time as well does no harm.
+        """
+        def content(sample):
+            stamp = min(self.stamps[sample["sample_id"]], key=repr)
+            return stamp.date, stamp.source, stamp.mbpm
+
+        timed, found = {content(sample) for sample in samples if sample["clock_bound_ms"]}, []
+        for sample in samples:
+            date, run = content(sample)[0], sample["watch_clock_run_id"]
+            if not sample["clock_bound_ms"] and content(sample) not in timed and (
+                    run is None or date <= min(self.timer.pairs[self._name(run)])[1] + bounds.PAIR * 1e6):
+                found.append((date, sample["received_ms"]))
+        return found
+
+    def trace(self, app, starts, clocks):
+        """Return the app's schema 1 trace as schema 2.
+
+        `starts` is when the window of each row began, on this Mac's uptime, which the camera runs on. `clocks` holds
+        uptime and the clock that stamps the lines and counts sleep, read together at least once a second.
+        """
+        origin, behind = starts[0], [continuous - uptime for uptime, continuous in clocks]
+        if [round(start - origin, 3) for start in starts] != [round(row["start_s"], 3) for row in app["windows"]]:
+            raise ValueError("rows that are not on the camera's clock")
+        if not behind or max(behind) - min(behind) > clockmatch.SLEPT:
+            raise ValueError("no clock log, or this Mac slept during the trace")
+        samples = self.samples(origin + min(behind), max(behind) - min(behind))
+        made, adrift = label(app, samples), self.adrift(samples)
+        spans = [(start, start + row["end_s"] - row["start_s"]) for start, row in zip(starts, app["windows"])]
+        newest = {sample["sample_id"]: max(wall for _, wall in self.timer.pairs[self._name(sample["watch_clock_run_id"])])
+                  for sample in samples if sample["watch_clock_run_id"]}  # the last date that its run is known to have shown
         for row, readings in zip(made["windows"], self.complete(spans, clocks)):
+            shown = max((newest[sample] for sample in readings["sample_ids"]), default=math.inf)
+            if readings["status"] == "complete" and any(
+                    date <= shown and arrived >= row["start_s"] * 1000 for date, arrived in adrift):
+                readings = {"status": "unsure", "sample_ids": []}
             row["watch_readings"] = readings
         made["watch_lines"] = dict(self.lines)
         return made
@@ -193,8 +286,8 @@ def label(app, samples):
 def _unusable(samples):
     """List (earliest, latest, why) for each reading that cannot carry a label, by source and then for want of a time.
 
-    A run hands its readings over in the order they were measured. So a reading without a time lies between its
-    neighbours, and in any case before it arrived.
+    All that is sure of a reading without a time is that it was measured before it arrived. If another source made it,
+    that is what counts. For one that is merely not used, its neighbours tell where it was most likely missed.
     """
     runs, foreign, untimed = collections.defaultdict(list), [], []
     for sample in samples:
@@ -206,25 +299,15 @@ def _unusable(samples):
             floors.append(floor)
             floor = sample["clock_bound_ms"][0] if sample["clock_bound_ms"] else floor
         for sample, floor in zip(reversed(run), reversed(floors)):
-            low, high = sample["clock_bound_ms"] or (floor, min(ceiling, sample["received_ms"]))
-            ceiling = high if sample["clock_bound_ms"] else ceiling
+            low, high = sample["clock_bound_ms"] or (-math.inf, sample["received_ms"])
             if sample["source_provenance"] != "eligible":
                 foreign.append((low, high, sample["source_provenance"] + "_source"))
             elif not sample["workout_mode"]:
                 foreign.append((low, high, "not_a_workout"))
             elif not sample["clock_bound_ms"]:
-                untimed.append((low, high, "untimed_" + sample["clock_status"]))
+                untimed.append((floor, min(high, ceiling), "untimed_" + sample["clock_status"]))
+            ceiling = high if sample["clock_bound_ms"] else ceiling
     return foreign, untimed
-
-
-def mostly_steady(trace):
-    """Whether the gate found the pulse steady in most of the windows it could judge.
-
-    Now and then a change slips past the gate. Where a pulse keeps changing there are few labels, so those make up more
-    of them. Use a file's labels only if this holds.
-    """
-    counts = trace["watch_steady_gate_meta"]["status_counts"]
-    return counts.get(gate.STATUS_STEADY, 0) > counts.get(gate.STATUS_TRANSIENT_HR, 0)
 
 
 def original(trace):
@@ -250,10 +333,11 @@ def _check(trace):
     need(set(trace) == _TRACE | {"watch_samples", "watch_lines", "watch_steady_gate_meta"} and trace["schema_version"] == 2,
          "not a schema 2 trace")
     need(set(trace["watch_lines"]) == {"taken", "malformed", "version", "epoch"}
-         and all(type(count) is int and count >= 0 for count in trace["watch_lines"].values()), "line counts")
-    listed = {}
+         and all(type(count) is int and count >= 0 for count in trace["watch_lines"].values())
+         and trace["watch_lines"]["taken"] >= len(trace["watch_samples"]), "line counts")
+    listed, given = {}, {}
     for sample in trace["watch_samples"]:
-        need(set(sample) == _SAMPLE, "fields of a reading")
+        need(set(sample) == set(SAMPLE), "fields of a reading")
         run, number, previous = (sample[name] for name in ("watch_clock_run_id", "number", "previous_sample_id"))
         for value in (sample["sample_id"], run, previous):
             need(value is None or type(value) is str and wire.ID.fullmatch(value), "an ID that is not a random UUID")
@@ -272,9 +356,21 @@ def _check(trace):
              and status in ("ok", *WHY_UNTIMED), "how well a time is known")
         need(bound is None or type(bound) is list and list(map(type, bound)) == [int, int]
              and bound[0] <= min(bound[1], sample["received_ms"]), "a clock bound")
+        # An elapsed clock ends after a day, so anything larger was counted from 1970 and would give the date away.
+        need(all(abs(at) <= DAY for at in (sample["received_ms"], *(bound or ()))), "a time that is not relative")
+        if status not in ("repeated", "no_watch_clock"):
+            need(given.setdefault((run, number), sample["sample_id"]) == sample["sample_id"], "a number given twice")
+    for sample in listed.values():
+        need(sample["clock_status"] == "repeated" or given.get(
+            (sample["watch_clock_run_id"], (sample["number"] or 0) - 1), sample["previous_sample_id"]) == sample["previous_sample_id"],
+            "a link that does not fit the count")
+    timed = sorted((*sample["clock_bound_ms"], sample["sample_id"]) for sample in listed.values() if sample["clock_bound_ms"])
+    edge = -1
     for row in trace["windows"]:
         need(_ROW | {"watch_readings", "watch_steady_gate"} <= set(row) <= _ROW | {
             "watch_readings", "watch_steady_gate", "green_ac_10hz"}, "fields of a row")
+        need(edge < row["start_s"] < row["end_s"] <= DAY / 1000 and (edge >= 0 or row["start_s"] == 0), "the order of the rows")
+        edge = row["start_s"]
         answer, readings = row["watch_steady_gate"], row["watch_readings"]
         need(answer["status"] in gate.ALL_STATUSES and answer["provisional"] is True
              and (answer["label_bpm"] is not None) == (answer["status"] == gate.STATUS_STEADY) == (not answer["reasons"]), "a label")
@@ -283,8 +379,30 @@ def _check(trace):
         inside = [listed.get(sample) for sample in readings["sample_ids"]]
         need(None not in inside and len({sample["watch_clock_run_id"] for sample in inside}) <= 1, "an unlisted reading")
         need([sample["number"] for sample in inside] == sorted({sample["number"] for sample in inside}), "the order of a window")
-        need(all(sample["clock_bound_ms"][0] < row["end_s"] * 1000 and sample["clock_bound_ms"][1] >= row["start_s"] * 1000
+        start, end = row["start_s"] * 1000, row["end_s"] * 1000
+        need(all(sample["clock_bound_ms"][0] < end and sample["clock_bound_ms"][1] >= start
                  for sample in inside if sample["clock_bound_ms"]), "a reading outside its window")
+        if readings["status"] == "complete":
+            sure = timed[bisect.bisect_left(timed, (start,)):bisect.bisect_left(timed, (end,))]
+            need({sample for _, latest, sample in sure if latest < end} <= set(readings["sample_ids"]), "a complete window that leaves one out")
+            # One before the window, every one in it, the one that closes it and the one that vouches for that.
+            need(not inside or all((inside[0]["watch_clock_run_id"], number) in given for number in range(
+                inside[0]["number"] - 1, inside[-1]["number"] + 3)), "a complete window with a gap in the count")
+    _plain(original(trace), need)
     again = label(original(trace), trace["watch_samples"])
     need(again["watch_steady_gate_meta"] == trace["watch_steady_gate_meta"] and [row["watch_steady_gate"] for row in again["windows"]]
          == [row["watch_steady_gate"] for row in trace["windows"]], "labels that do not follow from the listed readings")
+
+
+def _plain(node, need):
+    """The app's part may hold only its own names and words, and no number that could be a date."""
+    if isinstance(node, dict):
+        need(node.keys() <= _TRACE | _ROW | _PAIR | {"green_ac_10hz"}, "a name that the app does not use")
+        node = node.values()
+    if isinstance(node, str):
+        need(node in _WORDS, "a text that the app does not write")
+    elif node is not None and not isinstance(node, (bool, int, float)):
+        for item in node:
+            _plain(item, need)
+    elif node is not None:
+        need(abs(node) <= DAY, "a number that could be a date")

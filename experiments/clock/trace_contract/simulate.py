@@ -29,6 +29,7 @@ SCENARIOS = {
     "calm": ("steady", ()), "changing": ("changing", ()), "rare changes": ("rare", ("usual",)),
     "restarts": ("steady", ("usual", "restarts")), "Mac stays up": ("steady", ("usual", "Mac stays up")),
     "lossy": ("changing", ("usual", "lossy")), "storm": ("changing", _STORM), "strap": ("changing", ("usual", "strap")),
+    "late strap": ("steady", ("usual", "Mac stays up", "jumps", "strap", "late strap")),
     "desk": ("either", ("usual", "desk")), "slow workout": ("either", ("usual", "slow workout")),
     "replays": ("changing", ("usual", "restarts", "replays", "old readings")),
     "everything": ("changing", (*_STORM, "strap", "replays"))}
@@ -223,6 +224,9 @@ def simulate(kind, faults, seed):
         return {"sample_id": new_id(), "at_unix_us": reading.date_us, "workout_mode": workout, "source_provenance": reading.source,
                 **({"mbpm": round(reading.bpm * 1000)} if reading.source == "eligible" else {})}
 
+    # In `late strap` a strap's readings are handed over up to 90 s late, and a relaunched app is handed what it missed.
+    due = [reading.at + (rng.uniform(0, 90) if has("late strap") and reading.source != "eligible" else 0) for reading in readings]
+    missed = [index for index, reading in enumerate(readings) if reading.at >= clocks["watch"][0][0]]
     meant, given = {}, {}
     for k, (a, b, clock) in enumerate(() if has("desk") else clocks["watch"]):
         at(a + .05, watch_sends, clock, "hello")
@@ -233,10 +237,11 @@ def simulate(kind, faults, seed):
         first = next((i for i, reading in enumerate(readings) if reading.at >= a), len(readings))
         first -= min(first, rng.randint(1, 5)) if k and has("old readings") else 0
         noted, number, previous = a + 1, 0, None
-        for index in range(first, len(readings)):
-            noted = max(noted + .001, readings[index].at + rng.uniform(.5, 4))
+        for index in sorted(missed, key=due.__getitem__) if has("late strap") else range(first, len(readings)):
+            noted = max(noted + .001, due[index] + rng.uniform(.5, 4))
             if noted >= b:
                 break
+            missed.remove(index) if has("late strap") else None
             if has("hidden") and index % 8 == 0:
                 continue
             number += 1
@@ -367,6 +372,10 @@ class Script:
                  **({"previous_sample_id": self.previous} if self.previous else {}), **changes}
         self.previous, self.made[stamp["sample_id"]] = stamp["sample_id"], t
         return stamp
+
+    def ids(self, *moments):
+        """The IDs of the readings measured at these moments."""
+        return [sample for moment in moments for sample, made in self.made.items() if made == moment]
 
     def walk(self, start, end, bpm=lambda t: 70, **changes):
         """A reading every five seconds, sent one second after it was measured, and a check after each."""

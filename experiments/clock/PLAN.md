@@ -529,3 +529,36 @@ section is that run, unedited. **By the rules above, the contract frozen there i
   wrong. In `lossy` one file passed, with 17 wrong labels of 201. Few windows can be judged there, so a
   majority of them says little.
 - Gates 3, 4, 5 and 7 passed. Gate 6 passed too, and `workout_mode` proved idle as predicted.
+
+## Second contract lock
+
+Written before scoring seeds 200–399 of the new sessions and seeds 1000–1099 of the restart trial's simulator, one
+hundred for each of its ten scenarios. The 600 old schedules that had the fault are scored again. Scenarios, rivals and
+gates stay as they are unless named here.
+
+- **Closing reading.** A window is complete only if the reading after the one that closes it has arrived too, and has no
+  earlier date. An app that gives a stamp twice goes on counting, so the next number is either missing or belongs to
+  an older reading. No field is added. In development this cost 5–7 points of complete windows and no label.
+- **What each part is for.** New arms, once per walk on 200 schedules with the first of the two readings lost. A whole
+  stamp given twice with the next reading lost as well, which needs the closing rule. A number given twice without counting
+  on, which is the first decisive pair and needs `previous_sample_id`. The contract is scored without either.
+- **The label half is not repaired.** On 2,790 development sessions some seventy simple rules were tried on the tags around
+  a label, on nearby labels and on 20 s means. The best one, that six of ten windows judged within 30 s be steady
+  too, halved the wrong share to 0.5–0.9% and cost 4% of the steady labels. None is adopted, and the use rule is dropped.
+  Gate 2 stays as written and should fail again wherever the pulse keeps changing.
+- **Two clocks on the Mac.** Camera windows run on uptime, and lines are stamped by the clock that counts sleep. The first
+  version took one origin for both, which is wrong on a Mac that has ever slept. The simulator has no sleep and could
+  not show it.
+- **An independent review** of the frozen code broke more promises, all by means that the simulator lacked. A strap
+  reading was handed over late, after a Watch clock step of 30 ms or a relaunch. It was placed by its neighbours in the
+  count, and 36 windows around its true place kept their labels. Two sources with one date made the matcher skip a
+  reading or give up the run. The checker let through reversed rows, free text, a date, and a complete window with an ID
+  taken out. All are repaired and are tests now. A reading of another source without a time counts as measured
+  at any moment before it arrived.
+- **New scenario `late strap`.** A steady pulse, the faults of `strap` and `Mac stays up`, 1–3 Watch clock steps, strap
+  readings handed over up to 90 s late, and a relaunched app that is handed what it missed. It called for one more
+  refusal, taken from rule 3. A date that an earlier run may have shown gets no time. A reading that is late and
+  then lost leaves no trace in any line. Windows that miss such a one are counted apart, and gate 1 looks at the others.
+- **Decision, now for each half.** If gates 1 and 3 to 7 pass, the format, its bounds, the source check and the complete
+  windows are proposed for one signed device bench. The gate's labels go with it only for sessions like those in which
+  gate 2 passes. For a pulse that keeps changing the gate needs a trial of its own first.

@@ -19,14 +19,15 @@ from bridge.simulate import EPOCH
 
 from trace_contract import contract, simulate, wire
 
-SEEDS, BROKEN_SEEDS, ONCE = range(200), range(20000, 20100), range(100)
-SCHEDULES = [(name, seed) for name in evaluate_restarts.SCENARIOS
-             for seed in (evaluate_restarts.SINGLE if name in evaluate_restarts.ALL else evaluate_restarts.MIXED)]
-REPEATS = ("number", "ID", "both")  # what a faulty app gives to two readings
+SEEDS, BROKEN_SEEDS = range(200, 400), range(20100, 20200)  # 0-199 failed, see PLAN.md
+DEFECT = [(name, seed) for name in ("copies", "everything") for seed in evaluate_restarts.MIXED]  # where the old fault was
+FRESH = [(name, seed) for name in evaluate_restarts.SCENARIOS for seed in range(1000, 1100)]
+# What a faulty app gives to two readings. As often as the old app did, or once per walk with the first one lost.
+REPEATS = ("number", "ID", "both")
+ONCE = (*REPEATS, "both, next one lost", "number, not counted on")
 RESULTS = pathlib.Path(__file__).with_name("results.json")
 WORKERS = 2  # this Mac is shared
 CONSERVATIVE, STEADY = gate.POLICY_CONSERVATIVE_BRACKET, gate.STATUS_STEADY
-USED = "contract, mostly steady files"  # the contract with its rule for using a file
 WAYS = ("live", "clock only", "gate only", "old fields", "contract", "perfect clocks")
 
 
@@ -116,7 +117,7 @@ def score(name, seed, session, run, origin, spans, counts):
     for data, received in run.lines:
         receiver.receive(data, received)
     clocks = [(second, second) for second in range(math.ceil(run.up[0]), math.floor(run.up[1]) + 1)]
-    trace = receiver.trace(app, origin, clocks)
+    trace = receiver.trace(app, [start + origin for start, _ in spans], clocks)
     trace = json.loads(json.dumps(trace, allow_nan=False))
     ours, samples = counts["contract"], trace["watch_samples"]
     try:
@@ -136,14 +137,16 @@ def score(name, seed, session, run, origin, spans, counts):
             ours["wrong bounds"] += not low <= on_axis(readings[sample["sample_id"]].at) * 1000 <= high
             ours["within 100 ms"] += high - low <= 2000 * bounds.LIMIT + 2
     labels["contract"] = answers(trace)
-    labels[USED] = labels["contract"] if contract.mostly_steady(trace) else [None] * len(spans)
     ours.update("tag " + row["watch_steady_gate"]["status"] for row in trace["windows"])
     measured = [on_axis(reading.at) for reading in session.readings]
     for row, (start, end), bpm, true in zip(trace["windows"], spans, labels["contract"], truths):
         complete = row["watch_readings"]["status"] == "complete"
         inside = set(range(bisect.bisect_left(measured, start), bisect.bisect_left(measured, end)))
         ours["complete windows"] += complete
-        ours["wrong complete windows"] += complete and {session.meant[s] for s in row["watch_readings"]["sample_ids"]} != inside
+        if complete:
+            amiss = {session.meant[s] for s in row["watch_readings"]["sample_ids"]} ^ inside
+            ours["wrong complete windows"] += bool(amiss)
+            ours["wrong complete windows, no line mentions it"] += bool(amiss) and amiss.isdisjoint(session.meant[s] for s in run.got)
         if bpm is not None:
             counts["contract, complete windows only"]["labelled"] += complete
             counts["contract, complete windows only"]["over 2 BPM"] += complete and abs(bpm - true) > 2
@@ -188,11 +191,18 @@ class NoLink(contract.Receiver):
         return set()
 
 
+class NoClosing(contract.Receiver):
+    """Without asking whether the reading after the closing one arrived."""
+
+    def unconfirmed(self):
+        return set()
+
+
 def upgraded(session, seed, repeats=None, once=False):
     """Return [(mac, lines)] and {(sample_id, date): index in session.sensor}.
 
-    Every reading gets its own stamp, except that where the old app gave an ID twice this one repeats the `number`, the
-    `ID` or `both`. With `once`, each walk repeats one stamp of the reading just before, and that first reading is lost.
+    Every reading gets its own stamp, except that where the old app gave an ID twice this one repeats what `repeats`
+    names. With `once`, each walk repeats one stamp of the reading just before, and that first reading is lost.
     """
     ids, names, stamps, meant, gone = random.Random(f"upgraded/{seed}"), {}, {}, {}, set()
 
@@ -204,17 +214,21 @@ def upgraded(session, seed, repeats=None, once=False):
         handed[walk].append((index, number, date))
     for walk, readings in sorted(handed.items()):
         given, readings = [], sorted(readings)
-        twice = ids.randint(2, len(readings)) if once and len(readings) > 1 else 0
+        twice = ids.randint(3, len(readings)) if once and len(readings) > 2 else 0
         for count, (index, number, date) in enumerate(readings, 1):
             stamp = {"number": count, "previous": given[-1]["sample_id"] if given else None, "sample_id": new_id()}
             back = (count == twice) if once else count - number
             if back and repeats:
                 first = given[-back]
-                stamp = dict(first) if repeats == "both" else {**stamp, **(
-                    {"number": first["number"], **({"previous": None} if first["number"] == 1 else {})} if repeats == "number"
-                    else {"sample_id": first["sample_id"]})}
+                stamp = dict(first) if repeats.startswith("both") else {**stamp, "sample_id": first["sample_id"]} if (
+                    repeats == "ID") else {**stamp, "number": first["number"]}
+                if first["number"] == 1:
+                    stamp["previous"] = None
                 if once:
-                    gone.add((walk, readings[count - 2][1], readings[count - 2][2]))
+                    lost = readings[count - 2:count - 1] + (readings[count:count + 1] if repeats.endswith("lost") else [])
+                    gone.update((walk, *key) for _, *key in lost)
+            elif twice and count > twice and repeats.endswith("not counted on"):
+                stamp["number"] -= 1
             given.append(stamp)
             stamps[walk, number, date] = stamp
             meant[stamp["sample_id"], date] = index
@@ -272,7 +286,7 @@ def old_schedule(job):
     name, seed, repeats, once = job
     session, counts = restarts.simulate(*evaluate_restarts.SCENARIOS[name], seed, reuse=False), collections.defaultdict(Count)
     macs, meant = upgraded(session, seed, repeats, once)
-    ways = {"contract": contract.Receiver, "without the link": NoLink}
+    ways = {"contract": contract.Receiver, "without the link": NoLink, "without the closing rule": NoClosing}
     if not repeats:
         ways["sample_id alone"] = contract.Receiver
     for (mac, lines), run in zip(macs, session.receivers):
@@ -339,6 +353,7 @@ def scenario_row(counts, sessions):
         "readings": {"arrived": ours["readings"], "within_100_ms": ours["within 100 ms"], "wrong_bounds": ours["wrong bounds"],
                      **{status: ours["clock " + status] for status in ("ok", *contract.WHY_UNTIMED)}},
         "complete_windows": ours["complete windows"], "wrong_complete_windows": ours["wrong complete windows"],
+        "of_these_for_a_reading_that_no_line_mentions": ours["wrong complete windows, no line mentions it"],
         "files": ours["files"], "files_that_fail_the_check": ours["files that fail the check"],
         "files_with_rows_changed_or_dropped": ours["rows changed or dropped"], "files_with_lines_not_counted": ours["lines not counted"],
         "files_with_readings_not_listed_once": ours["readings not listed once"]}
@@ -387,9 +402,9 @@ def main():
     names = {**simulate.SCENARIOS, **simulate.BROKEN}
     new_jobs = [(name, seed) for name in simulate.SCENARIOS for seed in SEEDS] + [
         (name, seed) for name in simulate.BROKEN for seed in BROKEN_SEEDS]
-    old_jobs = [(*schedule, None, False) for schedule in SCHEDULES]
-    old_jobs += [(*schedule, repeats, False) for schedule in SCHEDULES if schedule[0] in ("copies", "everything") for repeats in REPEATS]
-    old_jobs += [("copies", seed, repeats, True) for seed in ONCE for repeats in REPEATS]
+    old_jobs = [(*schedule, repeats, False) for schedule in DEFECT for repeats in (None, *REPEATS)]
+    old_jobs += [(*schedule, None, False) for schedule in FRESH]
+    old_jobs += [(*schedule, repeats, True) for schedule in FRESH if schedule[0] in ("copies", "every") for repeats in ONCE]
     total, played = {name: collections.defaultdict(Count) for name in names}, collections.Counter()
     after, wrong = collections.defaultdict(lambda: collections.defaultdict(Count)), collections.defaultdict(list)
     with concurrent.futures.ProcessPoolExecutor(WORKERS) as pool:
@@ -400,7 +415,8 @@ def main():
                 total[name][way] += count
                 total[name][way]["worst"] = worst
         for (name, seed, repeats, once), counts in pool.map(old_schedule, old_jobs, chunksize=10):
-            app = f"app repeats {repeats}" + (" once per walk" if once else "") if repeats else "proper app"
+            app = f"app repeats {repeats}" + (" (once per walk)" if once else "") if repeats else "proper app"
+            app += "" if once or (name, seed) not in DEFECT else ", old schedules"
             for way, count in counts.items():
                 for arm in ("all", name):
                     after[app, arm][way] += count
@@ -413,7 +429,7 @@ def main():
         "new_sessions": {name: rows[name] for name in simulate.SCENARIOS},
         "broken_on_purpose": {name: rows[name] for name in simulate.BROKEN},
         "old_schedules": {
-            "before": before(), "schedules": len(SCHEDULES),
+            "before": before(), "schedules": {"old, copies and everything": len(DEFECT), "fresh": len(FRESH)},
             "after": {app: {name: {way: schedule_row(count) for way, count in ways.items()}
                             for (label, name), ways in after.items() if label == app} for app in dict.fromkeys(app for app, _ in after)},
             "first_sessions_with_a_wrong_window": {arm: where[:12] for arm, where in wrong.items()}},
@@ -450,19 +466,23 @@ def gates(results):
 
     calm, kept = new["calm"], results["broken_on_purpose"]["run IDs kept across restarts"]["ways"]["contract"]["kept"]
     return {
-        "1 IDs": {"wrong complete windows": {**missed("contract"), "new sessions": sum(row["wrong_complete_windows"] for row in new.values())},
+        "1 IDs": {"wrong complete windows": {**missed("contract"), "new sessions": sum(
+                      row["wrong_complete_windows"] - row["of_these_for_a_reading_that_no_line_mentions"] for row in new.values())},
+                  "and for a late reading that no line mentions": {
+                      name: row["of_these_for_a_reading_that_no_line_mentions"] for name, row in new.items()
+                      if row["of_these_for_a_reading_that_no_line_mentions"]},
                   "wrong bounds": sum(row["readings"]["wrong_bounds"] for row in new.values())
                   + sum(arms["all"]["contract"]["wrong_bounds"] for arms in after.values())},
-        "2 labels": labels("contract"), "2 labels, mostly steady files": labels(USED),
+        "2 labels": labels("contract"), "2 labels, perfect clocks": labels("perfect clocks"),
         "3 abstention": {"scenarios with a label it must not have": oversteps("contract")},
         "4 nothing dropped": not any(row[key] for row in results["new_sessions"].values() for key in row if key.startswith("files_")),
-        "5 yield": {"calm": {way: share(calm["ways"][way]["labelled"], calm["windows_with_readings_all_around"])
-                             for way in ("contract", USED)},
-                    **{name + ", kept": {way: new[name]["ways"][way]["kept"] for way in ("contract", USED, "old fields")}
+        "5 yield": {"calm": share(calm["ways"]["contract"]["labelled"], calm["windows_with_readings_all_around"]),
+                    **{name + ", kept": {way: new[name]["ways"][way]["kept"] for way in ("contract", "old fields")}
                        for name in ("restarts", "Mac stays up")}},
         "6 need": {**{way: {"mislabels": mislabels(way), "labels what it must not": oversteps(way), "gives up over 10 points": gives_up(way)}
                       for way in WAYS[:4]},
-                   "without run IDs": {"kept in restarts": kept}, "without the link": missed("without the link"),
+                   "without run IDs": {"kept while the Mac stays up": kept},
+                   "without the link": missed("without the link"), "without the closing rule": missed("without the closing rule"),
                    "sample_id alone": missed("sample_id alone"),
                    "labels gained by ignoring workout_mode": {name: [new[name]["ways"][way + ", flag ignored"]["labelled"]
                                                                      for way in ("contract", "perfect clocks")] for name in ("desk", "slow workout")}},

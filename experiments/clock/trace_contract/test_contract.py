@@ -126,12 +126,17 @@ def app(count, every=1):
                          "camera_bpm": 71.0, "watch": None} for k in range(count)]}
 
 
-def read(script, windows=7, every=20, origin=0, kind=contract.Receiver, lines=None):
-    """Feed a script's lines to a receiver and make a checked trace that has been through a file."""
+def fed(script, kind=contract.Receiver, lines=None):
     receiver = kind(script.mac)
     for data, received in script.lines if lines is None else lines:
         receiver.receive(data, received)
-    trace = json.loads(json.dumps(receiver.trace(app(windows, every), origin, [(s, s) for s in range(400)]), allow_nan=False))
+    return receiver
+
+
+def read(script, windows=7, every=20, lines=None):
+    """Feed a script's lines to a receiver and make a checked trace that has been through a file."""
+    trace = fed(script, lines=lines).trace(app(windows, every), [k * every for k in range(windows)], [(s, s) for s in range(400)])
+    trace = json.loads(json.dumps(trace, allow_nan=False))
     contract.check(trace)
     return trace
 
@@ -173,6 +178,7 @@ class Walks(unittest.TestCase):
         script.stamp(57)  # stamped at 58 and never heard of again
         trace = read(script.walk(60, 160))
         # Between 52 and 62 it could have been measured on either side of 60, so both of those windows stay open.
+        # So does the last one. The reading at 142 closes it, and the one at 147 must have arrived, which it has.
         self.assertEqual([row["watch_readings"]["status"] for row in trace["windows"]],
                          ["waiting", "complete", "waiting", "waiting", "complete", "complete", "complete"])
         self.assertEqual(tags(trace)[2:4], [STEADY, STEADY])  # ten seconds without a reading are allowed
@@ -221,6 +227,28 @@ class Walks(unittest.TestCase):
         self.assertEqual([(s["number"], s["clock_status"]) for s in trace["watch_samples"] if s["clock_status"] != "ok"], [(12, "stepped")])
         self.assertEqual(tags(trace)[2:6], [STEADY] * 4)
 
+    def test_a_mac_that_slept_before_the_trace_changes_nothing_and_one_that_sleeps_in_it_is_refused(self):
+        receiver, starts = fed(simulate.Script().walk(10, 160)), [20 * k for k in range(7)]
+        plain = receiver.trace(app(7, 20), starts, [(s, s) for s in range(200)])
+        # Uptime lags by the 5000 s this Mac slept earlier, and the two clocks are read up to a millisecond apart.
+        slept = receiver.trace(app(7, 20), [s - 5000 for s in starts], [(s - 5000, s + s % 2 * .001) for s in range(200)])
+        self.assertEqual(tags(slept), tags(plain))
+        for one, other in zip(plain["watch_samples"], slept["watch_samples"]):
+            self.assertTrue(other["clock_bound_ms"][0] <= one["clock_bound_ms"][0] <= one["clock_bound_ms"][1] <= other["clock_bound_ms"][1])
+        self.assertEqual([row["watch_readings"] for row in slept["windows"]], [row["watch_readings"] for row in plain["windows"]])
+        for clocks in ([(s, s + 30 * (s > 90)) for s in range(200)], []):
+            with self.assertRaisesRegex(ValueError, "slept"):
+                receiver.trace(app(7, 20), starts, clocks)
+
+    def test_rows_that_left_the_cameras_clock_are_refused(self):
+        # The app places rows by the wall clock and reads it again at every Start. Here it was put 8 s forward in a pause.
+        receiver, moved = fed(simulate.Script().walk(10, 160)), app(7, 20)
+        for row in moved["windows"][4:]:
+            row["start_s"] += 8
+            row["end_s"] += 8
+        with self.assertRaisesRegex(ValueError, "camera's clock"):
+            receiver.trace(moved, [20 * k for k in range(7)], [(s, s) for s in range(200)])
+
     def test_order_of_the_lines_does_not_matter(self):
         script = simulate.Script().walk(10, 70)
         script.new_watch(75)
@@ -246,30 +274,50 @@ class Walks(unittest.TestCase):
 class Identity(unittest.TestCase):
     """A reading that never arrived cannot be listed. The next one must show that it existed."""
 
-    def repeated(self, what):
+    def repeated(self, what, counts_on=True, next_lost=False):
         """The reading at 57 is lost, and the app gives its number, its ID or both to the one at 62."""
         script = simulate.Script().walk(10, 57)
         lost = script.stamp(57)
         script.say(63, {**script.stamp(62), **{name: lost[name] for name in what if name in lost}})
         if "sample_id" in what:
             script.previous = lost["sample_id"]
+        if not counts_on:
+            script.number -= 1
+        if next_lost:
+            script.stamp(67)
         script.say(64)
-        return script.walk(65, 160)
+        return script.walk(70 if next_lost else 65, 160)
 
-    def windows(self, script, kind):
-        receiver = kind(script.mac)
-        for line in script.lines:
-            receiver.receive(*line)
-        return receiver.complete([(20, 40), (40, 60), (60, 80)], [(s, s) for s in range(200)])
+    def windows(self, script, kind, *spans):
+        return fed(script, kind).complete(spans or [(20, 40), (40, 60), (60, 80)], [(s, s) for s in range(200)])
 
-    def test_a_repeated_number_passed_as_complete_and_the_link_shows_it(self):
-        for what in (("number",), ("number", "sample_id", "previous_sample_id")):
-            script = self.repeated(what)
-            before, around, _ = self.windows(script, evaluate.NoLink)
-            self.assertEqual((around["status"], len(around["sample_ids"])), ("complete", 3))  # 42, 47 and 52, but not 57
-            self.assertEqual({window["status"] for window in self.windows(script, contract.Receiver)}, {"broken"})
-            self.assertEqual({s["clock_status"] for s in read(script)["watch_samples"]}, {"repeated"})
-            self.assertEqual(before["status"], "complete")
+    WHOLE = ("number", "sample_id", "previous_sample_id")
+
+    def test_a_number_given_twice_without_counting_on_needs_the_link(self):
+        script = self.repeated(("number",), counts_on=False)
+        before, around, _ = self.windows(script, evaluate.NoLink)
+        self.assertEqual((before["status"], around["status"], len(around["sample_ids"])), ("complete", "complete", 3))  # not 57
+        self.assertEqual({window["status"] for window in self.windows(script, contract.Receiver)}, {"broken"})
+        self.assertEqual({s["clock_status"] for s in read(script)["watch_samples"]}, {"repeated"})
+
+    def test_a_whole_stamp_given_twice_needs_the_closing_rule_when_the_next_reading_is_lost_too(self):
+        script = self.repeated(self.WHOLE, next_lost=True)
+        self.assertEqual(self.windows(script, evaluate.NoClosing)[1], {"status": "complete", "sample_ids": script.ids(42, 47, 52)})
+        self.assertEqual([window["status"] for window in self.windows(script, contract.Receiver)], ["complete", "waiting", "waiting"])
+        # The case of the first scoring. The stamp is older, so the next number belongs to the reading at 57.
+        script = simulate.Script().walk(10, 52)
+        lost, kept = script.stamp(52), script.stamp(57)
+        script.say(58, kept)
+        script.say(63, {**script.stamp(62), **{name: lost[name] for name in self.WHOLE}})
+        script.stamp(67)
+        script.walk(70, 160)
+        self.assertEqual(self.windows(script, evaluate.NoClosing, (35, 55)), [{"status": "complete", "sample_ids": script.ids(37, 42, 47)}])
+        self.assertEqual(self.windows(script, contract.Receiver, (35, 55))[0]["status"], "waiting")
+
+    def test_a_repeat_that_counts_on_is_caught_either_way(self):
+        for what in (("number",), self.WHOLE):
+            for kind in (evaluate.NoLink, evaluate.NoClosing, contract.Receiver):
+                self.assertNotEqual(self.windows(self.repeated(what), kind)[1]["status"], "complete")
 
     def test_a_repeated_id_leaves_a_hole_in_the_count(self):
         script = self.repeated(("sample_id",))
@@ -317,7 +365,7 @@ class Sources(unittest.TestCase):
         self.assertEqual(tags(trace)[40:47], [STEADY] * 3 + [SPARSE] * 4)
         self.assertEqual(trace["windows"][80]["watch_readings"]["status"], "complete")  # it is known, only not usable
 
-    def test_an_unknown_source_without_a_time_is_placed_between_its_neighbours(self):
+    def test_an_unknown_source_without_a_time_may_lie_anywhere_before_it_arrived(self):
         script = simulate.Script().walk(10, 67)
         late = script.stamp(67, source_provenance="unknown")
         script.ahead = 40
@@ -325,7 +373,40 @@ class Sources(unittest.TestCase):
         trace = read(script.walk(70, 300), 200, 1)
         self.assertEqual([s["clock_status"] for s in trace["watch_samples"] if s["bpm"] is None], ["stepped"])
         seen = [row["start_s"] for row in trace["windows"] if row["watch_steady_gate"]["reasons"] == ["unknown_source"]]
-        self.assertEqual((seen[0], seen[-1]), (7, 93))  # it was measured between 62 and its arrival at 68.025
+        self.assertEqual((seen[0], seen[-1]), (0, 93))  # it arrived at 68.025, and the gate looks back 25 s
+
+    def test_a_strap_reading_handed_over_late_gets_no_window_a_label(self):
+        # From an independent review. It was measured at 50.5. First the Watch clock steps by only 30 ms in between, then
+        # the app is relaunched in between and no clock steps.
+        for relaunched in (False, True):
+            script = simulate.Script().walk(10, 99)
+            if relaunched:
+                script.new_watch(100.5)
+                script.walk(101, 130)
+            late = script.stamp(50.5, source_provenance="excluded")
+            script.ahead = 0 if relaunched else .03
+            script.say(132 if relaunched else 101, late)
+            trace = read(script.walk(135 if relaunched else 104, 300), 200, 1)
+            rows = trace["windows"]
+            self.assertEqual({tag for row, tag in zip(rows, tags(trace)) if row["start_s"] - 25 <= 50.5 <= row["end_s"] + 35}, {SOURCE})
+            self.assertNotIn("complete", {row["watch_readings"]["status"] for row in rows if row["start_s"] <= 50.5 < row["end_s"]})
+
+    def test_two_sources_with_one_date_are_two_readings(self):
+        for first, second in (("excluded", "excluded"), ("eligible", "excluded"), ("excluded", "eligible"), ("unknown", "eligible")):
+            script = simulate.Script().walk(10, 47)
+            script.say(48, script.stamp(47, source_provenance=first))
+            script.say(48.5, script.stamp(47, source_provenance=second))
+            trace = read(script.walk(50, 160))
+            self.assertEqual({s["clock_status"] for s in trace["watch_samples"]}, {"ok"})
+            self.assertEqual((trace["windows"][2]["watch_readings"]["status"], len(trace["windows"][2]["watch_readings"]["sample_ids"])), ("complete", 5))
+            self.assertEqual(trace["windows"][5]["watch_readings"]["status"], "complete")
+
+    def test_a_desk_reading_keeps_windows_open_that_it_may_belong_to(self):
+        script = simulate.Script().walk(10, 70)
+        script.line(71, desk={"sample_id": script.new_id(), "at_unix_us": simulate.UNIX + 50_000_000, "workout_mode": False,
+                              "source_provenance": "unknown"})
+        trace = read(script.walk(72, 160))
+        self.assertEqual([row["watch_readings"]["status"] for row in trace["windows"]], ["waiting", "unsure", "unsure", "unsure", *["complete"] * 3])
 
     def test_desk_readings_are_listed_and_never_used(self):
         script = simulate.Script()
@@ -360,13 +441,34 @@ class Replays(unittest.TestCase):
         old = script.lines
         script.new_mac(100)
         script.walk(101, 200)
-        receiver = contract.Receiver(script.mac)
-        for line in [(data, 5_000_000 + k) for k, (data, _) in enumerate(old)] + script.lines:
-            receiver.receive(*line)
+        receiver = fed(script, lines=[(data, 5_000_000 + k) for k, (data, _) in enumerate(old)] + script.lines)
         for sample in receiver.samples(0):
             low, high = sample["clock_bound_ms"]
             self.assertTrue(low <= (script.made[sample["sample_id"]] - 100) * 1000 <= high, sample)
         self.assertEqual(len(receiver.samples(0)), len(script.made))
+
+    def test_a_date_that_an_earlier_run_may_have_shown_gets_no_time(self):
+        # The app is down from 70 to 80 and the Watch clock steps back 6 s then. The reading measured at 74 carries the
+        # date that the clock shows again at 80, and the relaunched app hands it over at 84.
+        script = simulate.Script().walk(10, 70)
+        missed = script.stamp(74)
+        script.new_watch(75)
+        script.ahead = -6
+        script.say(75.1)
+        script.say(80.5)
+        script.say(84, {name: value for name, value in {**missed, "number": 1}.items() if name != "previous_sample_id"})
+        script.number, script.previous = 1, missed["sample_id"]
+        receiver = fed(script.walk(86, 190))
+        self.assertEqual([s["clock_status"] for s in receiver.samples(0) if s["sample_id"] == missed["sample_id"]], ["stepped"])
+        for sample in receiver.samples(0):
+            if sample["clock_bound_ms"]:
+                self.assertTrue(sample["clock_bound_ms"][0] <= script.made[sample["sample_id"]] * 1000 <= sample["clock_bound_ms"][1])
+        plain = receiver.timer
+        plain._settle()
+        plain.shown = dict.fromkeys(plain.shown, 0)
+        name = next(name for run, name in receiver.names.items() if run == script.watch)
+        low, high = plain._measured(name, missed["at_unix_us"], *min(plain.sends[name, 1])[:2])
+        self.assertAlmostEqual(low + script.watch_zero, 80, delta=.1)  # without the refusal it would be six seconds late
 
     def test_an_old_reading_offered_as_new_gets_no_time(self):
         script = simulate.Script().walk(10, 70)
@@ -375,6 +477,14 @@ class Replays(unittest.TestCase):
         script.say(81, script.stamp(67))  # from before this run of the app
         trace = read(script.walk(82, 190), 9)
         self.assertEqual([(s["number"], s["clock_status"]) for s in trace["watch_samples"] if s["clock_status"] != "ok"], [(1, "stepped")])
+        # It is the reading that the earlier run sent at 68, so the windows of that run lose nothing.
+        self.assertEqual([row["watch_readings"]["status"] for row in trace["windows"]][1:3], ["complete", "complete"])
+        script = simulate.Script().walk(10, 70)
+        script.new_watch(80)
+        script.say(80.1)
+        script.say(81, script.stamp(54.5))  # this one was never sent before, so [40, 60) lacks it
+        trace = read(script.walk(82, 190), 9)
+        self.assertEqual([row["watch_readings"]["status"] for row in trace["windows"]][1:3], ["unsure", "unsure"])
 
 
 class File(unittest.TestCase):
@@ -403,12 +513,28 @@ class File(unittest.TestCase):
                 (lambda t: t.pop("watch_lines"), "schema 2"),
                 (lambda t: t.update(watch_samples=None), "schema 2"),
                 (lambda t: t.update(windows=["steady"]), "fields of a row"),
+                (lambda t: t["windows"].clear(), "do not follow"),
                 (lambda t: row(t).update(start_s=None), "schema 2"),
                 (lambda t: t["watch_lines"].update(taken=-1), "line counts"),
+                (lambda t: t["watch_lines"].update(taken=0), "line counts"),
+                (lambda t: t["windows"].reverse(), "order of the rows"),
+                (lambda t: t["windows"].insert(3, copy.deepcopy(row(t, 2))), "order of the rows"),
+                (lambda t: [r.update(start_s=r["start_s"] + 1_767_323_045, end_s=r["end_s"] + 1_767_323_045) for r in t["windows"]],
+                 "order of the rows"),
+                (lambda t: t.update(decoder="Pulse v0.4 2026-12-29T15:00:00Z"), "text that the app"),
+                (lambda t: row(t).update(watch={"bpm": 70, "phone_clock_run_id": A}), "name that the app"),
+                (lambda t: row(t).update(watch={"bpm": 70, "observed_s": 1_767_323_045.5}), "could be a date"),
+                (lambda t: row(t).update(reasons=["a phone name"]), "text that the app"),
+                (lambda t: row(t)["watch_readings"]["sample_ids"].pop(1), "leaves one out"),
+                (lambda t: (t["watch_samples"].remove(sample(t, 7)), row(t)["watch_readings"]["sample_ids"].pop(1)), "gap in the count"),
                 (lambda t: sample(t).update(at_unix_us=1), "fields of a reading"),
                 (lambda t: sample(t).update(sample_id="017f22e2-79b0-7cc3-98c4-dc0c0c07398f"), "random UUID"),
                 (lambda t: sample(t).update(watch_clock_run_id="walk 1"), "random UUID"),
                 (lambda t: sample(t).update(sample_id=sample(t, 8)["sample_id"]), "listed twice"),
+                (lambda t: sample(t).update(number=sample(t, 8)["number"]), "number given twice"),
+                (lambda t: sample(t).update(previous_sample_id=sample(t, 3)["sample_id"]), "does not fit the count"),
+                (lambda t: sample(t).update(received_ms=1_767_323_045_000), "not relative"),
+                (lambda t: sample(t).update(clock_bound_ms=[-90_000_000, 57_000]), "not relative"),
                 (lambda t: sample(t).update(source_provenance="verified"), "source or mode"),
                 (lambda t: sample(t).update(workout_mode=1), "source or mode"),
                 (lambda t: sample(t).update(previous_sample_id=None), "number of a reading"),
@@ -426,7 +552,7 @@ class File(unittest.TestCase):
                 (lambda t: row(t, 0)["watch_steady_gate"].update(label_bpm=70.0), "a label"),
                 (lambda t: row(t)["watch_steady_gate"].update(label_bpm=71.0), "do not follow"),
                 (lambda t: sample(t).update(bpm=75.0), "do not follow"),
-                (lambda t: t["watch_samples"].pop(10), "unlisted reading"),
+                (lambda t: t["watch_samples"].pop(10), "unlisted reading|gap in the count"),
                 (lambda t: t["watch_samples"].pop(), "do not follow"),
                 (lambda t: t["watch_steady_gate_meta"]["config"].update(bracket_max_slope_bpm_s=1.0), "do not follow"),
                 (lambda t: row(t)["watch_readings"].update(status="waiting"), "readings of a window"),
@@ -444,18 +570,10 @@ class File(unittest.TestCase):
             self.assertNotIn(private, text)
 
     def test_a_restamped_row_or_an_input_is_never_changed(self):
-        script, plain = simulate.Script().walk(10, 160), app(7, 20)
-        receiver = contract.Receiver(script.mac)
-        for line in script.lines:
-            receiver.receive(*line)
+        plain = app(7, 20)
         kept = copy.deepcopy(plain)
-        receiver.trace(plain, 0, [(s, s) for s in range(200)])
+        fed(simulate.Script().walk(10, 160)).trace(plain, [20 * k for k in range(7)], [(s, s) for s in range(200)])
         self.assertEqual(plain, kept)
-
-    def test_mostly_steady(self):
-        for counts, answer in (({STEADY: 5, TRANSIENT: 4, SPARSE: 90}, True), ({STEADY: 5, TRANSIENT: 5}, False),
-                               ({CONTEXT: 3}, False), ({STEADY: 1}, True)):
-            self.assertEqual(contract.mostly_steady({"watch_steady_gate_meta": {"status_counts": counts}}), answer)
 
     @unittest.skipIf(sys.version_info < (3, 10), "the app needs Python 3.10")
     def test_the_apps_own_trace_at_5ba3b0e(self):
@@ -481,11 +599,9 @@ class File(unittest.TestCase):
         for t in range(12, 150, 5):
             live.pair(start + t, 70, "Relay", received=start + t + 1)
         made = json.loads(comparison.snapshot(live))
-        script = simulate.Script().walk(10, 200)
-        receiver = contract.Receiver(script.mac)
-        for line in script.lines:
-            receiver.receive(*line)
-        trace = json.loads(json.dumps(receiver.trace(made, 0, [(s, s) for s in range(200)]), allow_nan=False))
+        self.assertEqual((contract.CAMERAS, contract.REASONS), (comparison.CAMERAS, comparison.REASONS | {"other"}))
+        trace = fed(simulate.Script().walk(10, 200)).trace(made, list(range(130)), [(s, s) for s in range(200)])
+        trace = json.loads(json.dumps(trace, allow_nan=False))
         contract.check(trace)
         self.assertEqual(contract.original(trace), made)
         # Readings from 12 to 197 surround the windows that begin at 37 and later, up to the last at 129.
@@ -502,8 +618,9 @@ class Simulated(unittest.TestCase):
                     counts = evaluate.new_session((name, seed))[1]
                     ours = counts["contract"]
                     self.assertEqual([ours[key] for key in (
-                        "wrong complete windows", "wrong bounds", "from another source", "files that fail the check",
-                        "rows changed or dropped", "lines not counted", "readings not listed once")], [0] * 7)
+                        "wrong bounds", "from another source", "files that fail the check", "rows changed or dropped",
+                        "lines not counted", "readings not listed once")], [0] * 6)
+                    self.assertEqual(ours["wrong complete windows"], ours["wrong complete windows, no line mentions it"])
                     self.assertEqual(ours["labelled"] == 0, name in ("desk", "slow workout") or counts["perfect clocks"]["labelled"] == 0)
                     self.assertEqual(sum(ours["tag " + status] for status in gate.ALL_STATUSES), counts["all"]["windows"])
 
@@ -518,12 +635,10 @@ class Simulated(unittest.TestCase):
             self.assertEqual((counts["contract"]["wrong complete windows"], counts["contract"]["wrong bounds"]), (0, 0))
             self.assertGreater(counts["contract"]["complete windows"], 0)
             self.assertGreater(counts["sample_id alone"]["wrong complete windows"], 0)
-        with_link = without = 0
-        for seed in range(15003, 15013):
-            counts = evaluate.old_schedule(("copies", seed, "number", True))[1]
-            with_link += counts["contract"]["wrong complete windows"]
-            without += counts["without the link"]["wrong complete windows"]
-        self.assertEqual((with_link, without > 0), (0, True))
+        for repeats, way in (("number, not counted on", "without the link"), ("both, next one lost", "without the closing rule")):
+            found = [evaluate.old_schedule(("copies", seed, repeats, True))[1] for seed in range(15003, 15015)]
+            self.assertEqual(sum(counts["contract"]["wrong complete windows"] for counts in found), 0)
+            self.assertGreater(sum(counts[way]["wrong complete windows"] for counts in found), 0, way)
 
     def test_the_live_pairs_follow_the_live_rule(self):
         rng = random.Random(3)
@@ -537,21 +652,19 @@ class Simulated(unittest.TestCase):
                 self.assertEqual(row["watch"]["bpm"], decision.label_bpm)
 
 
-@unittest.skipUnless((HERE / "README.md").exists(), "no contract text yet")
 class Text(unittest.TestCase):
-    """The JSON shown in README.md is real."""
+    """What README.md shows is real."""
 
     def test_examples(self):
-        blocks = re.findall(r"```json\n(.*?)```", (HERE / "README.md").read_text(), re.S)
-        lines = [line for block in blocks for line in block.splitlines() if line.startswith('{"v":2')]
-        self.assertGreaterEqual(len(lines), 3)
-        for line in lines:
-            name = "phone_line" if "wall_unix_us" in line.split('"heard"')[0] and line.startswith('{"v":2,"phone') else (
-                "watch" if '"watch_clock_run_id"' in line[:40] else "phone_reply" if '"phone_clock_run_id"' in line else "mac_reply")
-            self.assertEqual(wire.encode(name, wire.decode(name, line.encode())).decode(), line)
-        shown = [json.loads(block) for block in blocks if not block.startswith('{"v":2')]
-        self.assertEqual(set(shown[0]), contract._SAMPLE)
-        self.assertTrue({"watch_readings", "watch_steady_gate"} <= set(shown[1]))
+        text = (HERE / "README.md").read_text()
+        line, desk, sample = (json.loads(block) for block in re.findall(r"```json\n(.*?)```", text, re.S))
+        for shown in (line, desk):
+            self.assertEqual(wire.decode("phone_line", wire.encode("phone_line", shown)), shown)
+        self.assertEqual(list(sample), contract.SAMPLE)
+        self.assertEqual({name: sample[name] for name in ("sample_id", "number", "previous_sample_id", "source_provenance", "workout_mode")},
+                         {name: value for name, value in line["relay"]["message"]["sample"].items() if name not in ("at_unix_us", "mbpm")})
+        for name in (*contract.WHY_UNTIMED, *contract.WINDOWS, *gate.ALL_STATUSES, *wire.SOURCES):
+            self.assertIn(f"`{name}`", text)
 
 
 if __name__ == "__main__":
