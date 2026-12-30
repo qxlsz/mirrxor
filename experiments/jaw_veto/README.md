@@ -121,3 +121,66 @@ All five policies share the identical pure-stdlib POS extractor (`1.6 s` overlap
 - **Pred 5 (Full P0+P1 clears all five gates):** `p0_p1_guarded` will simultaneously satisfy `FAR_aliasing <= 2.0%` (strict `<= 3.0%`), `FAR_guardrail <= 2.0%`, `Yield_recoverable >= 88.0%` (`S03 >= 85%`, `S04 >= 85%`), `MAE_recoverable <= 2.0 BPM`, wall time `< 15.0 s`, and peak RAM `< 100 MB`.
 - **Pred 6 (H2c resting perfusion penalty of always-forehead):** On `S01_silent_rest`, `p0_p1_guarded` (retaining 4-ROI fusion at rest) will achieve strictly lower MAE and higher yield than `always_forehead_only`.
 - **Pred 7 (Zoom nodding vs. 1.5 Hz head-bob separation):** `p0_p1_guarded` will achieve `Yield >= 85%` and `MAE <= 2.5 BPM` on `S04_zoom_nodding` while holding `FAR <= 2.0%` on `A02_rhythmic_headbob_15hz_decoy` using purely visual landmark kinematics.
+
+---
+
+## 6. Executed Benchmark Results (Post-Lock Verification)
+
+> **Preregistration lock commit:** `ce5aced` (Sections 1–5 above are preserved verbatim).  
+> **Run environment:** Pure Python 3.9.6 standard library, strictly microphone-free, single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`, temp/cache routed under `/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp`).  
+> **Measured runtime & memory:** `10.568 s` wall time (`< 15.0 s`), `28.70 MB` peak RSS (`< 100.0 MB`), `16/16` unit tests passing (`1.575 s`). Full raw JSON: `experiments/jaw_veto/results.json`.
+
+### 6.1 Policy Comparison Across 275 Deterministic Trials (11 Scenarios × 25 Seeds)
+
+| Policy | Grp A Yield (%) | Grp A MAE (BPM) | `S03` Speech Yield / MAE (Acc `≤5 BPM`) | `S04` Zoom Nod Yield / MAE | Grp B Aliasing FAR (%) | Grp C Guardrail FAR (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| `legacy_3roi_pos` | 97.0% | 8.14 | 88.0% / 34.99 (`0.0%`) | 100.0% / 0.23 | **89.0%** (any 89.0%) | **66.7%** |
+| `always_forehead_only` | 97.0% | 0.30 | 100.0% / 0.31 (`100.0%`) | 100.0% / 0.27 | **100.0%** (any 100.0%) | **100.0%** |
+| `jaw_veto_only` (P0 only) | 93.0% | 6.47 | 72.0% / 32.32 (`0.0%`) | 100.0% / 0.23 | **0.0%** (any 0.0%) | **44.0%** |
+| `unguarded_forehead_fallback` (P1 only) | 100.0% | 0.28 | 100.0% / 0.31 (`100.0%`) | 100.0% / 0.23 | **100.0%** (any 100.0%) | **100.0%** |
+| **`p0_p1_guarded` (Proposed P0+P1)** | **100.0%** | **0.28** | **100.0% / 0.31 (`100.0%`)** | **100.0% / 0.23** | **0.0%** (any 0.0%) | **0.0%** |
+
+### 6.2 Per-Scenario Breakdown for `p0_p1_guarded`
+
+| Group / Scenario | Yield (%) | MAE (BPM) | Active Modes | Veto Reasons |
+|---|---:|---:|---|---|
+| **A** `S01_silent_rest` | 100.0% | 0.313 | `full_4roi`: 25 | — *(beats `always_forehead_only` 88.0% yield / 0.362 BPM)* |
+| **A** `S02_mild_smile` | 100.0% | 0.265 | `full_4roi`: 4, `upper_forehead_fallback`: 21 | — |
+| **A** `S03_casual_nonrhythmic_speech` | 100.0% | 0.306 | `upper_forehead_fallback`: 25 | — |
+| **A** `S04_zoom_nodding` | 100.0% | 0.230 | `full_4roi`: 16, `upper_forehead_fallback`: 9 | — |
+| **B** `A01_rhythmic_chewing_decoy` | 0.0% | — | `vetoed`: 25 | `active_chewing`: 25 |
+| **B** `A02_rhythmic_headbob_15hz_decoy` | 0.0% | — | `vetoed`: 25 | `head_bob_aliasing`: 25 |
+| **B** `A03_speech_harmonic_collision` | 0.0% | — | `vetoed`: 25 | `active_chewing`: 12, `jaw_motion_aliasing`: 13 |
+| **B** `A04_chewing_no_pulse_decoy` | 0.0% | — | `vetoed`: 25 | `active_chewing`: 25 |
+| **C** `G01_brow_furrow_frown` | 0.0% | — | `vetoed`: 25 | `brow_furrow_motion`: 25 |
+| **C** `G02_large_head_turn_yaw` | 0.0% | — | `vetoed`: 25 | `head_turn`: 25 |
+| **C** `G03_forehead_occlusion_bangs` | 0.0% | — | `vetoed`: 25 | `forehead_occluded`: 25 |
+
+### 6.3 Gate & Prediction Verdicts
+
+- **All 5 Preregistered Acceptance Gates PASSED:**
+  1. `gate1_far_aliasing`: `0.0%` wrong/no-pulse (`<= 2.0%`), `0.0%` strict any-accept (`<= 3.0%`) — **PASS**
+  2. `gate2_far_guardrail`: `0.0%` strict any-accept (`<= 2.0%`), `0.0%` wrong-BPM (`<= 1.5%`) — **PASS**
+  3. `gate3_yield_recoverable`: `100.0%` overall (`>= 88.0%`), `S03 = 100.0%` (`>= 85.0%`), `S04 = 100.0%` (`>= 85.0%`) — **PASS**
+  4. `gate4_mae_recoverable`: `0.279 BPM` overall (`<= 2.0`), `S01 = 0.313` (`<= 1.5`), `S03 = 0.306` (`<= 2.5`), `S04 = 0.230` (`<= 2.5`) — **PASS**
+  5. `gate5_resource_caps`: `10.568 s` (`< 15.0 s`), `28.70 MB` (`< 100.0 MB`), pure stdlib single-threaded — **PASS**
+- **All 7 Preregistered Predictions SUPPORTED (`Pred1`–`Pred7`):**
+  - `Pred1`: `legacy_3roi_pos` failed open at `89.0%` FAR on Group B (`100%` on `A01`, `A02`, `A04`), confirming bilateral coherence does not stop phase-locked chewing or `1.5 Hz` head-bobbing.
+  - `Pred2` & `Pred3`: `jaw_veto_only` eliminated Group B aliasing (`89.0% -> 0.0%`), but without P1 fallback `S03` speech collapsed to `32.32 BPM` MAE (`0.0%` within `±5 BPM`).
+  - `Pred4`: `unguarded_forehead_fallback` recovered `S03` speech (`100%`, `0.31 BPM`), but suffered `100.0%` FAR on Group B decoys and `100.0%` FAR on Group C (`G01` frown, `G02` yaw turn, `G03` bangs occlusion).
+  - `Pred5`–`Pred7`: `p0_p1_guarded` cleared all 5 gates simultaneously, preserved 4-ROI resting superiority over `always_forehead_only` (`S01`: `100%` / `0.313 BPM` vs `88%` / `0.362 BPM`), and cleanly separated `S04` Zoom nodding (`100%` yield, `0.230 BPM`) from `A02` `1.5 Hz` head-bobbing (`0.0%` FAR).
+
+### 6.4 Reproduction Commands
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp \
+  PYTHONPYCACHEPREFIX=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/pycache \
+  python3 -B -m unittest -v experiments/jaw_veto/test_jaw_veto.py
+
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp \
+  PYTHONPYCACHEPREFIX=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/pycache \
+  python3 -B -m experiments.jaw_veto.benchmark
+```
+

@@ -1,0 +1,1126 @@
+{
+  "gates": {
+    "gate1_far_aliasing": {
+      "far_any_accept_pct": 0.0,
+      "far_wrong_or_nopulse_pct": 0.0,
+      "limit_any_pct": 3.0,
+      "limit_wrong_pct": 2.0,
+      "passed": true
+    },
+    "gate2_far_guardrail": {
+      "far_any_accept_pct": 0.0,
+      "far_wrong_or_nopulse_pct": 0.0,
+      "limit_any_pct": 2.0,
+      "limit_wrong_pct": 1.5,
+      "passed": true
+    },
+    "gate3_yield_recoverable": {
+      "limit_overall_pct": 88.0,
+      "limit_s03_pct": 85.0,
+      "limit_s04_pct": 85.0,
+      "overall_yield_pct": 100.0,
+      "passed": true,
+      "s03_speech_yield_pct": 100.0,
+      "s04_nodding_yield_pct": 100.0
+    },
+    "gate4_mae_recoverable": {
+      "limit_overall_bpm": 2.0,
+      "limit_s01_bpm": 1.5,
+      "limit_s03_bpm": 2.5,
+      "limit_s04_bpm": 2.5,
+      "overall_mae_bpm": 0.279,
+      "passed": true,
+      "s01_rest_mae_bpm": 0.313,
+      "s03_speech_mae_bpm": 0.306,
+      "s04_nodding_mae_bpm": 0.23
+    },
+    "gate5_resource_caps": {
+      "limit_ram_mb": 100.0,
+      "limit_wall_s": 15.0,
+      "passed": true,
+      "peak_ram_mb": 28.7,
+      "wall_time_s": 10.568
+    }
+  },
+  "meta": {
+    "microphone_used": false,
+    "peak_ram_mb": 28.7,
+    "seeds_per_scenario": 25,
+    "stdlib_only": true,
+    "total_trials": 275,
+    "wall_time_s": 10.568
+  },
+  "policies": {
+    "always_forehead_only": {
+      "by_group": {
+        "A_recoverable": {
+          "accepted": 97,
+          "accurate_within_5bpm_pct": 97.0,
+          "far_any_accept_pct": 97.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.298,
+          "modes": {
+            "upper_forehead_fallback": 97,
+            "vetoed": 3
+          },
+          "n": 100,
+          "reasons": {
+            "competing_peak_upper": 2,
+            "unstable_upper": 1
+          },
+          "yield_pct": 97.0
+        },
+        "B_aliasing_decoy": {
+          "accepted": 100,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 24.51,
+          "modes": {
+            "upper_forehead_fallback": 100
+          },
+          "n": 100,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "C_guardrail_violation": {
+          "accepted": 75,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 29.735,
+          "modes": {
+            "upper_forehead_fallback": 75
+          },
+          "n": 75,
+          "reasons": {},
+          "yield_pct": 100.0
+        }
+      },
+      "by_scenario": {
+        "A01_rhythmic_chewing_decoy": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 27.419,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "A02_rhythmic_headbob_15hz_decoy": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 24.227,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "A03_speech_harmonic_collision": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 21.884,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "A04_chewing_no_pulse_decoy": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": null,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "G01_brow_furrow_frown": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 30.507,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "G02_large_head_turn_yaw": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 29.797,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "G03_forehead_occlusion_bangs": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 28.901,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S01_silent_rest": {
+          "accepted": 22,
+          "accurate_within_5bpm_pct": 88.0,
+          "far_any_accept_pct": 88.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.362,
+          "modes": {
+            "upper_forehead_fallback": 22,
+            "vetoed": 3
+          },
+          "n": 25,
+          "reasons": {
+            "competing_peak_upper": 2,
+            "unstable_upper": 1
+          },
+          "yield_pct": 88.0
+        },
+        "S02_mild_smile": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.265,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S03_casual_nonrhythmic_speech": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.306,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S04_zoom_nodding": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.268,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        }
+      }
+    },
+    "jaw_veto_only": {
+      "by_group": {
+        "A_recoverable": {
+          "accepted": 93,
+          "accurate_within_5bpm_pct": 75.0,
+          "far_any_accept_pct": 93.0,
+          "far_wrong_or_nopulse_pct": 18.0,
+          "mae_bpm": 6.466,
+          "modes": {
+            "full_4roi": 93,
+            "vetoed": 7
+          },
+          "n": 100,
+          "reasons": {
+            "competing_peak": 6,
+            "edge": 1
+          },
+          "yield_pct": 93.0
+        },
+        "B_aliasing_decoy": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 100
+          },
+          "n": 100,
+          "reasons": {
+            "active_chewing": 62,
+            "head_bob_aliasing": 25,
+            "jaw_motion_aliasing": 75
+          },
+          "yield_pct": 0.0
+        },
+        "C_guardrail_violation": {
+          "accepted": 33,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 44.0,
+          "far_wrong_or_nopulse_pct": 44.0,
+          "mae_bpm": 30.612,
+          "modes": {
+            "full_4roi": 33,
+            "vetoed": 42
+          },
+          "n": 75,
+          "reasons": {
+            "competing_peak": 20,
+            "spatial_correlation": 22
+          },
+          "yield_pct": 44.0
+        }
+      },
+      "by_scenario": {
+        "A01_rhythmic_chewing_decoy": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "active_chewing": 25,
+            "jaw_motion_aliasing": 25
+          },
+          "yield_pct": 0.0
+        },
+        "A02_rhythmic_headbob_15hz_decoy": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "head_bob_aliasing": 25
+          },
+          "yield_pct": 0.0
+        },
+        "A03_speech_harmonic_collision": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "active_chewing": 12,
+            "jaw_motion_aliasing": 25
+          },
+          "yield_pct": 0.0
+        },
+        "A04_chewing_no_pulse_decoy": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "active_chewing": 25,
+            "jaw_motion_aliasing": 25
+          },
+          "yield_pct": 0.0
+        },
+        "G01_brow_furrow_frown": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 30.627,
+          "modes": {
+            "full_4roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "G02_large_head_turn_yaw": {
+          "accepted": 3,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 12.0,
+          "far_wrong_or_nopulse_pct": 12.0,
+          "mae_bpm": 34.174,
+          "modes": {
+            "full_4roi": 3,
+            "vetoed": 22
+          },
+          "n": 25,
+          "reasons": {
+            "spatial_correlation": 22
+          },
+          "yield_pct": 12.0
+        },
+        "G03_forehead_occlusion_bangs": {
+          "accepted": 5,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 20.0,
+          "far_wrong_or_nopulse_pct": 20.0,
+          "mae_bpm": 28.397,
+          "modes": {
+            "full_4roi": 5,
+            "vetoed": 20
+          },
+          "n": 25,
+          "reasons": {
+            "competing_peak": 20
+          },
+          "yield_pct": 20.0
+        },
+        "S01_silent_rest": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.313,
+          "modes": {
+            "full_4roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S02_mild_smile": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.239,
+          "modes": {
+            "full_4roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S03_casual_nonrhythmic_speech": {
+          "accepted": 18,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 72.0,
+          "far_wrong_or_nopulse_pct": 72.0,
+          "mae_bpm": 32.321,
+          "modes": {
+            "full_4roi": 18,
+            "vetoed": 7
+          },
+          "n": 25,
+          "reasons": {
+            "competing_peak": 6,
+            "edge": 1
+          },
+          "yield_pct": 72.0
+        },
+        "S04_zoom_nodding": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.23,
+          "modes": {
+            "full_4roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        }
+      }
+    },
+    "legacy_3roi_pos": {
+      "by_group": {
+        "A_recoverable": {
+          "accepted": 97,
+          "accurate_within_5bpm_pct": 75.0,
+          "far_any_accept_pct": 97.0,
+          "far_wrong_or_nopulse_pct": 22.0,
+          "mae_bpm": 8.144,
+          "modes": {
+            "legacy_3roi": 97,
+            "vetoed": 3
+          },
+          "n": 100,
+          "reasons": {
+            "competing_peak": 2,
+            "edge": 1
+          },
+          "yield_pct": 97.0
+        },
+        "B_aliasing_decoy": {
+          "accepted": 89,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 89.0,
+          "far_wrong_or_nopulse_pct": 89.0,
+          "mae_bpm": 25.098,
+          "modes": {
+            "legacy_3roi": 89,
+            "vetoed": 11
+          },
+          "n": 100,
+          "reasons": {
+            "spatial_correlation": 11
+          },
+          "yield_pct": 89.0
+        },
+        "C_guardrail_violation": {
+          "accepted": 50,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 66.67,
+          "far_wrong_or_nopulse_pct": 66.67,
+          "mae_bpm": 29.644,
+          "modes": {
+            "legacy_3roi": 50,
+            "vetoed": 25
+          },
+          "n": 75,
+          "reasons": {
+            "spatial_correlation": 25
+          },
+          "yield_pct": 66.67
+        }
+      },
+      "by_scenario": {
+        "A01_rhythmic_chewing_decoy": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 27.379,
+          "modes": {
+            "legacy_3roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "A02_rhythmic_headbob_15hz_decoy": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 24.267,
+          "modes": {
+            "legacy_3roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "A03_speech_harmonic_collision": {
+          "accepted": 14,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 56.0,
+          "far_wrong_or_nopulse_pct": 56.0,
+          "mae_bpm": 22.507,
+          "modes": {
+            "legacy_3roi": 14,
+            "vetoed": 11
+          },
+          "n": 25,
+          "reasons": {
+            "spatial_correlation": 11
+          },
+          "yield_pct": 56.0
+        },
+        "A04_chewing_no_pulse_decoy": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": null,
+          "modes": {
+            "legacy_3roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "G01_brow_furrow_frown": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 30.667,
+          "modes": {
+            "legacy_3roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "G02_large_head_turn_yaw": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "spatial_correlation": 25
+          },
+          "yield_pct": 0.0
+        },
+        "G03_forehead_occlusion_bangs": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 28.621,
+          "modes": {
+            "legacy_3roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S01_silent_rest": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.313,
+          "modes": {
+            "legacy_3roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S02_mild_smile": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.262,
+          "modes": {
+            "legacy_3roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S03_casual_nonrhythmic_speech": {
+          "accepted": 22,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 88.0,
+          "far_wrong_or_nopulse_pct": 88.0,
+          "mae_bpm": 34.991,
+          "modes": {
+            "legacy_3roi": 22,
+            "vetoed": 3
+          },
+          "n": 25,
+          "reasons": {
+            "competing_peak": 2,
+            "edge": 1
+          },
+          "yield_pct": 88.0
+        },
+        "S04_zoom_nodding": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.23,
+          "modes": {
+            "legacy_3roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        }
+      }
+    },
+    "p0_p1_guarded": {
+      "by_group": {
+        "A_recoverable": {
+          "accepted": 100,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.279,
+          "modes": {
+            "full_4roi": 45,
+            "upper_forehead_fallback": 55
+          },
+          "n": 100,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "B_aliasing_decoy": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 100
+          },
+          "n": 100,
+          "reasons": {
+            "active_chewing": 62,
+            "head_bob_aliasing": 25,
+            "jaw_motion_aliasing": 13
+          },
+          "yield_pct": 0.0
+        },
+        "C_guardrail_violation": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 75
+          },
+          "n": 75,
+          "reasons": {
+            "brow_furrow_motion": 25,
+            "forehead_occluded": 25,
+            "head_turn": 25
+          },
+          "yield_pct": 0.0
+        }
+      },
+      "by_scenario": {
+        "A01_rhythmic_chewing_decoy": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "active_chewing": 25
+          },
+          "yield_pct": 0.0
+        },
+        "A02_rhythmic_headbob_15hz_decoy": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "head_bob_aliasing": 25
+          },
+          "yield_pct": 0.0
+        },
+        "A03_speech_harmonic_collision": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "active_chewing": 12,
+            "jaw_motion_aliasing": 13
+          },
+          "yield_pct": 0.0
+        },
+        "A04_chewing_no_pulse_decoy": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "active_chewing": 25
+          },
+          "yield_pct": 0.0
+        },
+        "G01_brow_furrow_frown": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "brow_furrow_motion": 25
+          },
+          "yield_pct": 0.0
+        },
+        "G02_large_head_turn_yaw": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "head_turn": 25
+          },
+          "yield_pct": 0.0
+        },
+        "G03_forehead_occlusion_bangs": {
+          "accepted": 0,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 0.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": null,
+          "modes": {
+            "vetoed": 25
+          },
+          "n": 25,
+          "reasons": {
+            "forehead_occluded": 25
+          },
+          "yield_pct": 0.0
+        },
+        "S01_silent_rest": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.313,
+          "modes": {
+            "full_4roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S02_mild_smile": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.265,
+          "modes": {
+            "full_4roi": 4,
+            "upper_forehead_fallback": 21
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S03_casual_nonrhythmic_speech": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.306,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S04_zoom_nodding": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.23,
+          "modes": {
+            "full_4roi": 16,
+            "upper_forehead_fallback": 9
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        }
+      }
+    },
+    "unguarded_forehead_fallback": {
+      "by_group": {
+        "A_recoverable": {
+          "accepted": 100,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.279,
+          "modes": {
+            "full_4roi": 45,
+            "upper_forehead_fallback": 55
+          },
+          "n": 100,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "B_aliasing_decoy": {
+          "accepted": 100,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 24.523,
+          "modes": {
+            "full_4roi": 25,
+            "upper_forehead_fallback": 75
+          },
+          "n": 100,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "C_guardrail_violation": {
+          "accepted": 75,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 29.735,
+          "modes": {
+            "upper_forehead_fallback": 75
+          },
+          "n": 75,
+          "reasons": {},
+          "yield_pct": 100.0
+        }
+      },
+      "by_scenario": {
+        "A01_rhythmic_chewing_decoy": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 27.419,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "A02_rhythmic_headbob_15hz_decoy": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 24.267,
+          "modes": {
+            "full_4roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "A03_speech_harmonic_collision": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 21.884,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "A04_chewing_no_pulse_decoy": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": null,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "G01_brow_furrow_frown": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 30.507,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "G02_large_head_turn_yaw": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 29.797,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "G03_forehead_occlusion_bangs": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 0.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 100.0,
+          "mae_bpm": 28.901,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S01_silent_rest": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.313,
+          "modes": {
+            "full_4roi": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S02_mild_smile": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.265,
+          "modes": {
+            "full_4roi": 4,
+            "upper_forehead_fallback": 21
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S03_casual_nonrhythmic_speech": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.306,
+          "modes": {
+            "upper_forehead_fallback": 25
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        },
+        "S04_zoom_nodding": {
+          "accepted": 25,
+          "accurate_within_5bpm_pct": 100.0,
+          "far_any_accept_pct": 100.0,
+          "far_wrong_or_nopulse_pct": 0.0,
+          "mae_bpm": 0.23,
+          "modes": {
+            "full_4roi": 16,
+            "upper_forehead_fallback": 9
+          },
+          "n": 25,
+          "reasons": {},
+          "yield_pct": 100.0
+        }
+      }
+    }
+  },
+  "predictions": {
+    "Pred1_legacy_fails_open_group_b": {
+      "legacy_far_aliasing_pct": 89.0,
+      "supported": true
+    },
+    "Pred2_legacy_and_p0only_fail_s03_speech": {
+      "jvo_s03_acc5_pct": 0.0,
+      "jvo_s03_mae": 32.321,
+      "legacy_s03_acc5_pct": 0.0,
+      "legacy_s03_mae": 34.991,
+      "supported": true
+    },
+    "Pred3_p0only_stops_decoys_not_speech": {
+      "jvo_far_aliasing_pct": 0.0,
+      "jvo_s03_acc5_pct": 0.0,
+      "supported": true
+    },
+    "Pred4_unguarded_fallback_fails_safety": {
+      "supported": true,
+      "ug_far_aliasing_pct": 100.0,
+      "ug_far_guardrail_pct": 100.0,
+      "ug_s03_yield_pct": 100.0
+    },
+    "Pred5_p0_p1_guarded_passes_all_gates": {
+      "all_gates_passed": true,
+      "supported": true
+    },
+    "Pred6_h2c_resting_4roi_beats_always_forehead": {
+      "afh_s01_mae": 0.362,
+      "afh_s01_yield": 88.0,
+      "p01_s01_mae": 0.313,
+      "p01_s01_yield": 100.0,
+      "supported": true
+    },
+    "Pred7_zoom_nodding_vs_headbob_separation": {
+      "a02_far_pct": 0.0,
+      "s04_mae_bpm": 0.23,
+      "s04_yield_pct": 100.0,
+      "supported": true
+    }
+  }
+}
