@@ -16,12 +16,13 @@ decision.
 Python 3.9 or later, standard library only. From the project root:
 
 ```sh
-python3 -m unittest bench.test_bench bench.test_export bench.test_change_gates bench.test_fairness_gates bench.test_unified_parity bench.test_hardening_gates
+python3 -m unittest bench.test_bench bench.test_export bench.test_change_gates bench.test_fairness_gates bench.test_unified_parity bench.test_hardening_gates bench.test_compression_guard
 python3 -m bench aggregate --format markdown
 python3 -m bench validate bench/fixtures/synthetic_windows.jsonl
 python3 -m bench score bench/fixtures/synthetic_windows.jsonl --min-group-people 3 --format markdown
 python3 -m bench change-gates --synthetic --cohorts 200 --people 60 --seed 0 --format markdown
 python3 -m bench fairness-gates --synthetic --cohorts 200 --people-per-stratum 15 --windows-per-person 12 --seed 0 --format markdown
+python3 -m bench compression-check bench/fixtures/compression_guard_vectors.json --format markdown
 ```
 
 Standalone adversarial audit harnesses can be invoked directly via
@@ -36,6 +37,7 @@ Standalone adversarial audit harnesses can be invoked directly via
 | `score FILE` | Window file | JSON or Markdown report |
 | `change-gates [FILE \| --synthetic]` | Window file or built-in synthetic cohorts | JSON or Markdown pulse-change gate report (G2–G4) |
 | `fairness-gates [FILE \| --synthetic]` | Window file or built-in 6-profile synthetic cohorts | JSON or Markdown dual-metric skin-tone fairness gate report (G1–G6) |
+| `compression-check [SPEC \| --codec ...]` | JSON spec, batch array, vector bundle, stdin (`-`), or CLI metadata flags | JSON or Markdown 0.015 bppf compression preflight report (optional `--strict` exit status 2 on reject) |
 
 `score` and `validate` accept `--baseline` and `--baseline-condition`.
 `score` also accepts `--min-group-people`, `--seed` and `--resamples`.
@@ -591,3 +593,16 @@ unchanged.
   RSS `< 150 MB`, external caches/temp only under
   `/Volumes/bujji1/delete_me_qxlsz/mirrxor`, and verified author/committer
   `qxlsz <qxlsz@users.noreply.github.com>`.
+
+### Post-port verification (atop `origin/main` `e36c690`)
+
+Executed strictly single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`), pure Python 3.9.6 stdlib, with
+`$TMPDIR` under `/Volumes/bujji1/delete_me_qxlsz/mirrxor` and cleaned up on
+exit:
+
+- **Documented exit-0 bench suite (forward, 129 tests = 115 existing + 14 `compression_guard`):** **129/129 OK** (0 failures, 0 skips, exit `0`), `20.567 s` (`20.64 s` real), peak RSS **`46.73 MiB`** (`49,004,544` bytes).
+- **Documented exit-0 bench suite (reverse, 129 tests reversed):** **129/129 OK** (0 failures, 0 skips, exit `0`), `18.775 s` (`18.87 s` real), peak RSS **`47.41 MiB`** (`49,709,056` bytes).
+- **30/30 Python-vs-Node JS JSON parity:** **30/30 exact match** (`V01`–`V30`) via `python3 -m bench.test_compression_guard --js-parity` against `057334f:webapp/public/compression_guard.mjs` staged read-only in `$TMPDIR`.
+- **Unmodified adversarial audits:** `bench/test_unified_audit.py` (**35 PASS / 1 SKIP**, `OLDER_40` digest exact) and `bench/test_unified_reaudit.py` (**18/28 live**, all 5 blockers + `OTHER_40` + `L3` passing), both files byte-identical to `e36c690`.
+- **Scope & fast-forward readiness:** `git diff --name-only e36c690..HEAD` touches `bench/` only; `origin/main` (`e36c690`) is an exact ancestor.
