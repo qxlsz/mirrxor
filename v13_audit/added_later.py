@@ -6,6 +6,7 @@
                                               chosen without v0.4
     paint   H --mine P                        the same real pulses in four colours, through the stored heads
     bars    H --repo R --mine P               the stored v0.13 scores against the published v0.12 thresholds
+    vetoes  --mine P                          which part of the vetoes proposed for v0.14 costs the real pulses
     recipe  --source S --binary B --arm A     the locked training code on invented people whose blood has the colour measured in FIT,
                                               with the training colours as locked and corrected
     steps   --source S --binary B --arm A     from v0.12 to v0.13 on the invented people of check M, one change at a time
@@ -149,8 +150,28 @@ def cmd_bars(a):
             s = A.counted(dict(r, margin=r['margin']+np.array([lower[str(m)] for m in r['model']])))
             cells, severe = cells+1, severe+(s['added'] >= .05*s['windows'])
             failed += [] if A.passes(g, c, s) else [f'{g} {c}']
-    return dict(released={k: sum(A.side(abs(r['rate']-r['label'])) == k for r in out) for k in ('within5', '6to10', 'over10')}, negatives_read_by_the_head=read(False), tones_read_by_the_head=read(True),
+    score = [r['margin']+new[r['fold']] for r in mine['windows'] if r['usable'] and r['v04'] is None and r['admitted'] and abs(r['rate']-r['label']) <= 5]
+    return dict(right_picks=len(score), their_median_score=round(float(np.median(score)), 2), released={k: sum(A.side(abs(r['rate']-r['label'])) == k for r in out) for k in ('within5', '6to10', 'over10')}, negatives_read_by_the_head=read(False), tones_read_by_the_head=read(True),
                 cells=cells, cells_failed=failed, severe=severe)
+
+
+def cmd_vetoes(a):
+    """Percent that pass each veto alone, for right picks and for weak lamps read at the lamp's rate."""
+    at = A.NAMES.index
+
+    def share(z):
+        z = np.asarray(z)
+        value = lambda name: z[:, at(name)]
+        strength = (value('phys_red_bound') == 0) & (value('phys_lum_bound') == 0)
+        red, blue, step, half = value('hb_gr_margin') > 0, value('hb_gb_margin') > 0, value('hb_signed_lum_coh') > 0, value('subharm_dom') >= 0
+        cells = dict(red_below_green=red, blue_below_green=blue, in_step=step, strength=strength, half_rate=half, all_of_them=red & blue & step & strength & half, red_and_strength_only=red & strength)
+        return dict(rows=len(z), **{k: round(100*float(v.mean()), 1) for k, v in cells.items()})
+    picks = [r for r in A.load(a.mine/'score.json')['windows'] if r['usable'] and r['admitted'] and abs(r['rate']-r['label']) <= 5]
+    out = {'right picks withheld by v0.4': share([r['z'] for r in picks if r['v04'] is None]), 'right picks v0.4 reads': share([r['z'] for r in picks if r['v04'] is not None])}
+    cells = [A.by_cell(a.mine/f'cells-{g}.npz') for g in ('LR', 'LP')]
+    for c in (c for c in A.LAMPS if c.endswith('weak')):
+        out[c] = share(np.concatenate([g[c]['z'][(g[c]['admitted'] == 1) & (abs(g[c]['rate']-g[c]['bpm']) <= 5)] for g in cells]))
+    return out
 
 
 # Colours measured in FIT, as published quantiles: red/green 0.13 to 0.49, blue/green 0.57 to 1.22 between the quartiles
@@ -264,6 +285,7 @@ def main():
             p.add_argument('--mine', type=Path, required=True)
         if name == 'bars':
             p.add_argument('--repo', type=Path, required=True)
+    sub.add_parser('vetoes').add_argument('--mine', type=Path, required=True)
     p = sub.add_parser('recipe')
     p.add_argument('--arm', required=True, choices=('locked', 'corrected'))
     q = sub.add_parser('steps')
