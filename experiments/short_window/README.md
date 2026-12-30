@@ -1,7 +1,7 @@
 # Shorter webcam windows and bridging brief motion
 
-**Status: plan only. Locked before any code in this folder existed and before any
-run.** Results will be added above the plan. The plan itself stays as it is.
+**Status: plan locked in `e046d3e`, code and thresholds frozen, final seeds not run
+yet.** Results will be added above the plan. The plan itself stays as it is.
 Anything done differently is listed under
 [Changes after the lock](#changes-after-the-lock) before the final run.
 
@@ -10,7 +10,42 @@ participant data. Research use. Nothing here is evidence about accuracy on peopl
 
 ## Changes after the lock
 
-None yet.
+Made on development seeds, before any final seed was generated.
+
+| Change | Reason |
+|---|---|
+| New hazard `swap`, 12 × 60 s, and gate **G11**: no more sessions and no more seconds with a stale number than the baseline | The plan only had a person switch with a lost face. If someone takes the place without one, today's app is protected by accident. The change of skin colour counts as a white-balance step and withholds the window. The mask bridges that step. On 60 development sessions S20 showed a stale number in 15 and the locked candidate **A10M in 58**. In half of the sessions the newcomer is a picture without a pulse |
+| New arm **A10C**. It is A10M, but after a masked disturbance the number returns only once the stretch after it has lasted 5 s and shows the same pulse by itself: at least 0.35 signal share, a peak within 50 / seconds BPM (never tighter than 5), and two of three regions agreeing | It closes that hole, with 15 of 60, the same as S20. It shows a number only where A10M does, so it counts as a restricted form of A10M |
+| New arm **A10S** for the web app. It is A10C with the strict gate at every length. Judged against S20w and, for information, against S20 | `camera.js` itself showed no number on any `still` window. Its 10 s halves reach 0.058–0.085 of the power and need 0.09. A10Mw therefore goes silent as soon as 20 clean seconds exist |
+| The strict gate of the web arms also keeps the web app's background check | Without it they would drop a guard the web app has |
+| The mask also drops blocks in which the brightness of a region moves 2.5 times more than in the median block. A clean stretch is a run of kept blocks | An expression that only changes brightness cancels in POS. It still tripped `spatial_correlation` for up to 19 s |
+| Harder decoys. Sway shading 0.3–2%, with all regions moving together in half of the sessions. Flicker reaches the regions unequally | The shipped region check rejected almost all of them, for a reason that has nothing to do with window length |
+| Fewer sessions: `owner_like` 12, other pulse scenarios 4 each, `n_coloured` 12, `n_sway` 10, other decoys and `switch` 8. Pulse rates rotate across scenarios | The time limit in section 12. The full suite took 20 s of processor time and 39 s on the busy machine. Now it takes 15 s |
+
+**A10M already fails G11 here, so it can no longer end as Go.** The fallback order starts
+with A10C. A10S cannot turn the web result into a Go.
+
+Checks required by section 12, on the frozen code:
+
+- **Instrument.** 933 windows of 20 s went through the shipped `macpulse/features.py`
+  and through the port. 98.4% got the same decision, and 99.3% of the 449 rates shown by
+  both agree within 1 BPM. Against `camera.js`, 99.6% of 258 windows got the same decision. It
+  shows almost nothing on them, so rates were compared on 60 steady tones, where all agree.
+  A small set of these answers is in [parity.json](parity.json) and is tested.
+- **Generator.** S20 accepts every full window on `still` and 78% on `low_snr`.
+- **Strict gate.** The rule gives m(T) = 0.35, its lowest value, at every length. The other
+  three conditions already do the work. On decoys it accepts 0% at 20 s, 0.01% at 16 s,
+  0.2% at 12 s, 0.4% at 10 s and 1.0% at 8 s, which is the limit
+  ([thresholds.json](thresholds.json)).
+
+Predictions for the new arms. They were made after seeing development seeds, so they are
+weaker evidence than P1 to P15.
+
+| # | Prediction | Confidence |
+|---|---|---:|
+| P16 | A10C on `owner_like`: Fresh 46–62%, 33–48 points above S20 | 90% |
+| P17 | `swap`: A10M shows a stale number in at least 9 of 12 sessions, A10C in no more than S20 | 90% |
+| P18 | A10S passes every gate against S20 and fails G7 against S20w, which is silent and so never fooled | 85% |
 
 ## Locked plan
 

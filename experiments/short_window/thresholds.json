@@ -1,0 +1,55 @@
+{
+ "seeds": [
+  100,
+  139
+ ],
+ "share": {
+  "20": 0.35,
+  "16": 0.35,
+  "12": 0.35,
+  "10": 0.35,
+  "8": 0.35
+ },
+ "check": {
+  "20": {
+   "windows": 6566,
+   "accepted": 0,
+   "accepted_without_share": 0.00076,
+   "n_noise": 0,
+   "n_photo": 0,
+   "n_coloured": 0
+  },
+  "16": {
+   "windows": 7027,
+   "accepted": 0.00014,
+   "accepted_without_share": 0.00142,
+   "n_noise": 0,
+   "n_photo": 0,
+   "n_coloured": 0.00063
+  },
+  "12": {
+   "windows": 7534,
+   "accepted": 0.00173,
+   "accepted_without_share": 0.00518,
+   "n_noise": 0,
+   "n_photo": 0.00208,
+   "n_coloured": 0.00395
+  },
+  "10": {
+   "windows": 7820,
+   "accepted": 0.00409,
+   "accepted_without_share": 0.00639,
+   "n_noise": 0,
+   "n_photo": 0.00709,
+   "n_coloured": 0.00579
+  },
+  "8": {
+   "windows": 8138,
+   "accepted": 0.00971,
+   "accepted_without_share": 0.0118,
+   "n_noise": 0,
+   "n_photo": 0.01579,
+   "n_coloured": 0.01506
+  }
+ }
+}
