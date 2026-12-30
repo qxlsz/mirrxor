@@ -16,6 +16,91 @@ class ProtocolError(ValidationError):
     """Records are well formed but break the evaluation protocol."""
 
 
+def protocol_context(records):
+    """Validate protocol rules and separate out-of-sample test records.
+
+    Applies the same calibration-day and calibration-budget checks as Bench.check()
+    without requiring a fixed baseline arm name, and excludes in-sample test windows
+    (fitted participants tested on or before their last fit/calibration day).
+    """
+    meta = {}
+    by_role = defaultdict(lambda: defaultdict(list))
+    for r in records:
+        w = r["window_id"]
+        if w not in meta:
+            meta[w] = r
+            by_role[r.get("role", "test")][r["person_id"]].append(w)
+
+    fitted = set(by_role["fit"])
+    budget = {
+        p: math.fsum(meta[w].get("duration_s", 20.0) for w in ws
+                     if meta[w].get("reference_bpm") is not None)
+        for p, ws in by_role["calibration"].items()
+    }
+    cutoff = {}
+    for role in ("fit", "calibration"):
+        for p, ws in by_role[role].items():
+            day = max(meta[w]["day"] for w in ws)
+            cutoff[p] = max(day, cutoff.get(p, day))
+
+    def is_future(person, day):
+        return person in cutoff and day > cutoff[person]
+
+    test_window_ids = [w for w, m in meta.items() if m.get("role", "test") == "test"]
+    if not test_window_ids:
+        raise ProtocolError("no test windows")
+
+    arm_cal = {}
+    for r in records:
+        if r.get("role", "test") != "test":
+            continue
+        person = r["person_id"]
+        day = r["day"]
+        estimates = r.get("estimates", {})
+        items = estimates.values() if isinstance(estimates, dict) else estimates
+        for e in items:
+            cal_s = float(e.get("calibration_s", 0.0) or 0.0)
+            arm = e["arm"] if "arm" in e else arm_name(e["method"], cal_s)
+            arm_cal[arm] = min(arm_cal.get(arm, cal_s), cal_s)
+            if not cal_s:
+                continue
+            if not is_future(person, day):
+                raise ProtocolError(
+                    "a calibrated estimate is reported on a window that does not "
+                    "follow that person's last fit or calibration day")
+            if cal_s > budget.get(person, 0.0) + 1e-9:
+                raise ProtocolError(
+                    "a calibrated estimate claims more seconds than that person's "
+                    "calibration windows with a valid reference supply")
+
+    excluded_windows = {
+        w for w in test_window_ids
+        if meta[w]["person_id"] in fitted and not is_future(meta[w]["person_id"], meta[w]["day"])
+    }
+    test_records = [
+        r for r in records
+        if r.get("role", "test") == "test" and r["window_id"] not in excluded_windows
+    ]
+    if not test_records:
+        raise ProtocolError("all test windows were excluded as in-sample")
+
+    def is_applicable(cal_s, person, day):
+        if not cal_s:
+            return True
+        return is_future(person, day) and budget.get(person, 0.0) + 1e-9 >= cal_s
+
+    return dict(
+        fitted=fitted,
+        budget=budget,
+        cutoff=cutoff,
+        arm_cal=arm_cal,
+        test_records=test_records,
+        in_sample_windows_excluded=len(excluded_windows),
+        is_future=is_future,
+        is_applicable=is_applicable,
+    )
+
+
 def stats(errors):
     """Error summary for a list of estimate minus reference values in BPM."""
     errors = list(errors)
