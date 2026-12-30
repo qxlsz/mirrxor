@@ -31,6 +31,19 @@
     {
       "source": "/api/oura/(.*)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/shortcuts/MirrXor-Watch-Sync.shortcut",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"MirrXor Watch Sync.shortcut\""
+        }
+      ]
     }
   ]
 }

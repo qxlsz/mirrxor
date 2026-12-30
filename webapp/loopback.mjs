@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { trusted } from "./lib/relay.mjs";
 import { memory } from "./lib/store.mjs";
+import { shortcutMemory } from "./lib/shortcut.mjs";
 import { dispatch } from "./lib/router.mjs";
 
 const config = JSON.parse(
@@ -16,7 +17,12 @@ const types = {
   css: "text/css",
 };
 export function relay(options = {}) {
-  const settings = { origin: null, store: memory(), ...options };
+  const settings = {
+    origin: null,
+    store: memory(),
+    shortcutStore: shortcutMemory(),
+    ...options,
+  };
   const server = createServer(
     { headersTimeout: 10000, requestTimeout: 15000 },
     (req, res) => {
@@ -25,6 +31,7 @@ export function relay(options = {}) {
       const path = req.url.split("?", 1)[0];
       if (
         path === "/healthz" ||
+        path.startsWith("/api/shortcut/") ||
         /^\/api\/(session|create|join|send|stop|poll|healthz)$/.test(path)
       )
         return dispatch(req, res, { relay: settings });
@@ -44,6 +51,25 @@ export function relay(options = {}) {
         );
       if (!["GET", "HEAD"].includes(req.method))
         return res.writeHead(405).end();
+      if (path === "/shortcuts/MirrXor-Watch-Sync.shortcut") {
+        try {
+          const data = readFileSync(
+            new URL("./public" + path, import.meta.url),
+          );
+          return res
+            .writeHead(
+              200,
+              Object.fromEntries(
+                config.headers
+                  .find((rule) => rule.source === path)
+                  .headers.map((h) => [h.key, h.value]),
+              ),
+            )
+            .end(data);
+        } catch {
+          return res.writeHead(404).end();
+        }
+      }
       const file =
         path === "/" ? "/index.html" : path === "/pair" ? "/pair.html" : path;
       if (/^\/[a-z]+\.(html|css|m?js)$/.test(file)) {

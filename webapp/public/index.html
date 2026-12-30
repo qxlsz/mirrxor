@@ -119,11 +119,32 @@
       </div>
       <p id="notice" role="status"></p>
       <section class="sync" aria-labelledby="linkTitle">
-        <h2 id="linkTitle">Wearable reference</h2>
-        <p class="lede">
-          Pair a wearable live over the encrypted relay, or compare delayed
-          samples against the same [start, end] camera session.
-        </p>
+        <div id="easyWatch">
+          <h2 id="linkTitle">Easy Apple Watch Sync</h2>
+          <p>No app needed. Use your iPhone Camera or tap the buttons on your iPhone.</p>
+          <div class="watchSteps">
+            <div>
+              <h3>1 · First time only</h3>
+              <p>Scan once, then tap Add Shortcut. Allow Apple Health access when asked.</p>
+              <a class="button" id="installWatch" href="/shortcuts/MirrXor-Watch-Sync.shortcut">Install “MirrXor Watch Sync”</a>
+              <img id="installCode" alt="Scan once to install MirrXor Watch Sync" />
+            </div>
+            <div>
+              <h3>2 · Send your readings</h3>
+              <p>Show your code, scan it and tap the banner. Your readings will appear here.</p>
+              <div class="actions">
+                <button id="showWatch">Show Apple Watch QR</button>
+                <a id="runWatch" hidden>Run on this iPhone</a>
+              </div>
+              <img id="watchCode" hidden alt="Scan to send your Apple Watch readings" />
+              <p id="watchStatus" role="status"></p>
+              <p id="watchResult" aria-live="polite"></p>
+              <button id="clearWatch" hidden>Clear readings</button>
+            </div>
+          </div>
+          <p>To compare, run the camera first and scan while it’s on, or select delayed comparison before Stop.</p>
+          <p class="fine">Keep your code private. The last hour of heart rate and available blood oxygen readings travels over HTTPS. MirrXor can read them and clears the transfer after pickup or within 10 minutes. Native Watch pairing below uses end-to-end AES-256-GCM encryption.</p>
+        </div>
         <div class="panels">
           <article id="live" class="panel">
             <h3>
@@ -175,12 +196,12 @@
             </div>
             <details id="shortcut">
               <summary>
-                Apple Health Shortcut<small>iPhone · Watch + Oura</small>
+                Optional clipboard import<small>Advanced setup</small>
               </summary>
               <ol>
                 <li>
                   Allow Watch or Oura to write heart rate to Health. Create
-                  <strong>MirrXor Watch Sync</strong> in Shortcuts. Accept text
+                  <strong>MirrXor Clipboard</strong> in Shortcuts. Accept text
                   input.
                 </li>
                 <li>
@@ -212,7 +233,7 @@
                 read the clipboard. Clear it afterwards.
               </p>
               <div class="actions">
-                <a id="launch" class="button" hidden>Run MirrXor Watch Sync</a
+                <a id="launch" class="button" hidden>Run MirrXor Clipboard</a
                 ><button id="copyWindow" disabled>Copy Shortcut link</button>
               </div>
             </details>
