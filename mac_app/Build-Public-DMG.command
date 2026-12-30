@@ -24,7 +24,7 @@ export PULSE_BUILD_ASSETS="$tmp/.private"
 mkdir "$PULSE_BUILD_ASSETS"
 swiftc -j 1 -num-threads 1 -O -emit-library -target arm64-apple-macos15.0 \
     -Xlinker -install_name -Xlinker @rpath/Camera.dylib \
-    -o "$PULSE_BUILD_ASSETS/Camera.dylib" mac_app/Camera.swift mac_app/CameraISPGuard.swift
+    -o "$PULSE_BUILD_ASSETS/Camera.dylib" mac_app/Camera.swift mac_app/CameraISPGuard.swift mac_app/VisionFaceROI.swift
 "$py" -c 'import os, runpy; p=os.path.abspath("mac_app/icon.py"); os.chdir(os.environ["PULSE_BUILD_ASSETS"]+"/.."); runpy.run_path(p)'
 iconutil -c icns -o "$PULSE_BUILD_ASSETS/MirrXor.icns" "$PULSE_BUILD_ASSETS/Pulse.iconset"
 stage="$tmp/dist"

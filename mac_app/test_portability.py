@@ -365,6 +365,7 @@ class MachOParserTests(unittest.TestCase):
         camera_srcs = [
             str(REPO_ROOT / "mac_app" / "Camera.swift"),
             str(REPO_ROOT / "mac_app" / "CameraISPGuard.swift"),
+            str(REPO_ROOT / "mac_app" / "VisionFaceROI.swift"),
         ]
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
@@ -562,6 +563,7 @@ case "$call" in *"$FAIL"*) exit 1;; esac
             "mac_app.test_face_lock",
             "mac_app.test_short_window_pos",
             "mac_app.test_lag_align_v3",
+            "mac_app.test_vision_roi_integration",
             "mac_app.test_loop",
             "mac_app.test_close",
             "mac_app.test_comparison",

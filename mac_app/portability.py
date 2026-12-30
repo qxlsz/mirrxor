@@ -128,8 +128,10 @@ SOURCE_FILES_TO_SCAN = (
     "mac_app/comparison.py",
     "mac_app/app.py",
     "mac_app/isp_guard_bridge.py",
+    "mac_app/vision_roi_bridge.py",
     "mac_app/Camera.swift",
     "mac_app/CameraISPGuard.swift",
+    "mac_app/VisionFaceROI.swift",
 )
 
 

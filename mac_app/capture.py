@@ -19,9 +19,12 @@ from .camera_status import (
     read_error_message,
 )
 from .face_lock import (
+    Box,
+    FaceDetection,
     LockConfig,
     LockState,
     PrimaryFaceLock,
+    box_iou,
     box_to_scaled_tuple,
     detections_from_boxes,
     face_lock_summary_payload,
@@ -29,6 +32,78 @@ from .face_lock import (
     make_cut_reset_output,
 )
 from .short_window_pos import ShortWindowPOSGuard
+from .vision_roi_bridge import (
+    LiveVisionROIProvider,
+    is_vision_roi_enabled,
+    make_vision_error_output,
+    to_primary_face_lock_detections,
+    vision_roi_telemetry_payload,
+)
+
+
+def _sample_bg_strip_rgb(frame, strip):
+    if not isinstance(strip, dict) or strip.get("valid") is not True:
+        return None
+    box = strip.get("box")
+    if not isinstance(box, dict):
+        return None
+    try:
+        x = float(box["x"])
+        y = float(box["y"])
+        w = float(box["width"])
+        h = float(box["height"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not (
+        math.isfinite(x)
+        and math.isfinite(y)
+        and math.isfinite(w)
+        and math.isfinite(h)
+        and w > 0.0
+        and h > 0.0
+    ):
+        return None
+    fh, fw = frame.shape[:2]
+    x1 = max(0, min(fw, int(math.floor(x))))
+    y1 = max(0, min(fh, int(math.floor(y))))
+    x2 = max(x1, min(fw, int(math.ceil(x + w))))
+    y2 = max(y1, min(fh, int(math.ceil(y + h))))
+    if x2 <= x1 or y2 <= y1:
+        return None
+    patch = frame[y1:y2, x1:x2]
+    if patch.size == 0:
+        return None
+    means = patch.mean(axis=(0, 1))
+    if len(means) < 3:
+        return None
+    b_mean, g_mean, r_mean = float(means[0]), float(means[1]), float(means[2])
+    if not (math.isfinite(r_mean) and math.isfinite(g_mean) and math.isfinite(b_mean)):
+        return None
+    return (round(r_mean, 4), round(g_mean, 4), round(b_mean, 4))
+
+
+def _vision_candidates_to_face_detections(frame_output):
+    detections = []
+    for cand in to_primary_face_lock_detections(frame_output):
+        x, y, w, h = cand["box"]
+        detections.append(
+            FaceDetection(
+                box=Box(x=x, y=y, w=w, h=h),
+                confidence=float(cand["confidence"]),
+                yaw=float(cand["yaw"]),
+                pitch=float(cand["pitch"]),
+            )
+        )
+    return detections
+
+
+def _has_overlapping_candidates(detections, overlap_iou_threshold):
+    n = len(detections)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if box_iou(detections[i].box, detections[j].box) > overlap_iou_threshold:
+                return True
+    return False
 
 
 class _LockedBoxDetector:
@@ -55,7 +130,7 @@ class FaceLockGuard:
 
     DETECT_INTERVAL_S = 0.24
 
-    def __init__(self, decoder, lock=None):
+    def __init__(self, decoder, lock=None, *, vision_roi_provider=None):
         self.decoder = decoder
         if isinstance(lock, PrimaryFaceLock):
             self.lock = lock
@@ -66,6 +141,7 @@ class FaceLockGuard:
         self._raw_detector = decoder.detector
         self._pending_box_scaled = None
         self.decoder.detector = _LockedBoxDetector(self)
+        self.vision_roi_provider = vision_roi_provider
         self._offset = 0
         self._sequence = 0
         self._next_detect_t = None
@@ -73,6 +149,7 @@ class FaceLockGuard:
         self._last_epoch = self.lock.identity_epoch
         self.last_output = None
         self.last_epoch_reset = False
+        self.last_vision_telemetry = None
 
     def _blank(self, status):
         return dict(
@@ -87,6 +164,18 @@ class FaceLockGuard:
             scores=[],
             bpm_axis=[],
         )
+
+    def _reset_vision_provider(self):
+        self.last_vision_telemetry = None
+        provider = self.vision_roi_provider
+        if provider is None:
+            return
+        reset_fn = getattr(provider, "reset", None)
+        if callable(reset_fn):
+            try:
+                reset_fn()
+            except Exception:
+                pass
 
     def _reset_decoder_internal(self):
         self._offset = self._sequence
@@ -103,6 +192,7 @@ class FaceLockGuard:
         self._last_epoch = self.lock.identity_epoch
         self.last_output = None
         self.last_epoch_reset = False
+        self._reset_vision_provider()
         self.decoder.reset()
 
     def status_payload(self):
@@ -112,6 +202,56 @@ class FaceLockGuard:
             self.last_output,
             epoch_reset=self.last_epoch_reset,
         )
+
+    def vision_roi_payload(self):
+        if self.vision_roi_provider is None:
+            return None
+        return self.last_vision_telemetry
+
+    def _step_vision_roi(self, frame, t, w, h):
+        provider = self.vision_roi_provider
+        try:
+            process_frame = getattr(provider, "process_frame", None)
+            process_bgra = getattr(provider, "process_bgra", None)
+            if callable(process_frame):
+                raw_out = process_frame(frame, t)
+            elif callable(process_bgra):
+                bgra = np.ascontiguousarray(cv2.cvtColor(frame, cv2.COLOR_BGR2BGRA))
+                raw_out = process_bgra(bgra.tobytes(), w, h, w * 4, t)
+            elif callable(provider):
+                raw_out = provider(frame, t)
+            else:
+                raw_out = make_vision_error_output(t, w, h, "vision_unavailable")
+        except Exception:
+            raw_out = make_vision_error_output(t, w, h, "vision_error")
+
+        if not isinstance(raw_out, dict):
+            raw_out = make_vision_error_output(t, w, h, "vision_error")
+
+        left_rgb = _sample_bg_strip_rgb(frame, raw_out.get("left_background")) if raw_out.get("valid") is True else None
+        right_rgb = _sample_bg_strip_rgb(frame, raw_out.get("right_background")) if raw_out.get("valid") is True else None
+        telemetry = vision_roi_telemetry_payload(
+            raw_out,
+            left_bg_rgb=left_rgb,
+            right_bg_rgb=right_rgb,
+        )
+        self.last_vision_telemetry = telemetry
+
+        vision_detections = _vision_candidates_to_face_detections(raw_out)
+        if telemetry["valid"]:
+            if telemetry["mode"] == "tracked":
+                return False, ()
+            return True, vision_detections
+
+        # Fail closed on empty/invalid landmarks: never allow acquiring or extending lock,
+        # while still triggering immediate overlap refusal if already LOCKED with overlapping faces.
+        if (
+            self.lock.state == LockState.LOCKED
+            and len(vision_detections) >= 2
+            and _has_overlapping_candidates(vision_detections, self.lock.cfg.overlap_iou_threshold)
+        ):
+            return True, vision_detections
+        return True, ()
 
     def push(self, frame, t):
         if not math.isfinite(t) or (
@@ -123,6 +263,7 @@ class FaceLockGuard:
             self._last_epoch = self.lock.identity_epoch
             self.last_output = None
             self.last_epoch_reset = True
+            self._reset_vision_provider()
             self._reset_decoder_internal()
             return self._blank("gap")
         self._last_t = t
@@ -131,19 +272,22 @@ class FaceLockGuard:
         size_reset = self.lock.set_frame_size(w, h)
         scale = min(1.0, 360.0 / max(w, h))
 
-        is_tick = self._next_detect_t is None or t >= self._next_detect_t - 1e-9
-        if is_tick:
-            self._next_detect_t = t + self.DETECT_INTERVAL_S
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            small = cv2.resize(
-                gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA
-            )
-            raw_faces = self._raw_detector.detectMultiScale(
-                small, 1.15, 5, minSize=(30, 30)
-            )
-            detections = detections_from_boxes(raw_faces, scale=scale)
+        if self.vision_roi_provider is not None:
+            is_tick, detections = self._step_vision_roi(frame, t, w, h)
         else:
-            detections = ()
+            is_tick = self._next_detect_t is None or t >= self._next_detect_t - 1e-9
+            if is_tick:
+                self._next_detect_t = t + self.DETECT_INTERVAL_S
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                small = cv2.resize(
+                    gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA
+                )
+                raw_faces = self._raw_detector.detectMultiScale(
+                    small, 1.15, 5, minSize=(30, 30)
+                )
+                detections = detections_from_boxes(raw_faces, scale=scale)
+            else:
+                detections = ()
 
         out = self.lock.step(t, detections, is_detector_tick=is_tick)
         epoch_bumped = size_reset or (out.identity_epoch != self._last_epoch)
@@ -167,6 +311,7 @@ class FaceLockGuard:
                 self._last_epoch = self.lock.identity_epoch
                 self.last_epoch_reset = True
                 self._next_detect_t = None
+                self._reset_vision_provider()
                 self._reset_decoder_internal()
                 if callable(sync_fn):
                     sync_fn(self.lock.identity_epoch, epoch_reset=True)
@@ -290,17 +435,39 @@ def _read_isp_status(cap):
     return data if isinstance(data, dict) and data else None
 
 
+def _build_default_vision_provider():
+    env_override = os.environ.get("VISION_ROI_DYLIB", "").strip()
+    if env_override:
+        return LiveVisionROIProvider(env_override)
+    from .native import ROOT
+    return LiveVisionROIProvider(ROOT / "Camera.dylib")
+
+
 def run(path, stop, source, factory=None, env=None, *,
         wall_clock=time.time, mono_clock=time.monotonic, face_lock=True,
-        short_window_pos=True):
+        short_window_pos=True, vision_roi=None, vision_roi_provider=None):
     try:
         if factory is None:
             from macpulse.decoder import PulseDecoder as factory
         decoder = factory(path)
         if _should_enable_short_window_pos(decoder, short_window_pos):
             decoder = ShortWindowPOSGuard(decoder)
+        use_vision = (
+            True
+            if vision_roi_provider is not None
+            else (is_vision_roi_enabled() if vision_roi is None else bool(vision_roi))
+        )
+        active_vision_provider = (
+            vision_roi_provider
+            if vision_roi_provider is not None
+            else (_build_default_vision_provider() if use_vision else None)
+        )
         lock_guard = (
-            FaceLockGuard(decoder, lock=face_lock)
+            FaceLockGuard(
+                decoder,
+                lock=face_lock,
+                vision_roi_provider=active_vision_provider,
+            )
             if _should_enable_face_lock(decoder, face_lock)
             else None
         )
@@ -361,6 +528,9 @@ def run(path, stop, source, factory=None, env=None, *,
                 ):
                     meta["face_lock"] = fl_data
                     last_face_lock_sent = fl_data
+                vr_data = lock_guard.vision_roi_payload()
+                if vr_data is not None:
+                    meta["vision_roi"] = vr_data
             if last_isp_poll is None or now - last_isp_poll >= 2.0:
                 last_isp_poll = now
                 isp_data = _read_isp_status(cap)
