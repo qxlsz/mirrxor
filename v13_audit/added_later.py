@@ -2,6 +2,8 @@
 
     colour  H --mine P                        where real blood lies between the colours the training called pulse and no pulse,
                                               and how well colour alone can do when it is measured instead of assumed
+    contact H                                 the colour of blood once more, locked to the contact trace instead of to green, on windows
+                                              chosen without v0.4
     paint   H --mine P                        the same real pulses in four colours, through the stored heads
     recipe  --source S --binary B --arm A     the locked training code on invented people whose blood has the colour measured in FIT,
                                               with the training colours as locked and corrected
@@ -76,6 +78,31 @@ def cmd_colour(a):
         auc_of_measured_colour={k: A.auc(blood, v) for k, v in two_sided.items()}, auc_of_red_to_green_alone={k: A.auc(-red, [-v[1] for v in vs]) for k, vs in lamps.items()},
         real_pulses_kept_by_measured_colour={k: kept(blood, v) for k, v in two_sided.items()},
         real_pulses_kept_by_red_to_green_alone={k: kept(-red, [-v[1] for v in vs]) for k, vs in lamps.items()})
+
+
+def cmd_contact(a):
+    """Noise that does not follow the heart drops out of a product with the contact trace. Windows count if their green swing follows that trace."""
+    got = {'original': [], 'compressed': []}
+    seen = 0
+    for w in A.recordings(a.held/'cache'):
+        if w['x'] is None:
+            continue
+        seen += 1
+        ppg, at = np.load(a.held/'cache'/f'{w["rank"]}.npy', allow_pickle=False), slice(w['label']-2, w['label']+3)
+        trace = A.lerp(np.arange(600)/30+20*w['window'], np.arange(len(ppg))/29.9, ppg)
+        heart = A.fourier((trace-trace.mean())*A.hann(600))[at]
+        face = A.amplitude(w['x'], w['label']).mean(1)
+        lock = (face*heart.conj()[:, None]).sum(0)
+        if abs(lock[1])**2 >= .8*A.power(face[:, 1])*A.power(heart):
+            got['original' if w['codec'] == 'avi' else 'compressed'].append([(lock[c]*lock[1].conj()).real/abs(lock[1])**2 for c in (0, 2)])
+    five = lambda v: {f'p{q}': round(float(np.percentile(v, q)), 2) for q in (10, 25, 50, 75, 90)}
+    (r0, r1), (b0, b1) = IMPLANTED
+    out = dict(usable_windows=seen)
+    for k, v in {**got, 'all': got['original']+got['compressed']}.items():
+        v = np.array(v)
+        out[k] = dict(windows=len(v), red_green=five(v[:, 0]), blue_green=five(v[:, 1]), bluer_than_the_implanted_range_percent=round(100*float((v[:, 1] > b1).mean()), 1),
+                      inside_the_implanted_range_percent=round(100*float(((v[:, 0] >= r0) & (v[:, 0] <= r1) & (v[:, 1] >= b0) & (v[:, 1] <= b1)).mean()), 1))
+    return out
 
 
 PAINT = {"the training's pulse colour": (.325, 1, .365), 'the median blood of FIT': (.27, 1, .80), 'the green lamp': (.7, 1.3, .7), 'pure green light': (.2, 1.3, .2)}
@@ -211,10 +238,11 @@ def cmd_steps(a):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest='command', required=True)
-    for name in ('colour', 'paint'):
+    for name in ('colour', 'contact', 'paint'):
         p = sub.add_parser(name)
         p.add_argument('held', type=Path)
-        p.add_argument('--mine', type=Path, required=True)
+        if name != 'contact':
+            p.add_argument('--mine', type=Path, required=True)
     p = sub.add_parser('recipe')
     p.add_argument('--arm', required=True, choices=('locked', 'corrected'))
     q = sub.add_parser('steps')
