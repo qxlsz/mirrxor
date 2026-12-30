@@ -7,7 +7,7 @@ REQUIRED = ("person_id", "day", "start_s", "window_id", "role", "condition",
             "reference_bpm", "estimates")
 OPTIONAL = ("duration_s", "subgroups", "schema")
 ESTIMATE_REQUIRED = ("method", "bpm")
-ESTIMATE_OPTIONAL = ("calibration_s", "reasons", "latency_s", "quality")
+ESTIMATE_OPTIONAL = ("calibration_s", "reasons", "latency_s", "quality", "raw_bpm")
 ROLES = ("fit", "calibration", "test")
 BPM_RANGE = (20, 300)
 DEFAULT_DURATION_S = 20.0
@@ -53,6 +53,9 @@ def _estimate(raw, where):
     bpm = raw["bpm"]
     if bpm is not None and not _number(bpm, *BPM_RANGE):
         raise ValidationError("%s: bpm must be null or within %d to %d" % ((where,) + BPM_RANGE))
+    raw_bpm = raw.get("raw_bpm")
+    if raw_bpm is not None and not _number(raw_bpm, *BPM_RANGE):
+        raise ValidationError("%s: raw_bpm must be null or within %d to %d" % ((where,) + BPM_RANGE))
     reasons = raw.get("reasons", [])
     if not isinstance(reasons, list) or not all(_token(r) for r in reasons):
         raise ValidationError("%s: reasons must be a list of short tokens" % where)
@@ -68,8 +71,11 @@ def _estimate(raw, where):
         raise ValidationError("%s: quality must be null or a finite number" % where)
     return dict(method=raw["method"], calibration_s=float(calibration),
                 arm=arm_name(raw["method"], calibration),
-                bpm=None if bpm is None else float(bpm), reasons=list(reasons),
-                latency_s=None if latency is None else float(latency))
+                bpm=None if bpm is None else float(bpm),
+                raw_bpm=None if raw_bpm is None else float(raw_bpm),
+                reasons=list(reasons),
+                latency_s=None if latency is None else float(latency),
+                quality=None if quality is None else float(quality))
 
 
 def validate_record(raw, where="record"):

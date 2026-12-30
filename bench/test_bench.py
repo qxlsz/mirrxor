@@ -69,6 +69,51 @@ class SchemaChecks(unittest.TestCase):
         record = schema.validate_records([row("p1", "w1", [est("pos", 81)])])[0]
         self.assertEqual(record["duration_s"], 20)
         self.assertEqual(record["estimates"]["pos"]["bpm"], 81)
+        self.assertIsNone(record["estimates"]["pos"]["raw_bpm"])
+        self.assertIsNone(record["estimates"]["pos"]["quality"])
+
+    def test_optional_raw_bpm_and_quality_backward_compatible(self):
+        abstained_with_raw = dict(
+            method="pos", bpm=None, raw_bpm=78.5, quality=0.31, reasons=["low_snr"]
+        )
+        accepted_no_raw = dict(method="model", bpm=80.0, quality=0.92)
+        record = schema.validate_records(
+            [row("p1", "w1", [abstained_with_raw, accepted_no_raw])]
+        )[0]
+        self.assertIsNone(record["estimates"]["pos"]["bpm"])
+        self.assertEqual(record["estimates"]["pos"]["raw_bpm"], 78.5)
+        self.assertEqual(record["estimates"]["pos"]["quality"], 0.31)
+        self.assertIsNone(record["estimates"]["model"]["raw_bpm"])
+        self.assertEqual(record["estimates"]["model"]["quality"], 0.92)
+
+        # Scoring ignores optional raw_bpm / quality and matches records without them.
+        with_raw = run([
+            row("p1", "w1", [dict(method="pos", bpm=82, raw_bpm=82, quality=0.9)]),
+            row("p1", "w2", [dict(method="pos", bpm=None, raw_bpm=95, quality=0.2,
+                                  reasons=["low_snr"])]),
+        ])
+        without_raw = run([
+            row("p1", "w1", [est("pos", 82)]),
+            row("p1", "w2", [est("pos", None, reasons=["low_snr"])]),
+        ])
+        self.assertEqual(with_raw, without_raw)
+
+        # Reverse checks: invalid raw_bpm fails closed without echoing values.
+        self.rejects(row("p1", "w1", [dict(method="pos", bpm=None, raw_bpm=10,
+                                           reasons=["low_snr"])]), "raw_bpm")
+        self.rejects(row("p1", "w1", [dict(method="pos", bpm=None, raw_bpm=350,
+                                           reasons=["low_snr"])]), "raw_bpm")
+        self.rejects(row("p1", "w1", [dict(method="pos", bpm=None, raw_bpm=float("nan"),
+                                           reasons=["low_snr"])]), "raw_bpm")
+        self.rejects(row("p1", "w1", [dict(method="pos", bpm=None, raw_bpm=True,
+                                           reasons=["low_snr"])]), "raw_bpm")
+        try:
+            schema.validate_records([row("p1", "w1", [dict(
+                method="pos", bpm=None, raw_bpm="secret-bpm", reasons=["low_snr"])])])
+        except schema.ValidationError as error:
+            self.assertNotIn("secret-bpm", str(error))
+        else:
+            self.fail("non-numeric raw_bpm accepted")
 
     def test_rejects_unknown_and_missing_fields(self):
         self.rejects(row("p1", "w1", name="x"), "unknown")
