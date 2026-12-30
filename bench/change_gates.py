@@ -437,6 +437,9 @@ def evaluate_arm(records, arm, baseline_condition="original", state_key="state",
         rows, scheduled_active, discovered, min_people=min_people,
         resamples=resamples, seed=seed,
         rest_scheduled=rest_sched, rest_accepted=rest_acc, state_scheduled=state_sched)
+    core["evaluable"]["people_not_scored"] = len(
+        {r["person_id"] for r in test_records} - {r["person"] for r in rows}
+    )
 
     if not core["evaluable"]["passed"]:
         g4 = dict(passed=False, reason="not evaluable")
@@ -611,6 +614,9 @@ def score_change_gates(records, baseline_condition="original", state_key="state"
         subgroup_key=subgroup_key,
         conditions=conditions,
         test_windows_excluded_in_sample=ctx["in_sample_windows_excluded"],
+        test_windows_without_reference=len(
+            {r["window_id"] for r in test_records if r["reference_bpm"] is None}
+        ),
         settings=dict(
             min_people=min_people,
             min_group_people=min_group_people,

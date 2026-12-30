@@ -141,6 +141,9 @@ def change_gates(report):
     excluded = report.get("test_windows_excluded_in_sample", 0)
     if excluded:
         meta_parts.append("In-sample test windows excluded: %d." % excluded)
+    without_ref = report.get("test_windows_without_reference", 0)
+    if without_ref:
+        meta_parts.append("Test windows without reference: %d." % without_ref)
     out = [
         "# MirrXor Bench · within-person pulse-change gates",
         "",
@@ -183,11 +186,12 @@ def change_gates(report):
             num(g3.get("skill_vs_rest")),
             num(g3.get("skill_vs_maneuver")),
             "; ".join(axes_parts) if axes_parts else "–",
+            str(entry["evaluable"].get("people_not_scored", 0)),
             ", ".join(entry["failed"]) if entry["failed"] else "–",
         ])
     out.append(table(
         ["Arm", "Verdict", "Eval", "Cov", "G2", "G3", "G4", "Slope", "r",
-         "Δ MAE", "Skill rest", "Skill man.", "Axes", "Failed"],
+         "Δ MAE", "Skill rest", "Skill man.", "Axes", "People not scored", "Failed"],
         rows,
     ))
     return "\n".join(out) + "\n"

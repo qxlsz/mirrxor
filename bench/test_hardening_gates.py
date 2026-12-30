@@ -466,6 +466,99 @@ class TestReauditBlockerRepairs(unittest.TestCase):
         # Full L2 digest matches 19f8449
         self.assertEqual(reaudit.older_digest(40), reaudit.OTHER_40)
 
+    def test_r3_change_gates_reports_people_not_scored_partial_uncalibrated_dark_skin(self):
+        base = reaudit.cohort(1)
+        dark_people = sorted({r["person_id"] for r in base if audit.dark(r)})
+        dropped_dark = set(dark_people[:10])
+        rows = reaudit.calibrated(
+            base,
+            usable=lambda r: r["person_id"] not in dropped_dark,
+            arm="clean_change_tracker",
+        )
+        with _jsonl_file(rows) as path:
+            code_j, out_j, err_j = _run_cli("change-gates", path)
+            code_m, out_m, err_m = _run_cli("change-gates", path, "--format", "markdown")
+            self.assertEqual(code_j, 0, err_j)
+            self.assertEqual(code_m, 0, err_m)
+            rep = json.loads(out_j)
+            self.assertEqual(rep["arms"]["arm@60s"]["evaluable"]["people_not_scored"], 10)
+            self.assertEqual(rep["arms"]["pos"]["evaluable"]["people_not_scored"], 0)
+            self.assertEqual(rep["test_windows_without_reference"], 0)
+            self.assertIn("People not scored", out_m)
+            self.assertIn("| 10 |", out_m)
+            self.assertNotIn(dark_people[0], out_j + out_m)
+            json.dumps(rep, allow_nan=False)
+
+    def test_r3_change_gates_reports_test_windows_without_reference_and_people_not_scored(self):
+        base = reaudit.cohort(1)
+        dark_people = sorted({r["person_id"] for r in base if audit.dark(r)})
+        dropped_dark = set(dark_people[:10])
+        partial = reaudit.without_reference(
+            base,
+            lambda r: r["person_id"] in dropped_dark and reaudit.moving(r),
+        )
+        expected_missing_windows = len({
+            r["window_id"] for r in partial if r["role"] == "test" and r["reference_bpm"] is None
+        })
+        self.assertGreater(expected_missing_windows, 0)
+        with _jsonl_file(partial) as path:
+            code_j, out_j, err_j = _run_cli("change-gates", path)
+            code_m, out_m, err_m = _run_cli("change-gates", path, "--format", "markdown")
+            self.assertEqual(code_j, 0, err_j)
+            self.assertEqual(code_m, 0, err_m)
+            rep = json.loads(out_j)
+            self.assertEqual(rep["test_windows_without_reference"], expected_missing_windows)
+            self.assertEqual(rep["arms"]["clean_change_tracker"]["evaluable"]["people_not_scored"], 10)
+            self.assertIn("Test windows without reference: %d." % expected_missing_windows, out_m)
+            self.assertIn("People not scored", out_m)
+            self.assertIn("| 10 |", out_m)
+            json.dumps(rep, allow_nan=False)
+
+        # Control: complete cohort reports 0 missing-reference test windows and 0 people not scored
+        with _jsonl_file(base) as path:
+            code_j, out_j, err_j = _run_cli("change-gates", path)
+            self.assertEqual(code_j, 0, err_j)
+            rep = json.loads(out_j)
+            self.assertEqual(rep["test_windows_without_reference"], 0)
+            self.assertEqual(rep["arms"]["clean_change_tracker"]["evaluable"]["people_not_scored"], 0)
+
+    def test_r3_fairness_gates_counts_people_with_neither_calibration_nor_reference(self):
+        rows = reaudit.partly_calibrated(True)
+        calibrated_people = {r["person_id"] for r in rows if r["role"] == "calibration"}
+        # Remove references too for the 10 uncalibrated dark-skinned people
+        no_cal_no_ref = [
+            dict(r, reference_bpm=None)
+            if r["role"] == "test" and r["person_id"] not in calibrated_people
+            else r
+            for r in rows
+        ]
+        with _jsonl_file(no_cal_no_ref) as path:
+            code_j, out_j, err_j = _run_cli("fairness-gates", path)
+            code_m, out_m, err_m = _run_cli("fairness-gates", path, "--format", "markdown")
+            self.assertEqual(code_j, 0, err_j)
+            self.assertEqual(code_m, 0, err_m)
+            rep = json.loads(out_j)
+            self.assertEqual(rep["arms"]["arm@60s"]["people_without_calibration"], 10)
+            self.assertEqual(rep["arms"]["pos"]["people_without_calibration"], 0)
+            self.assertIn("People without calibration", out_m)
+            self.assertIn("| 10 |", out_m)
+            json.dumps(rep, allow_nan=False)
+
+        # Multi-tier check: both tiers count people lacking calibration even when reference is null
+        tier2_rows = list(no_cal_no_ref) + [
+            dict(r, condition="crf28") for r in no_cal_no_ref if r["role"] == "test"
+        ]
+        with _jsonl_file(tier2_rows) as path:
+            code_mt, out_mt, err_mt = _run_cli(
+                "fairness-gates", path, "--condition", "original", "--tier2-condition", "crf28"
+            )
+            self.assertEqual(code_mt, 0, err_mt)
+            rep_mt = json.loads(out_mt)
+            self.assertEqual(rep_mt["arms"]["arm@60s"]["tier1"]["people_without_calibration"], 10)
+            self.assertEqual(rep_mt["arms"]["arm@60s"]["tier2"]["people_without_calibration"], 10)
+            self.assertEqual(rep_mt["arms"]["pos"]["tier1"]["people_without_calibration"], 0)
+            self.assertEqual(rep_mt["arms"]["pos"]["tier2"]["people_without_calibration"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

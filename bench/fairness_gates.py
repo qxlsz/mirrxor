@@ -1161,10 +1161,8 @@ def score_fairness_gates(
         def _without_cal(cond: str) -> int:
             if not arm_cal_s:
                 return 0
-            all_p = {r["person_id"] for r in test_records
-                     if r["condition"] == cond and r.get("reference_bpm") is not None}
-            app_p = {r["person_id"] for r in arm_records
-                     if r["condition"] == cond and r.get("reference_bpm") is not None}
+            all_p = {r["person_id"] for r in test_records if r["condition"] == cond}
+            app_p = {r["person_id"] for r in arm_records if r["condition"] == cond}
             return len(all_p - app_p)
 
         if tier2_condition is None:
