@@ -120,3 +120,12 @@ coverage, disjoint acceptance, leak refusal, suppression and malformed input.
   [the calibration pilot](../docs/calibration-pilot.md), is not scored.
 - The v0.1 count of two held-out people comes from the model card. It is
   not in `results.json`.
+
+## 0.015 bppf Compression & Capture Preflight (`compression-check`, Preregistered Lock)
+
+Locked on `qxlsz/sprint-bppf-guard-integration` atop `origin/main` (`19f8449`) prior to editing bench code:
+
+- **Module (`bench/compression_guard.py`)**: Pure Python 3.9+ standard-library port of verified commit `73eca06` (`experiments/compression_guard/compression_guard.py`) with zero third-party dependencies, paired with the frozen 30-vector fixture at `bench/fixtures/compression_guard_vectors.json` (`V01`–`V30`).
+- **Opt-in CLI (`python3 -m bench compression-check`)**: Evaluates a stream, `MediaRecorder`, or `AVAssetWriter` JSON spec (or a vector bundle / direct CLI flags) and emits JSON or Markdown (`--format json|markdown`, `--out FILE`, optional `--strict` exit code 2 on rejection).
+- **Legacy byte-parity guarantee**: The existing four commands (`export-v02`, `validate`, `score`, `aggregate`) and their schemas/outputs remain 100% unchanged and byte-identical when `compression-check` is not invoked.
+- **Locked verification gates**: All existing `bench` unit tests plus `bench/test_compression_guard.py` (covering `V01`–`V30`, CLI JSON/Markdown/`--strict` paths, legacy byte-parity, and `30/30` exact Python-vs-Node JSON parity against `webapp/public/compression_guard.mjs`) pass single-threaded with peak RSS `< 200 MB`.
