@@ -497,6 +497,8 @@ test("Vercel static root and browser module are separate from relay and Oura fun
   const config = JSON.parse(readFileSync("vercel.json"));
   assert.equal(config.framework, null);
   assert.deepEqual(readdirSync("api").sort(), [
+    "auth",
+    "feedback",
     "healthz.mjs",
     "join.mjs",
     "oura",
