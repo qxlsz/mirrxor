@@ -39,6 +39,10 @@ const HANN_300 = Float64Array.from(
   { length: 300 },
   (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / 299),
 );
+const HANN_60 = Float64Array.from(
+  { length: 60 },
+  (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / 59),
+);
 
 // Mixed-radix FFT for N = 1800 (2^3 * 3^2 * 5^2) with exact parity vs numpy.fft.rfft.
 const FFT_FACTORS = [2, 2, 2, 3, 3, 5, 5];
@@ -142,7 +146,13 @@ function isValidRgbWindow(rgb) {
         c.length !== 3 ||
         !Number.isFinite(c[0]) ||
         !Number.isFinite(c[1]) ||
-        !Number.isFinite(c[2])
+        !Number.isFinite(c[2]) ||
+        c[0] < 0 ||
+        c[0] > 255 ||
+        c[1] < 0 ||
+        c[1] > 255 ||
+        c[2] < 0 ||
+        c[2] > 255
       ) {
         return false;
       }
@@ -200,14 +210,38 @@ function reflectIndex(i, n) {
   return i;
 }
 
-// Exact JS port of macpulse/features.py::detect_awb_step (awb_coherent_v2_dual).
-// Fails closed (true) on non-finite or malformed RGB arrays.
-export function detectAwbStep(rgb) {
-  if (!Array.isArray(rgb) || rgb.length === 0) return true;
+function awbQuorumTriggered(step, mLen, numCh, sigmaStep, absLimits) {
+  if (mLen <= 0) return false;
+  for (let c = 0; c < numCh; c++) {
+    const lim = absLimits[c];
+    const thr30 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3]);
+    const thr31 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3 + 1]);
+    const thr32 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3 + 2]);
+    const thr20 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3]);
+    const thr21 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3 + 1]);
+    const thr22 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3 + 2]);
+    for (let i = 0; i < mLen; i++) {
+      const off = (i * numCh + c) * 3;
+      const v0 = step[off],
+        v1 = step[off + 1],
+        v2 = step[off + 2];
+      if (v0 > thr30 && v1 > thr31 && v2 > thr32) return true;
+      if (v0 < -thr30 && v1 < -thr31 && v2 < -thr32) return true;
+      const p2 = (v0 > thr20 ? 1 : 0) + (v1 > thr21 ? 1 : 0) + (v2 > thr22 ? 1 : 0);
+      if (p2 >= 2) return true;
+      const n2 = (v0 < -thr20 ? 1 : 0) + (v1 < -thr21 ? 1 : 0) + (v2 < -thr22 ? 1 : 0);
+      if (n2 >= 2) return true;
+    }
+  }
+  return false;
+}
+
+function computeAwbPrefixAndSigma(rgb) {
+  if (!Array.isArray(rgb) || rgb.length === 0) return { invalid: true };
   const tLen = rgb.length;
   for (let t = 0; t < tLen; t++) {
     const frame = rgb[t];
-    if (!Array.isArray(frame) || frame.length !== 3) return true;
+    if (!Array.isArray(frame) || frame.length !== 3) return { invalid: true };
     for (let r = 0; r < 3; r++) {
       const c = frame[r];
       if (
@@ -217,11 +251,11 @@ export function detectAwbStep(rgb) {
         !Number.isFinite(c[1]) ||
         !Number.isFinite(c[2])
       ) {
-        return true;
+        return { invalid: true };
       }
     }
   }
-  if (tLen < 2 * AWB_W_EDGE) return false;
+  if (tLen < 2 * AWB_W_EDGE) return { invalid: false, short: true, tLen };
 
   // ch[t * 12 + c * 3 + r] for c in 0..3 (ln R/G, ln B/G, ln R/B, ln G), r in 0..2
   const ch = new Float64Array(tLen * 12);
@@ -270,75 +304,51 @@ export function detectAwbStep(rgb) {
     for (let k = 0; k < 12; k++) cs[next + k] = cs[prev + k] + ch[prev + k];
   }
 
-  function quorumTriggered(step, mLen, numCh, sigmaStep, absLimits) {
-    if (mLen <= 0) return false;
-    for (let c = 0; c < numCh; c++) {
-      const lim = absLimits[c];
-      const thr30 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3]);
-      const thr31 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3 + 1]);
-      const thr32 = Math.max(lim, AWB_Z_3ROI * sigmaStep[c * 3 + 2]);
-      const thr20 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3]);
-      const thr21 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3 + 1]);
-      const thr22 = Math.max(lim, AWB_Z_2ROI * sigmaStep[c * 3 + 2]);
-      for (let i = 0; i < mLen; i++) {
-        const off = (i * numCh + c) * 3;
-        const v0 = step[off],
-          v1 = step[off + 1],
-          v2 = step[off + 2];
-        if (v0 > thr30 && v1 > thr31 && v2 > thr32) return true;
-        if (v0 < -thr30 && v1 < -thr31 && v2 < -thr32) return true;
-        const p2 = (v0 > thr20 ? 1 : 0) + (v1 > thr21 ? 1 : 0) + (v2 > thr22 ? 1 : 0);
-        if (p2 >= 2) return true;
-        const n2 = (v0 < -thr20 ? 1 : 0) + (v1 < -thr21 ? 1 : 0) + (v2 < -thr22 ? 1 : 0);
-        if (n2 >= 2) return true;
-      }
-    }
-    return false;
-  }
+  return { invalid: false, short: false, tLen, sigma, cs };
+}
 
-  for (const [w, lims] of AWB_SCALES) {
-    const boxLen = tLen - w + 1;
-    const mLen = boxLen - w;
-    if (mLen <= 0) continue;
-    const invW = 1 / w;
-    const m = new Float64Array(boxLen * 12);
-    for (let i = 0; i < boxLen; i++) {
-      const a = i * 12;
-      const b = (i + w) * 12;
-      for (let k = 0; k < 12; k++) m[a + k] = (cs[b + k] - cs[a + k]) * invW;
-    }
-    const step = new Float64Array(mLen * 12);
-    for (let i = 0; i < mLen; i++) {
-      for (let k = 0; k < 12; k++) {
-        const center = m[(i + w) * 12 + k] - m[i * 12 + k];
-        if (mLen <= w) {
-          step[i * 12 + k] = center;
+function computeAwbRampCancelledStep(cs, tLen, w) {
+  const boxLen = tLen - w + 1;
+  const mLen = boxLen - w;
+  if (mLen <= 0) return { mLen: 0, step: new Float64Array(0) };
+  const invW = 1 / w;
+  const m = new Float64Array(boxLen * 12);
+  for (let i = 0; i < boxLen; i++) {
+    const a = i * 12;
+    const b = (i + w) * 12;
+    for (let k = 0; k < 12; k++) m[a + k] = (cs[b + k] - cs[a + k]) * invW;
+  }
+  const step = new Float64Array(mLen * 12);
+  // Flanking slices require boxLen >= 3 * w (mLen >= 2 * w); fall back to center on ultra-short slices.
+  const canCancelRamp = mLen >= 2 * w;
+  for (let i = 0; i < mLen; i++) {
+    for (let k = 0; k < 12; k++) {
+      const center = m[(i + w) * 12 + k] - m[i * 12 + k];
+      if (!canCancelRamp) {
+        step[i * 12 + k] = center;
+      } else {
+        let flank;
+        if (i < w) {
+          flank = m[(i + 2 * w) * 12 + k] - m[(i + w) * 12 + k];
+        } else if (i >= mLen - w) {
+          flank = m[i * 12 + k] - m[(i - w) * 12 + k];
         } else {
-          let flank;
-          if (i < w) {
-            flank = m[(i + 2 * w) * 12 + k] - m[(i + w) * 12 + k];
-          } else if (i >= mLen - w) {
-            flank = m[i * 12 + k] - m[(i - w) * 12 + k];
-          } else {
-            flank =
-              0.5 *
-              (m[i * 12 + k] -
-                m[(i - w) * 12 + k] +
-                (m[(i + 2 * w) * 12 + k] - m[(i + w) * 12 + k]));
-          }
-          const signC = center > 0 ? 1 : center < 0 ? -1 : 0;
-          const ramp = Math.max(0, signC * flank);
-          step[i * 12 + k] = signC * Math.max(0, Math.abs(center) - ramp);
+          flank =
+            0.5 *
+            (m[i * 12 + k] -
+              m[(i - w) * 12 + k] +
+              (m[(i + 2 * w) * 12 + k] - m[(i + w) * 12 + k]));
         }
+        const signC = center > 0 ? 1 : center < 0 ? -1 : 0;
+        const ramp = Math.max(0, signC * flank);
+        step[i * 12 + k] = signC * Math.max(0, Math.abs(center) - ramp);
       }
     }
-    const scaleFactor = Math.sqrt(2 / w);
-    const sigmaStep = new Float64Array(12);
-    for (let k = 0; k < 12; k++) sigmaStep[k] = sigma[k] * scaleFactor;
-    if (quorumTriggered(step, mLen, 4, sigmaStep, lims)) return true;
   }
+  return { mLen, step };
+}
 
-  // Edge guard (w = 3)
+function computeAwbEdgeStep(cs, tLen) {
   const wE = AWB_W_EDGE;
   const wMin = AWB_SCALES[0][0];
   const eIdxSet = new Set();
@@ -362,10 +372,64 @@ export function detectAwbStep(rgb) {
     const o = j * 9;
     for (let k = 0; k < 9; k++) stepE[o + k] = mE[a + k] - mE[b + k];
   }
-  const edgeFactor = Math.sqrt(2 / wE);
+  return { count: eIdx.length, stepE };
+}
+
+// Closely coupled numerical helper exposing AWB intermediate arrays for cross-language parity verification.
+export function computeAwbStepMetrics(rgb) {
+  const prep = computeAwbPrefixAndSigma(rgb);
+  if (prep.invalid) return { triggered: true, invalid: true, sigma: null, scales: [], edge: null };
+  if (prep.short) return { triggered: false, invalid: false, sigma: null, scales: [], edge: null };
+  const { tLen, sigma, cs } = prep;
+  let triggered = false;
+  const scales = [];
+  for (const [w, lims] of AWB_SCALES) {
+    const { mLen, step } = computeAwbRampCancelledStep(cs, tLen, w);
+    const scaleFactor = Math.sqrt(2 / w);
+    const sigmaStep = new Float64Array(12);
+    for (let k = 0; k < 12; k++) sigmaStep[k] = sigma[k] * scaleFactor;
+    const scaleTriggered = awbQuorumTriggered(step, mLen, 4, sigmaStep, lims);
+    if (scaleTriggered) triggered = true;
+    scales.push({ w, mLen, step, sigmaStep, triggered: scaleTriggered });
+  }
+  const { count, stepE } = computeAwbEdgeStep(cs, tLen);
+  const edgeFactor = Math.sqrt(2 / AWB_W_EDGE);
   const sigmaE = new Float64Array(9);
   for (let k = 0; k < 9; k++) sigmaE[k] = sigma[k] * edgeFactor;
-  return quorumTriggered(stepE, eIdx.length, 3, sigmaE, AWB_EDGE_LIMITS);
+  const edgeTriggered = awbQuorumTriggered(stepE, count, 3, sigmaE, AWB_EDGE_LIMITS);
+  if (edgeTriggered) triggered = true;
+  return {
+    triggered,
+    invalid: false,
+    sigma,
+    scales,
+    edge: { w: AWB_W_EDGE, count, step: stepE, sigmaStep: sigmaE, triggered: edgeTriggered },
+  };
+}
+
+// Exact JS port of macpulse/features.py::detect_awb_step (awb_coherent_v2_dual).
+// Fails closed (true) on non-finite or malformed RGB arrays.
+export function detectAwbStep(rgb) {
+  const prep = computeAwbPrefixAndSigma(rgb);
+  if (prep.invalid) return true;
+  if (prep.short) return false;
+  const { tLen, sigma, cs } = prep;
+
+  for (const [w, lims] of AWB_SCALES) {
+    const { mLen, step } = computeAwbRampCancelledStep(cs, tLen, w);
+    if (mLen <= 0) continue;
+    const scaleFactor = Math.sqrt(2 / w);
+    const sigmaStep = new Float64Array(12);
+    for (let k = 0; k < 12; k++) sigmaStep[k] = sigma[k] * scaleFactor;
+    if (awbQuorumTriggered(step, mLen, 4, sigmaStep, lims)) return true;
+  }
+
+  // Edge guard (w = 3)
+  const { count, stepE } = computeAwbEdgeStep(cs, tLen);
+  const edgeFactor = Math.sqrt(2 / AWB_W_EDGE);
+  const sigmaE = new Float64Array(9);
+  for (let k = 0; k < 9; k++) sigmaE[k] = sigma[k] * edgeFactor;
+  return awbQuorumTriggered(stepE, count, 3, sigmaE, AWB_EDGE_LIMITS);
 }
 
 // Sustained AWB / auto-exposure step detector for the built-in POS/CHROM baseline:
@@ -1459,7 +1523,7 @@ export class ModelRuntime {
     }
 
     if (this._bundle?.architecture === "temporal_conv1d") {
-      if (detectBuiltinAwbStep(rgb)) {
+      if (detectAwbStep(rgb)) {
         return {
           bpm: null,
           trace: [],
@@ -1581,6 +1645,139 @@ export class ModelRuntime {
     }).length;
     if (roiMatches < 2) {
       return { bpm: null, trace: [], snrDb, reason: "weak_signal", model: this.activeName };
+    }
+
+    // Narrowband Beer-Lambert chromatic signature at candidate bpm (+/- 2 BPM):
+    // reject achromatic / mildly-tinted illumination along [1, 1, 1] and non-hemoglobin
+    // colored flicker (e.g. red/accent screen glow or independent non-BVP channel noise).
+    let meanR = 0,
+      meanG = 0,
+      meanB = 0;
+    const rNorm = new Float64Array(WINDOW_SAMPLES);
+    const gNorm = new Float64Array(WINDOW_SAMPLES);
+    const bNorm = new Float64Array(WINDOW_SAMPLES);
+    for (let t = 0; t < WINDOW_SAMPLES; t++) {
+      const f = rgb[t];
+      const rv = (f[0][0] + f[1][0] + f[2][0]) / 3;
+      const gv = (f[0][1] + f[1][1] + f[2][1]) / 3;
+      const bv = (f[0][2] + f[1][2] + f[2][2]) / 3;
+      rNorm[t] = rv;
+      gNorm[t] = gv;
+      bNorm[t] = bv;
+      meanR += rv;
+      meanG += gv;
+      meanB += bv;
+    }
+    const invR = 1 / Math.max(1, meanR / WINDOW_SAMPLES);
+    const invG = 1 / Math.max(1, meanG / WINDOW_SAMPLES);
+    const invB = 1 / Math.max(1, meanB / WINDOW_SAMPLES);
+    let rNMean = 0,
+      gNMean = 0,
+      bNMean = 0;
+    for (let t = 0; t < WINDOW_SAMPLES; t++) {
+      rNorm[t] = rNorm[t] * invR - 1;
+      gNorm[t] = gNorm[t] * invG - 1;
+      bNorm[t] = bNorm[t] * invB - 1;
+      rNMean += rNorm[t];
+      gNMean += gNorm[t];
+      bNMean += bNorm[t];
+    }
+    rNMean /= WINDOW_SAMPLES;
+    gNMean /= WINDOW_SAMPLES;
+    bNMean /= WINDOW_SAMPLES;
+    for (let t = 0; t < WINDOW_SAMPLES; t++) {
+      const hw = HANN_600[t];
+      rNorm[t] = (rNorm[t] - rNMean) * hw;
+      gNorm[t] = (gNorm[t] - gNMean) * hw;
+      bNorm[t] = (bNorm[t] - bNMean) * hw;
+    }
+    let pR = 0,
+      pG = 0,
+      pTot = 0,
+      pIllum = 0;
+    const kLo = Math.max(30, bpm - 2);
+    const kHi = Math.min(210, bpm + 2);
+    for (let k = kLo; k <= kHi; k++) {
+      const wStep = (-2 * Math.PI * k) / FFT_SIZE;
+      let rRe = 0,
+        rIm = 0,
+        gRe = 0,
+        gIm = 0,
+        bRe = 0,
+        bIm = 0;
+      for (let t = 0; t < WINDOW_SAMPLES; t++) {
+        const ang = wStep * t;
+        const c = Math.cos(ang);
+        const s = Math.sin(ang);
+        rRe += rNorm[t] * c;
+        rIm += rNorm[t] * s;
+        gRe += gNorm[t] * c;
+        gIm += gNorm[t] * s;
+        bRe += bNorm[t] * c;
+        bIm += bNorm[t] * s;
+      }
+      const prk = rRe * rRe + rIm * rIm;
+      const pgk = gRe * gRe + gIm * gIm;
+      const pbk = bRe * bRe + bIm * bIm;
+      const sumRe = rRe + gRe + bRe;
+      const sumIm = rIm + gIm + bIm;
+      pR += prk;
+      pG += pgk;
+      pTot += prk + pgk + pbk;
+      pIllum += (sumRe * sumRe + sumIm * sumIm) / 3;
+    }
+    if (pTot <= 0 || pIllum > 0.95 * pTot || pG < 1.69 * pR || pG < 0.42 * pTot) {
+      return { bpm: null, trace: [], snrDb, reason: "lighting", model: this.activeName };
+    }
+
+    // Zero-overlap 2-second (60-sample) sliding block phase coherence at refined peak freq:
+    // rejects random phase jumps and incoherent narrowband noise while preserving smooth HRV.
+    let bpmRef = bpm;
+    if (bpm > 30 && bpm < 210) {
+      const la = Math.log(Math.max(1e-30, fullPeak.p[bpm - 1]));
+      const lb = Math.log(Math.max(1e-30, fullPeak.p[bpm]));
+      const lc = Math.log(Math.max(1e-30, fullPeak.p[bpm + 1]));
+      const denom = la - 2 * lb + lc;
+      if (Math.abs(denom) > 1e-12) {
+        const delta = Math.max(-0.5, Math.min(0.5, (0.5 * (la - lc)) / denom));
+        bpmRef = bpm + delta;
+      }
+    }
+    const blkLen = 60;
+    const blkStep = 30;
+    const numBlks = (WINDOW_SAMPLES - blkLen) / blkStep + 1;
+    const zRe = new Float64Array(numBlks);
+    const zIm = new Float64Array(numBlks);
+    const wRef = (-2 * Math.PI * bpmRef) / FFT_SIZE;
+    for (let m = 0; m < numBlks; m++) {
+      const s = m * blkStep;
+      let bm = 0;
+      for (let j = 0; j < blkLen; j++) bm += pooled[s + j];
+      bm /= blkLen;
+      let re = 0,
+        im = 0;
+      for (let j = 0; j < blkLen; j++) {
+        const v = (pooled[s + j] - bm) * HANN_60[j];
+        const ang = wRef * (s + j);
+        re += v * Math.cos(ang);
+        im += v * Math.sin(ang);
+      }
+      zRe[m] = re;
+      zIm[m] = im;
+    }
+    let crossRe = 0;
+    let energySum = 0;
+    for (let m = 0; m < numBlks - 2; m++) {
+      const aRe = zRe[m],
+        aIm = zIm[m];
+      const bRe = zRe[m + 2],
+        bIm = zIm[m + 2];
+      crossRe += bRe * aRe + bIm * aIm;
+      energySum += 0.5 * (aRe * aRe + aIm * aIm + bRe * bRe + bIm * bIm);
+    }
+    const phaseCoh = crossRe / Math.max(1e-18, energySum);
+    if (!Number.isFinite(phaseCoh) || phaseCoh < 0.55) {
+      return { bpm: null, trace: [], snrDb, reason: "unstable", model: this.activeName };
     }
 
     const trace = Array.from(pooled, (v) => Math.max(-1, Math.min(1, v / (3 * amp))));
