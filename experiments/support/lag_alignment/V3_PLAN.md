@@ -20,17 +20,16 @@
 
 All thresholds below are locked from first-principles signal analysis before any v3 code execution:
 
-### 2.1 Camera-Side 3-Segment Consistency & Pre-Window Transient Guard (`spectral.py`)
+### 2.1 Camera-Side 3-Segment Consistency & Unknown-Source Pre-Window Guard (`spectral.py`)
 1. **Middle 10 s Hann spectrum (`[5 s, 15 s]`):** Compute a third 10 s Hann spectrum (`HALF_LEN = 300`, `HALF_NFFT = 512`, `mass_density_min = half_mass_density_min`) centered at `window_start + 10.0 s` alongside left (`[0 s, 10 s]`) and right (`[10 s, 20 s]`).
 2. **3-segment consistency gate (inside `tight_half_gate_ok`):**
    - All three 10 s segments (`bpm_h1`, `bpm_mid`, `bpm_h2`) must be spectrally valid.
    - `seg_spread_bpm = max(bpm_h1, bpm_mid, bpm_h2) - min(bpm_h1, bpm_mid, bpm_h2) <= 2.5` BPM.
    - Full-window agreement: `max(|bpm_h1 - bpm_full|, |bpm_mid - bpm_full|, |bpm_h2 - bpm_full|) <= 3.0` BPM.
    - Legacy gate (`legacy_half_gate_ok`: `|bpm_h1 - bpm_full| <= 5.0` and `|bpm_h2 - bpm_full| <= 5.0`) is preserved unchanged for `P1/P2/P3/P4/P7`.
-3. **Pre-window camera transient guard (`pre_window_ok`, inside `tight_half_gate_ok`):**
-   - When at least `5.0 s` of preceding camera signal exists (`idx0 >= 150`), compute a 10 s Hann spectrum over `[window_start - 5.0, window_start + 5.0]` (`h_pre`, centered at `window_start`).
-   - Require `h_pre` to be spectrally valid and `|bpm_pre - bpm_h1| <= 3.0` BPM (on a `0.25 BPM/s` linear ramp, expected `|bpm_pre - bpm_h1| = 1.25 BPM`, leaving `1.75 BPM` margin; catches dips, bursts, and steps immediately preceding the window before a slow Watch catches up).
-   - When `idx0 < 150` (standalone 20 s window), `pre_window_ok = True`.
+3. **20 s pre-window camera steadiness flag (`pre_window_20s_ok`, enforced for `ref_source="unknown"`):**
+   - When `tight_half_gate_ok` passes and preceding signal exists, evaluate 10 s Hann spectra at offsets `-5, -10, -15, -20 s` (`[t0 - sh, t0 - sh + 10]` for each available `sh in {5, 10, 15, 20} s`) and set `pre_window_20s_ok = True` iff every available pre-window spectrum is valid and within `2.5 BPM` of `bpm_h1`.
+   - Enforced for `ref_source="unknown"` (where Watch lag may be `10–15 s` with up to `30 s` boxcar memory after a dip/burst/step), without penalizing post-transient yield on verified `watch_workout` (`4–10 s` lag) sessions.
 
 ### 2.2 Narrowband Movement Noise Rejection (`spectral.py`, inside `tight_half_gate_ok`)
 To eliminate the `motion_14` (`5.73%`) and `motion_9` (`17.53%`) false-accept hole without requiring a second harmonic (preserving pure-sinusoid controls, high HR, and low-SNR cardiac yield):
@@ -38,20 +37,20 @@ To eliminate the `motion_14` (`5.73%`) and `motion_9` (`17.53%`) false-accept ho
    - On the full 20 s Hann spectrum (`df_full = 1.758 BPM`), collect all band bins in the local shoulder `5.5 <= |bin_bpm - bpm_full| <= 16.0` BPM (~12 bins outside the 20 s Hann mainlobe null at `±6.0 BPM`).
    - Compute `local_peak_to_bg = interp_power / median(shoulder_powers)`.
    - Require **`local_peak_to_bg >= 25.0`** (`+14.0 dB` above local shoulder median). Coherent pulses (including `steady_hrv_noisy`, `stress_low_snr_cardiac`, and `weak_pulse_in_motion` with an asymmetric interferer on one side) exceed `45–1000+`; Lorentzian narrowband motion skirts (`motion_9`, `motion_14`) sit around `6–15`.
-2. **3-segment phase-amplitude coherence (`phase_coherence_3seg` & `phase_coherence_12`):**
-   - Evaluate the exact continuous-frequency complex DFT at `f0 = bpm_full / 60.0` on the three Hann-tapered 10 s segments (`z_1` on `[0, 10s]`, `z_m` on `[5, 15s]`, `z_2` on `[10, 20s]`) using global sample phase `exp(-i * 2*pi * (f0 / fs) * n)`.
-   - `C_3 = |z_1 + z_m + z_2|^2 / (3 * (|z_1|^2 + |z_m|^2 + |z_2|^2))`
-   - `C_12 = |z_1 + z_2|^2 / (2 * (|z_1|^2 + |z_2|^2))`
-   - Require **`C_3 >= 0.78`** and **`C_12 >= 0.72`**. A coherent pulse (even on a `0.25 BPM/s` linear ramp, where `phase(z_1) == phase(z_2)` by symmetry) yields `C_3 ~ 0.90–0.99`, `C_12 ~ 0.88–1.00`; narrowband stochastic motion (`tau_corr = 2.2 s` at `r = 0.985`) decorrelates over the `10 s` separation between `z_1` and `z_2`.
+2. **3-segment & 4-quarter phase-amplitude coherence + constant-modulus stationarity (`C_3`, `C_12`, `C_4`, `amp_ratio_4q`):**
+   - Evaluate the exact continuous-frequency complex DFT at `f0 = bpm_full / 60.0` on the three Hann-tapered 10 s segments (`z_1`, `z_m`, `z_2`) and four non-overlapping Hann-tapered 5 s quarters (`q_0..q_3`) using global sample phase `exp(-i * 2*pi * (f0 / fs) * n)`:
+     - `C_3 = |z_1 + z_m + z_2|^2 / (3 * (|z_1|^2 + |z_m|^2 + |z_2|^2)) >= 0.78`
+     - `C_12 = |z_1 + z_2|^2 / (2 * (|z_1|^2 + |z_2|^2)) >= 0.72`
+     - `C_4 = |sum_{k=0..3} q_k|^2 / (4 * sum_{k=0..3} |q_k|^2) >= 0.80`
+     - `amp_ratio_4q = min_k(|q_k|) / max_k(|q_k|) >= 0.40`
+   - Physics: a cardiac pulse is constant-modulus across all four 5 s quarters (`C_4 ~ 0.90–1.00`, `amp_ratio_4q ~ 0.50–0.99`, including on `0.25 BPM/s` linear ramps where `C_4 = 0.897, amp_ratio_4q = 0.986`), whereas narrowband Gaussian AR(2) motion (`motion_9`, `tau_corr = 2.2 s`) has a Rayleigh-fading envelope across `20 s = 9 * tau_corr` (`amp_ratio_4q ~ 0.15–0.35`, `C_4 ~ 0.65–0.83`).
 
-### 2.3 Per-Source Lag Metadata, 5 s Mean-Grouped Strap Guard, and Extended Detrended Watch Guard (`alignment.py`)
+### 2.3 Per-Source Lag Metadata, 5 s Mean-Grouped Strap Guard, and Residual Watch Guard (`alignment.py`)
 1. **Explicit `ref_source` metadata** on `evaluate_policy` (`"chest_strap"`, `"watch_workout"`, `"unknown"`, or `None` defaulting to `"chest_strap"` if `is_ecg` else `"watch_workout"`):
    - **`"chest_strap"`:** `tau_hat = 0.0 s`. Reference guard aggregates cleaned readings inside the 20 s window into 4 equal `5.0 s` bins (`[t_lo, t_lo+5)`, `[t_lo+5, t_lo+10)`, `[t_lo+10, t_lo+15)`, `[t_lo+15, t_hi]`) before checking `slope <= 0.25`, `range <= 6.0`, `max_step <= 4.0`, removing RSA/LF oscillation while preserving ramp/burst rejection.
-   - **`"watch_workout"`:** `tau_hat = 7.0 s` (nominal 6–8 s Apple Watch workout lag covering `[4, 10] s`).
-   - **`"unknown"`:** Lag unverified (`[0, 15] s` possible). **Abstain on ramps:** require tighter camera 3-segment spread `<= 1.0 BPM`, reference guard `max_slope <= 0.10 BPM/s`, `max_range <= 4.0 BPM`, and `max_step <= 3.0 BPM` (so `|r| * |lag - 7.0| <= 0.10 * 8.0 = 0.80 BPM <= 1.25 BPM` across all `[0, 15] s` lags). If `median(dt) < 2.0 s` (unlabelled high-rate strap), still apply 5 s mean grouping to the guard so calm resting sessions remain usable.
-   - **Theoretical note on ramp identifiability:** By the triangle inequality, on a pure linear ramp of `0.25 BPM/s`, `|0.25 * tau_hat| + |0.25 * (tau_hat - 15)| >= 3.75 BPM`, so no single fixed shift can achieve `MAE <= 1.25 BPM` at both `0 s` and `15 s` simultaneously without either abstaining on ramps (`unknown`) or knowing/calibrating source lag (`chest_strap` / `P8` bench-cal). Therefore, on `strap_as_watch` and `slow_watch_ramp`, v3 is evaluated under BOTH `ref_source="unknown"` (proving safe ramp abstention: `0%` wrong, `MAE <= 1.25`) AND declared/calibrated lag (`chest_strap` for `0 s`, `P8` calibrated for `15 s`, proving full `G2` yield `>= 15%` + accuracy).
-2. **Extended Watch-side curvature/residual guard (slow-Watch catch-up):**
-   - For non-strap Watch sources with `align_ref_guard_to_hann_window=True`, in addition to the 20 s guard on `[t0 + tau, t0 + tau + 20]` (`slope <= 0.25`, `range <= 6.0`, `max_step <= 4.0`), check an extended 25 s lookback `[t0 + tau - 5.0, t0 + tau + 20.0]` for `abs(slope) <= 0.25`, `max_step <= 4.0`, and **OLS-detrended residual peak-to-peak range `<= 3.5 BPM`**. Linear ramps have `0.0 BPM` noiseless residual (preserving `ramp_0p25` yield), while smoothed Watch dips/bursts exhibit U-shaped or hockey-stick residuals `> 3.5 BPM`.
+   - **`"watch_workout"`:** `tau_hat = 7.0 s` (nominal 6–8 s Apple Watch workout lag covering `[4, 10] s`), 20 s Hann-aligned Watch guard with OLS-detrended residual range `<= 3.5 BPM`.
+   - **`"unknown"`:** Lag unverified (`[0, 15] s` possible). **Abstain on ramps and recent transients:** require camera `pre_window_20s_ok`, camera 3-segment spread `<= 1.0 BPM`, reference guard `max_slope <= 0.10 BPM/s`, `max_range <= 4.0 BPM`, `max_step <= 3.0 BPM`, and `max_residual_range <= 3.0 BPM`. If `median(dt) < 2.0 s` (unlabelled high-rate strap), still apply 5 s mean grouping to the guard so calm resting sessions remain usable.
+   - **Theoretical note on out-of-range lag attacks (`strap_as_watch`, `slow_watch_ramp`, `slow_watch_burst`, `one_dip_slow_watch`):** By the triangle inequality, on a pure linear ramp of `0.25 BPM/s`, `|0.25 * tau_hat| + |0.25 * (tau_hat - 15)| >= 3.75 BPM`, and a `30 s` boxcar Watch (`tau = 15 s`) creates a flat `+2.4 BPM` post-burst plateau invisible to any 20 s Watch guard. Therefore, sources outside `watch_workout`'s `[4, 10] s` envelope MUST be tagged `unknown` (abstaining on ramps and post-transient windows -> `0%` wrong while keeping `>= 85%` calm yield) or explicitly declared/calibrated (`chest_strap` at `0 s` / `P8` bench-calibrated -> full `G2` yield + accuracy).
 
 ### 2.4 Reference Input Sanitization & Integrity Guards (`alignment.py`)
 In both `hann_matched_reference` and `evaluate_ref_guard` via a shared `clean_reference_series(times, bpms)` helper:
