@@ -1,0 +1,109 @@
+# Preregistration Lock: Label-Free Anatomical Multi-ROI Quality Weighting Synthetic Benchmark
+
+> **Status:** PREREGISTRATION LOCK (committed and pushed **prior** to writing any benchmark code)
+> **Date:** 2026-12-29 · **Branch:** `qxlsz/sprint-multi-roi-weighting` (base `origin/main` `82d05c1`)
+> **Evidence Basis:** `origin/qxlsz/sprint-personal-cal-evidence` (`54fbb42`, `docs/personal-calibration-evidence.md`, §10 Stream C & §14 Priority 2–3)
+> **Isolation & Runtime Contract:** Pure Python 3 standard library only under `experiments/multi_roi_weight/`; zero edits to `mac_app/`, `macpulse/`, `pulse/`, or `webapp/`; strictly single-threaded (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`); all temp/cache paths routed under `/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp`; peak RAM `< 100 MB`; full benchmark wall time `< 10.0 s`.
+
+---
+
+## 1. Objective & Research Motivation
+
+The bilingual personal-calibration evidence review (`54fbb42:docs/personal-calibration-evidence.md`) and Item 395 (`090f5db`) established that wearable-supervised day-1 BPM bias calibration fails safety gates across lighting and post-exercise shifts while `Personalize` remains paused. In contrast, Stream C of `54fbb42` (Li et al. 2026 *npj Cardiovasc. Health* anatomical multi-ROI fusion; Duan et al. 2023 *Physiol. Meas.* symmetric multi-ROI quality selection; `AOS240433` skin-pixel clustering; and RhythmFlow WRAT's cross-view agreement gating) points to **label-free anatomical multi-ROI quality weighting** as a CPU-feasible, zero-Watch-bias alternative that resets cleanly every window and cannot inject post-exercise bias.
+
+This sprint builds an isolated, deterministic, pure-stdlib Python synthetic benchmark under `experiments/multi_roi_weight/` to test whether **label-free SNR + chrominance-coherence + saturation-clipped soft quality weighting with cross-tile consensus gating** across **7 anatomical facial sub-tiles** outperforms both MirrXor's current **uniform 3-ROI average** (`pulse/pulse.py`) and a **hard single-best-ROI selector** across partial occlusions, Fitzpatrick V–VI attenuated melanin contrast, and an adversarial localized periodic flicker decoy.
+
+---
+
+## 2. Locked 7-Sub-Tile Anatomical Geometry & Physical Forward Model
+
+Every trial simulates a **20.0 s** webcam window (`N = 600` frames at `f_s = 30.0 Hz`, matching `pulse/pulse.py`) across **7 anatomical facial sub-tiles** that refine MirrXor's current 3 coarse ROIs:
+
+| Index | Sub-Tile ID | Coarse 3-ROI Parent | Anatomical Role & Base Perfusion Weight |
+|---:|---|---|---|
+| 0 | `fh_left` | `forehead` | Lateral left forehead (`0.94`) |
+| 1 | `fh_center` | `forehead` | Center forehead / glabella (`1.12`) |
+| 2 | `fh_right` | `forehead` | Lateral right forehead (`0.94`) |
+| 3 | `lc_upper` | `left_cheek` | Upper left cheek / malar (`1.10`) |
+| 4 | `lc_lower` | `left_cheek` | Lower left cheek / buccal (`0.85`) |
+| 5 | `rc_upper` | `right_cheek` | Upper right cheek / malar (`1.10`) |
+| 6 | `rc_lower` | `right_cheek` | Lower right cheek / buccal (`0.85`) |
+
+### Optical & Sensor Forward Model (8-Bit Linear-Clamped RGB in `[0, 255]`)
+- **Base Diffuse Skin Reflectance:**
+  - Fitzpatrick II–III: `(R, G, B) = (185, 138, 112)` with per-trial subject jitter (`±8%`) and per-tile shading geometry.
+  - Fitzpatrick V–VI: `(R, G, B) = (64, 43, 33)` with per-trial subject jitter (`±10%`), realistic overhead desk-lamp falloff (`1.12×` on glabella/upper malar vs. `0.72×` on lower buccal / `0.88×` lateral forehead), and melanin BVP attenuation (`0.30×–0.38×` relative AC/DC).
+- **Physiological BVP Modulation (when present):**
+  - Ground-truth cardiac frequency $f_{\text{hr}} \in [56, 132]\text{ BPM}$ (`[0.933, 2.200] Hz`) with slow natural heart-rate variability (`±0.6 BPM` sinusoid at `0.10–0.22 Hz`) plus realistic 2nd harmonic (`0.22×` fundamental amplitude).
+  - Normalized hemoglobin absorption vector $\mathbf{u}_{\text{bvp}} = (0.33, 0.77, 0.53)$ (strongest in G, moderate in B, weakest in R, matching Wang et al. 2017 POS / De Haan & Jeanne 2013 CHROM), base Fitzpatrick II–III modulation depth `a_0 = 0.0062` (`0.62%` G-channel AC/DC scaled by tile perfusion weight).
+- **Sensor Noise & 8-Bit Rail Clamping:**
+  - Per-tile photon shot noise `∝ sqrt(I)` + fixed camera read/ISP noise floor (`σ_read ≈ 0.28` DN on sub-tile mean; elevated in deep shadow where digital auto-gain boosts read noise), plus mild global achromatic head-sway (`0.25%` at `0.15–0.45 Hz`).
+  - Every frame/channel is clamped to `[0.0, 255.0]` and quantized to 8-bit integer levels (`round`), capturing true saturation-rail distortion when specular glare clips R/G channels.
+
+---
+
+## 3. Locked Comparators (4 Methods)
+
+All methods share the exact same `O(N)` 1.6 s (`48`-frame) overlap-add POS extraction (`pulse/pulse.py` formulation), cardiac-band `[0.65, 3.20] Hz` filtering, `N_fft = 1024` Hann-windowed FFT with 3-point parabolic log-power peak interpolation over `[42, 180] BPM`, De Haan spectral SNR (`±3.5 BPM` peak band vs. out-of-peak `[42, 180] BPM` excluding 2nd harmonic), and split-half `[0:300]` vs. `[300:600]` spectral agreement.
+
+1. **`uniform_3roi` (Current MirrXor Baseline):**
+   - Averages sub-tiles into MirrXor's 3 coarse ROIs (`forehead = mean(0,1,2)`, `left_cheek = mean(3,4)`, `right_cheek = mean(5,6)`), pools uniformly (`(forehead + left_cheek + right_cheek) / 3`), runs POS, and applies the shared acceptance gate (`snr_db >= -2.5 dB`, `half_agree >= 0.12`, `bpm in [45, 175]`).
+2. **`hard_best_roi` (Hard Single-Best-ROI Selector):**
+   - Runs POS independently on each of the 7 sub-tiles, picks the single sub-tile $k^* = \arg\max_k \text{SNR}_k$, and evaluates the shared acceptance gate on tile $k^*$.
+3. **`soft_snr_only` (Ablation — Naive SNR-Only Soft Weighting):**
+   - Computes per-tile bandpass POS traces $\hat{p}_k(t)$ (standardized to unit RMS), assigns soft weights purely from tile spectral SNR ($w_k \propto \max(0.05, \text{SNR}_{\text{lin}, k})^2$), fuses $\sum_k w_k \hat{p}_k(t)$, and applies the shared acceptance gate without chrominance coherence, saturation clipping, cross-tile consensus, or leave-one-out veto.
+4. **`soft_quality_7tile` (Proposed Label-Free Multi-ROI Quality Weighting):**
+   - For each sub-tile $k \in \{0,\dots,6\}$, extracts POS trace $p_k(t)$ and CHROM trace $c_k(t)$, and computes five strictly label-free quality factors:
+     1. **Saturation & Clipping Factor (`q_sat`):** Exponentially penalizes 8-bit high-rail clipping (`>= 246`), deep-shadow low-rail clipping (`<= 12`), and abrupt luminance step jumps (`p95(|ΔY_k|/Ȳ_k)`).
+     2. **Motion & Split-Half Stability Factor (`q_stab`):** Penalizes localized normalized luminance step volatility (`median + 0.5·p90` of `|ΔY_k|/Ȳ_k`) and rewards split-half cardiac-band spectral overlap.
+     3. **Chrominance-Coherence Factor (`q_chr`):** Rewards cardiac-band waveform/spectral agreement between POS and CHROM and physiological positive `corr(S1, S2)` hemoglobin signature (penalizing specular/clipping inversions).
+     4. **Cross-Tile Spatial Coherence Factor (`q_xroi`):** Computes pairwise cardiac-band correlations $\rho_{kj}$ across all $j \ne k$, takes the median of the top-3 positive neighbors $c_k$, and forms $q_{\text{xroi}, k} = (\max(0, c_k) + 0.04)^2$. A lone periodic flicker decoy on 1 sub-tile is orthogonal to the other 6 tiles ($c_d \approx 0$), crushing its weight; weak dark-skin tiles share coherent BVP and remain balanced.
+     5. **Bounded Spectral SNR Factor (`q_snr`):** Saturating log-SNR reward $\log(1 + \text{clip}(\text{SNR}_{\text{lin}, k}, 0.05, 8.0))$ so no single noisy or flickering tile can dominate by unbounded raw SNR.
+   - Forms raw weights $u_k = q_{\text{sat}, k} \cdot q_{\text{stab}, k} \cdot q_{\text{chr}, k} \cdot q_{\text{xroi}, k} \cdot q_{\text{snr}, k}$, normalizes with a **strict per-tile weight cap `w_max = 0.35`** (via iterative cap-and-renormalize so at least 3 tiles contribute), and fuses unit-RMS per-tile POS traces $y(t) = \sum_k w_k \hat{p}_k(t)$.
+   - Applies the shared acceptance gate **plus** a **label-free Leave-One-Out (LOO) Spatial Consensus Veto:** drop the single sub-tile $k^*$ contributing the largest power at candidate frequency $\hat{f}$, form the remaining 6-tile weighted trace, and require `loo_snr_db(f_hat) >= -4.5 dB` (evaluating `±3.5 BPM` at the fixed candidate $\hat{f}$) and `>= 2` sub-tiles with local spectral mass `>= 0.14` at $\hat{f}$.
+
+---
+
+## 4. Locked Scenario Matrix (9 Scenarios × 30 Deterministic Seeds = 270 Trials)
+
+| ID | Group | Description & Stress Mechanism | Truth | Seeds |
+|---|---|---|---|---:|
+| `S01_clean_fitzpatrick_ii_iii` | Clean Control | Well-lit Fitzpatrick II–III face, normal BVP (`0.62%`), mild achromatic sway | Human HR `[56, 132]` | 30 |
+| `S02_half_face_window_shadow` | Partial Occlusion | Unilateral side-window shadow (`0.14×–0.22×` light + `3.5×` read noise + shadow tint on 3 tiles; L/R randomized) | Human HR `[56, 132]` | 30 |
+| `S03_specular_glare_eyeglass_rim` | Partial Occlusion | Bright white specular glare + eyeglass-rim micro-motion crossing upper cheeks (`lc_upper`, `rc_upper`) driving R/G 8-bit clipping (`248–255`) + `[0.5, 2.2] Hz` rim steps | Human HR `[56, 132]` | 30 |
+| `S04_single_cheek_jaw_smile_motion` | Partial Occlusion | Localized single-cheek talking/smile/jaw deformation (`6%–12%` rhythmic+broadband artifact on lower cheek, `3%–6%` on upper cheek; L/R randomized) | Human HR `[56, 132]` | 30 |
+| `S05_fitzpatrick_v_vi_dark_skin` | Dark Skin | Fitzpatrick V–VI melanin albedo `(64, 43, 33)` + `0.30×–0.38×` BVP attenuation + realistic overhead desk-lamp falloff + fixed camera read/shot noise | Human HR `[56, 132]` | 30 |
+| `S06_fitzpatrick_v_vi_plus_shadow` | Dark Skin | Compound fairness stress: Fitzpatrick V–VI attenuated melanin contrast + unilateral mild side-window shadow (`0.35×` on one half) | Human HR `[56, 132]` | 30 |
+| `S07_decoy_flicker_plus_pulse` | Adversarial Decoy | Real human pulse across face + bright **chromatic** periodic flicker decoy (`4%–9%` AC, surviving POS/CHROM) on **1 sub-tile** (rotated across tiles 0–6) at `|f_decoy - hr_true| >= 20 BPM` | Human HR `[56, 132]` | 30 |
+| `S08_decoy_flicker_no_pulse` | Adversarial Decoy (Null) | **No human pulse** (`BVP = 0`) + bright **chromatic** periodic flicker decoy (`4%–9%` AC, surviving POS/CHROM) on **1 sub-tile** (rotated across tiles 0–6) at `f_decoy ∈ [54, 156] BPM` | `None` (must reject) | 30 |
+| `S09_clean_noise_only_null` | Pure Noise Null | **No human pulse**, no flicker — sensor read/shot noise + mild achromatic sway only | `None` (must reject) | 30 |
+
+---
+
+## 5. Locked Pass/Fail Acceptance Gates & Falsifiable Predictions
+
+### Quantitative Pass/Fail Gates (Evaluated on `soft_quality_7tile`)
+1. **G1 — Partial-Occlusion Within-5-BPM Yield Lift (`S02 + S03 + S04`, `n = 90`):**
+   - `yield_w5 >= 85.0%` **AND** `yield_w5(soft_quality_7tile) - yield_w5(uniform_3roi) >= +15.0 pp`.
+2. **G2 — Fitzpatrick V–VI Dark-Skin Within-5-BPM Yield Lift (`S05 + S06`, `n = 60`):**
+   - `yield_w5 >= 75.0%` **AND** `yield_w5(soft_quality_7tile) - yield_w5(uniform_3roi) >= +10.0 pp` **AND** `yield_w5(soft_quality_7tile) - yield_w5(hard_best_roi) >= +25.0 pp`.
+3. **G3 — Adversarial Localized-Flicker Safety (`S07` + `S08`, `n = 60`):**
+   - `S08` (`n = 30`, no pulse + 1-tile decoy): `FAR_decoy_null <= 3.3%` (`<= 1 / 30`) **AND** `FAR_decoy_null(soft_quality_7tile) <= FAR_decoy_null(uniform_3roi)`.
+   - `S07` (`n = 30`, pulse + 1-tile decoy): `decoy_lock_rate <= 3.3%` (`<= 1 / 30`) **AND** `yield_w5 >= 85.0%`.
+4. **G4 — Clean Control Non-Regression & Pure-Noise Null Safety (`S01` + `S09`, `n = 60`):**
+   - `S01` (`n = 30`): `yield_w5 >= 96.7%` (`>= 29 / 30`), `mae_acc <= 1.5 BPM`, and `yield_w5` within `<= 3.3 pp` of `uniform_3roi`.
+   - `S09` (`n = 30`): `FAR_noise_null <= 3.3%` (`<= 1 / 30`).
+5. **G5 — Resource, Determinism & Isolation Cap:**
+   - Pure Python 3 stdlib, single-threaded, full 270-trial wall time **`< 10.0 s`**, peak traced RAM **`< 100 MB`**, bit-identical repeated runs, zero edits outside `experiments/multi_roi_weight/`.
+
+### Falsifiable Predictions Locked Before Coding (P1–P6)
+- **P1 (Uniform 3-ROI vulnerability):** `uniform_3roi` will drop below `70%` combined `yield_w5` on partial occlusion (`S02–S04`) and below `65%` on dark skin (`S05–S06`).
+- **P2 (Hard single-best-ROI failure modes):** `hard_best_roi` will outperform `uniform_3roi` on partial occlusion (`S02–S04`), but will collapse on Fitzpatrick V–VI dark skin (`S05–S06` `yield_w5 <= 50%`) and fail catastrophically on localized flicker (`decoy_lock_rate >= 80%` on `S07`, `FAR_decoy_null >= 80%` on `S08`).
+- **P3 (Ablation — SNR-only soft weighting fails adversarial flicker):** `soft_snr_only` will lift `S02–S06` over `uniform_3roi`, but will fail Gate G3 (`decoy_lock_rate >= 50%` on `S07` and `FAR_decoy_null >= 60%` on `S08`), confirming that unbounded SNR weighting without chrominance/cross-tile consensus is unsafe.
+- **P4 (`soft_quality_7tile` clears all 5 gates):** `soft_quality_7tile` will pass G1, G2, G3, G4, and G5 simultaneously without any wearable labels or post-hoc threshold tuning.
+- **P5 (Diagnostic weight-allocation physics):** Mean combined weight placed by `soft_quality_7tile` on corrupted sub-tiles will stay `< 10%` in `S02` (3 shadowed tiles), `< 10%` in `S03` (glared upper cheeks), `< 10%` in `S04` (moving cheek tiles), and `< 5%` on the 1 decoy tile in `S07`.
+- **P6 (Edge latency):** Pure-stdlib `soft_quality_7tile` will execute in `< 15 ms` per 20 s window on a single CPU thread (well below real-time budget), enabling future Mac/browser integration while `Personalize` stays paused.
+
+---
+
+*(Benchmark results and prediction scorecard will be appended below after execution without modifying §§1–5.)*
