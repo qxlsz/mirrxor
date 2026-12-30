@@ -10,7 +10,13 @@ from string import Template
 
 HERE = Path(__file__).resolve().parent
 ENCODES = {"avi": "Original", "28": "CRF 28", "43": "CRF 43"}
-SNAPSHOT = "07a43b15551ef5375a662adaf671ce1ab42619180dbfa8607ef91d26ef6227ee"
+SNAPSHOT = "2a5b8cec555f18f002feb45ef54906f644b21b5616e626815118d2133e6614c0"
+AUDIT = "bc161fcba27ba92dad5aa6a975807ae9fdfbb0ad"
+SUPPLEMENT = "b2ed5817598cd10f56ac6e158993fe37505adb67"
+
+
+def aggregate(revision, name):
+    return subprocess.check_output(["git", "show", f"{revision}:{name}"])
 
 
 def count(n):
@@ -45,7 +51,7 @@ def external(folder):
         if folder is not None:
             return (folder / name).read_text()
         revision = "c5b5d191d6813c1028f5279fe022b9dc68c7e676"
-        return subprocess.check_output(["git", "show", f"{revision}:{name}"], text=True)
+        return aggregate(revision, name).decode()
 
     first = read("EMPD-RESULTS.md")
     second = json.loads(read("empd-batch2-results.json"))["results"]
@@ -93,7 +99,7 @@ def trials(ledger, report):
         digest = entry.pop("hash")
         body = json.dumps(entry, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         if (entry["prev"] != previous or entry["seq"] != seq or entry["schema"] != "ratchet-entry/1"
-                or hashlib.sha256(body).hexdigest() != digest or seq == 7 and digest != SNAPSHOT):
+                or hashlib.sha256(body).hexdigest() != digest or seq == 8 and digest != SNAPSHOT):
             raise ValueError("Unexpected ledger history")
         previous = digest
         if seq == 0:
@@ -135,17 +141,17 @@ def trials(ledger, report):
                        f'<td>{fresh.get(name, "—")}</td><td>{exact}</td></tr>')
         cells = "".join(f"<td>{a} / {g} / {b}</td>" for _, a, g, b in by_encode)
         detail.append(f"<tr><th>{name}</th>{cells}</tr>")
-    if len(summary) < 7:
+    if len(summary) < 8:
         raise ValueError("Incomplete history")
     return dict(summary="".join(summary), detail="".join(detail), name=name, verdict=verdict,
                 good=good, accepted=accepted, bad=bad, false=false, head=previous[:12])
 
 
 def build(ledger, report, empd, verified_head):
-    history = ledger.read_text()
+    history = ledger.read_text() if ledger else aggregate(AUDIT, "ratchet/ledger.jsonl").decode()
     if json.loads(history.splitlines()[-1])["hash"] != verified_head:
         raise ValueError("Ledger differs from the independently reviewed head")
-    result = trials(history, report.read_bytes())
+    result = trials(history, report.read_bytes() if report else aggregate(SUPPLEMENT, "v08/README.md"))
     video = Path("pulse/video.py").read_text()
     regions = ast.literal_eval(re.search(r"^REGIONS = (.+)$", video, re.M)[1])
     if regions != [(.28, .13, .72, .30), (.15, .55, .41, .72), (.59, .55, .85, .72)]:
@@ -159,8 +165,8 @@ def build(ledger, report, empd, verified_head):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ledger", type=Path, default=Path("../v10-audit/ratchet/ledger.jsonl"))
-    parser.add_argument("--report", type=Path, default=Path("../v08-blood/v08/README.md"))
+    parser.add_argument("--ledger", type=Path)
+    parser.add_argument("--report", type=Path)
     parser.add_argument("--empd", type=Path, help="Override the pinned EMPD aggregate files")
     parser.add_argument("--verified-head", default=SNAPSHOT, help="Independently verified ledger head hash")
     args = parser.parse_args()
