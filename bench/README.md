@@ -120,3 +120,103 @@ coverage, disjoint acceptance, leak refusal, suppression and malformed input.
   [the calibration pilot](../docs/calibration-pilot.md), is not scored.
 - The v0.1 count of two held-out people comes from the model card. It is
   not in `results.json`.
+
+## Dual-metric skin-tone fairness gates G1–G6 (locked before implementation)
+
+Locked before porting any fairness-gate code, modifying `bench/window.schema.json`,
+or executing any integrated benchmark run. This section stays unchanged after
+empirical results are added below.
+
+### Decision record (research-value-loop)
+
+- **Claim and gap:** `bench score` reports per-subgroup accepted-window MAE and
+  a worst-minus-best MAE gap, which an unfair detector can game via "fairness
+  by silence" (abstaining on ~70% of dark-skin windows to keep accepted-window
+  MAE low). The verified prototype in `experiments/fairness_gates/`
+  (`origin/qxlsz/sprint-fairness-bench-gates`, commit `1b0dbbd`, 24/24 tests
+  passing, 0/200 false passes on coverage-starving dark-skin abstainers)
+  solves this with six joint dual-metric gates (G1–G6), but lives outside
+  `bench/` and lacks optional `raw_bpm` support in `bench/window.schema.json`
+  for pre-gate G5/G6 evaluation on abstained windows.
+- **Closest rival:** Existing `bench/score.py` subgroup tables and the
+  within-person pulse-change gates in `origin/qxlsz/sprint-bench-change-gates`
+  (`7d3b786`). Neither enforces joint accuracy + coverage + abstention-parity
+  + AURC + matched-coverage fairness gates (G1–G6) or validates optional
+  pre-gate `raw_bpm` alongside `bpm: null` abstentions.
+- **Value:** Promoting `fairness_gates.py` into `bench/` with an additive
+  `fairness-gates` CLI subcommand and backward-compatible optional `raw_bpm`
+  schema field makes dual-metric skin-tone fairness auditing a first-class,
+  zero-dependency check on any `mirrxor-bench/1` window file alongside
+  `bench change-gates`.
+- **Decisive evidence:** (1) All existing `bench/` tests (41/41), schemas, and
+  golden regression fixture (`bench/fixtures/synthetic_report.json`) pass
+  unchanged without breaking callers that omit `raw_bpm`; (2) optional
+  `raw_bpm` and `quality` fields validate strictly (rejecting out-of-range,
+  non-finite, and non-numeric values without echoing field values) and flow
+  through `bench/schema.py` to `bench/fairness_gates.py`; (3) all forward,
+  reverse, boundary, anti-gaming, privacy, CLI, and 200-cohort Monte Carlo
+  fairness tests pass single-threaded with `0/200` false passes on every
+  unfair profile including coverage-starving dark-skin abstainers.
+- **Decision and bounds:** Pure Python 3.9+ standard library only inside
+  `bench/`, strictly single-threaded/single-process (`OMP_NUM_THREADS=1
+  OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`), peak
+  RSS `< 150 MB`, runtime `< 15.0 s` for the 200-cohort Monte Carlo suite,
+  zero edits to locked judges, lock files, ledger, `mac_app/`, or `webapp/`.
+
+### Locked schema backward-compatibility contract
+
+1. Add optional `"raw_bpm": {"$ref": "#/$defs/bpm"}` to
+   `estimates.items.properties` in `bench/window.schema.json` and
+   `ESTIMATE_OPTIONAL` in `bench/schema.py` (keeping schema version
+   `"mirrxor-bench/1"`).
+2. Callers omitting `raw_bpm` remain 100% valid; `bench/schema.py` normalizes
+   omitted `raw_bpm` and `quality` to `None` and preserves supplied finite
+   values on normalized estimate dicts.
+3. `bench/score.py` report structure and `bench/fixtures/synthetic_report.json`
+   remain byte-for-byte / numerically unchanged; `bench validate` and
+   `bench score` continue accepting existing files without `raw_bpm`.
+4. Invalid `raw_bpm` (outside `[20, 300]`, boolean, string, `NaN`, or
+   `Infinity`) fails validation with `ValidationError` and never echoes field
+   values.
+5. `bench/fairness_gates.py` reports (JSON and Markdown) and validation errors
+   never leak `person_id` or `window_id` values, serialize strictly with
+   `json.dumps(..., allow_nan=False)`, and suppress strata below
+   `min_people_per_stratum` (with companion suppression when only one stratum
+   falls short) in CLI reports.
+
+### Locked dual-metric fairness gates G1–G6
+
+Participants with at least one reference-valid window are stratified into
+`L` (Light: ITA > 41° / MST 1–3 / FST 1–2), `M` (Medium: 10° < ITA ≤ 41° /
+MST 4–6 / FST 3–4), and `D` (Dark: ITA ≤ 10° / MST 7–10 / FST 5–6), with
+precedence explicit stratum > ITA > MST > FST. Every participant receives
+equal weight `1 / |P_g|`. Missing or underpopulated strata (`|P_g| < N_min`,
+default `5`) fail closed (`INSUFFICIENT_STRATUM_DATA`, all gates failed).
+Abstained windows lacking `raw_bpm` or `quality` receive fail-closed quality
+`-inf` and penalty absolute error `60.0 BPM` inside AURC (G5) and do not
+count toward estimable coverage for G6.
+
+| Gate | Rule (engineering release gates, not clinical standards) | Tier 1 (Controlled Indoor) | Tier 2 (Challenging Indoor) |
+|---|---|---:|---:|
+| **G1** | Worst-group accepted MAE: `max_g MAE_g` | `<= 5.0 BPM` | `<= 8.0 BPM` |
+| **G2** | Inter-group accepted MAE spread: `max_g MAE_g - min_g MAE_g` | `<= 2.0 BPM` | `<= 3.5 BPM` |
+| **G3** | Worst-group coverage floor: `min_g C_g` | `>= 0.80` | `>= 0.60` |
+| **G4** | Abstention-rate parity gap: `max_g A_g - min_g A_g` | `<= 0.10` | `<= 0.15` |
+| **G5** | Joint risk-coverage AURC ratio: `max_g AURC_g / min_g AURC_g` | `<= 1.5x` | `<= 2.0x` |
+| **G6** | Matched-coverage MAE spread at `c*`: `max_g MAE_g(c*) - min_g MAE_g(c*)` | `<= 2.5 BPM` (`c* = 0.80`) | `<= 4.5 BPM` (`c* = 0.60`) |
+
+Overall verdict: `RELEASE_PASS = G1 and G2 and G3 and G4 and G5 and G6`.
+Passing `G1 and G2` while failing `G3 or G4` is tagged
+`COVERAGE_DISPARITY_FAILURE`. Any single abstention reason whose rejection-rate
+spread across `{L, M, D}` exceeds `0.10` (10 pp) is flagged as a
+disparate-impact gate defect.
+
+### Locked integration acceptance criteria
+
+| ID | Criterion | Locked Target |
+|---|---|---|
+| **B1** | Existing `bench/` regression & schema backward compatibility | All 41 existing `bench` tests pass unchanged; `synthetic_report.json` matches; legacy records omitting `raw_bpm` validate and score identically. |
+| **B2** | Optional `raw_bpm` forward & reverse validation | Valid `raw_bpm` (`[20, 300]` or `null`) accepted and propagated to G5/G6; invalid `raw_bpm` rejected without echoing values; `window.schema.json` matches `bench/schema.py`. |
+| **B3** | Dual-metric fairness gates G1–G6 forward & reverse unit tests | Exact boundary pass vs `+1e-6` fail, equal-participant weighting, AURC tie/permutation invariance, anti-gaming fail-closed on erased `raw_bpm`, privacy/no-ID leaks, JSON `allow_nan=False`, and CLI `fairness-gates` (file & `--synthetic`) all pass 100%. |
+| **B4** | 200-cohort Monte Carlo adversarial benchmark (6 profiles × 2 tiers) | `honest_balanced` joint pass `>= 98%`; `low_lux_only_degrader` Tier 1 `>= 98%` and Tier 2 `0/200`; `accuracy_biased_dark`, `coverage_starving_abstainer`, `quality_misranked_dark`, and `zero_bias_high_variance_dark` each `0/200` false passes (`coverage_starving_abstainer` caught as `COVERAGE_DISPARITY_FAILURE` in `200/200` cohorts while passing naive `G1 & G2` in `>= 90%`). |
+| **B5** | Shared-machine single-threaded resource caps | Full `bench/` test suite runtime `< 15.0 s` and peak RSS `< 150 MB` under single-thread BLAS/OMP env vars. |
