@@ -271,6 +271,7 @@ class CompiledSwiftISPGuardTests(unittest.TestCase):
         lib.fake_isp_set_center_stage.argtypes = [c.c_int32, c.c_bool]
         lib.fake_isp_set_effects.argtypes = [c.c_long, c.c_bool, c.c_bool, c.c_bool, c.c_int32]
         lib.fake_isp_set_fps_config.argtypes = [c.c_long, c.c_double, c.c_double, c.c_bool, c.c_bool, c.c_bool]
+        lib.fake_isp_set_discrete_fps_duration.argtypes = [c.c_long, c.c_int64, c.c_int32]
         lib.fake_isp_read_device_state.argtypes = [c.c_long, c.c_void_p, c.c_size_t]
         lib.fake_isp_read_device_state.restype = c.c_size_t
 
@@ -351,6 +352,7 @@ class CompiledSwiftISPGuardTests(unittest.TestCase):
         self.lib.pulse_close()
         after = self._device_state(0)
         self.assertEqual(after["center_stage_mode"], "user")
+        self.assertTrue(after["center_stage_enabled"])
         self.assertFalse(after["illegal_center_stage_write"])
         self.assertFalse(after["min_dur_valid"])
         self.assertFalse(after["max_dur_valid"])
@@ -383,6 +385,19 @@ class CompiledSwiftISPGuardTests(unittest.TestCase):
         self.assertTrue(state.cfr_locked)
         self.assertEqual(state.cfr_strategy, "fallback_supported_fps")
         self.assertEqual(state.cfr_applied_fps, 24.0)
+
+    def test_discrete_usb_frame_rate_30_000030_locks_without_exception(self):
+        # Logitech C920 / USB UVC cameras list discrete 333333/10_000_000 s (30.000030 fps).
+        self.lib.fake_isp_set_discrete_fps_duration(0, 333333, 10_000_000)
+        self.assertEqual(self.lib.pulse_open(b"cam-1"), 1)
+        during = self._device_state(0)
+        self.assertTrue(during["min_dur_valid"])
+        self.assertTrue(during["max_dur_valid"])
+        self.assertAlmostEqual(during["min_dur_fps"], 30.000030, places=4)
+        self.assertAlmostEqual(during["max_dur_fps"], 30.000030, places=4)
+        state = evaluate_isp_guard_event(self._isp_status())
+        self.assertTrue(state.valid)
+        self.assertTrue(state.cfr_locked)
 
     def test_lock_failure_is_non_fatal_and_preserves_capture(self):
         self.lib.fake_isp_set_fps_config(0, 15.0, 30.0, True, True, True)

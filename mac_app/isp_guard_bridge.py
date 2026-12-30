@@ -98,9 +98,9 @@ def evaluate_isp_guard_event(payload: Mapping[str, Any] | str | bytes) -> ISPGua
 
     severity = data.get("severity")
     device_class = data.get("device_class")
-    if severity not in VALID_SEVERITIES:
+    if not isinstance(severity, str) or severity not in VALID_SEVERITIES:
         return _fail_closed_state(f"invalid_severity:{severity}")
-    if device_class not in VALID_DEVICE_CLASSES:
+    if not isinstance(device_class, str) or device_class not in VALID_DEVICE_CLASSES:
         return _fail_closed_state(f"invalid_device_class:{device_class}")
 
     effects = data.get("effects")
@@ -140,7 +140,14 @@ def evaluate_isp_guard_event(payload: Mapping[str, Any] | str | bytes) -> ISPGua
         headline = "Camera hygiene ready"
 
     applied_fps_raw = cfr.get("applied_fps")
-    applied_fps = float(applied_fps_raw) if isinstance(applied_fps_raw, (int, float)) else None
+    applied_fps = (
+        float(applied_fps_raw)
+        if isinstance(applied_fps_raw, (int, float))
+        and not isinstance(applied_fps_raw, bool)
+        and applied_fps_raw == applied_fps_raw
+        and abs(applied_fps_raw) != float("inf")
+        else None
+    )
     lock_seq = uvc.get("lock_sequence")
     uvc_step_count = len(lock_seq) if isinstance(lock_seq, list) else 0
 

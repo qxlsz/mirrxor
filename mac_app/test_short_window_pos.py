@@ -181,7 +181,7 @@ class PurityAndScopeTests(unittest.TestCase):
         self.assertEqual(FULL_WINDOW_SECONDS, 20)
         self.assertEqual(CONFIRM_SECONDS, 5)
         self.assertEqual(OUTLIER_FACTOR, 2.5)
-        self.assertEqual(dict(STRICT_SHARE), {20: 0.35, 16: 0.35, 12: 0.35, 10: 0.35})
+        self.assertEqual(dict(STRICT_SHARE), {20: 0.35, 16: 0.50, 12: 0.50, 10: 0.50})
 
         # 20 s = 200 samples -> 185 blocks. Dropping 20 interior blocks is admissible.
         keep_ok = [1] * 80 + [0] * 20 + [1] * 85
@@ -775,13 +775,16 @@ class DecoyRejectionAndCalibrationExclusionTests(unittest.TestCase):
             self.assertFalse(trace["windows"][2]["provisional"])
             self.assertEqual(len(trace["windows"][2]["green_ac_10hz"]), 200)
 
-            # Epoch reset cleanly clears early_provisional counters in SessionQualityTracker!
+            # Epoch reset clears active reading freshness while preserving cumulative session totals.
             ui.quality.record_identity_epoch_reset(112.0)
             q_after = ui.quality.summary()
-            self.assertEqual(q_after.early_provisional_seconds, 0.0)
-            self.assertEqual(q_after.masked_reading_seconds, 0.0)
-            self.assertEqual(q_after.early_provisional_updates, 0)
-            self.assertEqual(q_after.masked_reading_updates, 0)
+            self.assertAlmostEqual(q_after.early_provisional_seconds, q.early_provisional_seconds, places=9)
+            self.assertAlmostEqual(q_after.masked_reading_seconds, q.masked_reading_seconds, places=9)
+            self.assertEqual(q_after.early_provisional_updates, q.early_provisional_updates)
+            self.assertEqual(q_after.masked_reading_updates, q.masked_reading_updates)
+            self.assertIsNone(ui.quality._fresh_age)
+            self.assertFalse(ui.quality._active_is_early_provisional)
+            self.assertFalse(ui.quality._active_is_masked)
 
 
 if __name__ == "__main__":

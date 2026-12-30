@@ -9,9 +9,10 @@ source—open System Settings → Privacy & Security, click Open Anyway within
 about an hour, and confirm with your login password.
 
 Run alone with consent. Refresh, select a camera, click I consent · Start,
-grant camera access and allow 20 seconds for the first estimate. Stop before
-anyone else enters. POS uses local color changes without trained pulse
-weights. Estimates may be wrong. Research only. Never use for health decisions.
+grant camera access and allow 10 seconds for an early provisional estimate or
+20 seconds for the first full window. Stop before anyone else enters. POS uses
+local color changes without trained pulse weights. Estimates may be wrong.
+Research only. Never use for health decisions.
 
 For Apple Watch comparison, sync clocks and use the Mac webcam. Open Watch
 Reference on your iPhone on the same trusted home network. During capture,

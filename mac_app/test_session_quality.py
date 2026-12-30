@@ -211,6 +211,7 @@ class PurityAndExistingAppContractTests(TestCase):
             "low_fps": (QualityCategory.LOST_FRAMES, "low_fps"),
             "short": (QualityCategory.LOST_FRAMES, "short"),
             "face": (QualityCategory.MISSED_DETECTION, "face"),
+            "move_to_center": (QualityCategory.MISSED_DETECTION, "face"),
             "multiple_faces": (QualityCategory.MISSED_DETECTION, "multiple_faces"),
             "cut": (QualityCategory.QUALITY_ABSTENTION, "cut"),
             "motion": (QualityCategory.QUALITY_ABSTENTION, "motion"),

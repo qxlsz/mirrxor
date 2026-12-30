@@ -629,6 +629,8 @@ class CameraStatusController:
                     return "Early · provisional"
                 if bool(result.get("masked")) or bool(result.get("provisional")):
                     return "Bridged · provisional"
+            if status == "move_to_center":
+                return "Center face"
             if status:
                 return str(status)
             if self.permission_pending:
@@ -658,6 +660,8 @@ class CameraStatusController:
             return window_text
         if "multiple_faces" in status:
             return "Pause until you are alone."
+        if status == "move_to_center":
+            return "Move to the center of the frame."
         if "face" in status:
             return "Waiting for a face."
         if "gap" in status or "fps" in status:

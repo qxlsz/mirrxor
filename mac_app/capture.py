@@ -28,6 +28,7 @@ from .face_lock import (
     box_to_scaled_tuple,
     detections_from_boxes,
     face_lock_summary_payload,
+    is_multi_face_acquisition_reason,
     is_multi_face_reset_reason,
     make_cut_reset_output,
 )
@@ -150,6 +151,8 @@ class FaceLockGuard:
         self.last_output = None
         self.last_epoch_reset = False
         self.last_vision_telemetry = None
+        self._last_detect_count = 0
+        self._seen_second_face = False
 
     def _blank(self, status):
         return dict(
@@ -192,6 +195,8 @@ class FaceLockGuard:
         self._last_epoch = self.lock.identity_epoch
         self.last_output = None
         self.last_epoch_reset = False
+        self._last_detect_count = 0
+        self._seen_second_face = False
         self._reset_vision_provider()
         self.decoder.reset()
 
@@ -263,6 +268,8 @@ class FaceLockGuard:
             self._last_epoch = self.lock.identity_epoch
             self.last_output = None
             self.last_epoch_reset = True
+            self._last_detect_count = 0
+            self._seen_second_face = False
             self._reset_vision_provider()
             self._reset_decoder_internal()
             return self._blank("gap")
@@ -288,6 +295,11 @@ class FaceLockGuard:
                 detections = detections_from_boxes(raw_faces, scale=scale)
             else:
                 detections = ()
+
+        if is_tick:
+            self._last_detect_count = len(detections)
+            if self._last_detect_count > 1:
+                self._seen_second_face = True
 
         out = self.lock.step(t, detections, is_detector_tick=is_tick)
         epoch_bumped = size_reset or (out.identity_epoch != self._last_epoch)
@@ -325,10 +337,26 @@ class FaceLockGuard:
         if callable(sync_fn):
             sync_fn(out.identity_epoch, epoch_reset=epoch_bumped)
 
+        multi_acq = (
+            self._last_detect_count > 1
+            and out.lock_state == LockState.UNLOCKED.value
+            and is_multi_face_acquisition_reason(out.reason)
+        )
+        bystander_risk = (
+            self._seen_second_face
+            and self._last_detect_count > 0
+            and self.lock.identity_epoch > 0
+        )
+        if multi_acq or bystander_risk:
+            return self._blank("multiple_faces")
         if out.lock_state == LockState.ACQUIRING.value:
             return self._blank("collecting")
         if out.lock_state == LockState.REACQUIRE_OR_RESET.value and is_multi_face_reset_reason(out.reason):
-            return self._blank("multiple_faces")
+            return self._blank("multiple_faces" if self._last_detect_count > 1 else "motion")
+        if out.lock_state == LockState.UNLOCKED.value and (
+            out.reason == "acq_near_frame_edge" or out.reason.endswith(":acq_near_frame_edge")
+        ):
+            return self._blank("move_to_center")
         return self._blank("face")
 
 

@@ -10,13 +10,20 @@ from pathlib import Path
 
 MAX_LAG = 1.6  # One decoder stride plus scheduling tolerance.
 TYPED = "Manual ≈"
+ALLOWED_DISTORTING_EFFECTS = frozenset({
+    "studio_light",
+    "portrait_effect",
+    "background_replacement",
+    "reaction_in_progress",
+    "center_stage",
+})
 
 
 def utc(seconds):
     return datetime.fromtimestamp(seconds, timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-@dataclass
+@dataclass(slots=True)
 class Window:
     start: float
     end: float
@@ -34,6 +41,8 @@ class Window:
     masked: bool = False
     provisional: bool = False
     window_seconds: int | None = None
+    identity_epoch: int | None = None
+    active_distorting_effects: tuple[str, ...] = ()
 
     @property
     def is_early_or_masked(self):
@@ -170,7 +179,7 @@ class Session:
         self._latest_pair = None
         self._latest_dirty = False
 
-    def append(self, result, offset):
+    def append(self, result, offset, *, identity_epoch=None, active_distorting_effects=()):
         start, end = result.get("window_start"), result.get("window_end")
         if start is None or end is None:
             return None
@@ -183,14 +192,24 @@ class Session:
         bpm = result["bpm"] if result["status"] == "accepted" else None
         if bpm is not None and (isinstance(bpm, bool) or not math.isfinite(bpm)):
             bpm = None
-        early = bool(result.get("early", False))
-        masked = bool(result.get("masked", False))
-        provisional = bool(result.get("provisional", early or masked))
         raw_ws = result.get("window_seconds")
         window_seconds = (
             int(raw_ws)
             if isinstance(raw_ws, (int, float)) and not isinstance(raw_ws, bool) and math.isfinite(raw_ws) and raw_ws > 0
             else None
+        )
+        short_win = (window_seconds is not None and window_seconds < 20) or ((end - start) < 19.95)
+        early = bool(result.get("early", False)) or short_win
+        masked = bool(result.get("masked", False))
+        provisional = bool(result.get("provisional", False)) or early or masked
+        clean_epoch = (
+            int(identity_epoch)
+            if isinstance(identity_epoch, int) and not isinstance(identity_epoch, bool) and identity_epoch >= 0
+            else None
+        )
+        clean_effects = tuple(
+            e for e in active_distorting_effects
+            if isinstance(e, str) and e in ALLOWED_DISTORTING_EFFECTS
         )
         if bpm is not None:
             if early or masked or provisional:
@@ -205,6 +224,8 @@ class Session:
             masked=masked,
             provisional=provisional,
             window_seconds=window_seconds,
+            identity_epoch=clean_epoch,
+            active_distorting_effects=clean_effects,
         )
         if self.camera_category:
             row.quality = result.get("quality")

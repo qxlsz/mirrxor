@@ -9,7 +9,7 @@ from .lag_align_v3 import (
     align_windows_v3,
     normalize_mac_ref_source,
 )
-from .session import MAX_LAG, TYPED
+from .session import ALLOWED_DISTORTING_EFFECTS, MAX_LAG, TYPED
 
 CAMERAS = ("Mac webcam", "iPhone Continuity Camera", "Other / unknown")
 REASONS = set("""
@@ -179,6 +179,15 @@ def snapshot(
                    quality=None if w.quality is None else number(w.quality, 1),
                    camera_bpm=None if w.camera is None else number(w.camera, 300),
                    watch=None)
+        if w.identity_epoch is not None:
+            row["identity_epoch"] = int(w.identity_epoch)
+        if w.active_distorting_effects:
+            effects_out = [
+                e for e in w.active_distorting_effects
+                if isinstance(e, str) and e in ALLOWED_DISTORTING_EFFECTS
+            ]
+            if effects_out:
+                row["active_distorting_effects"] = effects_out
         if session.include_signal:
             row["green_ac_10hz"] = ([number(x, 255) for x in w.signal]
                                     if w.signal and len(w.signal) == 200 else None)

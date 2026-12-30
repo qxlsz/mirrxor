@@ -9,9 +9,9 @@ Safety invariants:
   file I/O).
 - Additive policy: a clean 20 s window always defers to the shipped 20 s gate;
   every early (10–19 s) or disturbance-masked estimate must pass the strict gate
-  (signal share >= 0.35, half-rate harmonic power <= 0.5 * local, equal-clean-support
-  halves agreement within 100/T BPM, and >= 2/3 regions agreeing within 100/T BPM)
-  with no retry on shorter windows.
+  (signal share >= 0.50 for < 20 s and >= 0.35 for masked 20 s, half-rate harmonic
+  power <= 0.5 * local, equal-clean-support halves agreement within 100/T BPM, and
+  >= 2/3 regions agreeing within 100/T BPM) with no retry on shorter windows.
 - Masking never runs without the 5 s post-disturbance seat-swap confirmation rule.
 - Lost faces are NEVER bridged. Any ``PrimaryFaceLock`` ``identity_epoch`` bump
   immediately resets buffer, mask, and confirmation state so seat swaps never
@@ -49,7 +49,7 @@ HIGH: int = 180
 BPM_AXIS: tuple[int, ...] = tuple(range(LOW, HIGH + 1))
 CONFIRM_SECONDS: int = 5
 OUTLIER_FACTOR: float = 2.5
-STRICT_SHARE: Mapping[int, float] = {20: 0.35, 16: 0.35, 12: 0.35, 10: 0.35}
+STRICT_SHARE: Mapping[int, float] = {20: 0.35, 16: 0.50, 12: 0.50, 10: 0.50}
 MAX_LOST_FRACTION: float = 0.40
 MAX_HOLE_SECONDS: float = 4.0
 MAX_FRAME_GAP_SECONDS: float = 0.55

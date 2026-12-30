@@ -178,6 +178,7 @@ _DECODER_PRIORITY: tuple[tuple[str, QualityCategory, str], ...] = (
     ("low_fps", QualityCategory.LOST_FRAMES, "low_fps"),
     ("short", QualityCategory.LOST_FRAMES, "short"),
     ("multiple_faces", QualityCategory.MISSED_DETECTION, "multiple_faces"),
+    ("move_to_center", QualityCategory.MISSED_DETECTION, "face"),
     ("face", QualityCategory.MISSED_DETECTION, "face"),
     ("cut", QualityCategory.QUALITY_ABSTENTION, "cut"),
     ("motion", QualityCategory.QUALITY_ABSTENTION, "motion"),
@@ -645,16 +646,17 @@ class SessionQualityTracker:
         self._clear_run_state()
 
     def record_identity_epoch_reset(self, t: float | None = None) -> None:
-        """Cleanly reset session quality state when PrimaryFaceLock bumps identity_epoch.
+        """End the active reading's freshness state on a PrimaryFaceLock epoch bump.
 
-        Clears all prior-epoch durations, event counts, and freshness cursors so
-        two identity epochs never share session quality state. When a finite frame
-        timestamp is supplied, re-anchors an active run at ``t`` so subsequent
-        frames maintain exact partition invariants.
+        Preserves cumulative session coverage totals and event counts so the
+        Session card and exported trace JSON always add up to the full session
+        timer across lock acquisitions, resets, and multi-face stops.
         """
-        self.reset()
-        if t is not None and _is_finite_number(t):
-            self.record_start(float(t))
+        del t
+        self._fresh_age = None
+        self._stale_counted_for_reading = False
+        self._active_is_early_provisional = False
+        self._active_is_masked = False
 
     def _clear_run_state(self) -> None:
         self._active: bool = False

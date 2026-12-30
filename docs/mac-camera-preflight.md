@@ -2268,6 +2268,28 @@ Preregistered BEFORE editing any production `mac_app/` Swift or Python file, ato
 3. `mac_app.portability --source .`: **0 errors, 0 warnings**; `mac_app.test_icon`: **pass**.
 4. Full `mac_app` sandboxed suite under `mac_app/offline.sb` (forward & reverse) + unsandboxed `mac_app.test_offline` + `mac_app.test_portability`: **0 failures, 0 errors**.
 
+### Phase 2 Verification Record (`qxlsz/sprint-mac-v042-hardened`)
+All checks were executed serially with single-threaded caps (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`, `OPENCV_FOR_THREADS_NUM=1`, `QT_THREAD_COUNT=1`, `QT_QPA_PLATFORM=offscreen`), external caches strictly under `/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/mac-v042-hardened` (deleted on exit), zero physical camera access, zero `.dmg` builds, version held at `0.4.1`, `Personalize` paused, mic OFF, and `MIRRXOR_VISION_ROI` OFF by default:
+
+- **Adversarial audit gate (`MAC_V042_AUDIT_GATE=1 python -m unittest mac_app.test_v042_audit`):**
+  - **50/50 passed (`OK (skipped=2)`** — `test_f1_the_app_stops_and_blames_other_people` skipped because F1 no longer reports `multiple_faces`, `test_p10_reviewed_files_are_unchanged` skipped under `GATE=1`; **0 failures, 0 errors; `45.99 s` wall, `227.4 MiB` max RSS / `224.9 MiB` peak footprint**).
+  - Byte-identity check (`cmp` vs `02d06e3:mac_app/test_v042_audit.py`): **exact match** (SHA-256 `5dfad707680f16ae8ba681234d1570bb41e9208c278f5380501f6ade23205941`).
+  - **Closed all 7 High blockers (`23/23` H rows `safe`):** `S1` (`0/6` USB cameras crash), `F1`/`F1R` (`0.0%` false `multiple_faces` across `0.3`/`0.5`/`0.8` lean widths), `F2` (startup two-face stops immediately), `F3` (bystander never measured on user turn-away), `L1`/`L2` (Session card `33.0/33.0 s` and exported JSON `33.0/33.0 s` + `27.0/27.0 s` after multi-face stop), `W1` (`0/100` smoothed noise, `0/100` white, `0/135` photo false early accepts).
+  - **Also closed 12 Medium/Low rows (`safe`):** `S2`, `S5`, `S8`, `F4`, `F7`, `F9`, `L4`, `L5`, `L6`, `L7`, `L9`, `P9`. Deferred non-H items remain documented (`P3` held at `0.4.1`, `P7`, `S6`, `F5`, `W8`, `W14`).
+- **Swift typecheck & static checks:**
+  - `swiftc -j 1 -num-threads 1 -typecheck -warnings-as-errors -target arm64-apple-macos15.0` across `Camera.swift`, `CameraISPGuard.swift`, `VisionFaceROI.swift`: **exit `0`** (`0` warnings, `0` errors; `0.96 s` warm / `30.41 s` cold, `173.5 MiB` warm / `1542.7 MiB` cold RSS).
+  - `swiftc -j 1 -num-threads 1 -typecheck -warnings-as-errors` (host SDK) across all 3 Swift files: **exit `0`** (`0` warnings, `0` errors; `0.96 s` warm, `173.7 MiB` warm RSS).
+  - `python -m mac_app.portability --source .`: **`[PASS] source: . (0 errors, 0 warnings)`**.
+  - `python -m unittest mac_app.test_icon`: **3/3 passed**.
+  - `python -m compileall -q mac_app macpulse`: **exit `0`**.
+- **Full `mac_app` offline sandboxed suite (27 modules serially under `mac_app/offline.sb`):**
+  - **Forward:** **286 run (280 passed, 6 skipped, 0 failures, 0 errors; `75.80 s` wall, `442.7 MiB` peak single-process RSS)**. (Note: `@dataclass(slots=True)` on `Window` kept 12-hour dense heap comfortably below the `16.0 MiB` soak limit.)
+  - **Reverse (reversed module & test-method order):** **286 run (280 passed, 6 skipped, 0 failures, 0 errors; `78.16 s` wall, `439.9 MiB` peak single-process RSS)**.
+  - `macpulse.test_fixtures` (sandboxed): **10/10 passed (`1.23 s` wall, `104.0 MiB` peak RSS)**.
+- **Unsandboxed `mac_app.test_offline` + `mac_app.test_portability`:** **19/19 passed (`0` skipped, `0` failures, `0` errors; `25.88 s` wall, `286.8 MiB` peak RSS)**.
+- **Decision:** **Ready for cross-model re-audit** before bumping version to `0.4.2` or building any DMG.
+
+
 
 
 

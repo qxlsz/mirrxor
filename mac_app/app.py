@@ -516,7 +516,16 @@ class Dashboard(QWidget):
             self.reading_id = r["reading_id"]
             # After a clock change the session can skip a window. Storing the last one again could
             # save a window from before consent.
-            row = self.session.append(r, self.offset)
+            row = self.session.append(
+                r,
+                self.offset,
+                identity_epoch=self._face_lock_epoch,
+                active_distorting_effects=(
+                    self.isp_guard.active_distorting_effects
+                    if self.isp_guard is not None and self.isp_guard.valid
+                    else ()
+                ),
+            )
             if row is not None:
                 if self.public and row.camera is not None and not row.is_early_or_masked:
                     self._last_display = (row.camera, t)
@@ -564,10 +573,11 @@ class Dashboard(QWidget):
             if isinstance(raw_epoch, int) and not isinstance(raw_epoch, bool)
             else None
         )
+        prev_epoch = self._face_lock_epoch
         epoch_bumped = bool(payload.get("epoch_reset")) or (
             epoch is not None
-            and self._face_lock_epoch is not None
-            and epoch > self._face_lock_epoch
+            and prev_epoch is not None
+            and epoch > prev_epoch
         )
         if epoch is not None:
             self._face_lock_epoch = epoch
@@ -575,6 +585,10 @@ class Dashboard(QWidget):
             self._last_display = None
             self.personal = None
             self.quality.record_identity_epoch_reset(t if math.isfinite(t) else None)
+            if prev_epoch is not None and prev_epoch > 0 and self.profile is not None:
+                self._pause_profile(
+                    "Face lock changed. Personalization paused to avoid mixing people."
+                )
 
     def isp_hint(self):
         """Quiet, non-nagging hint only when Portrait Effect or Studio Light is active."""

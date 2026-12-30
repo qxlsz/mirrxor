@@ -597,10 +597,11 @@ class SessionQualityAndDashboardEpochResetTests(unittest.TestCase):
         )
         tracker.record_stop(11.5)
         after = tracker.summary()
-        self.assertAlmostEqual(after.fresh_reading_seconds, 0.0, places=9)
-        self.assertAlmostEqual(after.warmup_seconds, 0.0, places=9)
+        # Cumulative session totals persist across identity-epoch bumps and add up to active_seconds.
+        self.assertAlmostEqual(after.warmup_seconds, 0.5, places=6)
+        self.assertAlmostEqual(after.fresh_reading_seconds, 0.7, places=6)
         self.assertAlmostEqual(after.missed_detection_seconds, 0.3, places=6)
-        self.assertAlmostEqual(after.active_seconds, 0.3, places=6)
+        self.assertAlmostEqual(after.active_seconds, 1.5, places=6)
         payload_text = repr(after.to_dict())
         self.assertNotIn("identity_epoch", payload_text)
         self.assertNotIn("coast_timeout", payload_text)
@@ -664,7 +665,7 @@ class SessionQualityAndDashboardEpochResetTests(unittest.TestCase):
             self.assertEqual(ui.previous_estimate(), (74.0, 0))
             self.assertAlmostEqual(ui.quality_summary().fresh_reading_seconds, 0.4, places=6)
 
-            # 2. Non-multi-face identity_epoch bump (coast_timeout) -> clears aged display & resets quality.
+            # 2. Non-multi-face identity_epoch bump (coast_timeout) -> clears aged display & active freshness while preserving session totals.
             clock[0] = 500.7
             ui.accept(
                 {
@@ -684,7 +685,8 @@ class SessionQualityAndDashboardEpochResetTests(unittest.TestCase):
             self.assertIsNotNone(ui.proc)
             self.assertIsNone(ui.previous_estimate())
             self.assertIsNone(ui._last_display)
-            self.assertAlmostEqual(ui.quality_summary().fresh_reading_seconds, 0.0, places=9)
+            self.assertAlmostEqual(ui.quality_summary().fresh_reading_seconds, 0.4, places=6)
+            self.assertAlmostEqual(ui.quality_summary().active_seconds, 0.7, places=6)
 
             # 3. Foreground multi-face conflict -> resets quality AND pauses capture for privacy.
             clock[0] = 501.0

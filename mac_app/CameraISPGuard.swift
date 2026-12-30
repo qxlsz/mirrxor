@@ -302,6 +302,7 @@ public protocol CameraISPDeviceControlling: AnyObject {
     var activeVideoMinFrameDuration: CMTime { get set }
     var activeVideoMaxFrameDuration: CMTime { get set }
     var minSupportedLockedVideoFrameDuration: CMTime { get }
+    func listedFrameDuration(closestTo duration: CMTime) -> CMTime
 
     var isWhiteBalanceLockedSupported: Bool { get }
     var isWhiteBalanceLocked: Bool { get }
@@ -445,6 +446,14 @@ public final class AVFoundationDeviceAdapter: CameraISPDeviceControlling {
             return device.minSupportedLockedVideoFrameDuration
         }
         return .invalid
+    }
+
+    /// Nearest frame duration listed by the active format's supported ranges.
+    /// AVFoundation raises NSInvalidArgumentException for any duration outside them.
+    public func listedFrameDuration(closestTo duration: CMTime) -> CMTime {
+        device.activeFormat.videoSupportedFrameRateRanges
+            .map { min(max(duration, $0.minFrameDuration), $0.maxFrameDuration) }
+            .min { abs(($0 - duration).seconds) < abs(($1 - duration).seconds) } ?? duration
     }
 
     public var isWhiteBalanceLockedSupported: Bool {
@@ -728,7 +737,7 @@ public final class CameraISPGuard {
         device: CameraISPDeviceControlling,
         avLockOverride: AVFoundationLockSnapshot? = nil
     ) -> ISPGuardStatusEvent {
-        let cfr = lastCFRResult ?? CFRLockResult(
+        var cfr = lastCFRResult ?? CFRLockResult(
             requestedFPS: config.targetFPS,
             appliedFPS: nil,
             strategy: .disabled,
@@ -736,6 +745,22 @@ public final class CameraISPGuard {
             isLocked: false,
             reason: "CFR lock not yet applied."
         )
+        if cfr.isLocked {
+            let inputStillLocked = guardedInput?.isLockedVideoFrameDurationSupported == true
+                && guardedInput?.activeLockedVideoFrameDuration.isValid == true
+            let minMaxStillLocked = device.activeVideoMinFrameDuration.isValid
+                && device.activeVideoMaxFrameDuration.isValid
+            if !inputStillLocked && !minMaxStillLocked {
+                cfr = CFRLockResult(
+                    requestedFPS: cfr.requestedFPS,
+                    appliedFPS: nil,
+                    strategy: cfr.strategy,
+                    autoVideoFrameRateCleared: cfr.autoVideoFrameRateCleared,
+                    isLocked: false,
+                    reason: "Constant frame duration lock was released by the camera or OS."
+                )
+            }
+        }
         let avLock = avLockOverride ?? readAVFoundationLockSnapshot(device: device, deferredUntilSettled: false)
         return buildStatusEvent(device: device, cfr: cfr, avLock: avLock)
     }
@@ -788,8 +813,9 @@ public final class CameraISPGuard {
         guard config.restoreOnTeardown else { return }
 
         if let saved = savedCenterStageState {
-            // Restore enabled value only while under app/cooperative control, then restore mode.
+            // Restore enabled value while still under app/cooperative control, then restore mode.
             if saved.mode == .user {
+                systemEffects.isCenterStageEnabled = saved.enabled
                 systemEffects.centerStageControlMode = .user
             } else {
                 systemEffects.centerStageControlMode = saved.mode
@@ -875,7 +901,7 @@ public final class CameraISPGuard {
             )
         }
 
-        let targetDuration = cmTimeForFPS(selectedFPS)
+        let targetDuration = device.listedFrameDuration(closestTo: cmTimeForFPS(selectedFPS))
         var clearedAutoVFR = false
 
         do {
@@ -1164,6 +1190,7 @@ public enum SyntheticScenarioFactory {
             self.deviceClass = deviceClass
         }
 
+        func listedFrameDuration(closestTo duration: CMTime) -> CMTime { duration }
         func lockForConfiguration() throws {}
         func unlockForConfiguration() {}
         func setWhiteBalanceLocked() -> Bool {

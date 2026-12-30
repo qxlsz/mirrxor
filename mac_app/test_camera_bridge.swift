@@ -49,9 +49,33 @@ public final class AVCaptureDevice: NSObject {
     public final class FrameRateRange {
         public var minFrameRate: Double
         public var maxFrameRate: Double
+        public var minFrameDuration: CMTime
+        public var maxFrameDuration: CMTime
+
+        private static func cmTime(forFPS fps: Double) -> CMTime {
+            let rounded = fps.rounded()
+            if abs(fps - rounded) < 1e-6 && rounded >= 1.0 && rounded <= 1000.0 {
+                return CMTime(value: 1, timescale: CMTimeScale(Int32(rounded)))
+            }
+            return CMTime(value: 1_000, timescale: CMTimeScale(Int32((fps * 1_000.0).rounded())))
+        }
+
         public init(minFrameRate: Double, maxFrameRate: Double) {
             self.minFrameRate = minFrameRate
             self.maxFrameRate = maxFrameRate
+            self.minFrameDuration = Self.cmTime(forFPS: maxFrameRate)
+            self.maxFrameDuration = Self.cmTime(forFPS: minFrameRate)
+        }
+
+        public init(minFrameDuration: CMTime, maxFrameDuration: CMTime) {
+            self.minFrameDuration = minFrameDuration
+            self.maxFrameDuration = maxFrameDuration
+            self.minFrameRate = Double(maxFrameDuration.timescale) / Double(maxFrameDuration.value)
+            self.maxFrameRate = Double(minFrameDuration.timescale) / Double(minFrameDuration.value)
+        }
+
+        func contains(_ duration: CMTime) -> Bool {
+            CMTimeCompare(duration, minFrameDuration) >= 0 && CMTimeCompare(duration, maxFrameDuration) <= 0
         }
     }
 
@@ -108,8 +132,26 @@ public final class AVCaptureDevice: NSObject {
     public var reactionEffectsInProgress: [Int] = []
     public var activeFormat = Format()
     public var isAutoVideoFrameRateEnabled = true
-    public var activeVideoMinFrameDuration: CMTime = .invalid
-    public var activeVideoMaxFrameDuration: CMTime = .invalid
+    private var _minFrameDuration: CMTime = .invalid
+    private var _maxFrameDuration: CMTime = .invalid
+    private func validateDuration(_ value: CMTime, _ name: String) {
+        if !value.isValid { return }
+        if !activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.contains(value) }) {
+            NSException(
+                name: .invalidArgumentException,
+                reason: "\(name) \(value.value)/\(value.timescale) s is outside videoSupportedFrameRateRanges",
+                userInfo: nil
+            ).raise()
+        }
+    }
+    public var activeVideoMinFrameDuration: CMTime {
+        get { _minFrameDuration }
+        set { validateDuration(newValue, "activeVideoMinFrameDuration"); _minFrameDuration = newValue }
+    }
+    public var activeVideoMaxFrameDuration: CMTime {
+        get { _maxFrameDuration }
+        set { validateDuration(newValue, "activeVideoMaxFrameDuration"); _maxFrameDuration = newValue }
+    }
     public var minSupportedLockedVideoFrameDuration: CMTime = .invalid
     public var whiteBalanceMode: WhiteBalanceMode = .continuousAutoWhiteBalance
     public var isAdjustingWhiteBalance = false
@@ -281,6 +323,18 @@ public func fakeISPSetFpsConfig(_ camera: Int, _ minFps: Double, _ maxFps: Doubl
     dev.activeFormat.isAutoVideoFrameRateSupported = autoVfrSupported
     dev.isAutoVideoFrameRateEnabled = autoVfrEnabled
     dev.lockShouldFail = lockFail
+}
+
+@_cdecl("fake_isp_set_discrete_fps_duration")
+public func fakeISPSetDiscreteFpsDuration(_ camera: Int, _ value: Int64, _ timescale: Int32) {
+    let dev = AVCaptureDevice.all[camera]
+    let dur = CMTime(value: CMTimeValue(value), timescale: CMTimeScale(timescale))
+    dev.activeFormat.videoSupportedFrameRateRanges = [
+        AVCaptureDevice.FrameRateRange(minFrameDuration: dur, maxFrameDuration: dur)
+    ]
+    dev.activeFormat.isAutoVideoFrameRateSupported = false
+    dev.isAutoVideoFrameRateEnabled = false
+    dev.lockShouldFail = false
 }
 
 @_cdecl("fake_isp_read_device_state")

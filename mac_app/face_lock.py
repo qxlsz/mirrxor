@@ -47,6 +47,25 @@ def is_multi_face_reset_reason(reason: str) -> bool:
     return reason in MULTI_FACE_RESET_REASONS
 
 
+# Acquisition refusal reasons caused by competing or overlapping faces.
+MULTI_FACE_ACQ_REASONS: frozenset[str] = frozenset(
+    {
+        "acq_overlapping_faces",
+        "acq_insufficient_clearance",
+        "acq_competing_foreground_face",
+    }
+)
+
+
+def is_multi_face_acquisition_reason(reason: str) -> bool:
+    """Return True when UNLOCKED/ACQUIRING refused a primary face due to competing faces."""
+    if reason in MULTI_FACE_ACQ_REASONS:
+        return True
+    if reason.startswith("acq_aborted:"):
+        return reason.split(":", 1)[1] in MULTI_FACE_ACQ_REASONS
+    return False
+
+
 def detections_from_boxes(
     boxes: Sequence[Sequence[float]],
     *,
@@ -421,6 +440,8 @@ class PrimaryFaceLock:
         """Hard reset back to UNLOCKED with an identity_epoch bump."""
         self.identity_epoch += 1
         self.state = LockState.UNLOCKED
+        self._last_t = None
+        self._reset_start_t = None
         self._clear_tracking_state()
         self._last_reason = "manual_reset"
 
