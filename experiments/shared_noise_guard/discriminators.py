@@ -1,19 +1,21 @@
 """Competing pure-signal pulse-vs-shared-noise discriminators (pure stdlib).
 
-Implements the preregistered discriminator configurations including the upgraded
-D7_multi_axis_guard (with non-skin background-patch coherent subtraction/veto,
-2D illumination-orthogonal chrominance front-end, rate-following chirp
-coherence, 2-of-3 ROI occlusion handling, codec sawtooth veto, and strict
-input/frame-rate validation).
+Implements the preregistered discriminator configurations including
+D8_multi_axis_guard (closing the D7 blind-wall-patch hole with unconditional
+core plausibility limits, lag-aligned background subtraction, confidence-gated
+wall residual/octave veto, turning-hue ellipticality veto, slow-heart sub-55
+fundamental guard, breathing RSA twin-sideband exemption, thin-evidence
+steadier-rhythm guard, and strict boolean/type validation).
 
-Backward-compatibility contract for unmodified `test_d6_audit.py`:
-  - `extract_evidence(rgb, *, fs=30.0, bg_rgb=None)` preserves positional
-    compatibility with `extract_evidence(rgb)` and retains all legacy Evidence
-    field names (including all 10 `LIMITS` keys).
-  - `evaluate_all(ev)` exposes `D7_multi_axis_guard` and wires
-    `D6_multi_axis_guard` directly to `D7_multi_axis_guard` so `D6_AUDIT_GATE=1`
-    gates D7 directly, while preserving `D6_legacy_multi_axis_guard` verbatim
-    for side-by-side comparison.
+Backward-compatibility contract for unmodified `test_d6_audit.py` and `test_d7_audit.py`:
+  - `extract_evidence(rgb, *, fs=30.0, bg_rgb=None, allow_dechirp=True, allow_bg_retime=True)`
+    preserves positional and keyword compatibility and retains all legacy Evidence
+    field names (including all 10 `LIMITS` keys and all `d7_*` fields).
+  - `evaluate_all(ev)` exposes `D8_multi_axis_guard` and wires both
+    `D7_multi_axis_guard` and `D6_multi_axis_guard` directly to
+    `D8_multi_axis_guard` so `D6_AUDIT_GATE=1` and `D7_AUDIT_GATE=1` gate D8
+    directly, while preserving `D6_legacy_multi_axis_guard` and
+    `D7_legacy_multi_axis_guard` verbatim for side-by-side comparison.
 """
 from __future__ import annotations
 
@@ -57,6 +59,7 @@ from .dsp import (
     self_bicoherence,
     spectral_snr,
     std_pop,
+    time_shift_linear,
     windowed_centered,
 )
 
@@ -69,7 +72,9 @@ DISCRIMINATOR_NAMES: Tuple[str, ...] = (
     "D5_cross_roi_coherence",
     "D6_legacy_multi_axis_guard",
     "D6_multi_axis_guard",
+    "D7_legacy_multi_axis_guard",
     "D7_multi_axis_guard",
+    "D8_multi_axis_guard",
     "D7_multi_axis_plus_harmonic",
 )
 
@@ -146,6 +151,15 @@ class Evidence:
     d7_bg_coh_post: float = 0.0
     d7_bg_eta: float = 1.0
     d7_rival_snr: float = 0.0
+    # Legacy POS peak rate (isolated for D1..D6_legacy comparison)
+    legacy_bpm: float = 0.0
+    # D8 multi-axis & lag-aligned wall-patch metrics
+    d8_roundness: float = 0.0
+    d8_sub55_ratio: float = 0.0
+    d8_rival_twin_ratio: float = 0.0
+    d8_bg_peak_snr: float = 0.0
+    d8_bg_peak_bpm: float = 0.0
+    d8_bg_lag_s: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -200,9 +214,11 @@ def _validate_and_prepare(
                 raise ValueError(
                     f"ROI {r} ch {c}: expected {expected_n} frames for fs={fs_f} Hz (20 s), got {len(ch)}"
                 )
-            vals = [float(v) for v in ch]
-            if not math.isfinite(sum(vals)):
-                raise ValueError(f"ROI {r} ch {c}: non-finite sample detected")
+            vals: List[float] = []
+            for v in ch:
+                if not _is_valid_number(v):
+                    raise ValueError(f"ROI {r} ch {c}: invalid or non-finite sample {v!r}")
+                vals.append(float(v))
             c_roi.append(resample_to_canonical(vals, fs_f, N_FRAMES) if need_resample else vals)
         canon_rgb.append(c_roi)
 
@@ -213,7 +229,13 @@ def _validate_and_prepare(
     if len(bg_rgb) == 0:
         raise ValueError("bg_rgb must not be empty")
     first = bg_rgb[0]
-    if len(first) == expected_n and len(bg_rgb) == N_CHANNELS and _is_valid_number(first[0]):
+    if (
+        len(bg_rgb) == N_CHANNELS
+        and hasattr(first, "__len__")
+        and not isinstance(first, (str, bytes))
+        and len(first) == expected_n
+        and (len(first) == 0 or not hasattr(first[0], "__len__") or isinstance(first[0], (str, bytes)))
+    ):
         patches = [bg_rgb]  # type: ignore[list-item]
     else:
         patches = list(bg_rgb)  # type: ignore[arg-type]
@@ -229,12 +251,11 @@ def _validate_and_prepare(
                 raise ValueError(
                     f"bg_rgb patch {p_idx} ch {c}: expected {expected_n} frames for fs={fs_f} Hz, got {len(ch)}"
                 )
-            vals = [float(v) for v in ch]
-            if not math.isfinite(sum(vals)):
-                raise ValueError(f"bg_rgb patch {p_idx} ch {c}: non-finite sample detected")
             dst = acc_bg[c]
-            for i in range(expected_n):
-                dst[i] += vals[i]
+            for i, v in enumerate(ch):
+                if not _is_valid_number(v):
+                    raise ValueError(f"bg_rgb patch {p_idx} ch {c}: invalid or non-finite sample {v!r}")
+                dst[i] += float(v)
     inv_p = 1.0 / n_patches
     canon_bg: List[List[float]] = []
     for c in range(N_CHANNELS):
@@ -272,15 +293,18 @@ def extract_evidence(
     fs: float = FS,
     bg_rgb: Optional[Sequence[Sequence[float]]] = None,
     allow_dechirp: bool = True,
+    allow_bg_retime: bool = True,
 ) -> Evidence:
     """Extract shared label-free evidence metrics from a (3, 3, 20*fs) RGB cube.
 
     Optional keyword arguments:
       - `fs`: sampling rate in Hz (default 30.0, requiring 600 frames).
       - `bg_rgb`: optional non-skin background patch `(3, N)` or `(K, 3, N)`
-        used for Wiener-regularized ambient light subtraction and coherence veto.
+        used for lag-aligned narrowband ambient subtraction and coherence/residual veto.
       - `allow_dechirp`: enable rate-following chirp demodulation (True by default;
         can be disabled for ablation studies).
+      - `allow_bg_retime`: enable phase-derived wall lag alignment prior to
+        subtraction (True by default; can be disabled for ablation studies).
     """
     canon_rgb, canon_bg = _validate_and_prepare(rgb, fs, bg_rgb)
 
@@ -309,15 +333,73 @@ def extract_evidence(
         base = moving_mean_reflect(src, 45)
         raw_norm_mean.append([src[t] / (base[t] if base[t] > 1.0 else 1.0) - 1.0 for t in range(N_FRAMES)])
 
-    # Optional non-skin background-patch spectral-gated narrowband subtraction
+    # Optional non-skin background-patch lag alignment + spectral-gated narrowband subtraction
     bg_present = canon_bg is not None
     bg_norm: Optional[List[List[float]]] = None
+    d8_bg_lag_s = 0.0
+    d8_bg_peak_snr = 0.0
+    d8_bg_peak_bpm = 0.0
     if canon_bg is not None:
-        bg_norm = []
+        bg_norm_raw: List[List[float]] = []
         for c in range(N_CHANNELS):
             src = canon_bg[c]
             base = moving_mean_reflect(src, 45)
-            bg_norm.append([src[t] / (base[t] if base[t] > 1.0 else 1.0) - 1.0 for t in range(N_FRAMES)])
+            bg_norm_raw.append([src[t] / (base[t] if base[t] > 1.0 else 1.0) - 1.0 for t in range(N_FRAMES)])
+
+        # Zero-slope Hann-windowed power spectra for lag alignment (R3) and residual veto (R2)
+        sp_h0, sp_h1 = rfft_pair(windowed_centered(bg_norm_raw[0]), windowed_centered(bg_norm_raw[1]), 1024, 215)
+        sp_h2 = rfft_single(windowed_centered(bg_norm_raw[2]), 1024, 215)
+        pw_bg_hann = [_power_spec(sp_h0), _power_spec(sp_h1), _power_spec(sp_h2)]
+
+        # R3: Confidence-gated phase-derived wall lag alignment before subtraction
+        bg_norm = bg_norm_raw
+        if allow_bg_retime:
+            k_w_lo = int(math.ceil(bpm_to_bin(55.0, 1024)))
+            k_w_hi = int(math.floor(bpm_to_bin(165.0, 1024)))
+            fl0 = max(median(pw_bg_hann[0][24:120]), 1e-18)
+            fl1 = max(median(pw_bg_hann[1][24:120]), 1e-18)
+            fl2 = max(median(pw_bg_hann[2][24:120]), 1e-18)
+            best_joint_snr = 0.0
+            best_joint_k = k_w_lo
+            for k in range(k_w_lo, k_w_hi + 1):
+                js = pw_bg_hann[0][k] / fl0 + pw_bg_hann[1][k] / fl1 + pw_bg_hann[2][k] / fl2
+                if js > best_joint_snr:
+                    best_joint_snr = js
+                    best_joint_k = k
+            if best_joint_snr >= 42.0:
+                wall_bpm = bin_to_bpm(best_joint_k, 1024)
+                basis_w = dft_basis(N_FRAMES, wall_bpm / 60.0)
+                turn = 0j
+                for c in range(N_CHANNELS):
+                    turn += dft_with_basis(raw_norm_mean[c], basis_w) * dft_with_basis(bg_norm_raw[c], basis_w).conjugate()
+                if abs(turn) > 1e-30:
+                    d8_bg_lag_s = math.atan2(turn.imag, turn.real) / (_TWO_PI * wall_bpm / 60.0)
+                    shifted_bg = [time_shift_linear(canon_bg[c], d8_bg_lag_s, FS) for c in range(N_CHANNELS)]
+                    bg_norm = []
+                    for c in range(N_CHANNELS):
+                        src = shifted_bg[c]
+                        base = moving_mean_reflect(src, 45)
+                        bg_norm.append([src[t] / (base[t] if base[t] > 1.0 else 1.0) - 1.0 for t in range(N_FRAMES)])
+                    sp_h0, sp_h1 = rfft_pair(windowed_centered(bg_norm[0]), windowed_centered(bg_norm[1]), 1024, 215)
+                    sp_h2 = rfft_single(windowed_centered(bg_norm[2]), 1024, 215)
+                    pw_bg_hann = [_power_spec(sp_h0), _power_spec(sp_h1), _power_spec(sp_h2)]
+
+        # R2: Wall peak SNR and BPM on (lag-aligned) wall traces over [42, 180] BPM
+        k_l_lo = int(math.ceil(bpm_to_bin(42.0, 1024)))
+        k_l_hi = int(math.floor(bpm_to_bin(180.0, 1024)))
+        for c in range(N_CHANNELS):
+            pw_c = pw_bg_hann[c]
+            fl_c = max(median(pw_c[24:104]), 1e-18)
+            pk_k = k_l_lo
+            pk_v = pw_c[k_l_lo]
+            for k in range(k_l_lo + 1, k_l_hi + 1):
+                if pw_c[k] > pk_v:
+                    pk_v = pw_c[k]
+                    pk_k = k
+            snr_c = pk_v / fl_c
+            if snr_c > d8_bg_peak_snr:
+                d8_bg_peak_snr = snr_c
+                d8_bg_peak_bpm = bin_to_bpm(pk_k, 1024)
 
         # Extract high-SNR narrowband periodic ambient waveform(s) from bg_norm.
         # Combine power across R, G, B so a lamp weak in one dark wall channel (e.g., B=0.22
@@ -460,6 +542,9 @@ def extract_evidence(
             v04_peak_score=0.0,
             v04_margin=0.0,
             d7_bg_present=bg_present,
+            d8_bg_peak_snr=d8_bg_peak_snr,
+            d8_bg_peak_bpm=d8_bg_peak_bpm,
+            d8_bg_lag_s=d8_bg_lag_s,
         )
 
     # === D7 2D Illumination-Orthogonal Chrominance & Rate-Following Front-End ===
@@ -545,6 +630,22 @@ def extract_evidence(
 
     ze1 = dft_with_basis(e1_m, basis_d7)
     ze2 = dft_with_basis(e2_m, basis_d7)
+    # R4: Chrominance ellipticality / Stokes circularity roundness in [0, 1]
+    z_chrom_pow = (ze1.real * ze1.real + ze1.imag * ze1.imag) + (ze2.real * ze2.real + ze2.imag * ze2.imag)
+    d8_roundness = (2.0 * abs((ze1 * ze2.conjugate()).imag)) / max(z_chrom_pow, 1e-30)
+
+    # R5: Slow-heart (<55 BPM) subharmonic fundamental power ratio
+    d8_sub55_ratio = 0.0
+    sub55_half = 0.5 * d7_bpm
+    if sub55_half < 55.0:
+        k_sh_lo = max(1, int(math.ceil(bpm_to_bin(sub55_half - 3.0, 1024))))
+        k_sh_hi = min(max_bin_pooled, int(math.floor(bpm_to_bin(sub55_half + 3.0, 1024))))
+        k_sr_lo = max(1, int(math.ceil(bpm_to_bin(d7_bpm - 3.0, 1024))))
+        k_sr_hi = min(max_bin_pooled, int(math.floor(bpm_to_bin(d7_bpm + 3.0, 1024))))
+        if k_sh_lo <= k_sh_hi and k_sr_lo <= k_sr_hi:
+            p_sub55 = max(pw_2d_best[k_sh_lo : k_sh_hi + 1])
+            p_read = max(pw_2d_best[k_sr_lo : k_sr_hi + 1])
+            d8_sub55_ratio = p_sub55 / max(p_read, 1e-30)
     ref_z = ze1 if abs(ze1) >= abs(ze2) else ze2
     if abs(ref_z) > 1e-15:
         ph = ref_z / abs(ref_z)
@@ -590,8 +691,17 @@ def extract_evidence(
         ]
         rival_floor = median(floor_bins) if floor_bins else 1e-18
         d7_rival_snr = pw_2d_best[best_rival_k] / max(rival_floor, 1e-18)
+        # R6: Breathing RSA mirror-image sideband ratio at 2*f* - f_rival
+        d8_rival_twin_ratio = 0.0
+        twin_bpm = 2.0 * d7_bpm - rival_bpm
+        if 30.0 <= twin_bpm <= 360.0:
+            k_tw_lo = max(1, int(math.ceil(bpm_to_bin(twin_bpm - 3.0, 1024))))
+            k_tw_hi = min(max_bin_pooled, int(math.floor(bpm_to_bin(twin_bpm + 3.0, 1024))))
+            if k_tw_lo <= k_tw_hi:
+                d8_rival_twin_ratio = max(pw_2d_best[k_tw_lo : k_tw_hi + 1]) / max(pw_2d_best[best_rival_k], 1e-30)
     else:
         d7_rival_snr = 0.0
+        d8_rival_twin_ratio = 0.0
 
     # Rate-tracked 1D matched-chrominance sub-window agreement & 2nd-worst SNR (zero orthogonal noise DOF!)
     d7_sub_agree = 0
@@ -1029,6 +1139,13 @@ def extract_evidence(
         d7_bg_coh_post=d7_bg_coh_post,
         d7_bg_eta=d7_bg_eta,
         d7_rival_snr=d7_rival_snr,
+        legacy_bpm=f_bpm_legacy,
+        d8_roundness=d8_roundness,
+        d8_sub55_ratio=d8_sub55_ratio,
+        d8_rival_twin_ratio=d8_rival_twin_ratio,
+        d8_bg_peak_snr=d8_bg_peak_snr,
+        d8_bg_peak_bpm=d8_bg_peak_bpm,
+        d8_bg_lag_s=d8_bg_lag_s,
     )
 
 
@@ -1200,6 +1317,207 @@ def evaluate_d7(ev: Evidence, *, disable: Sequence[str] = ()) -> Decision:
     return Decision(ok, ev.d7_bpm if ok else None, score, reason)
 
 
+def evaluate_d8(ev: Evidence, *, disable: Sequence[str] = ()) -> Decision:
+    """Evaluate D8_multi_axis_guard with all 7 preregistered repairs and ablation switches."""
+    off = set(disable)
+    required_finite = (
+        ev.bpm,
+        ev.amp,
+        ev.snr_full,
+        ev.local_snr,
+        ev.sub_agree,
+        ev.sub_snr_2nd,
+        ev.a_long,
+        ev.rho_chrom,
+        ev.cos_bvp2,
+        ev.cos_bvp3,
+        ev.c_roi,
+        ev.roi_med_snr,
+        ev.d7_bpm,
+        ev.d7_slope_bpm_s,
+        ev.d7_chrom_amp,
+        ev.d7_snr,
+        ev.d7_lsnr,
+        ev.d7_sub_agree,
+        ev.d7_sub_snr_2nd,
+        ev.d7_plv8,
+        ev.d7_ecoh8,
+        ev.d7_a_nb,
+        ev.d7_h34,
+        ev.d7_max_q_crest,
+        ev.d7_rho_chrom,
+        ev.d7_illum_snr,
+        ev.d7_a_norm,
+        ev.d7_zp_norm,
+        ev.d7_angle_deg,
+        ev.d7_c_pair,
+        ev.d7_min_pair_snr,
+        ev.d7_third_roi_snr,
+        ev.d7_third_amp_ratio,
+        ev.d7_third_cos,
+        ev.d7_min_chrom_cos,
+        ev.d7_min_rgb_cos,
+        ev.d7_bg_snr,
+        ev.d7_bg_coh_raw,
+        ev.d7_bg_coh_post,
+        ev.d7_bg_eta,
+        ev.d7_rival_snr,
+        ev.d8_roundness,
+        ev.d8_sub55_ratio,
+        ev.d8_rival_twin_ratio,
+        ev.d8_bg_peak_snr,
+        ev.d8_bg_peak_bpm,
+        ev.d8_bg_lag_s,
+    )
+    if not _all_finite(required_finite):
+        return Decision(False, None, 0.0, "nonfinite")
+
+    if not (ev.d7_chrom_amp >= 1e-5 or ev.amp >= 1e-4):
+        return Decision(False, None, 0.0, "flat")
+
+    if not (55.0 <= ev.d7_bpm <= 165.0):
+        return Decision(False, None, 0.0, "out_of_band")
+
+    # Axis BG: Background-patch coherence veto + R2 confidence-gated residual/octave veto
+    bg_vetoed = False
+    bg_residual_vetoed = False
+    if ev.d7_bg_present and "bg_veto" not in off:
+        if (ev.d7_bg_snr >= 14.0 and ev.d7_bg_coh_post >= 0.72) or (
+            ev.d7_bg_snr >= 14.0 and ev.d7_bg_coh_raw >= 0.70 and ev.d7_bg_eta < 0.35
+        ):
+            bg_vetoed = True
+    if ev.d7_bg_present and "bg_residual_veto" not in off:
+        same_wall = abs(ev.d7_bpm - ev.d8_bg_peak_bpm) <= 8.0
+        octave_wall = (
+            min(abs(ev.d7_bpm - 0.5 * ev.d8_bg_peak_bpm), abs(ev.d7_bpm - 2.0 * ev.d8_bg_peak_bpm)) <= 3.0
+        )
+        if (ev.d8_bg_peak_snr >= 14.0 and (same_wall or octave_wall)) or (
+            ev.d8_bg_peak_snr >= 8.0 and same_wall and ev.d7_bg_eta < 0.80
+        ):
+            bg_residual_vetoed = True
+
+    score_terms: List[float] = [
+        ev.d7_snr / 12.0,
+        ev.d7_lsnr / 6.0,
+        ev.d7_sub_agree / 4.0,
+        ev.d7_sub_snr_2nd / 3.5,
+        ev.d7_rho_chrom / 0.04,
+    ]
+    if "temporal_coherence" not in off:
+        score_terms.extend([ev.d7_plv8 / 0.78, ev.d7_ecoh8 / 0.68, max(0.0, ev.d7_a_nb) / 0.48])
+    if "pair_roi_2of3" not in off:
+        score_terms.extend([ev.d7_c_pair / 0.82, ev.d7_min_pair_snr / 4.5])
+    else:
+        score_terms.extend([ev.c_roi / 0.70, ev.roi_med_snr / 6.0])
+    if "roi_rgb_consistency" not in off:
+        score_terms.append(max(0.0, ev.d7_min_chrom_cos) / 0.58)
+    if "codec_sawtooth" not in off:
+        score_terms.append(2.98 / max(ev.d7_max_q_crest, 1e-6))
+
+    # R1 & R6 flags: core plausibility limits stay unconditionally ON when bg_rgb is supplied
+    core_limits_active = ("unconditional_limits" not in off) or (not ev.d7_bg_present)
+    rival_exempt = ("rsa_twin_exempt" not in off) and (ev.d8_rival_twin_ratio >= 0.25)
+
+    reason = "ok"
+    if bg_vetoed:
+        reason = "bg:ambient_coherent"
+    elif bg_residual_vetoed:
+        reason = "bg:wall_residual_or_harmonic"
+    elif not (ev.d7_snr >= 12.0):
+        reason = "spec:low_snr"
+    elif not (ev.d7_lsnr >= 6.0):
+        reason = "spec:broad_sidelobes"
+    elif "sub55_harmonic" not in off and ev.d8_sub55_ratio > 1.0:
+        reason = "spec:sub55_fundamental"
+    elif not (ev.d7_sub_agree >= 4):
+        reason = "temp:subwindow_disagree"
+    elif not (ev.d7_sub_snr_2nd >= 3.5):
+        reason = "temp:subwindow_weak"
+    elif "temporal_coherence" not in off and (not (ev.d7_plv8 >= 0.78) or not (ev.d7_ecoh8 >= 0.68)):
+        reason = "temp:phase_incoherent"
+    elif "temporal_coherence" not in off and not (ev.d7_a_nb >= 0.48):
+        reason = "temp:short_coherence"
+    elif "thin_dechirp" not in off and (abs(ev.d7_slope_bpm_s) >= 0.35 and ev.d7_ecoh8 < 0.92):
+        reason = "temp:dechirp_unsteady"
+    elif "thin_two_roi" not in off and (
+        ev.d7_third_amp_ratio < 0.35
+        and not (ev.d7_plv8 >= 0.90 and ev.d7_ecoh8 >= 0.80 and ev.d7_a_nb >= 0.75)
+    ):
+        reason = "temp:two_roi_unsteady"
+    elif "codec_sawtooth" not in off and (
+        ev.d7_max_q_crest > 2.98 or (ev.d7_h34 > 0.14 and ev.d7_snr >= 35.0)
+    ):
+        reason = "temp:codec_sawtooth"
+    elif not (ev.d7_rho_chrom >= 0.04):
+        reason = "bvp:illumination_axis"
+    elif "illum_flicker" not in off and (ev.d7_rho_chrom < 0.13 and ev.d7_illum_snr >= 55.0):
+        reason = "bvp:illum_flicker"
+    elif "turning_hue" not in off and ev.d8_roundness > 0.70:
+        reason = "bvp:turning_hue"
+    elif "legacy_cos_bvp2" in off and not (ev.cos_bvp2 >= 0.82):
+        reason = "bvp:legacy_cos_bvp2"
+    elif "angle_cone" not in off and (142.0 < ev.d7_angle_deg < 178.0):
+        reason = "bvp:nonphys_angle"
+    elif core_limits_active and "screen_envelope" not in off and (
+        ev.d7_rival_snr >= 25.0 and ev.d7_snr >= 150.0 and not rival_exempt
+    ):
+        reason = "bvp:dual_oscillator_spoof"
+    elif core_limits_active and "screen_envelope" not in off and (
+        ev.d7_illum_snr > 1.05 * ev.d7_snr and ev.d7_illum_snr >= 1500.0 and ev.d7_a_norm >= 0.0070
+    ):
+        reason = "bvp:luma_dominant_source"
+    elif core_limits_active and "screen_envelope" not in off and (
+        ev.d7_rho_chrom > 0.62 and ev.d7_zp_norm >= 0.0040
+    ):
+        reason = "bvp:anti_luma_screen"
+    elif core_limits_active and "screen_envelope" not in off and (
+        ev.d7_zp_norm > 0.0056 or ev.d7_a_norm > 0.0120
+    ):
+        reason = "bvp:amp_nonphys"
+    elif (not core_limits_active) and "screen_envelope" not in off and (
+        ev.d7_zp_norm > 0.0150 or ev.d7_a_norm > 0.0250
+    ):
+        reason = "bvp:amp_extreme"
+    elif "pair_roi_2of3" not in off and (not (ev.d7_c_pair >= 0.82) or not (ev.d7_min_pair_snr >= 4.5)):
+        reason = "roi:pair_incoherent"
+    elif "pair_roi_2of3" in off and (not (ev.c_roi >= 0.70) or not (ev.roi_med_snr >= 6.0)):
+        reason = "roi:legacy_c_roi"
+    elif "roi_rgb_consistency" not in off and not (ev.d7_min_chrom_cos >= 0.58):
+        reason = "roi:chrom_inconsistent"
+    elif "roi_rgb_consistency" not in off and (ev.d7_min_rgb_cos < 0.45 and ev.d7_illum_snr >= 12.0):
+        reason = "roi:rgb_antiphase"
+
+    ok = reason == "ok"
+    raw_score = min(score_terms) if score_terms else 0.0
+    if not ok:
+        score = (
+            min(raw_score, 0.999)
+            if (bg_vetoed or bg_residual_vetoed or reason.startswith(("bvp:", "temp:codec", "temp:dechirp", "temp:two_roi", "spec:sub55", "roi:third", "roi:rgb")))
+            else raw_score
+        )
+        if bg_vetoed or bg_residual_vetoed:
+            score = min(score, 0.10)
+        elif reason in (
+            "bvp:illum_flicker",
+            "bvp:turning_hue",
+            "bvp:dual_oscillator_spoof",
+            "bvp:luma_dominant_source",
+            "bvp:anti_luma_screen",
+            "bvp:amp_nonphys",
+            "bvp:nonphys_angle",
+            "spec:sub55_fundamental",
+            "temp:codec_sawtooth",
+            "temp:dechirp_unsteady",
+            "temp:two_roi_unsteady",
+            "roi:third_antiphase",
+            "roi:rgb_antiphase",
+        ):
+            score = min(score, 0.50)
+    else:
+        score = max(raw_score, 1.0)
+    return Decision(ok, ev.d7_bpm if ok else None, score, reason)
+
+
 def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
     """Evaluate all discriminators including D0..D5, D6_legacy, and D7_multi_axis_guard."""
     out: Dict[str, Decision] = {}
@@ -1234,6 +1552,8 @@ def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
     d0_score = ev.v04_peak_score if (d0_reason != "nonfinite" and ev.amp >= 1e-4 and ev.v04_lag >= 0.30 and 0.45 <= ev.v04_common <= 0.90) else 0.0
     out["D0_v04_proxy"] = Decision(d0_ok, ev.v04_bpm if d0_ok else None, d0_score, d0_reason)
 
+    legacy_bpm = ev.legacy_bpm if ev.legacy_bpm > 0.0 else ev.bpm
+
     # --- D1_chrom_orthog ---
     if not _all_finite((ev.amp, ev.snr_full, ev.rho_chrom)):
         d1_reason = "nonfinite"
@@ -1247,7 +1567,7 @@ def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
         d1_reason = "ok"
     d1_ok = d1_reason == "ok"
     d1_score = min(ev.snr_full / 10.0, ev.rho_chrom / 0.06) if (d1_reason != "nonfinite" and ev.amp >= 1e-4) else 0.0
-    out["D1_chrom_orthog"] = Decision(d1_ok, ev.bpm if d1_ok else None, d1_score, d1_reason)
+    out["D1_chrom_orthog"] = Decision(d1_ok, legacy_bpm if d1_ok else None, d1_score, d1_reason)
 
     # --- D2_bvp_vector_angle (legacy v2) ---
     if not _all_finite((ev.amp, ev.snr_full, ev.rho_chrom, ev.cos_bvp2, ev.cos_bvp3)):
@@ -1270,7 +1590,7 @@ def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
         if (d2_reason != "nonfinite" and ev.amp >= 1e-4)
         else 0.0
     )
-    out["D2_bvp_vector_angle"] = Decision(d2_ok, ev.bpm if d2_ok else None, d2_score, d2_reason)
+    out["D2_bvp_vector_angle"] = Decision(d2_ok, legacy_bpm if d2_ok else None, d2_score, d2_reason)
 
     # --- D3_temporal_coherence (legacy v2) ---
     if not _all_finite((ev.amp, ev.snr_full, ev.local_snr, ev.sub_agree, ev.sub_snr_2nd, ev.a_long)):
@@ -1295,7 +1615,7 @@ def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
         if (d3_reason != "nonfinite" and ev.amp >= 1e-4)
         else 0.0
     )
-    out["D3_temporal_coherence"] = Decision(d3_ok, ev.bpm if d3_ok else None, d3_score, d3_reason)
+    out["D3_temporal_coherence"] = Decision(d3_ok, legacy_bpm if d3_ok else None, d3_score, d3_reason)
 
     # --- D4_harmonic_structure ---
     if not _all_finite((ev.amp, ev.snr_full, ev.h2_snr, ev.bicoherence)):
@@ -1316,7 +1636,7 @@ def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
         if (d4_reason != "nonfinite" and ev.amp >= 1e-4)
         else 0.0
     )
-    out["D4_harmonic_structure"] = Decision(d4_ok, ev.bpm if d4_ok else None, d4_score, d4_reason)
+    out["D4_harmonic_structure"] = Decision(d4_ok, legacy_bpm if d4_ok else None, d4_score, d4_reason)
 
     # --- D5_cross_roi_coherence (legacy v2) ---
     if not _all_finite((ev.amp, ev.snr_full, ev.c_roi, ev.roi_med_snr)):
@@ -1333,9 +1653,9 @@ def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
         d5_reason = "ok"
     d5_ok = d5_reason == "ok"
     d5_score = min(ev.snr_full / 10.0, ev.c_roi / 0.70, ev.roi_med_snr / 6.0) if (d5_reason != "nonfinite" and ev.amp >= 1e-4) else 0.0
-    out["D5_cross_roi_coherence"] = Decision(d5_ok, ev.bpm if d5_ok else None, d5_score, d5_reason)
+    out["D5_cross_roi_coherence"] = Decision(d5_ok, legacy_bpm if d5_ok else None, d5_score, d5_reason)
 
-    # --- D6_legacy_multi_axis_guard (frozen 7ce2ae1 D6 logic preserved for comparison) ---
+    # --- D6_legacy_multi_axis_guard (frozen 7ce2ae1 D6 logic with its own legacy_bpm) ---
     if not d2_ok:
         d6_leg_reason = f"bvp:{d2_reason}"
     elif not d3_ok:
@@ -1346,22 +1666,26 @@ def evaluate_all(ev: Evidence) -> Dict[str, Decision]:
         d6_leg_reason = "ok"
     d6_leg_ok = d6_leg_reason == "ok"
     d6_leg_score = min(d2_score, d3_score, d5_score)
-    out["D6_legacy_multi_axis_guard"] = Decision(d6_leg_ok, ev.bpm if d6_leg_ok else None, d6_leg_score, d6_leg_reason)
+    out["D6_legacy_multi_axis_guard"] = Decision(d6_leg_ok, legacy_bpm if d6_leg_ok else None, d6_leg_score, d6_leg_reason)
 
-    # --- D7_multi_axis_guard (wired into D6_multi_axis_guard entry point for D6_AUDIT_GATE=1) ---
-    d7_dec = evaluate_d7(ev)
-    out["D7_multi_axis_guard"] = d7_dec
-    out["D6_multi_axis_guard"] = d7_dec
+    # --- D7_legacy_multi_axis_guard (frozen 3c4e57e D7 decision preserved for comparison) ---
+    out["D7_legacy_multi_axis_guard"] = evaluate_d7(ev)
 
-    # --- D7_multi_axis_plus_harmonic (diagnostic harmonic ablation on D7) ---
-    if not d7_dec.accepted:
-        d7h_reason = d7_dec.reason
+    # --- D8_multi_axis_guard (wired into D7_multi_axis_guard & D6_multi_axis_guard for unmodified audit gates) ---
+    d8_dec = evaluate_d8(ev)
+    out["D8_multi_axis_guard"] = d8_dec
+    out["D7_multi_axis_guard"] = d8_dec
+    out["D6_multi_axis_guard"] = d8_dec
+
+    # --- D7_multi_axis_plus_harmonic (diagnostic harmonic ablation on active guard) ---
+    if not d8_dec.accepted:
+        d7h_reason = d8_dec.reason
     elif not d4_ok:
         d7h_reason = f"harm:{d4_reason}"
     else:
         d7h_reason = "ok"
     d7h_ok = d7h_reason == "ok"
-    d7h_score = min(d7_dec.score, d4_score)
-    out["D7_multi_axis_plus_harmonic"] = Decision(d7h_ok, d7_dec.bpm if d7h_ok else None, d7h_score, d7h_reason)
+    d7h_score = min(d8_dec.score, d4_score)
+    out["D7_multi_axis_plus_harmonic"] = Decision(d7h_ok, d8_dec.bpm if d7h_ok else None, d7h_score, d7h_reason)
 
     return out

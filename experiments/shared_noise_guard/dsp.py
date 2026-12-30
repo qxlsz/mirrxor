@@ -918,3 +918,24 @@ def quarter_median_diff_crest(x: Sequence[float], q_pct: float = 0.97) -> float:
         idx = min(len(diffs) - 1, int(q_pct * len(diffs)))
         crests.append(diffs[idx] / rms)
     return median(crests)
+
+
+def time_shift_linear(x: Sequence[float], lag_s: float, fs: float = FS) -> List[float]:
+    """Resample uniform trace `x` at `t_i + lag_s` with clamped piecewise-linear interpolation."""
+    n = len(x)
+    if n == 0 or abs(lag_s) <= 1e-12:
+        return list(x)
+    shift = lag_s * fs
+    last = n - 1
+    out = [0.0] * n
+    for i in range(n):
+        pos = i + shift
+        if pos <= 0.0:
+            out[i] = x[0]
+        elif pos >= last:
+            out[i] = x[last]
+        else:
+            lo = int(math.floor(pos))
+            frac = pos - lo
+            out[i] = x[lo] * (1.0 - frac) + x[lo + 1] * frac
+    return out
