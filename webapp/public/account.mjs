@@ -28,7 +28,7 @@ export function summarize(rows, start, end, sessionStats = undefined) {
   const watch = rows.findLast(
     (r) =>
       r.received >= since &&
-      r.source === "watch" &&
+      (r.source === "watch" || r.source.startsWith("ble_hr")) &&
       Math.abs(r.timestampMs - last.timestampMs) <= 2000,
   );
   const durationSec = Math.max(1, Math.ceil((end - since) / 1000));
@@ -38,7 +38,7 @@ export function summarize(rows, start, end, sessionStats = undefined) {
   const summary = {
     estimatedBpm: last.bpm,
     wearableBpm: watch?.bpm,
-    source: watch ? "watch" : "webcam",
+    source: watch ? (watch.source === "watch" ? "watch" : "ble_hr") : "webcam",
     trace: {
       durationSec,
       samples: samples.length,
