@@ -117,3 +117,23 @@ All eight gates must be evaluated **once** on the final trained weights and repo
   - Use a hinged positive output amplitude band `[0.10, 1.0]` instead of `in_rms`-proportional gain (so pulse+flicker windows are never forced to amplify residual flicker energy).
   - Add brand-new completely untouched **Lock v2 fresh unseen seed blocks** (`61000..61099` positives, `61000..61999` 13,000 negatives / 5,000 shared noise, `62000..62031` 32-case JS parity, and `browser-v2-lock2-unseen` 720-window flicker probe) alongside all `b6e6284` probes. All G1–G8 acceptance thresholds remain strictly unchanged.
 
+---
+
+## 7. Preregistered Lock v3 Amendment (Committed Before Final Training)
+
+- **Lock v2 empirical finding (honestly recorded):** Lock v2 (`2,174` params) passed G2 (`0/720` N1a, `1/720` unseen, `0%` across `0.05%–3.2%` grey/white-3000K/blue-5000K in A1, `0/4,000` still faces, `0/100` own halo, `1/300` A3, `0` light reads on N1c), G5 (`32/32` `0.00e+00`, `4.58 ms`), and G8, plus `100/100` dark skin, `100/100` VFR, `7/800` ramps, and `0/5,000` smix. Three specific causes held back G1/G3/G4/N4-D:
+  1. Over-sampling the 6 training `MCD-rPPG` subjects (`18` positive copies/window for `120` epochs) caused memorization on training subjects (`35/35`, `0.46 BPM`) while reducing generalization to held-out subjects (`8/10`, `4/89` shuffled FA).
+  2. `c0` (`k=3, dil=2`) skipped adjacent frames (`t±1`) before the first `ReLU`, losing `2.2 dB` of frame-averaging SNR on weak dark-skin (`N4 D = 111/200`) and real webcam windows.
+  3. Under-representing `neg_phase_jump_bvp` (`3.7%` vs `11%` in `v1`) and `neg_block_shuffle_pulse` (`1.7%` vs `6.5%` in `v1`) accounted for `59 / 60` FA in G4 (`54` phase-jump, `5` block-shuffle; `0/5,000` smix).
+- **Lock v3 architectural & training pool lock (committed prior to Lock v3 training):**
+  - Dense 5-frame front layer (`k=5, dil=1 -> ReLU`, exact `v1` kernel geometry with `14` channels and `ReLU` chrominance cone) + smooth `3×GELU` temporal backbone + `2×ReLU` coherence gate (`2,126` float32 params = **`8,504 bytes = 8.30 KB`**, RF `129` frames = `4.30 s`, measured Node latency **`3.74 ms` CPU / `3.75 ms` wall**):
+    1. `c1`: `Conv1d(9 -> 14, k=5, pad=2, dil=1, bias=False)` → `ReLU`
+    2. `c2`: `Conv1d(14 -> 12, k=3, pad=2, dil=2, bias=False)` → `GELU(tanh)`
+    3. `c3`: `Conv1d(12 -> 10, k=3, pad=4, dil=4, bias=False)` → `GELU(tanh)`
+    4. `c4`: `Conv1d(10 -> 8, k=3, pad=8, dil=8, bias=False)` → `GELU(tanh)`
+    5. `c5`: `Conv1d(8 -> 8, k=3, pad=16, dil=16, bias=False)` → `ReLU`
+    6. `c6`: `Conv1d(8 -> 8, k=3, pad=32, dil=32, bias=False)` → `ReLU`
+    7. `c7`: `Conv1d(8 -> 1, k=1, pad=0, dil=1, bias=False)` → `freq_head(mode="waveform")`
+  - Anti-overfit real-human anchor (`7.5%` of pool, strong gain/ROI/noise jitter, `weight_decay=3e-4`, `90` epochs), boosted `neg_phase_jump_bvp` (`~9%` of pool) & `neg_block_shuffle_pulse` (`~5%` of pool) & `weak_dark` (`20%` of synthetic positives), and brand-new completely untouched **Lock v3 fresh unseen seed blocks** (`71000..71099` positives, `71000..71999` 13,000 negatives / 5,000 shared noise, `72000..72031` 32-case parity, `browser-v2-lock3-unseen` 720-window flicker probe). All G1–G8 acceptance thresholds remain strictly unchanged.
+
+
