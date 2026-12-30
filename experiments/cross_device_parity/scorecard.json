@@ -1,23 +1,29 @@
 {
-  "schema_version": 1,
-  "base_commit": "19f8449",
+  "schema_version": 2,
+  "base_commit": "462a672",
   "tolerance": 1e-06,
+  "neural_tolerance": 1e-05,
   "totals": {
-    "subsystems": 5,
-    "vectors": 280,
-    "evaluations": 348,
-    "decision_checks": 4988,
-    "decision_matches": 4988,
+    "subsystems": 9,
+    "vectors": 540,
+    "evaluations": 856,
+    "decision_checks": 8620,
+    "decision_matches": 8620,
     "decision_agreement_pct": 100.0,
-    "scalar_checks": 5851,
-    "max_abs_diff": 6.426125764846802e-08,
-    "worst_field": "S2_flicker_veto:S2_F07_ksf_single_lamp_120hz_vfr2970_s1012.rs_band_snr_at_bpm",
+    "scalar_checks": 14468,
+    "exact_max_abs_diff": 1.8498394638299942e-07,
+    "exact_worst_field": "S7_jaw_veto:S7_E17_fast_ang_vel.kin.pose_peak_prom",
+    "neural_max_abs_diff": 2.468004822731018e-08,
+    "neural_worst_field": "S8_mlx_temporal_conv1d:S8_RAMP_00.wave_max_abs_diff",
+    "max_abs_diff": 1.8498394638299942e-07,
+    "worst_field": "S7_jaw_veto:S7_E17_fast_ang_vel.kin.pose_peak_prom",
     "nan_drift_count": 0,
     "mismatch_count": 0
   },
   "criteria": {
     "C1_decision_agreement_100pct": true,
     "C2_max_abs_diff_le_1e6": true,
+    "C2_neural_max_abs_diff_le_1e5": true,
     "all_deterministic_gates_passed": true
   },
   "subsystems": {
@@ -26,6 +32,7 @@
       "pinned_commits": [
         "057334f"
       ],
+      "tolerance": 1e-06,
       "vectors": 54,
       "evaluations": 54,
       "decision_checks": 535,
@@ -45,6 +52,7 @@
         "923f375",
         "04c2803"
       ],
+      "tolerance": 1e-06,
       "vectors": 46,
       "evaluations": 46,
       "decision_checks": 276,
@@ -63,6 +71,7 @@
       "pinned_commits": [
         "48cfdd6"
       ],
+      "tolerance": 1e-06,
       "vectors": 68,
       "evaluations": 136,
       "decision_checks": 1886,
@@ -92,6 +101,7 @@
         "z_3roi": true,
         "z_2roi": true
       },
+      "tolerance": 1e-06,
       "vectors": 52,
       "evaluations": 52,
       "decision_checks": 1184,
@@ -110,12 +120,113 @@
       "pinned_commits": [
         "19f8449"
       ],
+      "tolerance": 1e-06,
       "vectors": 60,
       "evaluations": 60,
       "decision_checks": 1107,
       "decision_matches": 1107,
       "decision_agreement_pct": 100.0,
       "scalar_checks": 286,
+      "max_abs_diff": 0.0,
+      "worst_field": null,
+      "nan_drift_count": 0,
+      "mismatch_count": 0,
+      "sample_mismatches": [],
+      "passed": true
+    },
+    "S6_d7_noise_guard": {
+      "title": "D7 Multi-Axis Noise Guard",
+      "pinned_commits": [
+        "3c4e57e",
+        "0692294"
+      ],
+      "tolerance": 1e-06,
+      "vectors": 72,
+      "evaluations": 72,
+      "decision_checks": 779,
+      "decision_matches": 779,
+      "decision_agreement_pct": 100.0,
+      "scalar_checks": 1817,
+      "max_abs_diff": 2.481647243257612e-08,
+      "worst_field": "S6_FS_60hz.ev.d7_illum_snr",
+      "nan_drift_count": 0,
+      "mismatch_count": 0,
+      "sample_mismatches": [],
+      "passed": true
+    },
+    "S7_jaw_veto": {
+      "title": "Microphone-Free Jaw-Kinematics Spectral Veto & Forehead Fallback",
+      "pinned_commits": [
+        "1b43878",
+        "ab886c0"
+      ],
+      "tolerance": 1e-06,
+      "vectors": 62,
+      "evaluations": 310,
+      "decision_checks": 2173,
+      "decision_matches": 2173,
+      "decision_agreement_pct": 100.0,
+      "scalar_checks": 6636,
+      "max_abs_diff": 1.8498394638299942e-07,
+      "worst_field": "S7_E17_fast_ang_vel.kin.pose_peak_prom",
+      "nan_drift_count": 0,
+      "mismatch_count": 0,
+      "sample_mismatches": [],
+      "passed": true
+    },
+    "S8_mlx_temporal_conv1d": {
+      "title": "Apple Silicon MLX Float32 NAX-TF32-Safe temporal_conv1d",
+      "pinned_commits": [
+        "028db10",
+        "462a672"
+      ],
+      "tolerance": 1e-05,
+      "vectors": 60,
+      "evaluations": 60,
+      "decision_checks": 276,
+      "decision_matches": 276,
+      "decision_agreement_pct": 100.0,
+      "scalar_checks": 74,
+      "max_abs_diff": 2.468004822731018e-08,
+      "worst_field": "S8_RAMP_00.wave_max_abs_diff",
+      "nan_drift_count": 0,
+      "mismatch_count": 0,
+      "sample_mismatches": [],
+      "passed": true,
+      "mlx_available": false,
+      "mlx_checked": false,
+      "mlx_backend": "pure_python_float32",
+      "mlx_max_abs_diff_vs_py": 0.0,
+      "mlx_max_abs_diff_vs_js": 0.0,
+      "bundle_sha256": "68d9415381304ef67fc0cc55a7955fc1203e6992207f4a488a41894786e1bfa2"
+    },
+    "S9_main_builtin_pos_chrom_guard": {
+      "title": "Hardened origin/main Builtin POS/CHROM + 0-255 RGB Guard",
+      "pinned_commits": [
+        "462a672",
+        "ff7b5dc",
+        "04641c2"
+      ],
+      "macpulse_04641c2_constant_checks": {
+        "rgb_min_0": true,
+        "rgb_max_255": true,
+        "smooth_5": true,
+        "amp_bounds": true,
+        "full_peak_26": true,
+        "half_peak_28": true,
+        "roi_peak_22": true,
+        "roi_balance_35": true,
+        "chroma_beer_lambert": true,
+        "phase_coh_55": true
+      },
+      "live_macpulse_checks": 0,
+      "tolerance": 1e-06,
+      "vectors": 66,
+      "evaluations": 66,
+      "decision_checks": 404,
+      "decision_matches": 404,
+      "decision_agreement_pct": 100.0,
+      "scalar_checks": 90,
       "max_abs_diff": 0.0,
       "worst_field": null,
       "nan_drift_count": 0,
@@ -236,6 +347,76 @@
       "repo_path": "webapp/public/rr_hrv_engine.mjs",
       "sha256": "21889a1f26b5d723b6ba3f998a4266f7113f1ce3d2e3a15b58361870c9caf205",
       "bytes": "23984"
+    },
+    "S6:0692294:experiments/shared_noise_guard/d7_guard.mjs": {
+      "subsystem": "S6",
+      "commit": "0692294",
+      "repo_path": "experiments/shared_noise_guard/d7_guard.mjs",
+      "sha256": "543cd92b02fbeb3c3c414b91fbcfcb6396b79705cfad58f544387cc8017e316e",
+      "bytes": "23634"
+    },
+    "S6:3c4e57e:experiments/shared_noise_guard/discriminators.py": {
+      "subsystem": "S6",
+      "commit": "3c4e57e",
+      "repo_path": "experiments/shared_noise_guard/discriminators.py",
+      "sha256": "e6fc87ea9e50c9d7eaa92ec4b5e5d9e740f8918ec9271f8f3a3d28caf96ea023",
+      "bytes": "56173"
+    },
+    "S6:3c4e57e:experiments/shared_noise_guard/dsp.py": {
+      "subsystem": "S6",
+      "commit": "3c4e57e",
+      "repo_path": "experiments/shared_noise_guard/dsp.py",
+      "sha256": "ecfb1d4fe2c1c4752944775a2d7a0ebdc7c84ff95daf46ce51de6f5ac13c5318",
+      "bytes": "31939"
+    },
+    "S6:3c4e57e:experiments/shared_noise_guard/scenarios.py": {
+      "subsystem": "S6",
+      "commit": "3c4e57e",
+      "repo_path": "experiments/shared_noise_guard/scenarios.py",
+      "sha256": "d80a50065311f02e3aeb9d9e386189afd8ccff46a446570a2c62c5343090c57c",
+      "bytes": "19873"
+    },
+    "S7:1b43878:experiments/jaw_veto/scenarios.py": {
+      "subsystem": "S7",
+      "commit": "1b43878",
+      "repo_path": "experiments/jaw_veto/scenarios.py",
+      "sha256": "0a03f0f7f927f298f4087812209b001c9bd5f947dc4c6f7cdfa8db95ff3c0ff2",
+      "bytes": "25968"
+    },
+    "S7:1b43878:experiments/jaw_veto/veto.py": {
+      "subsystem": "S7",
+      "commit": "1b43878",
+      "repo_path": "experiments/jaw_veto/veto.py",
+      "sha256": "fdc7da09d72c2215145687bcf6c86c47086d9bc293eeba121d8febc83b1fa62b",
+      "bytes": "44683"
+    },
+    "S7:ab886c0:experiments/jaw_veto/jaw_veto.mjs": {
+      "subsystem": "S7",
+      "commit": "ab886c0",
+      "repo_path": "experiments/jaw_veto/jaw_veto.mjs",
+      "sha256": "ecd7266e24f3590764c87f66a37760689eba964e5f793a113f743d32ff41dd08",
+      "bytes": "14923"
+    },
+    "S8:028db10:experiments/mlx_conv1d_parity/mlx_conv1d.py": {
+      "subsystem": "S8",
+      "commit": "028db10",
+      "repo_path": "experiments/mlx_conv1d_parity/mlx_conv1d.py",
+      "sha256": "5a5c59ca0896716dfa4084dc7d9def9e54cfdb3ec940797a6f3163f1e73021c8",
+      "bytes": "62155"
+    },
+    "S8:462a672:webapp/public/model_runtime.mjs": {
+      "subsystem": "S8",
+      "commit": "462a672",
+      "repo_path": "webapp/public/model_runtime.mjs",
+      "sha256": "33e7f3296cd5480c6c26590281811c4458e3467ea8ba45127e6960a0eefc4948",
+      "bytes": "62263"
+    },
+    "S9:04641c2:macpulse/features.py": {
+      "subsystem": "S9",
+      "commit": "04641c2",
+      "repo_path": "macpulse/features.py",
+      "sha256": "df2f791ff3ec78530fb0542c12e7a47b907b7108009011390e77fa0cf94117ff",
+      "bytes": "18644"
     }
   }
 }
