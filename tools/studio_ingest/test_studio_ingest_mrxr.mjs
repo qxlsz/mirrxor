@@ -29,6 +29,11 @@ import { join } from "node:path";
 import test from "node:test";
 import { createDeflateRaw } from "node:zlib";
 import { sign as signBearer } from "../../webapp/lib/signed.mjs";
+import {
+  issueStudioRevokeToken,
+  propagateStudioRevocation,
+  studioRevokeURL,
+} from "../../webapp/lib/studio_revoke.mjs";
 import * as mrxr from "./mrxr.mjs";
 import {
   ConfigError,
@@ -39,6 +44,7 @@ import {
   encryptEnvelopeChunks,
   GoneError,
   InvalidClipError,
+  isPathExcludedFromTimeMachine,
   isVolumeIgnoringOwnership,
   LeaseError,
   MAX_TTL_SEC,
@@ -142,6 +148,7 @@ function makeStoreFixture(t, opts = {}) {
   const auditSalt = opts.auditSalt ?? randomBytes(32);
   const puller = new OfflinePuller(archiveDir, {
     pullerKeyId: opts.pullerKeyId ?? "studio-pull-2026q4",
+    allowIgnoredOwnership: opts.allowIgnoredOwnership ?? true,
     clock,
   });
   const store = new EphemeralStagingStore(stageDir, {
@@ -346,7 +353,7 @@ test("store G5 & K5b: full lifecycle, zero plaintext on disk, split-key crypto-s
 test("store K4a/K4b/K4c: rejects small-order Ed25519 keys, low-order X25519 keys, non-canonical sigs, forged/replayed receipts", async (t) => {
   const baseDir = makeTmpDir(t, "mrxr-keys-");
   const salt = randomBytes(32);
-  const puller = new OfflinePuller(join(baseDir, "arch"));
+  const puller = new OfflinePuller(join(baseDir, "arch"), { allowIgnoredOwnership: true });
 
   // K4b: Small-order Ed25519 identity point (0x01 || 0x00*31)
   const edIdentity = Buffer.concat([Buffer.from([1]), Buffer.alloc(31)]);
@@ -392,7 +399,7 @@ test("store K4a/K4b/K4c: rejects small-order Ed25519 keys, low-order X25519 keys
   assert.throws(() => store.ackDelete({ ...validReceipt, ackedAt: "123" }), ReceiptVerificationError);
   assert.throws(() => store.ackDelete({ ...validReceipt, pullerKeyId: "bad\u00e9" }), ReceiptVerificationError);
   // Wrong signer
-  const rogue = new OfflinePuller(join(baseDir, "rogue"));
+  const rogue = new OfflinePuller(join(baseDir, "rogue"), { allowIgnoredOwnership: true });
   const forged = rogue.buildSignedReceipt({
     ingestId: lease.ingestId,
     leaseId: lease.leaseId,
@@ -424,7 +431,7 @@ test("store K4a/K4b/K4c: rejects small-order Ed25519 keys, low-order X25519 keys
 
 test("store T2/T3a/T3b/T4 & Q2: TTL bounds, expiry auto-nuke, clock rollback fail-closed, FIFO rotation", async (t) => {
   const baseDir = makeTmpDir(t, "mrxr-ttl-");
-  const puller = new OfflinePuller(join(baseDir, "arch"));
+  const puller = new OfflinePuller(join(baseDir, "arch"), { allowIgnoredOwnership: true });
   const salt = randomBytes(32);
 
   // T2: NaN, 0, negative, and > 72 h rejected fail-closed
@@ -525,10 +532,10 @@ test("store R1b/R2/R3a/R3b/R4: revocation durability, 410 archive rollback, cros
 
 test("store F1/F2/X3/X4/K2/L1/N1: symlink refusal, path traversal, lock, state MAC, audit tamper, noowners", async (t) => {
   const baseDir = makeTmpDir(t, "mrxr-fs-");
-  const puller = new OfflinePuller(join(baseDir, "arch"));
+  const puller = new OfflinePuller(join(baseDir, "arch"), { allowIgnoredOwnership: true });
   const salt = randomBytes(32);
 
-  // N1: On macOS /Volumes/bujji1 (noowners), default allowIgnoredOwnership=false refuses startup
+  // N1 + S7c: On macOS /Volumes/bujji1 (noowners), default allowIgnoredOwnership=false refuses both store and puller
   if (isVolumeIgnoringOwnership(baseDir)) {
     assert.throws(
       () =>
@@ -537,6 +544,10 @@ test("store F1/F2/X3/X4/K2/L1/N1: symlink refusal, path traversal, lock, state M
           pullerEd25519Pub: puller.ed25519Pub,
           auditSalt: salt,
         }),
+      ConfigError,
+    );
+    assert.throws(
+      () => new OfflinePuller(join(baseDir, "noowners-arch-check")),
       ConfigError,
     );
   }
@@ -715,7 +726,7 @@ test("server HTTP dual-listener: MRXR upload -> encrypted staging -> signed cont
   const ingestDir = join(baseDir, "ingest");
   const archiveDir = join(baseDir, "archive");
   mkdirSync(ingestDir, { mode: 0o700 });
-  const puller = new OfflinePuller(archiveDir);
+  const puller = new OfflinePuller(archiveDir, { allowIgnoredOwnership: true });
   const auditSalt = randomBytes(32);
 
   const env = {
@@ -917,7 +928,7 @@ test("server control plane: supports 0600 Unix domain socket inside STUDIO_INGES
   const ingestDir = join(baseDir, "ingest");
   mkdirSync(ingestDir, { mode: 0o700 });
   const sockPath = join(ingestDir, "control.sock");
-  const puller = new OfflinePuller(join(baseDir, "arch"));
+  const puller = new OfflinePuller(join(baseDir, "arch"), { allowIgnoredOwnership: true });
   const salt = randomBytes(32);
 
   const studio = createStudioIngest({
@@ -1015,7 +1026,7 @@ test("server HTTP adversarial: rejects zip-bomb (415) and oversized MRXR >16 MiB
   const baseDir = makeTmpDir(t, "mrxr-adv-http-");
   const ingestDir = join(baseDir, "ingest");
   mkdirSync(ingestDir, { mode: 0o700 });
-  const puller = new OfflinePuller(join(baseDir, "arch"));
+  const puller = new OfflinePuller(join(baseDir, "arch"), { allowIgnoredOwnership: true });
   const salt = randomBytes(32);
 
   const studio = createStudioIngest({
@@ -1080,4 +1091,179 @@ test("server HTTP adversarial: rejects zip-bomb (415) and oversized MRXR >16 MiB
   });
   assert.equal(oversizeStatus, 413);
   assert.deepEqual(readdirSync(join(ingestDir, "mrxr_staging", "clips")), []);
+});
+
+// ===========================================================================
+// 4. Hardening Regression Tests (W1a end-to-end, W4a-d, B2/B3, V5, E4b, TM)
+// ===========================================================================
+
+test("hardening W1a + W4a/W4b/B2: end-to-end withdrawal from webapp/lib/studio_revoke.mjs to archive deletion with retry", async (t) => {
+  const baseDir = makeTmpDir(t, "mrxr-w1a-e2e-");
+  const ingestDir = join(baseDir, "ingest");
+  const archiveDir = join(baseDir, "archive");
+  mkdirSync(ingestDir, { mode: 0o700 });
+  const puller = new OfflinePuller(archiveDir, { allowIgnoredOwnership: true });
+  const auditSalt = randomBytes(32);
+
+  // Verify strict HTTPS URL derivation for production config
+  assert.equal(
+    studioRevokeURL({
+      STUDIO_INGEST_URL: "https://studio.example/ingest",
+      STUDIO_INGEST_SHARED_SECRET: SHARED_SECRET,
+    }),
+    "https://studio.example/revoke",
+  );
+  assert.equal(
+    studioRevokeURL({
+      STUDIO_INGEST_URL: "http://studio.example/ingest",
+      STUDIO_INGEST_SHARED_SECRET: SHARED_SECRET,
+    }),
+    null,
+  );
+  assert.throws(
+    () => issueStudioRevokeToken({ STUDIO_INGEST_SHARED_SECRET: SHARED_SECRET }, "sub", 31),
+    /ttlSec/,
+  );
+
+  const studio = createStudioIngest({
+    PUBLIC_ORIGIN: ORIGIN,
+    STUDIO_INGEST_SHARED_SECRET: SHARED_SECRET,
+    STUDIO_INGEST_DIR: ingestDir,
+    STUDIO_INGEST_HOST: "127.0.0.1",
+    STUDIO_INGEST_PORT: "0",
+    // Omit STUDIO_CONTROL_PORT/HOST/SOCKET -> E4b defaults to 0600 Unix socket!
+    STUDIO_MRXR_PULLER_X25519_PUB_HEX: puller.x25519Pub.toString("hex"),
+    STUDIO_MRXR_PULLER_ED25519_PUB_HEX: puller.ed25519Pub.toString("hex"),
+    STUDIO_MRXR_AUDIT_SALT_HEX: auditSalt.toString("hex"),
+    STUDIO_MRXR_ALLOW_IGNORED_OWNERSHIP: "1",
+  });
+  const addrs = await studio.listen();
+  t.after(() => studio.close());
+
+  assert.equal(studio.controlSocket, join(studio.store.root, "..", "control.sock").replace(/\/mrxr_staging\/\.\./, ""));
+  assert.equal(statSync(studio.controlSocket).mode & 0o777, 0o600);
+
+  const ingestBase = `http://127.0.0.1:${addrs.ingestAddress.port}`;
+  const sub = makeSubHash("e2e-withdraw-user");
+  const uploadToken = signBearer(
+    SHARED_SECRET,
+    "studio",
+    { sub, numericTraceOptIn: true, replayVideoOptIn: true },
+    600,
+  );
+
+  // Stage two clips: pull clip #1 to archive, leave clip #2 staged
+  const { clip } = await makeClip({ frames: 2, profile: 2, seed: 55 });
+  const up1 = await fetch(`${ingestBase}/ingest`, {
+    method: "POST",
+    headers: { origin: ORIGIN, Authorization: `Bearer ${uploadToken}`, "Content-Type": mrxr.MRXR_MIME },
+    body: clip,
+  });
+  assert.equal(up1.status, 201);
+  const pulled1 = await puller.pullAndAck(studio.store);
+  assert.ok(existsSync(pulled1.archivePath));
+
+  const up2 = await fetch(`${ingestBase}/ingest`, {
+    method: "POST",
+    headers: { origin: ORIGIN, Authorization: `Bearer ${uploadToken}`, "Content-Type": mrxr.MRXR_MIME },
+    body: clip,
+  });
+  assert.equal(up2.status, 201);
+
+  // Propagate consent withdrawal via webapp/lib/studio_revoke.mjs with a simulated transient 503 on attempt 1
+  let seenAttempts = 0;
+  const flakyFetch = async (url, init) => {
+    seenAttempts++;
+    if (seenAttempts === 1) {
+      return new Response(JSON.stringify({ ok: false }), { status: 503 });
+    }
+    return fetch(url, init);
+  };
+  const revOutcome = await propagateStudioRevocation(
+    {
+      PUBLIC_ORIGIN: ORIGIN,
+      STUDIO_INGEST_URL: `${ingestBase}/ingest`,
+      STUDIO_INGEST_SHARED_SECRET: SHARED_SECRET,
+    },
+    {
+      sub,
+      request: flakyFetch,
+      maxAttempts: 3,
+      retryDelayMs: 5,
+      allowLoopbackHttp: true,
+    },
+  );
+  assert.equal(revOutcome.ok, true);
+  assert.equal(revOutcome.confirmed, true);
+  assert.equal(revOutcome.attempts, 2);
+  assert.equal(revOutcome.result.nukedCount, 1);
+
+  // Staged clip #2 is immediately gone; old upload token is rejected on BOTH MRXR and legacy raw video (B2)
+  assert.deepEqual(readdirSync(join(ingestDir, "mrxr_staging", "clips")), []);
+  const rawAfterRevoke = await fetch(`${ingestBase}/ingest`, {
+    method: "POST",
+    headers: { origin: ORIGIN, Authorization: `Bearer ${uploadToken}`, "Content-Type": "video/mp4" },
+    body: "raw-video-after-revoke",
+  });
+  assert.equal(rawAfterRevoke.status, 403);
+
+  // Restarted puller (fresh instance loading archive_index.json, W4b) executes deletion order from studio (W4a)
+  const restartedPuller = new OfflinePuller(archiveDir, {
+    x25519Priv: puller._x25519Priv,
+    ed25519Seed: puller._ed25519Seed,
+    allowIgnoredOwnership: true,
+  });
+  const revsRes = await unixRequest(studio.controlSocket, {
+    method: "GET",
+    path: "/control/revocations",
+    headers: restartedPuller.signControlHeaders({ method: "GET", path: "/control/revocations" }),
+  });
+  assert.equal(revsRes.status, 200);
+  const applied = restartedPuller.applyRevocations(revsRes.json.revocations);
+  assert.equal(applied.deletedCount, 1);
+  assert.equal(existsSync(pulled1.archivePath), false);
+});
+
+test("hardening V5 + B3 + Time Machine helper: bg_ref eye/mouth exclusion, strict flags, TM exclusion guard", async (t) => {
+  // V5: Background tile over eyes or mouth rejected
+  const eyeRect = [16384, 25232, 32768, 4587];
+  const mouthRect = [19660, 45875, 26214, 6553];
+  assert.equal(mrxr.evaluateRoiHygiene({ roiRectsNorm: [...VALID_RECTS.slice(0, 3), eyeRect] }).ok, false);
+  assert.equal(mrxr.evaluateRoiHygiene({ roiRectsNorm: [...VALID_RECTS.slice(0, 3), mouthRect] }).ok, false);
+  assert.equal(mrxr.evaluateRoiHygiene({ roiRectsNorm: VALID_RECTS }).ok, true);
+
+  // B3: Non-0/1 STUDIO_MRXR_ONLY fails closed
+  const baseDir = makeTmpDir(t, "mrxr-b3-tm-");
+  const ingestDir = join(baseDir, "ingest");
+  mkdirSync(ingestDir, { mode: 0o700 });
+  for (const bad of ["true", "yes", "on", " 1"]) {
+    assert.throws(
+      () =>
+        receiver({
+          PUBLIC_ORIGIN: ORIGIN,
+          STUDIO_INGEST_SHARED_SECRET: SHARED_SECRET,
+          STUDIO_INGEST_DIR: ingestDir,
+          STUDIO_MRXR_ONLY: bad,
+        }),
+      ConfigError,
+    );
+  }
+
+  // Time Machine exclusion helper returns boolean and requireTimeMachineExclusion enforces it
+  const tmExcluded = isPathExcludedFromTimeMachine(baseDir);
+  assert.equal(typeof tmExcluded, "boolean");
+  if (!tmExcluded) {
+    const puller = new OfflinePuller(join(baseDir, "arch"), { allowIgnoredOwnership: true });
+    assert.throws(
+      () =>
+        new EphemeralStagingStore(join(baseDir, "tm-stage"), {
+          pullerX25519Pub: puller.x25519Pub,
+          pullerEd25519Pub: puller.ed25519Pub,
+          auditSalt: randomBytes(32),
+          allowIgnoredOwnership: true,
+          requireTimeMachineExclusion: true,
+        }),
+      ConfigError,
+    );
+  }
 });

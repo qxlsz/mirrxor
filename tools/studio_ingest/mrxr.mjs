@@ -819,6 +819,16 @@ export function evaluateRoiHygiene({ roiRectsNorm, frameTiles = null, minSkinFra
       reasons.push(`bg_overlaps_${label}`);
     }
   }
+  // V5: Exclude central facial periocular, oral/mouth, and nasal bands for bg_ref
+  if (overlaps(bgRef, { x: 0.20, y: 0.38, w: 0.60, h: 0.08 })) {
+    reasons.push('bg_periocular_bleed');
+  }
+  if (overlaps(bgRef, { x: 0.20, y: 0.68, w: 0.60, h: 0.20 })) {
+    reasons.push('bg_oral_bleed');
+  }
+  if (overlaps(bgRef, { x: 0.45, y: 0.38, w: 0.10, h: 0.50 })) {
+    reasons.push('bg_nasal_bleed');
+  }
 
   let minSkinObserved = 1.0;
   let maxEdgeObserved = 0.0;

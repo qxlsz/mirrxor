@@ -50,6 +50,7 @@ import {
   fstatSync,
   fsyncSync,
   ftruncateSync,
+  futimesSync,
   linkSync,
   lstatSync,
   mkdirSync,
@@ -62,6 +63,7 @@ import {
   unlinkSync,
   writeSync,
 } from "node:fs";
+import { uptime } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   decodeMrxr,
@@ -87,9 +89,15 @@ const INGEST_ID_RE = /^[0-9a-f]{32}$/;
 const HEX64_RE = /^[0-9a-f]{64}$/;
 const STORE_CLIP_FILE_RE =
   /^(?:\.[0-9a-f]{16}\.)?[0-9a-f]{32}\.(?:enc|key)(?:\.part)?$/;
+const STORE_ROOT_TEMP_FILE_RE =
+  /^(?:\.[0-9a-f]{16}\.(?:state\.json|pending_archive_revocations\.json)\.(?:part|old)|\.lock\.[0-9a-f]{16}\.part|\.stale\.[0-9a-f]{16}\.lock)$/;
 const STORE_MARKER_NAME = ".mrxr_store";
 const STORE_LOCK_NAME = ".store.lock";
+const ARCHIVE_INDEX_NAME = "archive_index.json";
+const TOMBSTONE_RETENTION_SEC = 7 * 24 * 3600; // 7 days (P8a/P8b)
 const O_NOFOLLOW = fsConstants.O_NOFOLLOW || 0;
+const O_NONBLOCK = fsConstants.O_NONBLOCK || 0;
+const PROCESS_START_MS = Date.now() - Math.floor(process.uptime() * 1000);
 
 const X25519_SPKI_PREFIX = Buffer.from("302a300506032b656e032100", "hex");
 const X25519_PKCS8_PREFIX = Buffer.from(
@@ -410,9 +418,12 @@ export function isVolumeIgnoringOwnership(targetPath) {
   }
   let realProbe;
   try {
-    realProbe = realpathSync(probe);
+    realProbe =
+      typeof realpathSync.native === "function"
+        ? realpathSync.native(probe)
+        : realpathSync(probe);
   } catch {
-    realProbe = probe;
+    return true;
   }
   try {
     const out = execFileSync("/sbin/mount", [], {
@@ -436,9 +447,39 @@ export function isVolumeIgnoringOwnership(targetPath) {
         bestOpts = opts;
       }
     }
-    if (!bestMount) return false;
+    if (!bestMount) return true;
     const flags = bestOpts.split(",").map((s) => s.trim());
     return flags.includes("noowners");
+  } catch {
+    // S7b: Fail closed if /sbin/mount fails or times out
+    return true;
+  }
+}
+
+export function isPathExcludedFromTimeMachine(targetPath) {
+  if (process.platform !== "darwin") return true;
+  let probe = resolve(String(targetPath));
+  while (!existsSync(probe)) {
+    const parent = dirname(probe);
+    if (parent === probe) break;
+    probe = parent;
+  }
+  let realProbe;
+  try {
+    realProbe =
+      typeof realpathSync.native === "function"
+        ? realpathSync.native(probe)
+        : realpathSync(probe);
+  } catch {
+    return false;
+  }
+  try {
+    const out = execFileSync("/usr/bin/tmutil", ["isexcluded", realProbe], {
+      encoding: "utf8",
+      timeout: 2000,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return /\[Excluded\]/i.test(out);
   } catch {
     return false;
   }
@@ -453,11 +494,16 @@ function x25519PrivKeyObj(priv32) {
   if (b.length !== 32) {
     throw new CryptoError("X25519 private key must be 32 bytes");
   }
-  return createPrivateKey({
-    key: Buffer.concat([X25519_PKCS8_PREFIX, b]),
-    format: "der",
-    type: "pkcs8",
-  });
+  const der = Buffer.concat([X25519_PKCS8_PREFIX, b]);
+  try {
+    return createPrivateKey({
+      key: der,
+      format: "der",
+      type: "pkcs8",
+    });
+  } finally {
+    der.fill(0);
+  }
 }
 
 function x25519PubKeyObj(pub32) {
@@ -476,10 +522,14 @@ export function x25519Keygen() {
   const { publicKey, privateKey } = generateKeyPairSync("x25519");
   const spki = publicKey.export({ format: "der", type: "spki" });
   const pkcs8 = privateKey.export({ format: "der", type: "pkcs8" });
-  return {
-    priv: Buffer.from(pkcs8.subarray(pkcs8.length - 32)),
-    pub: Buffer.from(spki.subarray(spki.length - 32)),
-  };
+  try {
+    return {
+      priv: Buffer.from(pkcs8.subarray(pkcs8.length - 32)),
+      pub: Buffer.from(spki.subarray(spki.length - 32)),
+    };
+  } finally {
+    pkcs8.fill(0);
+  }
 }
 
 export function x25519PublicKeyFromPrivate(priv32) {
@@ -1121,7 +1171,7 @@ export function verifyControlRequest({
     if (seenNonces.has(nonce)) {
       return { ok: false, status: 403, code: "REPLAYED_CONTROL_NONCE" };
     }
-    seenNonces.set(nonce, nowSec + CONTROL_AUTH_SKEW_SEC * 2);
+    seenNonces.set(nonce, Math.max(nowSec, ts) + CONTROL_AUTH_SKEW_SEC + 2);
   }
 
   return { ok: true };
@@ -1155,7 +1205,17 @@ function fsyncDir(dirPath) {
 }
 
 function readRegularBytes(filePath) {
-  const fd = openSync(filePath, fsConstants.O_RDONLY | O_NOFOLLOW);
+  // S4: Verify regular file via lstat before open, and use O_NONBLOCK so FIFOs cannot hang
+  const lst = lstatSync(filePath);
+  if (lst.isSymbolicLink() || !lst.isFile()) {
+    const err = new Error(`Refusing to read non-regular file: ${filePath}`);
+    err.code = "EPERM";
+    throw err;
+  }
+  const fd = openSync(
+    filePath,
+    fsConstants.O_RDONLY | O_NOFOLLOW | O_NONBLOCK,
+  );
   try {
     const st = fstatSync(fd);
     if (!st.isFile()) {
@@ -1200,7 +1260,8 @@ export function shredAndUnlink(filePath) {
     throw err;
   }
 
-  if (st.size > 0) {
+  // S3: Only overwrite in-place when nlink === 1 so hard-linked foreign files are never clobbered
+  if (st.size > 0 && st.nlink === 1) {
     let fd = -1;
     try {
       fd = openSync(filePath, fsConstants.O_WRONLY | O_NOFOLLOW);
@@ -1210,7 +1271,12 @@ export function shredAndUnlink(filePath) {
     if (fd >= 0) {
       try {
         const fst = fstatSync(fd);
-        if (fst.isFile() && fst.dev === st.dev && fst.ino === st.ino) {
+        if (
+          fst.isFile() &&
+          fst.dev === st.dev &&
+          fst.ino === st.ino &&
+          fst.nlink === 1
+        ) {
           let remaining = fst.size;
           const zeroBlock = Buffer.alloc(Math.min(remaining, 65536));
           while (remaining > 0) {
@@ -1237,7 +1303,12 @@ export function shredAndUnlink(filePath) {
   }
 }
 
-function writeAtomic(filePath, data, mode = 0o600) {
+function writeAtomic(
+  filePath,
+  data,
+  mode = 0o600,
+  { shredReplaced = false, mtimeSec = null } = {},
+) {
   const dir = dirname(filePath);
   const part = join(
     dir,
@@ -1251,6 +1322,11 @@ function writeAtomic(filePath, data, mode = 0o600) {
   const fd = openSync(part, flags, mode);
   try {
     writeAll(fd, data);
+    if (mtimeSec !== null && Number.isFinite(mtimeSec)) {
+      try {
+        futimesSync(fd, mtimeSec, mtimeSec);
+      } catch {}
+    }
     fsyncSync(fd);
   } catch (err) {
     closeSync(fd);
@@ -1260,15 +1336,46 @@ function writeAtomic(filePath, data, mode = 0o600) {
     throw err;
   }
   closeSync(fd);
+
+  let oldBackup = null;
+  if (shredReplaced) {
+    try {
+      const existing = lstatSync(filePath);
+      if (existing.isFile() && !existing.isSymbolicLink()) {
+        const candidate = join(
+          dir,
+          `.${randomBytes(8).toString("hex")}.${basename(filePath)}.old`,
+        );
+        linkSync(filePath, candidate);
+        oldBackup = candidate;
+      }
+    } catch {
+      oldBackup = null;
+    }
+  }
+
   try {
     renameSync(part, filePath);
   } catch (err) {
     try {
       unlinkSync(part);
     } catch {}
+    if (oldBackup) {
+      try {
+        unlinkSync(oldBackup);
+      } catch {}
+    }
     throw err;
   }
   fsyncDir(dir);
+
+  // S6a/S6c: Overwrite and unlink the replaced inode (now nlink === 1)
+  if (oldBackup) {
+    try {
+      shredAndUnlink(oldBackup);
+      fsyncDir(dir);
+    } catch {}
+  }
 }
 
 function writeExclusive(filePath, data, mode = 0o600) {
@@ -1355,54 +1462,123 @@ function acquireStoreLock(rootRealPath) {
     fsConstants.O_EXCL |
     O_NOFOLLOW;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // P3b: Write lock payload to a temporary file first, then atomically link into place
+  const tmpLock = join(
+    rootRealPath,
+    `.lock.${randomBytes(8).toString("hex")}.part`,
+  );
+  let fd;
+  try {
+    fd = openSync(tmpLock, flags, 0o600);
+  } catch (err) {
+    if (err.code === "ENOSPC") {
+      throw new StorageQuotaError("Disk full while creating store lock");
+    }
+    throw new ConfigError(`Cannot open staging lock file: ${err.message}`);
+  }
+  try {
+    writeAll(fd, payload);
+    fsyncSync(fd);
+  } catch (err) {
+    closeSync(fd);
     try {
-      const fd = openSync(lockPath, flags, 0o600);
+      unlinkSync(tmpLock);
+    } catch {}
+    if (err.code === "ENOSPC") {
+      throw new StorageQuotaError("Disk full while writing store lock");
+    }
+    throw new ConfigError(`Cannot write staging lock file: ${err.message}`);
+  }
+  closeSync(fd);
+
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        writeAll(fd, payload);
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
-      ACTIVE_LOCKS.add(rootRealPath);
-      return { lockPath, rootRealPath, nonce };
-    } catch (err) {
-      if (err.code !== "EEXIST") {
-        throw new ConfigError(`Cannot open staging lock file: ${err.message}`);
-      }
-      // Inspect existing lockfile; reclaim ONLY if owning PID is demonstrably dead.
-      let stale = false;
-      try {
-        const raw = readRegularBytes(lockPath).toString("utf8").trim();
-        const info = JSON.parse(raw);
-        if (info && Number.isInteger(info.pid)) {
-          stale = !isPidAlive(info.pid);
+        linkSync(tmpLock, lockPath);
+        try {
+          unlinkSync(tmpLock);
+        } catch {}
+        fsyncDir(rootRealPath);
+        ACTIVE_LOCKS.add(rootRealPath);
+        return { lockPath, rootRealPath, nonce };
+      } catch (err) {
+        if (err.code !== "EEXIST") {
+          throw new ConfigError(`Cannot link staging lock file: ${err.message}`);
         }
-      } catch {
-        stale = false;
-      }
-      if (!stale || attempt === 1) {
-        throw new EphemeralStoreError(
-          409,
-          "STORE_LOCKED",
-          "Staging directory is already locked by another store",
+        // Inspect existing lockfile; reclaim ONLY if written before last boot,
+        // from an earlier run of our own PID, or owning PID is demonstrably dead (P3a).
+        let stale = false;
+        let rawBefore = null;
+        try {
+          rawBefore = readRegularBytes(lockPath);
+          const info = JSON.parse(rawBefore.toString("utf8").trim());
+          if (info && typeof info === "object") {
+            const bootTimeMs = Date.now() - uptime() * 1000;
+            const beforeBoot =
+              Number.isFinite(info.createdAt) &&
+              info.createdAt < bootTimeMs - 1000;
+            const ownPriorRun =
+              info.pid === process.pid &&
+              Number.isFinite(info.createdAt) &&
+              info.createdAt < PROCESS_START_MS - 500;
+            const pidDead =
+              Number.isInteger(info.pid) && !isPidAlive(info.pid);
+            stale = beforeBoot || ownPriorRun || pidDead;
+          }
+        } catch {
+          stale = false;
+        }
+        if (!stale || !rawBefore || attempt === 1) {
+          throw new EphemeralStoreError(
+            409,
+            "STORE_LOCKED",
+            "Staging directory is already locked by another store",
+          );
+        }
+        const retired = join(
+          rootRealPath,
+          `.stale.${randomBytes(8).toString("hex")}.lock`,
         );
-      }
-      const retired = join(
-        rootRealPath,
-        `.stale.${randomBytes(8).toString("hex")}.lock`,
-      );
-      try {
-        renameSync(lockPath, retired);
-        unlinkSync(retired);
-      } catch {
-        throw new EphemeralStoreError(
-          409,
-          "STORE_LOCKED",
-          "Staging directory is already locked by another store",
-        );
+        try {
+          renameSync(lockPath, retired);
+        } catch {
+          throw new EphemeralStoreError(
+            409,
+            "STORE_LOCKED",
+            "Staging directory is already locked by another store",
+          );
+        }
+        // P3c: Verify the retired lockfile is the exact one judged stale; if another
+        // starter raced and replaced it, put it back and fail closed.
+        let sameLock = false;
+        try {
+          const rawRetired = readRegularBytes(retired);
+          sameLock = rawRetired.equals(rawBefore);
+        } catch {
+          sameLock = false;
+        }
+        if (!sameLock) {
+          try {
+            linkSync(retired, lockPath);
+          } catch {}
+          try {
+            unlinkSync(retired);
+          } catch {}
+          throw new EphemeralStoreError(
+            409,
+            "STORE_LOCKED",
+            "Staging directory is already locked by another store",
+          );
+        }
+        try {
+          unlinkSync(retired);
+        } catch {}
       }
     }
+  } finally {
+    try {
+      unlinkSync(tmpLock);
+    } catch {}
   }
   throw new EphemeralStoreError(
     409,
@@ -1709,11 +1885,16 @@ export class EphemeralStagingStore {
       maxStagedClips = DEFAULT_MAX_STAGED_CLIPS,
       maxClipsPerSub = null,
       allowIgnoredOwnership = false,
+      requireTimeMachineExclusion = false,
       clock = () => Date.now() / 1000,
     } = {},
   ) {
     this._lockHandle = null;
     this._closed = false;
+    this._lastDeleteFailures = 0;
+    this._controlSeenNonces = new Map();
+    this._revokedSubRefAt = Object.create(null);
+    this._revokedClipIdsFromOrders = Object.create(null);
 
     if (!isFiniteNumber(ttlSec) || !(ttlSec > 0 && ttlSec <= MAX_TTL_SEC)) {
       throw new ConfigError(
@@ -1758,6 +1939,11 @@ export class EphemeralStagingStore {
         "Staging directory resides on a volume mounted with 'noowners' (ownership ignored); " +
           "OS 0700 multi-user isolation is not enforced. Use an ownership-enabled volume or pass " +
           "allowIgnoredOwnership: true explicitly for isolated single-user development.",
+      );
+    }
+    if (requireTimeMachineExclusion && !isPathExcludedFromTimeMachine(this.root)) {
+      throw new ConfigError(
+        "Staging directory is not excluded from Time Machine backups; run `tmutil addexclusion` first.",
       );
     }
 
@@ -1874,6 +2060,9 @@ export class EphemeralStagingStore {
       this._auditSeq = tail.seq;
       this._auditLastHash = tail.lastHash;
       this._state = this._loadState();
+      this._lastPersistedClockSeen = Number(
+        this._state.lastClockSeen ?? this._clock(),
+      );
 
       if (this._auditSeq >= Number(this._state.auditSeq || 0)) {
         this._state.auditSeq = this._auditSeq;
@@ -1883,9 +2072,26 @@ export class EphemeralStagingStore {
         this._auditLastHash = String(this._state.auditLastHash);
       }
 
+      // W5/W6: Reconcile state against audit log and pending revocation orders
+      this._syncRevokedSubRefsFromOrders();
+      this._reconcileStateWithAuditAndRevocations(tail.nukedRefs);
+
       // Immediate expiry & clock-rollback check on startup (T4, T3a)
       this.sweepExpired();
     } catch (err) {
+      // P4: Before giving up on a damaged store or changed salt, shred clip files older than 72 h
+      if (
+        this.clipsDir &&
+        typeof this._clock === "function" &&
+        err instanceof EphemeralStoreError &&
+        (err.code === "STATE_TAMPERED" ||
+          err.code === "AUDIT_CHAIN_BROKEN" ||
+          err.code === "STATE_UNREADABLE")
+      ) {
+        try {
+          this._purgeExpiredClipFilesByMtime(this._clock());
+        } catch {}
+      }
       this.close();
       throw err;
     }
@@ -1935,6 +2141,37 @@ export class EphemeralStagingStore {
       } catch {}
     }
     fsyncDir(this.clipsDir);
+    return purged;
+  }
+
+  _purgeExpiredClipFilesByMtime(nowSec) {
+    let purged = 0;
+    let entries;
+    try {
+      entries = readdirSync(this.clipsDir).sort();
+    } catch {
+      return 0;
+    }
+    for (const name of entries) {
+      if (!STORE_CLIP_FILE_RE.test(name)) continue;
+      const full = join(this.clipsDir, name);
+      let st;
+      try {
+        st = lstatSync(full);
+      } catch {
+        continue;
+      }
+      if (!st.isFile() || st.isSymbolicLink()) continue;
+      const ageSec = nowSec - st.mtimeMs / 1000;
+      if (ageSec >= MAX_TTL_SEC) {
+        try {
+          if (shredAndUnlink(full)) purged++;
+        } catch {}
+      }
+    }
+    try {
+      fsyncDir(this.clipsDir);
+    } catch {}
     return purged;
   }
 
@@ -2050,16 +2287,23 @@ export class EphemeralStagingStore {
     const payload = { ...this._state };
     delete payload.stateMac;
     payload.stateMac = this._computeStateMac(payload);
-    writeAtomic(this.statePath, Buffer.from(canonicalJson(payload), "utf8"), 0o600);
+    writeAtomic(
+      this.statePath,
+      Buffer.from(canonicalJson(payload), "utf8"),
+      0o600,
+      { shredReplaced: true },
+    );
+    this._lastPersistedClockSeen = Number(this._state.lastClockSeen ?? 0);
   }
 
   _loadAuditTail() {
+    const nukedRefs = new Set();
     if (!existsSync(this.auditPath)) {
-      return { seq: 0, lastHash: GENESIS_HASH };
+      return { seq: 0, lastHash: GENESIS_HASH, nukedRefs };
     }
     const rawBytes = readRegularBytes(this.auditPath);
     if (rawBytes.length === 0) {
-      return { seq: 0, lastHash: GENESIS_HASH };
+      return { seq: 0, lastHash: GENESIS_HASH, nukedRefs };
     }
 
     let validOffset = 0;
@@ -2083,9 +2327,9 @@ export class EphemeralStagingStore {
       }
 
       try {
-        const text = new TextDecoder("utf8", { fatal: true }).decode(
-          lineBytes,
-        ).trim();
+        const text = new TextDecoder("utf8", { fatal: true })
+          .decode(lineBytes)
+          .trim();
         const entry = parseJsonStrict(text, "AUDIT_CHAIN_BROKEN");
         if (
           !entry ||
@@ -2116,6 +2360,9 @@ export class EphemeralStagingStore {
         }
         seq = entry.seq;
         prevHash = storedHash;
+        if (entry.event === "NUKED" && typeof entry.ingestRef === "string") {
+          nukedRefs.add(entry.ingestRef);
+        }
         validOffset += lineBytes.length;
       } catch {
         if (isLast) {
@@ -2141,7 +2388,7 @@ export class EphemeralStagingStore {
       }
     }
 
-    return { seq, lastHash: prevHash };
+    return { seq, lastHash: prevHash, nukedRefs };
   }
 
   verifyAudit({ now = null, forbiddenRawTokens = null } = {}) {
@@ -2199,9 +2446,19 @@ export class EphemeralStagingStore {
         O_NOFOLLOW,
       0o600,
     );
+    const prevSize = fstatSync(fd).size;
     try {
       writeAll(fd, line);
       fsyncSync(fd);
+    } catch (err) {
+      // P2b/P2c: Roll back any torn or unflushed trailing bytes immediately
+      try {
+        ftruncateSync(fd, prevSize);
+      } catch {}
+      try {
+        fsyncSync(fd);
+      } catch {}
+      throw err;
     } finally {
       closeSync(fd);
     }
@@ -2242,6 +2499,7 @@ export class EphemeralStagingStore {
     if (now < lastSeen - CLOCK_BACKWARD_TOLERANCE_SEC) {
       // T3a: Wall clock moved backwards -> fail closed by nuking all live clips
       let nuked = 0;
+      let failed = 0;
       for (const cid of Object.keys(this._state.clips)) {
         const rec = this._state.clips[cid];
         if (
@@ -2252,29 +2510,194 @@ export class EphemeralStagingStore {
           try {
             this._nukeClip(rec, { reason: "CLOCK_ROLLBACK", receiptHash: null });
             nuked++;
-          } catch {}
+          } catch {
+            failed++;
+          }
         }
       }
-      return nuked;
+      // P7d: Once every live clip is gone, reset high-water mark to current time
+      if (failed === 0) {
+        this._state.lastClockSeen = now;
+        try {
+          this._saveState();
+        } catch {}
+      }
+      return { nuked, failed };
     }
     if (now > lastSeen) {
       this._state.lastClockSeen = now;
     }
-    return 0;
+    return { nuked: 0, failed: 0 };
+  }
+
+  _loadRevocationOrdersStrict() {
+    if (!existsSync(this.revocationsPath)) return [];
+    let rawText;
+    try {
+      rawText = new TextDecoder("utf8", { fatal: true }).decode(
+        readRegularBytes(this.revocationsPath),
+      );
+    } catch (err) {
+      throw new EphemeralStoreError(
+        500,
+        "REVOCATIONS_CORRUPT",
+        `Unreadable pending_archive_revocations.json: ${err.message}`,
+      );
+    }
+    let loaded;
+    try {
+      loaded = parseJsonStrict(rawText, "REVOCATIONS_CORRUPT");
+    } catch (err) {
+      throw new EphemeralStoreError(
+        500,
+        "REVOCATIONS_CORRUPT",
+        `Corrupt pending_archive_revocations.json: ${err.detail || err.message}`,
+      );
+    }
+    if (!Array.isArray(loaded)) {
+      throw new EphemeralStoreError(
+        500,
+        "REVOCATIONS_CORRUPT",
+        "pending_archive_revocations.json must be a JSON array",
+      );
+    }
+    for (const item of loaded) {
+      if (
+        !item ||
+        typeof item !== "object" ||
+        Array.isArray(item) ||
+        typeof item.subRef !== "string" ||
+        item.subRef.length === 0 ||
+        typeof item.ingestId !== "string" ||
+        (item.ingestId !== "*" && !isValidIngestId(item.ingestId)) ||
+        !isFiniteNumber(item.revokedAt)
+      ) {
+        throw new EphemeralStoreError(
+          500,
+          "REVOCATIONS_CORRUPT",
+          "Invalid entry in pending_archive_revocations.json",
+        );
+      }
+    }
+    return loaded;
+  }
+
+  _syncRevokedSubRefsFromOrders() {
+    this._revokedSubRefAt = Object.create(null);
+    this._revokedClipIdsFromOrders = Object.create(null);
+    for (const [subHash, revTs] of Object.entries(this._state.revokedSubAt)) {
+      const subRef = this._saltedRef(subHash);
+      if (subRef && isFiniteNumber(Number(revTs))) {
+        const prev = this._revokedSubRefAt[subRef];
+        this._revokedSubRefAt[subRef] =
+          prev !== undefined ? Math.max(prev, Number(revTs)) : Number(revTs);
+      }
+    }
+    for (const [cid, revTs] of Object.entries(this._state.revokedClips)) {
+      if (isValidIngestId(cid) && isFiniteNumber(Number(revTs))) {
+        this._revokedClipIdsFromOrders[cid] = Number(revTs);
+      }
+    }
+    // W6/W5: Recover withdrawals from pending_archive_revocations.json without
+    // crashing startup or overwriting a damaged order file (W4d).
+    try {
+      const orders = this._loadRevocationOrdersStrict();
+      for (const order of orders) {
+        if (order.ingestId === "*") {
+          const prev = this._revokedSubRefAt[order.subRef];
+          this._revokedSubRefAt[order.subRef] =
+            prev !== undefined
+              ? Math.max(prev, Number(order.revokedAt))
+              : Number(order.revokedAt);
+        } else if (isValidIngestId(order.ingestId)) {
+          const prev = this._revokedClipIdsFromOrders[order.ingestId];
+          this._revokedClipIdsFromOrders[order.ingestId] =
+            prev !== undefined
+              ? Math.max(prev, Number(order.revokedAt))
+              : Number(order.revokedAt);
+        }
+      }
+    } catch {
+      // Keep damaged file untouched so listPendingArchiveRevocations() reports REVOCATIONS_CORRUPT
+    }
+  }
+
+  _reconcileStateWithAuditAndRevocations(nukedRefs) {
+    let stateChanged = false;
+    const now = this._clock();
+    if (nukedRefs && nukedRefs.size > 0) {
+      for (const cid of Object.keys(this._state.clips)) {
+        const rec = this._state.clips[cid];
+        if (!rec || rec.state === "NUKED") continue;
+        const ingestRef = this._saltedRef(cid);
+        if (ingestRef && nukedRefs.has(ingestRef)) {
+          // W5: Audit log already proved this clip was nuked; shred restored backup files immediately
+          const { encPath, keyPath } = this._clipPaths(cid);
+          try {
+            shredAndUnlink(keyPath);
+          } catch {}
+          try {
+            shredAndUnlink(encPath);
+          } catch {}
+          this._state.clips[cid] = {
+            ingestId: cid,
+            state: "NUKED",
+            reason: rec.pendingReason || "RECONCILED_NUKE",
+            receiptHash: rec.pendingReceiptHash ?? null,
+            tombstoneChainHash: this._auditLastHash,
+            nukedAt: now,
+            sizeBytes: Number(rec.sizeBytes || 0),
+            subRef: rec.subRef || this._saltedRef(rec.subHash),
+          };
+          stateChanged = true;
+        }
+      }
+      if (stateChanged) {
+        try {
+          fsyncDir(this.clipsDir);
+        } catch {}
+        this._saveState();
+      }
+    }
+
+    // Reconcile any live clip against revocations recovered from pending_archive_revocations.json
+    for (const cid of Object.keys(this._state.clips)) {
+      const rec = this._state.clips[cid];
+      if (!rec || (rec.state !== "STAGED" && rec.state !== "LEASED")) continue;
+      const subRef = rec.subRef || this._saltedRef(rec.subHash);
+      const clipIat = Number(rec.tokenIat ?? rec.stagedAt ?? 0);
+      const subRevTs = subRef ? this._revokedSubRefAt[subRef] : undefined;
+      const clipRevTs = this._revokedClipIdsFromOrders[cid];
+      if (
+        (subRevTs !== undefined && clipIat <= subRevTs) ||
+        clipRevTs !== undefined
+      ) {
+        try {
+          this._nukeClip(rec, { reason: "USER_REVOKED", receiptHash: null });
+        } catch {}
+      }
+    }
+  }
+
+  isTokenRevoked(subHash, tokenIat) {
+    if (typeof subHash !== "string" || subHash.length === 0) return false;
+    if (!isFiniteNumber(Number(tokenIat))) return true;
+    const iat = Number(tokenIat);
+    const revokedAt = this._state.revokedSubAt[subHash];
+    if (revokedAt !== undefined && iat <= Number(revokedAt)) {
+      return true;
+    }
+    const subRef = this._saltedRef(subHash);
+    const subRefRevokedAt = subRef ? this._revokedSubRefAt[subRef] : undefined;
+    if (subRefRevokedAt !== undefined && iat <= Number(subRefRevokedAt)) {
+      return true;
+    }
+    return false;
   }
 
   _enqueueArchiveRevocation({ subRef, ingestId, revokedAt }) {
-    let queue = [];
-    if (existsSync(this.revocationsPath)) {
-      try {
-        const loaded = JSON.parse(
-          readRegularBytes(this.revocationsPath).toString("utf8"),
-        );
-        if (Array.isArray(loaded)) queue = loaded;
-      } catch {
-        queue = [];
-      }
-    }
+    // W4d: Never silently replace a corrupted order file with an empty array
+    const queue = this._loadRevocationOrdersStrict();
     const entry = { subRef, ingestId, revokedAt };
     const existsAlready = queue.some(
       (q) =>
@@ -2291,18 +2714,17 @@ export class EphemeralStagingStore {
         0o600,
       );
     }
+    if (ingestId === "*") {
+      const prev = this._revokedSubRefAt[subRef];
+      this._revokedSubRefAt[subRef] =
+        prev !== undefined ? Math.max(prev, Number(revokedAt)) : Number(revokedAt);
+    } else if (isValidIngestId(ingestId)) {
+      this._revokedClipIdsFromOrders[ingestId] = Number(revokedAt);
+    }
   }
 
   listPendingArchiveRevocations() {
-    if (!existsSync(this.revocationsPath)) return [];
-    try {
-      const loaded = JSON.parse(
-        readRegularBytes(this.revocationsPath).toString("utf8"),
-      );
-      return Array.isArray(loaded) ? loaded : [];
-    } catch {
-      return [];
-    }
+    return this._loadRevocationOrdersStrict();
   }
 
   _nukeClip(rec, { reason, receiptHash }) {
@@ -2373,16 +2795,20 @@ export class EphemeralStagingStore {
     for (const [subHash, revTs] of Object.entries(this._state.revokedSubAt)) {
       const subRef = this._saltedRef(subHash);
       if (subRef) {
-        this._enqueueArchiveRevocation({
-          subRef,
-          ingestId: "*",
-          revokedAt: Number(revTs),
-        });
+        try {
+          this._enqueueArchiveRevocation({
+            subRef,
+            ingestId: "*",
+            revokedAt: Number(revTs),
+          });
+        } catch {}
       }
       for (const cid of Object.keys(this._state.clips)) {
         const rec = this._state.clips[cid];
         if (
-          (rec.state === "STAGED" || rec.state === "LEASED") &&
+          (rec.state === "STAGED" ||
+            rec.state === "LEASED" ||
+            rec.state === "NUKING") &&
           rec.subHash === subHash
         ) {
           const clipIat = Number(rec.tokenIat ?? rec.stagedAt ?? 0);
@@ -2469,6 +2895,30 @@ export class EphemeralStagingStore {
     }
 
     fsyncDir(this.clipsDir);
+
+    // 5. S6b: Sweep orphaned temporary/retired state & lock files from root folder
+    let rootCleaned = false;
+    for (const name of readdirSync(this.root).sort()) {
+      if (!STORE_ROOT_TEMP_FILE_RE.test(name)) continue;
+      const full = join(this.root, name);
+      let st;
+      try {
+        st = lstatSync(full);
+      } catch {
+        continue;
+      }
+      if (!st.isFile() || st.isSymbolicLink()) continue;
+      try {
+        if (shredAndUnlink(full)) {
+          orphansCleaned++;
+          rootCleaned = true;
+        }
+      } catch {}
+    }
+    if (rootCleaned) {
+      fsyncDir(this.root);
+    }
+
     const sweepRes = this.sweepExpired();
     return {
       orphansCleaned,
@@ -2481,6 +2931,9 @@ export class EphemeralStagingStore {
     mrxrBytes,
     { subHash, tokenIat, consentScope = "rppg_replay_v1" } = {},
   ) {
+    if (this._closed) {
+      throw new EphemeralStoreError(409, "STORE_CLOSED", "Staging store is closed");
+    }
     if (!isFiniteNumber(tokenIat)) {
       throw new InvalidClipError("tokenIat must be a finite timestamp");
     }
@@ -2495,8 +2948,7 @@ export class EphemeralStagingStore {
     this.sweepExpired();
 
     // Fast-path revocation check BEFORE expensive validation/encryption
-    const revokedAt = this._state.revokedSubAt[subHash];
-    if (revokedAt !== undefined && Number(tokenIat) <= Number(revokedAt)) {
+    if (this.isTokenRevoked(subHash, tokenIat)) {
       throw new RevokedError(
         "Upload token issued at or before user consent revocation",
       );
@@ -2554,11 +3006,17 @@ export class EphemeralStagingStore {
       );
     }
 
+    // P3d: Reject if store was closed while awaiting async MRXR validation
+    if (this._closed) {
+      throw new EphemeralStoreError(409, "STORE_CLOSED", "Staging store is closed");
+    }
+
     const ingestId = randomBytes(16).toString("hex");
     const { encPath, keyPath } = this._clipPaths(ingestId);
     const pullerShare = randomBytes(32);
     const shredShare = randomBytes(32);
     const dek = deriveSplitDek(pullerShare, shredShare, ingestId);
+    const stageTs = this._clock();
 
     let plaintextSha256;
     let ciphertextSha256;
@@ -2583,8 +3041,8 @@ export class EphemeralStagingStore {
       );
       shredShareSealed = Buffer.concat([shredNonce, shredCt]).toString("hex");
 
-      writeAtomic(encPath, encBytes, 0o600);
-      writeAtomic(keyPath, keyBytes, 0o600);
+      writeAtomic(encPath, encBytes, 0o600, { mtimeSec: stageTs });
+      writeAtomic(keyPath, keyBytes, 0o600, { mtimeSec: stageTs });
     } catch (err) {
       try {
         shredAndUnlink(encPath);
@@ -2608,9 +3066,14 @@ export class EphemeralStagingStore {
     }
 
     const now = this._clock();
-    // R2: Re-check revocation atomically right before committing clip state!
-    const revokedAfter = this._state.revokedSubAt[subHash];
-    if (revokedAfter !== undefined && Number(tokenIat) <= Number(revokedAfter)) {
+    // P3d + R2: Re-check closed state and revocation atomically right before committing!
+    if (this._closed) {
+      shredAndUnlink(encPath);
+      shredAndUnlink(keyPath);
+      fsyncDir(this.clipsDir);
+      throw new EphemeralStoreError(409, "STORE_CLOSED", "Staging store is closed");
+    }
+    if (this.isTokenRevoked(subHash, tokenIat)) {
       shredAndUnlink(encPath);
       shredAndUnlink(keyPath);
       fsyncDir(this.clipsDir);
@@ -2717,14 +3180,42 @@ export class EphemeralStagingStore {
 
   sweepExpired() {
     const now = this._clock();
-    let expiredNuked = this._checkClockAndNukeOnRollback(now);
+    const rb = this._checkClockAndNukeOnRollback(now);
+    let expiredNuked = rb.nuked;
     let leasesReverted = 0;
-    let deleteFailures = 0;
+    let deleteFailures = rb.failed;
     let stateDirty = false;
 
     for (const ingestId of Object.keys(this._state.clips)) {
       const rec = this._state.clips[ingestId];
       const st = rec.state;
+
+      // P5b: Always retry clips stuck in NUKING from an earlier deletion error
+      if (st === "NUKING") {
+        try {
+          this._nukeClip(rec, {
+            reason: String(rec.pendingReason || "RECOVERY_NUKE"),
+            receiptHash: rec.pendingReceiptHash ?? null,
+          });
+          expiredNuked++;
+        } catch {
+          deleteFailures++;
+        }
+        continue;
+      }
+
+      // P8a: Prune old NUKED tombstones after retention window
+      if (st === "NUKED") {
+        if (
+          Number.isFinite(Number(rec.nukedAt)) &&
+          now - Number(rec.nukedAt) > TOMBSTONE_RETENTION_SEC
+        ) {
+          delete this._state.clips[ingestId];
+          stateDirty = true;
+        }
+        continue;
+      }
+
       if (st !== "STAGED" && st !== "LEASED") continue;
 
       // T3b: Apply tighter configured ttlSec to already-staged clips as well
@@ -2771,10 +3262,58 @@ export class EphemeralStagingStore {
       }
     }
 
+    // P8b: Prune expired raw subHash revocation entries from state.json
+    // (salted zero-PII subRef remains in _revokedSubRefAt & pending_archive_revocations.json)
+    for (const [subHash, revTs] of Object.entries(this._state.revokedSubAt)) {
+      if (now - Number(revTs) > TOMBSTONE_RETENTION_SEC) {
+        delete this._state.revokedSubAt[subHash];
+        stateDirty = true;
+      }
+    }
+    for (const [cid, revTs] of Object.entries(this._state.revokedClips)) {
+      if (now - Number(revTs) > TOMBSTONE_RETENTION_SEC) {
+        delete this._state.revokedClips[cid];
+        stateDirty = true;
+      }
+    }
+
+    // P7c: Persist lastClockSeen at least once a minute so offline rollbacks are caught
+    if (
+      Number(this._state.lastClockSeen ?? 0) -
+        Number(this._lastPersistedClockSeen ?? 0) >=
+      60
+    ) {
+      stateDirty = true;
+    }
+
+    this._lastDeleteFailures = deleteFailures;
+
     if (stateDirty) {
-      this._saveState();
+      try {
+        this._saveState();
+      } catch (err) {
+        if (err.code !== "ENOSPC") throw err;
+      }
     }
     return { expiredNuked, leasesReverted, deleteFailures };
+  }
+
+  isHealthy() {
+    if (this._closed || this._lastDeleteFailures > 0) return false;
+    const now = this._clock();
+    for (const rec of Object.values(this._state.clips)) {
+      if (!rec) continue;
+      if (rec.state === "NUKING") return false;
+      if (rec.state === "STAGED" || rec.state === "LEASED") {
+        const stagedAt = Number(rec.stagedAt);
+        const effHardExpires = Math.min(
+          Number(rec.hardExpiresAt),
+          stagedAt + MAX_TTL_SEC,
+        );
+        if (now >= effHardExpires) return false;
+      }
+    }
+    return true;
   }
 
   listStaged() {
@@ -2922,13 +3461,17 @@ export class EphemeralStagingStore {
       "pullerKeyId",
       "sig",
     ];
+    const allowedKeys = new Set(requiredKeys);
     if (
       !receipt ||
       typeof receipt !== "object" ||
       Array.isArray(receipt) ||
-      requiredKeys.some((k) => !(k in receipt))
+      requiredKeys.some((k) => !(k in receipt)) ||
+      !Object.keys(receipt).every((k) => allowedKeys.has(k))
     ) {
-      throw new ReceiptVerificationError("Missing required receipt fields");
+      throw new ReceiptVerificationError(
+        "Missing required receipt fields or unexpected extra fields",
+      );
     }
     if (receipt.v !== 2) {
       throw new ReceiptVerificationError(
@@ -3032,6 +3575,15 @@ export class EphemeralStagingStore {
         rec.receiptHash ?? null,
       );
     }
+    // E5b: Enforce reasonable ackedAt timestamp bounds on active clips
+    const nowSec = Math.floor(this._clock());
+    if (
+      receipt.ackedAt <= 0 ||
+      receipt.ackedAt < Math.floor(Number(rec.stagedAt)) - 300 ||
+      receipt.ackedAt > nowSec + 300
+    ) {
+      throw new ReceiptVerificationError("Receipt ackedAt out of allowed bounds");
+    }
     if (rec.state !== "LEASED") {
       throw new ReceiptVerificationError(
         `Clip is in state ${rec.state}, not LEASED`,
@@ -3049,11 +3601,16 @@ export class EphemeralStagingStore {
       throw new ReceiptVerificationError("Receipt plaintextSha256 mismatch");
     }
 
-    // X1b: Persist durable NUKING intent BEFORE unlinking files
+    // X1b + P2d/P2e/P2f: Persist durable NUKING intent BEFORE unlinking files,
+    // but on ENOSPC proceed to delete clip files first to reclaim disk space!
     rec.state = "NUKING";
     rec.pendingReason = "PULLED_VERIFIED";
     rec.pendingReceiptHash = receiptHash;
-    this._saveState();
+    try {
+      this._saveState();
+    } catch (err) {
+      if (err.code !== "ENOSPC") throw err;
+    }
 
     const chainHash = this._nukeClip(rec, {
       reason: "PULLED_VERIFIED",
@@ -3097,32 +3654,112 @@ export class EphemeralStagingStore {
       }
     }
 
-    // X1a + R3b: Write salted zero-PII archive deletion order FIRST
-    this._enqueueArchiveRevocation({
-      subRef,
-      ingestId: ingestId ?? "*",
-      revokedAt: ts,
-    });
-
     if (ingestId === null || ingestId === undefined) {
       const prev = this._state.revokedSubAt[subHash];
       this._state.revokedSubAt[subHash] =
         prev !== undefined ? Math.max(ts, Number(prev)) : ts;
+      const prevRef = this._revokedSubRefAt[subRef];
+      this._revokedSubRefAt[subRef] =
+        prevRef !== undefined ? Math.max(ts, prevRef) : ts;
     } else {
       this._state.revokedClips[ingestId] = ts;
+      this._revokedClipIdsFromOrders[ingestId] = ts;
     }
-    this._saveState();
 
+    // X1a + R3b + P2d/P2e/P2f: Persist archive revocation & state first when space
+    // allows, but on ENOSPC proceed to delete clip files first (freeing space) and retry.
+    let deferredEnospc = null;
+    let revEnqueued = false;
+    let stateSaved = false;
+    try {
+      this._enqueueArchiveRevocation({
+        subRef,
+        ingestId: ingestId ?? "*",
+        revokedAt: ts,
+      });
+      revEnqueued = true;
+    } catch (err) {
+      if (err.code === "ENOSPC") {
+        deferredEnospc = err;
+      } else {
+        throw err;
+      }
+    }
+    try {
+      this._saveState();
+      stateSaved = true;
+    } catch (err) {
+      if (err.code === "ENOSPC") {
+        deferredEnospc = deferredEnospc || err;
+      } else {
+        throw err;
+      }
+    }
+
+    // P5a + P5b: Delete every matching clip (including stuck NUKING); never stop on first failure
     const nukedIngestIds = [];
+    const deleteErrors = [];
     for (const cid of Object.keys(this._state.clips)) {
       const rec = this._state.clips[cid];
-      if (rec.state !== "STAGED" && rec.state !== "LEASED") continue;
+      if (
+        rec.state !== "STAGED" &&
+        rec.state !== "LEASED" &&
+        rec.state !== "NUKING"
+      ) {
+        continue;
+      }
       if (rec.subHash !== subHash) continue;
       if (ingestId !== null && ingestId !== undefined && cid !== ingestId) {
         continue;
       }
-      this._nukeClip(rec, { reason: "USER_REVOKED", receiptHash: null });
-      nukedIngestIds.push(cid);
+      try {
+        this._nukeClip(rec, { reason: "USER_REVOKED", receiptHash: null });
+        nukedIngestIds.push(cid);
+      } catch (err) {
+        deleteErrors.push(err);
+        // Prevent any failed clip from ever being leased again; sweepExpired will retry (P5a/P5b)
+        rec.state = "NUKING";
+        rec.pendingReason = "USER_REVOKED";
+        rec.pendingReceiptHash = null;
+        rec.leaseId = null;
+        rec.leaseExpiresAt = null;
+        try {
+          this._saveState();
+        } catch {}
+      }
+    }
+
+    // Retry deferred ENOSPC writes now that clip deletion has freed disk space
+    if (deferredEnospc) {
+      let retryErr = null;
+      if (!revEnqueued) {
+        try {
+          this._enqueueArchiveRevocation({
+            subRef,
+            ingestId: ingestId ?? "*",
+            revokedAt: ts,
+          });
+          revEnqueued = true;
+        } catch (err) {
+          retryErr = retryErr || err;
+        }
+      }
+      if (!stateSaved) {
+        try {
+          this._saveState();
+          stateSaved = true;
+        } catch (err) {
+          retryErr = retryErr || err;
+        }
+      }
+      deferredEnospc = retryErr;
+    }
+
+    if (deleteErrors.length > 0) {
+      throw deleteErrors[0];
+    }
+    if (deferredEnospc) {
+      throw deferredEnospc;
     }
 
     return {
@@ -3148,10 +3785,30 @@ export class OfflinePuller {
       x25519Priv = null,
       ed25519Seed = null,
       pullerKeyId = "studio-pull-2026q4",
+      allowIgnoredOwnership = false,
+      requireTimeMachineExclusion = false,
       clock = () => Date.now() / 1000,
     } = {},
   ) {
     this.archiveDir = resolve(String(archiveDir));
+
+    // S7c: Refuse noowners volumes for plain archived clips unless explicitly opted in
+    if (!allowIgnoredOwnership && isVolumeIgnoringOwnership(this.archiveDir)) {
+      throw new ConfigError(
+        "Archive directory resides on a volume mounted with 'noowners' (ownership ignored); " +
+          "OS 0700 multi-user isolation is not enforced. Use an ownership-enabled volume or pass " +
+          "allowIgnoredOwnership: true explicitly for isolated single-user development.",
+      );
+    }
+    if (
+      requireTimeMachineExclusion &&
+      !isPathExcludedFromTimeMachine(this.archiveDir)
+    ) {
+      throw new ConfigError(
+        "Archive directory is not excluded from Time Machine backups; run `tmutil addexclusion` first.",
+      );
+    }
+
     mkdirSync(this.archiveDir, { recursive: true, mode: 0o700 });
     chmodSync(this.archiveDir, 0o700);
 
@@ -3175,7 +3832,106 @@ export class OfflinePuller {
 
     this.pullerKeyId = pullerKeyId;
     this._clock = clock;
+    this._indexPath = join(this.archiveDir, ARCHIVE_INDEX_NAME);
+    this._archiveIndex = new Map();
     this.archivedSubRefs = new Map();
+    this._loadArchiveIndex();
+  }
+
+  _loadArchiveIndex() {
+    if (!existsSync(this._indexPath)) return;
+    let parsed;
+    try {
+      const text = new TextDecoder("utf8", { fatal: true }).decode(
+        readRegularBytes(this._indexPath),
+      );
+      parsed = parseJsonStrict(text, "ARCHIVE_INDEX_CORRUPT");
+    } catch (err) {
+      throw new EphemeralStoreError(
+        500,
+        "ARCHIVE_INDEX_CORRUPT",
+        `Corrupt archive index: ${err.detail || err.message}`,
+      );
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new EphemeralStoreError(
+        500,
+        "ARCHIVE_INDEX_CORRUPT",
+        "archive_index.json must be a JSON object",
+      );
+    }
+    for (const [cid, entry] of Object.entries(parsed)) {
+      if (!isValidIngestId(cid) || !entry || typeof entry !== "object") continue;
+      if (typeof entry.subRef === "string" && entry.subRef.length > 0) {
+        this._archiveIndex.set(cid, {
+          subRef: entry.subRef,
+          archivedAt: isFiniteNumber(entry.archivedAt) ? entry.archivedAt : 0,
+          plaintextSha256:
+            typeof entry.plaintextSha256 === "string"
+              ? entry.plaintextSha256
+              : null,
+        });
+        this.archivedSubRefs.set(cid, entry.subRef);
+      }
+    }
+  }
+
+  _saveArchiveIndex() {
+    const obj = {};
+    for (const [cid, entry] of this._archiveIndex) {
+      obj[cid] = entry;
+    }
+    writeAtomic(
+      this._indexPath,
+      Buffer.from(canonicalJson(obj), "utf8"),
+      0o600,
+      { shredReplaced: true },
+    );
+  }
+
+  applyRevocations(orders) {
+    if (!Array.isArray(orders) || orders.length === 0) {
+      return { deletedCount: 0, deletedIngestIds: [] };
+    }
+    const toDelete = new Set();
+    for (const order of orders) {
+      if (!order || typeof order !== "object") continue;
+      const { subRef, ingestId, revokedAt } = order;
+      if (typeof subRef !== "string" || subRef.length === 0) continue;
+      if (ingestId === "*") {
+        for (const [cid, entry] of this._archiveIndex) {
+          if (
+            safeEqualHex(entry.subRef, subRef) &&
+            (!isFiniteNumber(revokedAt) ||
+              Math.floor(entry.archivedAt) <= Math.ceil(Number(revokedAt)))
+          ) {
+            toDelete.add(cid);
+          }
+        }
+      } else if (isValidIngestId(ingestId)) {
+        const entry = this._archiveIndex.get(ingestId);
+        if (entry && safeEqualHex(entry.subRef, subRef)) {
+          toDelete.add(ingestId);
+        }
+      }
+    }
+
+    const deletedIngestIds = [];
+    for (const cid of toDelete) {
+      const clipPath = join(this.archiveDir, `${cid}.mrxr`);
+      shredAndUnlink(clipPath);
+      this._archiveIndex.delete(cid);
+      this.archivedSubRefs.delete(cid);
+      deletedIngestIds.push(cid);
+    }
+    if (deletedIngestIds.length > 0) {
+      this._saveArchiveIndex();
+      fsyncDir(this.archiveDir);
+    }
+    return {
+      deletedCount: deletedIngestIds.length,
+      deletedIngestIds,
+    };
   }
 
   signControlHeaders({ method, path, body = Buffer.alloc(0), nonce }) {
@@ -3230,23 +3986,21 @@ export class OfflinePuller {
     let shredShare = null;
     let dek = null;
     try {
-      if (shredShareWrapped !== null && shredShareWrapped !== undefined) {
-        if (
-          typeof shredShareWrapped !== "string" ||
-          !/^[0-9a-f]+$/.test(shredShareWrapped) ||
-          shredShareWrapped.length % 2 !== 0
-        ) {
-          throw new CryptoError("Malformed shredShareWrapped hex");
-        }
-        shredShare = unwrapDekX25519(
-          Buffer.from(shredShareWrapped, "hex"),
-          this._x25519Priv,
-          `${cid}|shred`,
-        );
-        dek = deriveSplitDek(pullerShare, shredShare, cid);
-      } else {
-        dek = Buffer.from(pullerShare);
+      // E4: Second key share is mandatory; refuse 1-share clips fail-closed
+      if (
+        typeof shredShareWrapped !== "string" ||
+        shredShareWrapped.length === 0 ||
+        !/^[0-9a-f]+$/.test(shredShareWrapped) ||
+        shredShareWrapped.length % 2 !== 0
+      ) {
+        throw new CryptoError("Missing or malformed split-key shredShareWrapped");
       }
+      shredShare = unwrapDekX25519(
+        Buffer.from(shredShareWrapped, "hex"),
+        this._x25519Priv,
+        `${cid}|shred`,
+      );
+      dek = deriveSplitDek(pullerShare, shredShare, cid);
 
       const plaintext = decryptEnvelopeChunks(dek, cid, encBuf);
       const actualPtHash = sha256Hex(plaintext);
@@ -3264,6 +4018,17 @@ export class OfflinePuller {
   }
 
   async pullAndAck(store, ingestId = null) {
+    // W4a: Carry out all pending archive revocation orders at every pull cycle
+    if (typeof store.listPendingArchiveRevocations === "function") {
+      try {
+        this.applyRevocations(store.listPendingArchiveRevocations());
+      } catch (err) {
+        if (!(err instanceof EphemeralStoreError && err.code === "REVOCATIONS_CORRUPT")) {
+          throw err;
+        }
+      }
+    }
+
     const lease = store.leaseNext(ingestId);
     if (!lease) return null;
     // F1c: Reject any receiver-supplied ID that is not strictly 32 lowercase hex chars
@@ -3280,9 +4045,54 @@ export class OfflinePuller {
           ? meta.shredShareWrapped
           : null,
     });
+
+    const subRef = lease.subRef || (meta ? meta.subRef : null);
     const outPath = join(this.archiveDir, `${cid}.mrxr`);
-    // F1d: Never overwrite an existing archived clip
-    writeExclusive(outPath, plaintext, 0o600);
+
+    // W4c + F1d: If outPath already exists, accept ONLY if it is a regular file with
+    // the exact expected plaintext SHA-256 (retry after lost receipt); refuse any other file!
+    let alreadyArchived = false;
+    let existingStat = null;
+    try {
+      existingStat = lstatSync(outPath);
+    } catch (err) {
+      if (err.code !== "ENOENT") throw err;
+    }
+    if (existingStat !== null) {
+      if (existingStat.isSymbolicLink() || !existingStat.isFile()) {
+        throw new InvalidClipError(
+          `Refusing to overwrite existing archive file: ${basename(outPath)}`,
+          409,
+        );
+      }
+      const existingBytes = readRegularBytes(outPath);
+      if (!safeEqualHex(sha256Hex(existingBytes), lease.plaintextSha256)) {
+        throw new InvalidClipError(
+          `Refusing to overwrite existing archive file: ${basename(outPath)}`,
+          409,
+        );
+      }
+      alreadyArchived = true;
+    }
+
+    // W4b: Persist clip -> subRef ownership index BEFORE writing the plain clip
+    if (typeof subRef === "string" && subRef.length > 0) {
+      if (!this._archiveIndex.has(cid)) {
+        this._archiveIndex.set(cid, {
+          subRef,
+          archivedAt: Math.floor(this._clock()),
+          plaintextSha256: lease.plaintextSha256,
+        });
+        this.archivedSubRefs.set(cid, subRef);
+        this._saveArchiveIndex();
+      }
+    }
+
+    if (!alreadyArchived) {
+      // F1d: Never overwrite an existing archived clip
+      writeExclusive(outPath, plaintext, 0o600);
+    }
+
     const receipt = this.buildSignedReceipt({
       ingestId: cid,
       leaseId: lease.leaseId,
@@ -3297,13 +4107,11 @@ export class OfflinePuller {
         // R3a: Clip was revoked or expired while held by puller -> delete archived copy immediately
         shredAndUnlink(outPath);
         fsyncDir(this.archiveDir);
+        this._archiveIndex.delete(cid);
         this.archivedSubRefs.delete(cid);
+        this._saveArchiveIndex();
       }
       throw err;
-    }
-    const subRef = lease.subRef || (meta ? meta.subRef : null);
-    if (typeof subRef === "string") {
-      this.archivedSubRefs.set(cid, subRef);
     }
     return {
       ingestId: cid,

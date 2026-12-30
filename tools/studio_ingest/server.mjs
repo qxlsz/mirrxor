@@ -31,6 +31,10 @@ import {
 
 const maxVideo = 100 * 1024 * 1024;
 const maxControlBody = 64 * 1024;
+const MAX_ACTIVE_UPLOADS_PER_SUB = 2;
+const MAX_ACTIVE_MRXR_UPLOADS = 4;
+const MAX_TOTAL_ACTIVE_UPLOADS = 16;
+const MRXR_UPLOAD_TIMEOUT_MS = 60_000;
 const types = new Map([
   ["application/json", "json"],
   ["video/mp4", "mp4"],
@@ -138,6 +142,34 @@ function parseStrictPositiveInt(raw, fallback, name) {
   return n;
 }
 
+function parseStrictFlag(raw, name) {
+  if (raw === undefined || raw === null || raw === "") return false;
+  if (raw === "0") return false;
+  if (raw === "1") return true;
+  throw new ConfigError(`${name} must be '0' or '1'`);
+}
+
+function attachBindAddressGuard(server, { allowTailscale = true } = {}) {
+  const origListen = server.listen.bind(server);
+  server.listen = function guardedListen(...args) {
+    if (args.length > 0) {
+      const first = args[0];
+      if (typeof first === "number" && typeof args[1] === "string") {
+        validateBindAddress(args[1], { allowTailscale });
+      } else if (
+        first &&
+        typeof first === "object" &&
+        first.path === undefined &&
+        first.host !== undefined
+      ) {
+        validateBindAddress(first.host, { allowTailscale });
+      }
+    }
+    return origListen(...args);
+  };
+  return server;
+}
+
 export function createMrxrStoreFromEnv(env, root, { clock } = {}) {
   const xPubHex = env.STUDIO_MRXR_PULLER_X25519_PUB_HEX;
   const edPubHex = env.STUDIO_MRXR_PULLER_ED25519_PUB_HEX;
@@ -217,6 +249,15 @@ export function createMrxrStoreFromEnv(env, root, { clock } = {}) {
         )
       : null;
 
+  const allowIgnoredOwnership = parseStrictFlag(
+    env.STUDIO_MRXR_ALLOW_IGNORED_OWNERSHIP,
+    "STUDIO_MRXR_ALLOW_IGNORED_OWNERSHIP",
+  );
+  const requireTimeMachineExclusion = parseStrictFlag(
+    env.STUDIO_MRXR_REQUIRE_TM_EXCLUSION,
+    "STUDIO_MRXR_REQUIRE_TM_EXCLUSION",
+  );
+
   const store = new EphemeralStagingStore(stagingDir, {
     pullerX25519Pub,
     pullerEd25519Pub,
@@ -227,26 +268,44 @@ export function createMrxrStoreFromEnv(env, root, { clock } = {}) {
     maxStagedBytes,
     maxStagedClips,
     maxClipsPerSub,
-    allowIgnoredOwnership: env.STUDIO_MRXR_ALLOW_IGNORED_OWNERSHIP === "1",
+    allowIgnoredOwnership,
+    requireTimeMachineExclusion,
     clock,
   });
   store.recoverOnStartup();
   return store;
 }
 
-async function readBoundedBody(req, limit) {
+async function readBoundedBody(req, limit, timeoutMs = null) {
   const chunks = [];
   let size = 0;
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    size += chunk.length;
-    if (size > limit) return { status: 413, body: null };
-    chunks.push(chunk);
+  let timer = null;
+  let timedOut = false;
+  if (timeoutMs !== null && timeoutMs > 0) {
+    timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        req.socket?.destroy();
+      } catch {}
+    }, timeoutMs);
+    timer.unref();
   }
+  try {
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      if (timedOut) return { status: 408, body: null };
+      size += chunk.length;
+      if (size > limit) return { status: 413, body: null };
+      chunks.push(chunk);
+    }
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (timedOut) return { status: 408, body: null };
   if (!req.complete) return { status: 400, body: null };
   return { status: 200, body: Buffer.concat(chunks) };
 }
 
-async function stage(req, dir, ext, limit, expires) {
+async function stage(req, dir, ext, limit, expires, isRevoked = null) {
   const ingestId = randomBytes(16).toString("hex");
   const temp = join(dir, ingestId + ".part");
   const file = await open(temp, "wx", 0o600);
@@ -279,6 +338,7 @@ async function stage(req, dir, ext, limit, expires) {
       await file.writeFile(bytes);
     }
     if (now() >= expires) return [401];
+    if (isRevoked && isRevoked()) return [403, { ok: false, code: "USER_REVOKED" }];
     await file.sync();
     await file.close();
     // Publish only complete files, without replacing any existing receipt.
@@ -299,12 +359,15 @@ export function receiver(env = process.env, options = {}) {
     new URL(origin).origin !== origin
   )
     throw Error("Configure secret and HTTPS origin");
+  // B3: Strictly validate STUDIO_MRXR_ONLY before acquiring the store lock
+  const mrxrOnly = parseStrictFlag(env.STUDIO_MRXR_ONLY, "STUDIO_MRXR_ONLY");
   const root = storage(env.STUDIO_INGEST_DIR);
   const ownedStore = !options.mrxrStore;
   const mrxrStore =
     options.mrxrStore ||
     createMrxrStoreFromEnv(env, root, { clock: options.clock });
-  const mrxrOnly = env.STUDIO_MRXR_ONLY === "1";
+  const clockSec = () =>
+    options.clock ? Math.floor(options.clock()) : now();
 
   const rates = new Map();
   function allowed(sub) {
@@ -314,6 +377,10 @@ export function receiver(env = process.env, options = {}) {
     if (!rates.has(sub)) rates.set(sub, { until: time + 60, count: 0 });
     return ++rates.get(sub).count <= 6;
   }
+
+  let activeTotalUploads = 0;
+  let activeMrxrUploads = 0;
+  const activeUploadsBySub = new Map();
 
   let sweepTimer = null;
   if (mrxrStore) {
@@ -326,25 +393,59 @@ export function receiver(env = process.env, options = {}) {
   }
 
   const server = createServer(
-    { requestTimeout: 600000, headersTimeout: 10000 },
+    {
+      requestTimeout: mrxrOnly ? MRXR_UPLOAD_TIMEOUT_MS : 600000,
+      headersTimeout: 10000,
+    },
     async (req, res) => {
-      const reply = (status, value = { ok: false }) => {
+      const reply = (status, value = { ok: false }, { dropSocket = false } = {}) => {
         res.writeHead(status, {
           "Content-Type": "application/json",
           "Cache-Control": "no-store",
           Connection: "close",
         });
+        if (dropSocket) {
+          res.once("finish", () => {
+            try {
+              req.socket?.end();
+            } catch {}
+            const t = setTimeout(() => {
+              try {
+                req.socket?.destroy();
+              } catch {}
+            }, 25);
+            t.unref();
+          });
+        }
         res.end(JSON.stringify(value));
       };
       try {
-        if (req.method === "GET" && req.url === "/healthz")
+        if (req.method === "GET" && req.url === "/healthz") {
+          // P5c: Report unhealthy if any clip failed deletion or outlived hard TTL
+          if (mrxrStore && !mrxrStore.isHealthy()) {
+            return reply(503, { ok: false, code: "STORE_UNHEALTHY" });
+          }
           return reply(200, { ok: true });
+        }
 
         // Strictly isolate control plane: public listener NEVER serves /control/*
         if (req.url === "/revoke") {
           if (!mrxrStore) return reply(404);
           const h = req.headers;
           if (h.origin && h.origin !== origin) return reply(403);
+          // W1b: Support browser CORS preflight for /revoke
+          if (h.origin === origin) {
+            res.setHeader("Access-Control-Allow-Origin", origin);
+            res.setHeader("Vary", "Origin");
+            if (req.method === "OPTIONS") {
+              res.setHeader("Access-Control-Allow-Methods", "POST");
+              res.setHeader(
+                "Access-Control-Allow-Headers",
+                "Authorization, Content-Type",
+              );
+              return reply(204);
+            }
+          }
           if (req.method !== "POST") return reply(405);
           const claims = verify(
             secret,
@@ -386,10 +487,17 @@ export function receiver(env = process.env, options = {}) {
           ) {
             return reply(400);
           }
+          // W2b: Refuse negative or future timestamps (e.g. Date.now() ms lockout)
+          const nowSec = clockSec();
+          if (parsed.revokedAt < 0 || parsed.revokedAt > nowSec + 60) {
+            return reply(400, { ok: false, code: "INVALID_REVOKED_AT" });
+          }
+          // W2a: Use at least the signed issuance time of the withdrawal token
+          const effectiveRevokedAt = Math.max(parsed.revokedAt, claims.iat);
           try {
             const out = mrxrStore.revoke({
               subHash: claims.sub,
-              revokedAt: parsed.revokedAt,
+              revokedAt: effectiveRevokedAt,
               ingestId: parsed.ingestId ?? null,
             });
             return reply(200, out);
@@ -436,50 +544,115 @@ export function receiver(env = process.env, options = {}) {
             : claims.replayVideoOptIn) !== true
         )
           return reply(403);
-        if (!allowed(claims.sub)) return reply(429);
-
-        if (ext === "mrxr") {
-          if (Number(h["content-length"]) > MAX_MRXR_BYTES) return reply(413);
-          const read = await readBoundedBody(req, MAX_MRXR_BYTES);
-          if (read.status === 413) return reply(413);
-          if (read.status !== 200 || !read.body || read.body.length === 0) {
-            return reply(400);
-          }
-          if (now() >= claims.exp) return reply(401);
-          try {
-            const staged = await mrxrStore.stageClip(read.body, {
-              subHash: claims.sub,
-              tokenIat: claims.iat,
-              consentScope: "rppg_replay_v1",
-            });
-            return reply(201, {
-              ok: true,
-              ingestId: staged.ingestId,
-              sha256: staged.plaintextSha256,
-              ciphertextSha256: staged.ciphertextSha256,
-              state: staged.state,
-              expiresAt: staged.expiresAt,
-            });
-          } catch (err) {
-            if (err instanceof EphemeralStoreError) {
-              return reply(err.status, { ok: false, code: err.code });
-            }
-            return reply(500);
-          }
+        // B2: Enforce consent withdrawal across ALL upload formats (MRXR, raw video, JSON)
+        if (mrxrStore && mrxrStore.isTokenRevoked(claims.sub, claims.iat)) {
+          return reply(403, { ok: false, code: "USER_REVOKED" });
         }
 
-        const limit = ext === "json" ? 1024 : maxVideo;
-        if (Number(h["content-length"]) > limit) return reply(413);
-        const dir = join(root, claims.sub);
-        mkdirSync(dir, { recursive: true, mode: 0o700 });
-        privateDir(dir);
-        // Finish staging cleanup before acknowledging success or rejection.
-        return reply(...(await stage(req, dir, ext, limit, claims.exp)));
+        // H5 & H6: Enforce per-account, total, and MRXR upload concurrency caps
+        // so one account cannot fill all 32 slots, /revoke keeps reserved capacity,
+        // and in-memory MRXR buffering stays <= 64 MiB.
+        const currentSubActive = activeUploadsBySub.get(claims.sub) || 0;
+        if (currentSubActive >= MAX_ACTIVE_UPLOADS_PER_SUB) {
+          return reply(
+            429,
+            { ok: false, code: "TOO_MANY_CONCURRENT_UPLOADS" },
+            { dropSocket: true },
+          );
+        }
+        if (activeTotalUploads >= MAX_TOTAL_ACTIVE_UPLOADS) {
+          return reply(
+            503,
+            { ok: false, code: "INGEST_BUSY" },
+            { dropSocket: true },
+          );
+        }
+        if (ext === "mrxr" && activeMrxrUploads >= MAX_ACTIVE_MRXR_UPLOADS) {
+          return reply(
+            503,
+            { ok: false, code: "MRXR_INGEST_BUSY" },
+            { dropSocket: true },
+          );
+        }
+
+        if (!allowed(claims.sub)) {
+          return reply(429, { ok: false }, { dropSocket: true });
+        }
+
+        activeTotalUploads++;
+        activeUploadsBySub.set(claims.sub, currentSubActive + 1);
+        if (ext === "mrxr") activeMrxrUploads++;
+        let released = false;
+        const releaseUploadSlot = () => {
+          if (released) return;
+          released = true;
+          activeTotalUploads = Math.max(0, activeTotalUploads - 1);
+          if (ext === "mrxr") {
+            activeMrxrUploads = Math.max(0, activeMrxrUploads - 1);
+          }
+          const left = (activeUploadsBySub.get(claims.sub) || 1) - 1;
+          if (left <= 0) activeUploadsBySub.delete(claims.sub);
+          else activeUploadsBySub.set(claims.sub, left);
+        };
+        res.once("close", releaseUploadSlot);
+
+        try {
+          if (ext === "mrxr") {
+            if (Number(h["content-length"]) > MAX_MRXR_BYTES) return reply(413);
+            const read = await readBoundedBody(
+              req,
+              MAX_MRXR_BYTES,
+              MRXR_UPLOAD_TIMEOUT_MS,
+            );
+            if (read.status === 413) return reply(413);
+            if (read.status === 408) return reply(408);
+            if (read.status !== 200 || !read.body || read.body.length === 0) {
+              return reply(400);
+            }
+            if (now() >= claims.exp) return reply(401);
+            try {
+              const staged = await mrxrStore.stageClip(read.body, {
+                subHash: claims.sub,
+                tokenIat: claims.iat,
+                consentScope: "rppg_replay_v1",
+              });
+              return reply(201, {
+                ok: true,
+                ingestId: staged.ingestId,
+                sha256: staged.plaintextSha256,
+                ciphertextSha256: staged.ciphertextSha256,
+                state: staged.state,
+                expiresAt: staged.expiresAt,
+              });
+            } catch (err) {
+              if (err instanceof EphemeralStoreError) {
+                return reply(err.status, { ok: false, code: err.code });
+              }
+              return reply(500);
+            }
+          }
+
+          const limit = ext === "json" ? 1024 : maxVideo;
+          if (Number(h["content-length"]) > limit) return reply(413);
+          const dir = join(root, claims.sub);
+          mkdirSync(dir, { recursive: true, mode: 0o700 });
+          privateDir(dir);
+          // Finish staging cleanup before acknowledging success or rejection.
+          const checkRevoked = mrxrStore
+            ? () => mrxrStore.isTokenRevoked(claims.sub, claims.iat)
+            : null;
+          return reply(
+            ...(await stage(req, dir, ext, limit, claims.exp, checkRevoked)),
+          );
+        } finally {
+          releaseUploadSlot();
+        }
       } catch {
         if (!res.headersSent) reply(500);
       }
     },
   );
+  attachBindAddressGuard(server, { allowTailscale: true });
   server.maxConnections = 32;
   server.setTimeout(30000, (socket) => socket.destroy());
   server.mrxrStore = mrxrStore;
@@ -503,7 +676,10 @@ export function controlServer(store, { clock = () => Math.floor(Date.now() / 100
   if (!(store instanceof EphemeralStagingStore)) {
     throw new ConfigError("controlServer requires an EphemeralStagingStore instance");
   }
-  const seenNonces = new Map();
+  const seenNonces =
+    store._controlSeenNonces instanceof Map
+      ? store._controlSeenNonces
+      : new Map();
 
   const server = createServer(
     { requestTimeout: 30000, headersTimeout: 10000 },
@@ -652,7 +828,8 @@ export function controlServer(store, { clock = () => Math.floor(Date.now() / 100
 
         if (req.method === "POST" && pathname === "/control/audit/verify") {
           try {
-            const audit = store.verifyAudit();
+            // P5c: Pass current clock so overdue clips trigger AUDIT_TTL_VIOLATION
+            const audit = store.verifyAudit({ now: Math.floor(clock()) });
             return reply(200, { ok: true, audit });
           } catch (err) {
             if (err instanceof EphemeralStoreError) {
@@ -668,6 +845,7 @@ export function controlServer(store, { clock = () => Math.floor(Date.now() / 100
       }
     },
   );
+  attachBindAddressGuard(server, { allowTailscale: true });
   server.maxConnections = 16;
   server.setTimeout(30000, (socket) => socket.destroy());
   return server;
@@ -699,9 +877,17 @@ export function createStudioIngest(env = process.env, options = {}) {
 
   try {
     if (store) {
-      if (env.STUDIO_CONTROL_SOCKET) {
-        const sockPath = resolve(env.STUDIO_CONTROL_SOCKET);
+      const explicitTcpControl =
+        (env.STUDIO_CONTROL_PORT !== undefined &&
+          env.STUDIO_CONTROL_PORT !== "") ||
+        (env.STUDIO_CONTROL_HOST !== undefined &&
+          env.STUDIO_CONTROL_HOST !== "");
+      if (env.STUDIO_CONTROL_SOCKET || !explicitTcpControl) {
+        // E4b: Default to a 0600 Unix domain socket inside 0700 STUDIO_INGEST_DIR
         const root = realpathSync(env.STUDIO_INGEST_DIR);
+        const sockPath = env.STUDIO_CONTROL_SOCKET
+          ? resolve(env.STUDIO_CONTROL_SOCKET)
+          : join(root, "control.sock");
         const sockDir = realpathSync(dirname(sockPath));
         if (sockDir !== root && !sockDir.startsWith(root + "/")) {
           throw new ConfigError(
@@ -757,9 +943,21 @@ export function createStudioIngest(env = process.env, options = {}) {
       });
       if (ctrlServer) {
         if (controlSocket) {
+          // H9: Refuse to remove a pre-existing regular file/directory/symlink at socket path
+          let existingSock = null;
           try {
+            existingSock = lstatSync(controlSocket);
+          } catch (err) {
+            if (err.code !== "ENOENT") throw err;
+          }
+          if (existingSock !== null) {
+            if (!existingSock.isSocket()) {
+              throw new ConfigError(
+                "Refusing to remove existing non-socket file at STUDIO_CONTROL_SOCKET",
+              );
+            }
             unlinkSync(controlSocket);
-          } catch {}
+          }
           await new Promise((ok, fail) => {
             ctrlServer.once("error", fail);
             ctrlServer.listen(controlSocket, () => {
@@ -789,7 +987,9 @@ export function createStudioIngest(env = process.env, options = {}) {
         await new Promise((ok) => ctrlServer.close(() => ok()));
         if (controlSocket) {
           try {
-            unlinkSync(controlSocket);
+            if (lstatSync(controlSocket).isSocket()) {
+              unlinkSync(controlSocket);
+            }
           } catch {}
         }
       }
@@ -801,5 +1001,16 @@ export function createStudioIngest(env = process.env, options = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const studio = createStudioIngest(process.env);
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    try {
+      await studio.close();
+    } catch {}
+    process.exit(0);
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
   await studio.listen();
 }
