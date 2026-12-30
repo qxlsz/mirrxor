@@ -102,3 +102,23 @@ Trained strictly single-threaded (`OMP_NUM_THREADS=1`, `torch.set_num_threads(1)
 - **P2 (Hard-negative discrimination):** Joint training on all 12 hard negative controls with differentiable peak/energy suppression will cut standalone `temporal_conv1d + freq_head` FA from `v0.4`'s `~36%` (`smix`) and `~12.5%` (`shuffled`) down to `<= 1.0%` overall, with `neg_ar2_narrow_noise` and `neg_block_shuffle_pulse` expected to be the tightest margin cases.
 - **P3 (Dark-skin & spatial-starved recovery):** Removing `v0.4`'s broadband `common ∈ [0.45, 0.90]` gate and training across Fitzpatrick V–VI melanin attenuation will achieve `>= 85%` yield-within-5 on `pos_dark_skin_melanin`, `pos_high_common_starved`, and `pos_low_common_starved`.
 - **P4 (Disjoint Green real-human transfer):** Including 6 disjoint Green MCD-rPPG training subjects alongside synthetic physics will yield `<= 6.0 BPM` accepted MAE on the 6 held-out Green MCD-rPPG subjects while suppressing block-shuffled copies of those same real videos to `<= 5%` FA. (No clinical validity or population generalization is claimed from 6 held-out subjects.)
+
+---
+
+## 5. Lock v1 Outcome & Preregistered Lock v2 Amendment (Fresh Seeds `31000..31099`)
+
+> **Lock v1 Audit (`results_v1.json`, seeds `21000..21099`):** Passed **6 of 7 gates** (`G1` 11.1 KB, `G2` `3.30e-6` max diff / `3.16 ms` in `model_runtime.mjs`, `G3` 100% NaN/AWB/flat rejection, `G4` 100/100 w5 on clean/mod/dark-skin/VFR-H264/low-common & 89/100 on high-common with `0.24–0.27 BPM` MAE, `G6` 27/89 = 30.3% coverage & **1.07 BPM MAE** with 26/27 within-5 and 1/89 = 1.12% shuffled FA on 6 held-out Green MCD-rPPG subjects, `G7` eval 238 MB RSS). **Two deficits blocked full Lock v1 sign-off:**
+> 1. `G5` missed its shuffled/adversarial sub-gate by **1 single trial** (`5/400 = 1.25%` vs `<= 4/400 = 1.00%`: specifically `4/100` on `neg_phase_jump_bvp` and `1/100` on `neg_roi_phase_scrambled`, while legacy `0/400`, smoothed-shared `0/500`, `neg_block_shuffle_pulse` `0/100`, `neg_periodic_illum` `0/100`, and overall negative FA `5/1300 = 0.38%` all passed).
+> 2. Training peak RSS (`train_summary_v1.json`) reached `449.5 MB` (exceeding the `< 400 MB` training cap even though evaluation stayed at `238.0 MB`).
+
+### Preregistered Lock v2 Changes (Committed Before v2 Retraining or Scoring)
+- **Architecture:** Unchanged (`BrowserV1Net`, `1,832` float32 params, `7,328` bytes, exact `model_runtime.mjs` compatibility).
+- **Training adjustment (strictly on train seeds `1000..17999` + dev seeds `18000..18024`):**
+  1. Upweight `neg_phase_jump_bvp` (`0.12 → 0.22`) and `neg_roi_phase_scrambled` (`0.08 → 0.12`) in the negative training sampler and extend schedule to `75` epochs with a slightly tighter negative peak margin (`0.025`).
+  2. Reduce training pool memory footprint (`n_syn_pos=1000, n_syn_neg=1400`, `batch_size=16`, in-place refresh every 15 epochs) so **both training AND evaluation peak RSS stay strictly `< 400 MB`**.
+- **Fresh untouched locked evaluation seed blocks (zero reuse of `21000..21099` for gate scoring):**
+  - **Locked synthetic evaluation:** seeds `31000..31099` (`19` scenarios × `100` seeds = `1,900` trials + `10` NaN/Inf + `50` AWB steps).
+  - **Locked parity suite:** seeds `32000..32031` (`32` mixed windows).
+  - **Additional transparent diagnostic (non-gating):** report neural-only FA on low-amplitude (`0.35×`) `smix30/50/60` and `ar2_narrow_noise` that bypass `detect_awb_step`, verifying that the trained Conv1D weights themselves suppress smoothed-shared noise independently of the AWB front-end.
+- **Lock v2 Prediction:** All 7 gates (`G1..G7`, including training peak RSS `< 400 MB` and `<= 4/400` shuffled/adversarial FA on fresh seeds `31000..31099`) will PASS while maintaining `<= 0.35 BPM` synthetic MAE, `>= 95%` clean/dark-skin/VFR-H264 yield-within-5, and `<= 2.5 BPM` held-out Green MCD-rPPG MAE.
+
