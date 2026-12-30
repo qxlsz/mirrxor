@@ -454,7 +454,8 @@ export function loadApp() {
   appPromise ||= (async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "klt-audit-app-"));
     process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));
-    const given = process.env.KLT_AUDIT_WEB; // a repaired webapp/public to test instead
+    const given = process.env.KLT_AUDIT_WEB; // another webapp/public to test instead, with whatever modules its camera.js needs
+    if (given) for (const f of fs.readdirSync(given)) if (/\.m?js$/.test(f)) fs.copyFileSync(path.join(given, f), path.join(dir, f));
     for (const [name, [rev, file, hash]] of Object.entries(APP)) {
       let data = given ? fs.readFileSync(path.join(given, name)) : execFileSync("git", ["show", `${rev}:${file}`], { cwd: REPO, maxBuffer: 1 << 24 });
       if (!given && sha256(data) !== hash) throw new Error(`${file} at ${rev} is not the pinned file`);
@@ -1149,7 +1150,7 @@ export const REPAIRS = {
     "const [mx, my] = this._img((r[0] + r[2]) / 2, (r[1] + r[3]) / 2), bw = ((r[2] - r[0]) * p.sc) / w, bh = ((r[3] - r[1]) * p.sc) / h, bx = cl(mx / w - bw / 2, 0, 0.99), by = cl(my / h - bh / 2, 0, 0.99), box = [bx, by, max(0.01, min(bw, 1 - bx)), max(0.01, min(bh, 1 - by))];"]],
 };
 function repairedCopy(names) {
-  let source = fs.readFileSync(path.join(HERE, "klt_tracker.mjs"), "utf8");
+  let source = fs.readFileSync(path.join(process.env.KLT_AUDIT_WEB || HERE, "klt_tracker.mjs"), "utf8");
   for (const name of names) source = patch(source, name, REPAIRS[name]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "klt-audit-repair-"));
   process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));

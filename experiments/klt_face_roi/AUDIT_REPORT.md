@@ -4,7 +4,7 @@
 
 | Use | Verdict | Why |
 |---|---|---|
-| **Default**, as wired in `4520b40` | **HOLD** | 14 clear hard misses, and no row with a gain |
+| **Default**, as wired in `4520b40` and now on `main` | **HOLD** | 14 clear hard misses, and no row with a gain |
 | **Opt-in**, behind `?klt=1` | **CONDITIONAL-GO** | No wrong reading in 586 runs, every change of person caught, every input the app can send handled. It does lose readings |
 | **Core**, fed by a landmark detector later | **HOLD**, but close | 3 of 76 hard checks missed. Two of them go away with a one-line repair, or when the detector also sends the eyes |
 
@@ -20,6 +20,18 @@ A reading within 5 BPM counts as **right**. Pairs such as 37 / 82 are the author
 
 - **With perfect boxes it beats what ships.** On ten real portraits it kept the app's buffer full all the time. Today's app manages 50 to 66% there, and so does KLT as wired. The tracker is worth keeping, its boxes are not.
 - **My main objection was wrong.** I expected camera noise to cost dark skin its lock. With perfect boxes it does not. In evening light nothing is lost on either tone, and 99% of the anchors stay on bare skin. In the app KLT takes readings from light skin at least as often as from dark.
+
+## What is on `main` now
+
+While I was writing this, the unified app reached `main` (`afc40a3`), with KLT behind `?klt=1`. It drives KLT with the same lines, and it already has the repair of line 280. Everything else in this report applies to it. Four rows with the files of `afc40a3`, 4 seeds per tone, right readings in %:
+
+| | `sitting` | `moving` | `turning` | `calling` |
+|---|---:|---:|---:|---:|
+| Today's app | 100 | 100 | 100 | 100 |
+| KLT on `main` | 50 / 95 | 30 / 16 | 0 | 0 |
+| KLT on `main` with the other five repairs | 100 | 100 | 89 / 100 | 100 |
+
+The five repairs fit those files without changes, and all 24 changes of person still empty the buffer.
 
 ## What this means for real faces
 
@@ -103,7 +115,7 @@ I designed these after seeing the failures, on my own scenes. They are a startin
 
 **Build, in this order**
 
-1. **Merge the six repairs.** The four in the tracker add 0.4 KB. `klt_tracker.mjs` sits 3 bytes below the 20,000 that its own test allows, so that limit has to move first.
+1. **Merge the repairs.** `order` is already on `main`, the other five fit there as they are. The three in the tracker add 347 bytes. The file sits just below the 20,000 bytes that its own tests allow, so that limit has to move first.
 2. **Send the eyes with the box.** The tracker already accepts them (`:140`, `:302`), the app never sends them. With eyes that are 1.2% of the face width off, the same noisy boxes cost 0.5 losses per minute instead of 32, and 0.9 px instead of 4.8 / 4.5. Eyes are also the only cure for a lock on a tilted head.
 3. **Replace the skin boxes by a small landmark detector**, as `c92813e` planned. This is where the gain is: with perfect boxes KLT held all ten portraits all the time.
 4. **Give the benchmark real conditions:** the app's own boxes, a head that is tilted at the start, clips of a minute, two people of the same skin tone, and one test in which a reading must appear with KLT on.
@@ -116,6 +128,8 @@ I designed these after seeing the failures, on my own scenes. They are a startin
 
 ## Findings
 
+Line numbers belong to `klt_tracker.mjs` at `e4dd4a7` and `camera.js` at `4520b40`.
+
 | | Finding | Where | Evidence |
 |---|---|---|---|
 | **High** | After a box moves the regions, they are compared with a first look taken somewhere else on the skin. Anchors in zones that no longer match are dropped, then the face | `klt_tracker.mjs:285–290`, `:297` | `minute_jitter`: 15% of frames lost, 10% misplaced. App: 12 of the 14 clear misses are in rows without large turns |
@@ -125,7 +139,7 @@ I designed these after seeing the failures, on my own scenes. They are a startin
 | Medium | A lock on a tilted head assumes that it is upright, and nothing corrects that later | `klt_tracker.mjs:257` | `relock_tilted`: one black frame at 12 to 16° tilt, then 10 px off and 28 / 29% misplaced for as long as the head stays tilted |
 | Medium | The app never sends the eyes that would correct tilt, size and place | `camera.js:80`, `:104`, `:163` | `jitter_eyes` |
 | Medium | G3 scores rotated polygons. The app reads the upright rectangles around them, which grow with every tilt | `klt_tracker.mjs:236–239`, bench `:435` | 23% of the pixels read lie outside the true region. The author's motion adds 0.98 / 0.31% false swing |
-| Medium | y is computed from the new x, so every tilt with a sideways move pushes the regions the same way | `klt_tracker.mjs:280` | The author's own benchmark falls from 0.273 to **0.074 px** with this line fixed |
+| Medium | y is computed from the new x, so every tilt with a sideways move pushes the regions the same way | `klt_tracker.mjs:280` | The author's own benchmark falls from 0.273 to **0.074 px** with this line fixed. Already fixed on `main` |
 | Medium | That bug adds the same error to both faces and hides part of the skin-tone gap | G4 in `RESULTS.md` | With the line fixed the gap is 0.0128, not 0.0034. As reviewed it is 0.043 over a minute and 0.047 at half the skin contrast |
 | Medium | Size is corrected as if a tilted box grew like a rotated rectangle | `:298` | `tilt_oval`: regions 17% too small, forehead and cheeks 5 px off |
 | Medium | Light bands from 100 Hz lamps and a rolling shutter break the lock | `:271`, `:288` | `mains`, bands of ±10%: 28 / 36% of frames lost |
@@ -297,7 +311,7 @@ All three verdicts came out as predicted. The reasons did not.
 - **Can the rows fail?** With all guards removed from the tracker, both swap rows miss. With only the appearance check removed they still hold, the anchors alone notice another person.
 - **Seeds:** 70000 to 70009 rehearsal, 71000 to 71011 locked, 72000 and up for repairs.
 - **Portraits:** the first ten hits of NASA's image search for "astronaut official portrait", all of one person seen from the front. Apple Vision located eyes and mouth. I kept numbers only.
-- **The wiring** is not on `main` yet. The unified branch `2bf7fa0` drives KLT with the same lines, so the findings and both app repairs apply there too.
+- **Another version of the app:** `KLT_AUDIT_WEB=<folder>/webapp/public` runs the app rows on it. That is how the rows for `main` were made.
 
 ```sh
 export TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/klt-roi-audit && mkdir -p $TMPDIR
