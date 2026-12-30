@@ -5,6 +5,7 @@
     paint   H --mine P                        the same real pulses in four colours, through the stored heads
     recipe  --source S --binary B --arm A     the locked training code on invented people whose blood has the colour measured in FIT,
                                               with the training colours as locked and corrected
+    steps   --source S --binary B --arm A     from v0.12 to v0.13 on the invented people of check M, one change at a time
 
 Nothing is fitted on FIT. The locked harness audit_v13.py stays as frozen at f96e28b.
 """
@@ -12,6 +13,8 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
+import sys
+import types
 
 import numpy as np
 
@@ -155,6 +158,49 @@ def cmd_recipe(a):
     return {a.arm: dict(models=levels, held_out=dict(total))}
 
 
+V12_BINARY = 'f22ca91cae7c68a70603a99d9bdb13c89c4ac45464547b6596ec3e9c9e108bc5'
+
+
+def cmd_steps(a):
+    """Right picks released on held-out invented people. `v12` is the locked v0.12 code, `nesting` is v0.13 with the calibration table of v0.12,
+    `nesting-no-lamp` also leaves out every lamp twin. The arms as locked and without lamp twins are part of check M.
+    Only windows that pass v0.13's admission are counted, for every arm."""
+    old = a.arm == 'v12'
+    if A.digest(a.binary) != (V12_BINARY if old else A.BINARY):
+        raise SystemExit('Not the pinned trainer')
+    if old:                                                               # same module names, other folder
+        for name in ('av', 'cv2'):
+            sys.modules.setdefault(name, types.ModuleType(name))
+        sys.modules['cv2'].setNumThreads = lambda n: None
+        sys.path[:0] = [str(a.source/d) for d in ('v12', 'pulse', 'v07')]
+        import adapter
+    else:
+        adapter = A.author(a.source)[0]
+    adapter.measured = lambda tasks: map(adapter.measure, tasks)
+    rows = [row for r in range(2000+1000*a.set, 2028+1000*a.set) for row in A.invented(r, a.set)]
+    weights = adapter.rankers(rows)
+    tables, total, levels = adapter.table(rows, weights), Counter(), {}
+    if not old:
+        if a.arm == 'nesting-no-lamp':
+            adapter.MIX = (('real', 1, 1024), ('real', 0, 768), ('pulse', 1, 1024), ('noise', 0, 640), ('smooth', 0, 640))
+            tables = {n: dict(t, outer={k: v[t['outer']['kind'] != 'lamp'] for k, v in t['outer'].items()}) for n, t in tables.items()}
+        tables = {n: dict(outer=t['outer'], inner={c: t['outer'] for c in t['inner']}) for n, t in tables.items()}
+    for n in A.FOLDS:
+        model, note = adapter.fit_release(tables[n], a.binary)
+        levels[n] = dict(level=note['level'], set_by=note['set_by'], last=round(note['last'], 3), right_above_level=note['right_above_level'], right_withheld=note['right_withheld'])
+        ranker = weights[frozenset(adapter.outer(n))]
+        for r, c, j, y, _, x, _ in rows:
+            if x is None or f'fold{r % 4}' != n:
+                continue
+            row = adapter.measure((('real', x, None), [ranker]))[0]
+            rate, z, admitted = row['v12' if old else 'v13']
+            if row['v04'] is None and admitted and A.measure(x)['common'] <= .90:
+                kind = A.side(abs(rate-y))
+                total[f'admitted {kind}'] += 1
+                total[f'released {kind}'] += adapter.head_only(row, model) is not None
+    return {f'{a.arm}, set {a.set}': dict(models=levels, held_out=dict(total))}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest='command', required=True)
@@ -164,8 +210,12 @@ def main():
         p.add_argument('--mine', type=Path, required=True)
     p = sub.add_parser('recipe')
     p.add_argument('--arm', required=True, choices=('locked', 'corrected'))
-    p.add_argument('--source', type=Path, required=True)
-    p.add_argument('--binary', type=Path, required=True)
+    q = sub.add_parser('steps')
+    q.add_argument('--arm', required=True, choices=('v12', 'nesting', 'nesting-no-lamp'))
+    q.add_argument('--set', type=int, required=True, choices=(0, 1))
+    for r in (p, q):
+        r.add_argument('--source', type=Path, required=True)
+        r.add_argument('--binary', type=Path, required=True)
     a = parser.parse_args()
     print(json.dumps(globals()['cmd_'+a.command](a), indent=1, default=lambda v: v.item()))
 
