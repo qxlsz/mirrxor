@@ -1,0 +1,22 @@
+{
+  "dependencies": {
+    "qrcode-generator": "2.0.4"
+  },
+  "name": "webapp",
+  "type": "module",
+  "scripts": {
+    "start": "node loopback.mjs",
+    "test": "node --test",
+    "build": "node -e \"require('fs').copyFileSync('node_modules/qrcode-generator/dist/qrcode.mjs','public/qr.mjs')\"",
+    "pretest": "npm run build",
+    "prestart": "npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true,
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "omggif": "1.0.10"
+  }
+}
