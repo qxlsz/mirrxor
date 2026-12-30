@@ -1984,4 +1984,38 @@ Executed strictly single-threaded (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`
 - **Unsandboxed `mac_app.test_offline` + `mac_app.test_portability`:** **19/19 passed** (`0` skipped, `0` failures, `0` errors), confirming `offline.sb` loopback-only isolation, `Build.command` 12-step cutoff gating `mac_app.test_camera_isp_guard` on step 2, and real `swiftc` `Camera.dylib` metadata (`arm64`, `@rpath/Camera.dylib`, `min_macos 15.0`, Apple system dylibs only).
 - **Integration decision:** **Go (`I1`–`I6` all passed).** Ready for review and owner-local MacBook/Continuity/USB real-camera verification and DMG/ZIP rebuild when scheduled.
 
+## Mac 5-state primary-face lock integration (`research-value-loop`)
+
+> **Phase:** `PREREGISTRATION INTEGRATION LOCK (PRE-IMPLEMENTATION)`
+> **Date:** 2026-12-29
+> **Branch:** `qxlsz/sprint-mac-multiface-integration` (based cleanly on `origin/qxlsz/sprint-mac-isp-integration` at `4f54e2b`)
+> **Verified prototype basis:** `origin/qxlsz/sprint-multiface-lock-proto` (`9db7b8e`, 6/6 gates passed, 92.5% passerby recovery, 100% persistent 35%-area background face recovery, 100% occlusion coast/reset recovery, 0/100 silent identity-mixed windows, deterministic SHA-256)
+
+### Hypothesis and scope
+
+Porting the verified pure-stdlib 5-state primary-face lock (`UNLOCKED`, `ACQUIRING`, `LOCKED`, `OCCLUDED_COAST`, `REACQUIRE_OR_RESET`) from `9db7b8e:experiments/multiface_lock/lock.py` into `mac_app/face_lock.py` and wiring it into `mac_app/capture.py` (with epoch-reset propagation into `mac_app/session_quality.py` and `mac_app/app.py`) closes the dominant real-world `multiple_faces` capture dropout path without introducing any silent identity-mixed rPPG windows or breaking MirrXor 0.4.1 privacy, ISP guard, or offline-verification invariants:
+
+1. **Recover harmless background faces:** While `LOCKED` in a confirmed `identity_epoch`, Tier-1 small/distant non-overlapping background passersby and persistent smaller background faces (`<= 42%` primary area, clear of primary ROI by `>= 0.15 * primary_w`, `IoU <= 0.05`) are ignored in `capture.py` so `StreamingDecoder` receives only the locked primary box and never wipes out the seated user's 20 s window.
+2. **Brief occlusion coasting with strict ceiling:** Brief `< 0.50 s` occlusions / hand waves enter `OCCLUDED_COAST` with velocity-bounded exponentially damped prediction in the same `identity_epoch`; any occlusion `> 0.50 s` (`t_coast_max`) fails closed into `REACQUIRE_OR_RESET` with an `identity_epoch` bump.
+3. **Fail-closed identity protection & epoch-reset cleanliness:** Any `identity_epoch` bump (from `REACQUIRE_OR_RESET` on overlapping faces `IoU > 0.05`, imminent path crossings, peer foreground intrusion `>= 75%` area, sustained Tier-2 foreground bystander, multi-match ambiguity, abrupt box jump, primary scale drift, coast timeout, pixel `"cut"`, or fresh lock acquisition) immediately resets the optical buffer (`decoder.reset()` while preserving monotonic `reading_id`) and cleanly resets `SessionQualityTracker` and aged display state (`_last_display`, `personal`) with **0 silent identity-mixed windows**. Foreground multi-face conflicts still surface `"multiple_faces"` so `Dashboard` pauses for privacy.
+
+**Closest rivals rejected:**
+- *Keep strict `len(faces) > 1` immediate veto on every Haar tick:* Leaves 122/154 structural FIT `multiple_faces` failures wiping out seated recordings on harmless background passersby and posters/coworkers (`0–10%` recovery in `9db7b8e`).
+- *Naive largest-face selection:* Recovers background faces but fails catastrophically with `99/100` silent identity-mixed windows on seat swaps and path crossings (`9db7b8e`).
+
+**Strict scope boundary:**
+- **In scope:** `docs/mac-camera-preflight.md`, `mac_app/face_lock.py`, `mac_app/capture.py`, `mac_app/session_quality.py`, `mac_app/app.py`, `mac_app/portability.py`, `mac_app/Build.command`, `mac_app/test_portability.py`, and new `mac_app/test_face_lock.py`.
+- **Out of scope (zero edits):** `webapp/`, `watch_reference/`, `macpulse/` (existing direct decoder invalidation and real-model parity tests stay intact), `Camera.swift` / `CameraISPGuard.swift`, private weights, and binary `.dmg` artifacts.
+
+### Pre-locked acceptance criteria (`F1`–`F6`)
+
+| ID | Criterion | Verification method |
+| --- | --- | --- |
+| `F1` | **Pure-stdlib 5-state lock port:** `mac_app/face_lock.py` imports pure Python stdlib only (no OpenCV, NumPy, PySide6, OS, network, or file I/O), preserves all 5 states and locked `9db7b8e` thresholds verbatim, and exposes privacy-safe (coordinate-free) metadata builders. | AST purity check & unit state-machine tests in `mac_app/test_face_lock.py` |
+| `F2` | **Background passerby & persistent smaller background face recovery:** Through `capture.py`'s `FaceLockGuard` + `RepeatGuard` + real `PulseDecoder` / `POSDecoder` (`synthetic` weights), seated subjects sustain continuous 20 s accepted BPM windows across Tier-1 background passersby, persistent 35%-area background faces, and brief `< 0.50 s` occlusions without emitting `"multiple_faces"` or resetting `identity_epoch`. | End-to-end synthetic `capture.run` tests in `mac_app/test_face_lock.py` |
+| `F3` | **Zero silent identity-mixed windows & clean epoch-bump reset:** Across seat swaps, overlapping faces (`IoU > 0.05`), imminent crossings, peer foreground intrusions (`>= 75%` area), sustained Tier-2 foreground bystanders, coast timeouts (`> 0.50 s`), and pixel cuts, every `identity_epoch` bump immediately resets the optical buffer (`decoder.batch` emptied, monotonic `reading_id` preserved), clears `Dashboard._last_display` / `personal`, and cleanly resets `SessionQualityTracker` state with exact partition invariants and `0` mixed-identity windows. Foreground multi-face conflicts still emit `"multiple_faces"` and pause `Dashboard` for privacy. | Adversarial identity-swap, crossing, intrusion, coast-timeout, and `Dashboard` / `SessionQualityTracker` tests in `mac_app/test_face_lock.py` |
+| `F4` | **MirrXor 0.4.1 & ISP guard preservation:** Keeps `Personalize` paused (`PAUSED = True`), `Settings & Consent`, SHA-256 `updater.py`, `Built by Blood`, `CameraISPGuard` (Center Stage disable, CFR lock, quiet Portrait/Studio Light hint), `B2`/`D3`/`C3` trace fixes, zero private weights, and all existing `test_loop`, `test_camera_resume`, `test_camera_bridge`, `test_app`, `test_public`, `test_session_quality`, `test_v4_interactions`, and `test_camera_isp_guard` contracts intact. | Full `mac_app` offline sandboxed suite (forward & reverse) + `swiftc -typecheck -warnings-as-errors` |
+| `F5` | **Build & portability gate:** `mac_app/face_lock.py` is scanned in `mac_app/portability.py` (`SOURCE_FILES_TO_SCAN`), `mac_app.test_face_lock` is gated in `mac_app/Build.command` (verified by `mac_app/test_portability.py`), `python3.13 -m mac_app.portability --source .` passes with `0` errors and `0` warnings, and `compileall` passes cleanly. | `mac_app/test_portability.py`, `python3.13 -m mac_app.portability --source .`, `compileall` |
+| `F6` | **Serial offline verification & attribution:** All tests run serially/single-threaded (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`) with caches/temp venv strictly under `/Volumes/bujji1/delete_me_qxlsz/mirrxor` (removed after testing), `mac_app/offline.sb` forward & reverse, unsandboxed `test_offline` + `test_portability`, and `qxlsz <qxlsz@users.noreply.github.com>` as both Git author and committer on every commit pushed to `origin/qxlsz/sprint-mac-multiface-integration`. | Direct verification run recorded in post-verification addendum below |
+
 
