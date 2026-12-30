@@ -1512,8 +1512,14 @@ export class ModelRuntime {
       return { bpm: null, trace: [], snrDb: null, reason: "weak_signal", model: this.activeName };
     }
 
-    const peakOf = (wave, hann) => {
+    // Hann-scaled main-lobe power-share peak detector:
+    // 20 s (HANN_600) has ENBW 4.5 BPM -> integrate ±3 BPM, exclude rivals <= 10 BPM;
+    // 10 s (HANN_300) has ENBW 9.0 BPM -> integrate ±6 BPM, exclude rivals <= 14 BPM.
+    const peakOf = (wave, hann, minLocalShare, minRatio = 1.6) => {
       const p = powerSpectrum1800(wave, hann);
+      const isHalf = hann.length === 300;
+      const halfW = isHalf ? 6 : 3;
+      const rivalRadius = isHalf ? 14 : 10;
       let bestK = 30;
       let best = -Infinity;
       let total = 0;
@@ -1524,15 +1530,20 @@ export class ModelRuntime {
           bestK = k;
         }
       }
+      if (best <= 0 || total <= 0) return { bpm: null, p };
+      let local = 0;
+      const lo = Math.max(30, bestK - halfW);
+      const hi = Math.min(210, bestK + halfW);
+      for (let k = lo; k <= hi; k++) local += p[k];
       let rival = 0;
       for (let k = 30; k <= 210; k++) {
-        if (Math.abs(k - bestK) > 10 && p[k] > rival) rival = p[k];
+        if (Math.abs(k - bestK) > rivalRadius && p[k] > rival) rival = p[k];
       }
-      if (best <= 0 || best < 1.6 * rival || best < 0.09 * total) return { bpm: null, p };
+      if (best < minRatio * rival || local < minLocalShare * total) return { bpm: null, p };
       return { bpm: bestK, p };
     };
 
-    const fullPeak = peakOf(pooled, HANN_600);
+    const fullPeak = peakOf(pooled, HANN_600, 0.30, 1.6);
     if (!fullPeak.bpm) {
       return { bpm: null, trace: [], snrDb: null, reason: "weak_signal", model: this.activeName };
     }
@@ -1543,23 +1554,32 @@ export class ModelRuntime {
       return { bpm: null, trace: [], snrDb, reason: "outside_band", model: this.activeName };
     }
 
-    const agrees = (wave, hann = HANN_600) => {
-      const pk = peakOf(wave, hann).bpm;
-      return pk != null && Math.abs(pk - bpm) <= 5;
-    };
-
     // Reject periodic lighting also visible in frame margins away from face ROIs.
-    if (background && background.length === WINDOW_SAMPLES && std1d(background) > 0.1 && agrees(background)) {
-      return { bpm: null, trace: [], snrDb, reason: "lighting", model: this.activeName };
+    if (background && background.length === WINDOW_SAMPLES && std1d(background) > 0.1) {
+      const bgPeak = peakOf(background, HANN_600, 0.25, 1.4);
+      if (bgPeak.bpm != null && Math.abs(bgPeak.bpm - bpm) <= 5) {
+        return { bpm: null, trace: [], snrDb, reason: "lighting", model: this.activeName };
+      }
     }
 
-    // Half-window stationarity check
-    if (!agrees(pooled.subarray(0, 300), HANN_300) || !agrees(pooled.subarray(300, 600), HANN_300)) {
+    // Half-window stationarity check (10 s + 10 s with Hann-scaled ±6 BPM main-lobe share).
+    const h1 = peakOf(pooled.subarray(0, 300), HANN_300, 0.32, 1.4);
+    const h2 = peakOf(pooled.subarray(300, 600), HANN_300, 0.32, 1.4);
+    if (
+      h1.bpm == null ||
+      h2.bpm == null ||
+      Math.abs(h1.bpm - bpm) > 6 ||
+      Math.abs(h2.bpm - bpm) > 6
+    ) {
       return { bpm: null, trace: [], snrDb, reason: "weak_signal", model: this.activeName };
     }
 
-    // Multi-ROI consensus: at least 2 of 3 ROIs agree within 5 BPM
-    if (waves.filter((w) => agrees(w)).length < 2) {
+    // Multi-ROI consensus: at least 2 of 3 ROIs agree within 5 BPM.
+    const roiMatches = waves.filter((w) => {
+      const rp = peakOf(w, HANN_600, 0.24, 1.4);
+      return rp.bpm != null && Math.abs(rp.bpm - bpm) <= 5;
+    }).length;
+    if (roiMatches < 2) {
       return { bpm: null, trace: [], snrDb, reason: "weak_signal", model: this.activeName };
     }
 
