@@ -1,0 +1,35 @@
+MirrXor browser-v2 Clean-Room Flicker-Hardened Temporal rPPG Model
+Copyright (c) 2026 MirrXor Contributors (qxlsz)
+Licensed under the Apache License, Version 2.0 (Apache-2.0).
+
+THIRD-PARTY DATASET ATTRIBUTION (GREEN PERMISSIVE TIER ONLY)
+
+This clean-room model was trained from scratch from random initialization using:
+1. First-party MirrXor synthetic optical physics, matched flicker negative-twin,
+   and negative-control generators (Apache-2.0; no external rights encumbrance).
+2. A disjoint high-ID subset of the MCD-rPPG dataset, licensed under Creative
+   Commons Attribution 4.0 International (CC BY 4.0):
+   - Dataset: kyegorov/mcd_rppg (https://huggingface.co/datasets/kyegorov/mcd_rppg)
+   - Pinned revision: bf59b3cd1414c2a510d83c3125f16bb87d469ebb
+   - Paper: K. Egorov, S. Botman, P. Blinov, G. Zubkova, A. Ivaschenko,
+     A. Kolsanov, and A. Savchenko, "Gaze into the Heart: A Multi-View Video
+     Dataset for rPPG and Health Biomarkers Estimation", Proceedings of the 33rd
+     ACM International Conference on Multimedia (ACM MM 2025),
+     doi: 10.1145/3746027.3758255 (arXiv:2508.17924).
+   - License: https://creativecommons.org/licenses/by/4.0/
+   - Modifications made during training: disjoint high-ID participant selection
+     strictly outside reserved internal evaluation ranks 1..64 and strictly
+     disjoint from the 6 held-out evaluation subjects, automated forehead/cheek
+     3-ROI RGB mean extraction via OpenCV Haar cascade, 30 Hz resampling, 20 s
+     non-overlapping windowing, contact PPG spectral peak labeling, synthetic
+     periodic flicker overlay and block-shuffled negative-control synthesis, and
+     clean-room neural parameter fitting.
+   - No raw video frames, face crops, contact PPG waveforms, subject IDs, or
+     biometric embeddings are included in the distributed model artifact.
+
+ZERO RESTRICTED OR NON-COMMERCIAL DATASETS USED
+No Red-tier, Yellow-tier, or internal reserved datasets (including FIT, PURE,
+VIPL-HR, MMPD, COHFACE, BP4D+, RLAP-rPPG, SCAMPS, UBFC-rPPG, or MR-NIRP) and no
+external pretrained checkpoints (including RhythmFormer, PhysFormer, or frozen
+Pulse v0.4) were used in pretraining, fine-tuning, distillation, or threshold
+selection.

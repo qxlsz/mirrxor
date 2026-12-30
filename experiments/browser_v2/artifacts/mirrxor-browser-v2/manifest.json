@@ -1,0 +1,211 @@
+{
+  "format": "mirrxor-browser-weights-v1",
+  "architecture": "temporal_conv1d",
+  "name": "MirrXor Browser v2",
+  "version": "2.0.0-cleanroom",
+  "license": "Apache-2.0",
+  "weights_file": "weights.bin",
+  "weights_sha256": "2b4c353931513bb1a4d5b79ac880bd2317af9196652b00c257669782587f8f62",
+  "layers": [
+    {
+      "type": "conv1d",
+      "in_channels": 9,
+      "out_channels": 14,
+      "kernel_size": 5,
+      "padding": 2,
+      "dilation": 1,
+      "weight": "c1.weight"
+    },
+    {
+      "type": "gelu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 14,
+      "out_channels": 12,
+      "kernel_size": 3,
+      "padding": 2,
+      "dilation": 2,
+      "weight": "c2.weight"
+    },
+    {
+      "type": "gelu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 12,
+      "out_channels": 10,
+      "kernel_size": 3,
+      "padding": 4,
+      "dilation": 4,
+      "weight": "c3.weight"
+    },
+    {
+      "type": "gelu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 10,
+      "out_channels": 10,
+      "kernel_size": 3,
+      "padding": 8,
+      "dilation": 8,
+      "weight": "c4.weight"
+    },
+    {
+      "type": "gelu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 10,
+      "out_channels": 10,
+      "kernel_size": 3,
+      "padding": 16,
+      "dilation": 16,
+      "weight": "c5.weight"
+    },
+    {
+      "type": "relu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 10,
+      "out_channels": 8,
+      "kernel_size": 3,
+      "padding": 32,
+      "dilation": 32,
+      "weight": "c6.weight"
+    },
+    {
+      "type": "relu"
+    },
+    {
+      "type": "conv1d",
+      "in_channels": 8,
+      "out_channels": 1,
+      "kernel_size": 1,
+      "padding": 0,
+      "dilation": 1,
+      "weight": "c7.weight"
+    },
+    {
+      "type": "freq_head",
+      "mode": "waveform"
+    }
+  ],
+  "tensors": {
+    "c1.weight": {
+      "shape": [
+        14,
+        9,
+        5
+      ],
+      "dtype": "float32",
+      "byteOffset": 0,
+      "byteLength": 2520
+    },
+    "c2.weight": {
+      "shape": [
+        12,
+        14,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 2520,
+      "byteLength": 2016
+    },
+    "c3.weight": {
+      "shape": [
+        10,
+        12,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 4536,
+      "byteLength": 1440
+    },
+    "c4.weight": {
+      "shape": [
+        10,
+        10,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 5976,
+      "byteLength": 1200
+    },
+    "c5.weight": {
+      "shape": [
+        10,
+        10,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 7176,
+      "byteLength": 1200
+    },
+    "c6.weight": {
+      "shape": [
+        8,
+        10,
+        3
+      ],
+      "dtype": "float32",
+      "byteOffset": 8376,
+      "byteLength": 960
+    },
+    "c7.weight": {
+      "shape": [
+        1,
+        8,
+        1
+      ],
+      "dtype": "float32",
+      "byteOffset": 9336,
+      "byteLength": 32
+    }
+  },
+  "provenance": {
+    "clean_room": true,
+    "pretrained_weights_used": false,
+    "datasets": [
+      {
+        "name": "MirrXor Synthetic Optical Physics & Flicker-Twin Generator v2",
+        "license": "Apache-2.0",
+        "train_seed_block": "1000..17999",
+        "dev_seed_block": "18000..18049"
+      },
+      {
+        "name": "MCD-rPPG (kyegorov/mcd_rppg)",
+        "paper": "Gaze into the Heart: A Multi-View Video Dataset for rPPG and Health Biomarkers Estimation (Egorov et al., ACM MM 2025, doi:10.1145/3746027.3758255)",
+        "dataset_revision": "bf59b3cd1414c2a510d83c3125f16bb87d469ebb",
+        "license": "CC-BY-4.0",
+        "tier": "Green",
+        "train_subjects_count": 6,
+        "train_windows_used": 55,
+        "held_out_eval_source": "kyegorov/mcd_rppg (6 disjoint high-ID subjects, 89 windows, strictly excluded from training and checkpoint selection)",
+        "excluded_reserved_ranks": "1..64 (FIT/pilot/replay/reserved holdout)"
+      }
+    ],
+    "training_seconds": 1064.66,
+    "peak_rss_mb": 507.27,
+    "best_dev_metrics": {
+      "w5_rate": 0.973,
+      "weak_dark_rate": 0.91,
+      "mae": 0.261,
+      "med_pos_amp": 0.491,
+      "std_neg_fa": 1,
+      "std_neg_total": 550,
+      "flicker_fa": 2,
+      "flicker_total": 160,
+      "weak_flk_fa": 0,
+      "weak_flk_total": 120,
+      "mix_right": 53,
+      "mix_wrong": 0,
+      "mix_total": 100,
+      "still_fa": 0,
+      "still_total": 100,
+      "score": 2.312
+    }
+  }
+}
