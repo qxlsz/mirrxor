@@ -145,4 +145,91 @@ Locked regularized within-person measurement floor $\sigma_{\text{floor}}$ (fixe
 
 Before locking this preregistration, the author inspected `e0f392e:docs/voice-stress-fatigue-evidence.md` and `origin/qxlsz/sprint-voice-contract-fix:experiments/voice_acoustic/*` read-only. Zero files under `experiments/voice_vowel_bench/` existed prior to this commit.
 
-*End of locked preregistration. Results and scorecard will be appended below after implementation and verification.*
+*End of locked preregistration (commit `ae0b224`; Sections 1–7 above are untouched).*
+
+---
+
+## 8. Measured Results & Prospective Verification (Recorded After Execution)
+
+**Preregistration commit:** `ae0b224` (zero deviations from locked gates, thresholds, or tracker formulas; one arithmetic correction noted below on the exact integer product in Section 2.3: $141 \times 49 \times 61 \times 51 \times 76 \times 49 + 9 = 80{,}043{,}279{,}885$, still yielding the exact same `36.22` bits/payload).
+
+### 8.1 Reproducible Commands (Single-Threaded, Pure Stdlib, Python 3.9+)
+
+```sh
+TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp \
+PYTHONPYCACHEPREFIX=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/pycache \
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -m experiments.voice_vowel_bench.bench --write
+
+TMPDIR=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp \
+PYTHONPYCACHEPREFIX=/Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/pycache \
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+python3 -m unittest discover -s experiments/voice_vowel_bench -t . -v
+```
+
+### 8.2 Within-Person vs. Cross-Person Vocal-Load Comparison (`results.json`)
+
+All 4 trackers consumed **only** `contract.check()`-validated 6-scalar payloads (`48/48` primary calibration windows accepted; `61/64 = 95.3%` held-out primary eval windows accepted):
+
+| Tracker | Cov | Overall AUC | Overall BAcc | Sens | Spec | Clean AUC / BAcc | Confounded AUC / BAcc |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`within_person_z_full`** | **95.3%** | **0.958** | **0.898** | **0.828** | **0.969** | **0.975 / 0.933** | **0.938 / 0.862** |
+| **`within_person_z_consumer_core`** *(no jitter/shimmer)* | **95.3%** | **0.982** | **0.879** | **0.759** | **1.000** | **0.996 / 0.900** | **0.955 / 0.857** |
+| `cross_person_population_z` *(LOSO uncalibrated)* | 95.3% | 0.741 | 0.629 | 0.414 | 0.844 | 0.754 / 0.704 | 0.723 / 0.549 |
+| `cross_person_clinical_cutoff` *(LOSO uncalibrated)* | 95.3% | 0.757 | 0.632 | 0.483 | 0.781 | 0.779 / 0.673 | 0.714 / 0.589 |
+
+- **Personal calibration gain (`within_person_z_full` vs. best cross-person baseline):** **`+0.2005` ROC-AUC** (`0.958` vs `0.757`) and **`+26.6 pp` Balanced Accuracy** (`89.8%` vs `63.2%`), widening to **`+27.2 pp` Balanced Accuracy** (`86.2%` vs `58.9%`) under room reverberation and microphone-distance confounders.
+- **Consumer-mic core ablation (`within_person_z_consumer_core`):** Dropping cycle-level `jitter_local_pct` and `shimmer_local_pct` raised overall ROC-AUC to **`0.982`** (`0.955` confounded) with **`100.0%` specificity** (`0/32` false positives), corroborating `docs/voice-stress-fatigue-evidence.md` (`e0f392e`) that `CPPS`, `HNR`, and `spectral_tilt` resist room/distance perturbation better than perturbation ratios.
+- **Condition descriptor means (accepted windows):**
+  - `cal_baseline`: `F0 = 168.5 Hz`, `CPPS = 14.20 dB`, `HNR = 19.81 dB`, `jitter = 0.49%`, `shimmer = 4.78%`, `tilt = -12.68 dB/oct`.
+  - `eval_baseline_confounded`: `CPPS = 12.59 dB`, `HNR = 18.66 dB`, `jitter = 0.59%`, `shimmer = 5.59%`, `tilt = -10.88 dB/oct`.
+  - `eval_loaded_clean`: `CPPS = 10.10 dB`, `HNR = 15.47 dB`, `jitter = 0.79%`, `shimmer = 7.55%`, `tilt = -12.83 dB/oct`.
+  - `eval_loaded_confounded`: `CPPS = 10.00 dB`, `HNR = 15.36 dB`, `jitter = 0.76%`, `shimmer = 7.86%`, `tilt = -11.32 dB/oct`.
+- **Hyperfunctional compensator diagnostic probe (`4` speakers, `8/8` accepted):** `within_person_z_full` yielded **`sensitivity = 0.000`, `specificity = 1.000`, `ROC-AUC = 0.000`**, confirming that signed breathiness-only scoring misses opposing hyperfunctional compensation (`Remacle et al. 2018`, `Ülvan et al. 2024`).
+
+### 8.3 Fail-Closed Adversarial Decoy Rejection (`36 / 36` Rejected — `0.0%` False Accept Rate)
+
+| Decoy Family | Rejected / Total | False Accepts | Rejection Reasons Observed |
+|---|---:|---:|---|
+| `decoy_speech` (conversational + drawled) | **8 / 8** | **0** | `non_stationary` (8) |
+| `decoy_whisper` (fast, slow, steady whispered `/a:/`) | **6 / 6** | **0** | `non_stationary` (4), `no_voicing` (2) |
+| `decoy_music` (melody, triad chords, beat+bass, pure sine, organ square) | **8 / 8** | **0** | `non_stationary` (2), `no_voicing` (2), `pitch_unstable` (2), `not_vowel_spectrum` (1), `out_of_range` (1) |
+| `decoy_noise` (white, pink, laptop fan, HVAC 60/120 Hz hum, clicks, babble) | **8 / 8** | **0** | `no_voicing` (4), `not_vowel_spectrum` (2), `non_stationary` (2) |
+| `decoy_extreme_room_edge` (`0 dB` white noise vowel, cave reverb+babble, silence, clipped, short/long) | **6 / 6** | **0** | `window_length` (2), `silence` (1), `clipped` (1), `non_stationary` (1), `not_vowel_spectrum` (1) |
+| **Total** | **36 / 36** | **0 (0.0%)** | All 36 emitted all-null descriptors under `contract.check()` |
+
+### 8.4 Locked Gate Scorecard
+
+| Gate | Requirement | Measured Result | Verdict |
+|---|---|---|---|
+| **G-PRIV-1** | `0 / >= 120` adversarial attacks & `0 / >= 10,000` fuzzed payloads accepted | **`0 / 128`** adversarial attacks accepted (raw audio, MFCCs, mel specs, frames, transcripts, JSON smuggling, overflow, bool, unknown tasks) AND **`0 / 12,000`** fuzzed mutations accepted; independent reader agrees on 100% of cases | **PASS** |
+| **G-PRIV-2** | `<= 38.0` bits/payload & `<= 0.64` bits/s under 60 s `WindowGate` | **`36.2201` bits/payload** (`80,043,279,885` exact valid payloads), **`0.6037` bits/s** under 60 s `WindowGate` (~65× below 39 bps speech, ~605× below 365 bps HuBERT resynthesis) | **PASS** |
+| **G-PRIV-3** | `0` non-stdlib / audio-IO / network imports; `0` forbidden export keys | **`0`** violations across all 6 core modules (`test_ast_pure_stdlib_and_zero_audio_network_imports`) | **PASS** |
+| **G-DECOY** | `<= 1 / 36` total decoy FA AND `0 / 14` speech+whisper FA | **`0 / 36` (0.0%)** total FA and **`0 / 14` (0.0%)** speech+whisper FA | **PASS** |
+| **G-CAL-1** | `within_person_z_full` AUC `>= 0.90`, BAcc `>= 0.85`, Cov `>= 85%`, gain `>= +0.15` AUC & `>= +15 pp` BAcc | AUC **`0.958`**, BAcc **`0.898`**, Cov **`95.3%`**, gain **`+0.2005` AUC** and **`+26.6 pp` BAcc** | **PASS** |
+| **G-CAL-2** | Confounded `within_person_z_full` AUC `>= 0.85`, BAcc `>= 0.80`; cross-person `< 0.75` BAcc | Within-person confounded AUC **`0.938`**, BAcc **`0.862`** vs. cross-person **`0.549` / `0.589`** BAcc | **PASS** |
+| **G-DET** | `100%` byte-identical (`PYTHONHASHSEED=1` vs `2`), wall `< 15.0 s`, peak RSS `< 100 MB` | **`100%` byte-identical** full benchmark (`cmp` pass), **`10.594 s`** wall time, **`25.41 MB`** peak RSS (single-threaded) | **PASS** |
+
+### 8.5 Prospective Prediction Scorecard
+
+| ID | Locked Prediction | Outcome | Verdict |
+|---|---|---|---|
+| **P1** | `within_person_z_full` passes G-CAL-1 & G-CAL-2 (`AUC >= 0.90`, `BAcc >= 0.85` overall; `BAcc >= 0.80` confounded; `Cov >= 85%`) | `AUC 0.958`, `BAcc 0.898`, `Conf BAcc 0.862`, `Cov 95.3%` | **Confirmed** |
+| **P2** | Both cross-person baselines `< 0.75` BAcc and trail within-person by `>= +0.15` AUC & `>= +15 pp` BAcc | Cross BAcc `0.629` & `0.632`; within-person gains `+0.201` AUC & `+26.6 pp` BAcc | **Confirmed** |
+| **P3** | `within_person_z_consumer_core` (no jitter/shimmer) keeps `AUC >= 0.85` and beats cross-person by `>= +10 pp` BAcc | `AUC 0.982`, `BAcc 0.879` (`+24.7 pp` over best cross-person) | **Confirmed** |
+| **P4** | Fail-closed rejects `14/14` speech+whisper and `>= 35/36` total decoys, with `0` contract attacks | `14/14` speech+whisper, `36/36` total decoys, `0/128` attacks & `0/12,000` fuzzed | **Confirmed** |
+| **P5** | Signed `within_person_z_full` misses `>= 50%` of hyperfunctional compensator loaded windows | `sensitivity = 0.000` (`0/4` detected; `specificity = 1.000`) | **Confirmed** |
+| **P6** | Single-threaded `< 15.0 s` wall time, `< 100 MB` RSS, `100%` byte-identical across hash seeds | `10.594 s`, `25.41 MB`, `100%` byte-identical (`PYTHONHASHSEED=1` vs `2`) | **Confirmed** |
+
+### 8.6 Bring-Up Engineering Notes & Limitations
+
+1. **DSP & generator bring-up bugs corrected before final verification (without altering locked gates or tracker thresholds):**
+   - Replaced a step-discontinuous glottal closure pulse in `synth.py` with a continuous $C^0$ Rosenberg derivative polynomial, eliminating fractional-period sample-phase aliasing that had inflated cycle shimmer on non-integer $F_0$ periods.
+   - Added cepstrum-validated shortest-strong-peak autocorrelation selection in `extractor.py`, eliminating $F_1$-ringing side-lobes (`T0 - T_F1`) and `3*T0` subharmonic halving on female vowels.
+   - Lowered the male-tilt linear power floor `f12_frac` from `0.22` to `0.04` (retaining `+3 dB` F1+F2 prominence over the F2–F3 valley and anti-polyphony/harmonicity checks), recovering steep-tilt male `/a:/` vowels without admitting any HVAC hum or pure-tone decoy.
+   - Used Hann-tapered fractional-phase cycle matching for local jitter/shimmer and split-real two-vectors-per-FFT packing (`10.6 s` single-threaded, `25.4 MB` peak RSS).
+2. **Limits:**
+   - All waveforms are synthetic (`source: "synthetic"`). Synthetic validation establishes contract safety, decoy rejection physics, and the mathematical necessity of personal baseline normalization, **not** clinical validity on real human voices.
+   - Real-world sustained `/a:/` requires handling opposing hyperfunctional vs. breathy fatigue phenotypes (demonstrated by P5's `0.0%` sensitivity on hyperfunctional compensators) via multi-day responder subtyping or unsigned deviation tracking paired with talk-dose covariates.
+   - Microphone permissions remain **OFF** across all MirrXor apps. Any future physical loudspeaker or single-adult pilot requires a new schema version, explicit opt-in consent, and receiver-enforced `WindowGate` cadence limits.
+

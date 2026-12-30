@@ -1,0 +1,389 @@
+{
+  "schema": "mirrxor-voice-vowel/1",
+  "source": "synthetic",
+  "window_s": 4,
+  "rate_hz": 8000,
+  "counts": {
+    "primary_cal_total": 48,
+    "primary_cal_accepted": 48,
+    "primary_eval_total": 64,
+    "hyper_probe_eval_total": 8,
+    "decoy_total": 36
+  },
+  "privacy": {
+    "capacity_bits_per_payload": 36.2201,
+    "exact_valid_payloads": 80043279885,
+    "window_gate_60s_bits_per_s": 0.6037
+  },
+  "condition_descriptor_means": {
+    "cal_baseline": {
+      "f0_median_hz": 168.542,
+      "cpps_db": 14.198,
+      "hnr_db": 19.812,
+      "jitter_local_pct": 0.494,
+      "shimmer_local_pct": 4.775,
+      "spectral_tilt_db_oct": -12.677
+    },
+    "eval_baseline_clean": {
+      "f0_median_hz": 168.125,
+      "cpps_db": 14.0,
+      "hnr_db": 19.5,
+      "jitter_local_pct": 0.519,
+      "shimmer_local_pct": 4.938,
+      "spectral_tilt_db_oct": -12.562
+    },
+    "eval_baseline_confounded": {
+      "f0_median_hz": 168.5,
+      "cpps_db": 12.594,
+      "hnr_db": 18.656,
+      "jitter_local_pct": 0.587,
+      "shimmer_local_pct": 5.588,
+      "spectral_tilt_db_oct": -10.875
+    },
+    "eval_loaded_clean": {
+      "f0_median_hz": 170.933,
+      "cpps_db": 10.1,
+      "hnr_db": 15.467,
+      "jitter_local_pct": 0.793,
+      "shimmer_local_pct": 7.547,
+      "spectral_tilt_db_oct": -12.833
+    },
+    "eval_loaded_confounded": {
+      "f0_median_hz": 166.0,
+      "cpps_db": 10.0,
+      "hnr_db": 15.357,
+      "jitter_local_pct": 0.757,
+      "shimmer_local_pct": 7.857,
+      "spectral_tilt_db_oct": -11.321
+    }
+  },
+  "trackers": {
+    "within_person_z_full": {
+      "overall": {
+        "n_total": 64,
+        "n_accepted": 61,
+        "coverage": 0.9531,
+        "roc_auc": 0.958,
+        "balanced_accuracy": 0.8982,
+        "sensitivity": 0.8276,
+        "specificity": 0.9688,
+        "f1": 0.8889,
+        "tp": 24,
+        "fp": 1,
+        "tn": 31,
+        "fn": 5
+      },
+      "clean": {
+        "n_total": 32,
+        "n_accepted": 31,
+        "coverage": 0.9688,
+        "roc_auc": 0.975,
+        "balanced_accuracy": 0.9333,
+        "sensitivity": 0.8667,
+        "specificity": 1.0,
+        "f1": 0.9286,
+        "tp": 13,
+        "fp": 0,
+        "tn": 16,
+        "fn": 2
+      },
+      "confounded": {
+        "n_total": 32,
+        "n_accepted": 30,
+        "coverage": 0.9375,
+        "roc_auc": 0.9375,
+        "balanced_accuracy": 0.8616,
+        "sensitivity": 0.7857,
+        "specificity": 0.9375,
+        "f1": 0.8462,
+        "tp": 11,
+        "fp": 1,
+        "tn": 15,
+        "fn": 3
+      }
+    },
+    "within_person_z_consumer_core": {
+      "overall": {
+        "n_total": 64,
+        "n_accepted": 61,
+        "coverage": 0.9531,
+        "roc_auc": 0.9817,
+        "balanced_accuracy": 0.8793,
+        "sensitivity": 0.7586,
+        "specificity": 1.0,
+        "f1": 0.8627,
+        "tp": 22,
+        "fp": 0,
+        "tn": 32,
+        "fn": 7
+      },
+      "clean": {
+        "n_total": 32,
+        "n_accepted": 31,
+        "coverage": 0.9688,
+        "roc_auc": 0.9958,
+        "balanced_accuracy": 0.9,
+        "sensitivity": 0.8,
+        "specificity": 1.0,
+        "f1": 0.8889,
+        "tp": 12,
+        "fp": 0,
+        "tn": 16,
+        "fn": 3
+      },
+      "confounded": {
+        "n_total": 32,
+        "n_accepted": 30,
+        "coverage": 0.9375,
+        "roc_auc": 0.9554,
+        "balanced_accuracy": 0.8571,
+        "sensitivity": 0.7143,
+        "specificity": 1.0,
+        "f1": 0.8333,
+        "tp": 10,
+        "fp": 0,
+        "tn": 16,
+        "fn": 4
+      }
+    },
+    "cross_person_population_z": {
+      "overall": {
+        "n_total": 64,
+        "n_accepted": 61,
+        "coverage": 0.9531,
+        "roc_auc": 0.7414,
+        "balanced_accuracy": 0.6288,
+        "sensitivity": 0.4138,
+        "specificity": 0.8438,
+        "f1": 0.5217,
+        "tp": 12,
+        "fp": 5,
+        "tn": 27,
+        "fn": 17
+      },
+      "clean": {
+        "n_total": 32,
+        "n_accepted": 31,
+        "coverage": 0.9688,
+        "roc_auc": 0.7542,
+        "balanced_accuracy": 0.7042,
+        "sensitivity": 0.5333,
+        "specificity": 0.875,
+        "f1": 0.64,
+        "tp": 8,
+        "fp": 2,
+        "tn": 14,
+        "fn": 7
+      },
+      "confounded": {
+        "n_total": 32,
+        "n_accepted": 30,
+        "coverage": 0.9375,
+        "roc_auc": 0.7232,
+        "balanced_accuracy": 0.5491,
+        "sensitivity": 0.2857,
+        "specificity": 0.8125,
+        "f1": 0.381,
+        "tp": 4,
+        "fp": 3,
+        "tn": 13,
+        "fn": 10
+      }
+    },
+    "cross_person_clinical_cutoff": {
+      "overall": {
+        "n_total": 64,
+        "n_accepted": 61,
+        "coverage": 0.9531,
+        "roc_auc": 0.7575,
+        "balanced_accuracy": 0.632,
+        "sensitivity": 0.4828,
+        "specificity": 0.7812,
+        "f1": 0.56,
+        "tp": 14,
+        "fp": 7,
+        "tn": 25,
+        "fn": 15
+      },
+      "clean": {
+        "n_total": 32,
+        "n_accepted": 31,
+        "coverage": 0.9688,
+        "roc_auc": 0.7792,
+        "balanced_accuracy": 0.6729,
+        "sensitivity": 0.5333,
+        "specificity": 0.8125,
+        "f1": 0.6154,
+        "tp": 8,
+        "fp": 3,
+        "tn": 13,
+        "fn": 7
+      },
+      "confounded": {
+        "n_total": 32,
+        "n_accepted": 30,
+        "coverage": 0.9375,
+        "roc_auc": 0.7143,
+        "balanced_accuracy": 0.5893,
+        "sensitivity": 0.4286,
+        "specificity": 0.75,
+        "f1": 0.5,
+        "tp": 6,
+        "fp": 4,
+        "tn": 12,
+        "fn": 8
+      }
+    }
+  },
+  "hyperfunctional_probe": {
+    "within_person_z_full": {
+      "n_total": 8,
+      "n_accepted": 8,
+      "coverage": 1.0,
+      "roc_auc": 0.0,
+      "balanced_accuracy": 0.5,
+      "sensitivity": 0.0,
+      "specificity": 1.0,
+      "f1": 0.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 4,
+      "fn": 4
+    },
+    "within_person_z_consumer_core": {
+      "n_total": 8,
+      "n_accepted": 8,
+      "coverage": 1.0,
+      "roc_auc": 0.0,
+      "balanced_accuracy": 0.5,
+      "sensitivity": 0.0,
+      "specificity": 1.0,
+      "f1": 0.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 4,
+      "fn": 4
+    },
+    "cross_person_population_z": {
+      "n_total": 8,
+      "n_accepted": 8,
+      "coverage": 1.0,
+      "roc_auc": 0.0625,
+      "balanced_accuracy": 0.5,
+      "sensitivity": 0.0,
+      "specificity": 1.0,
+      "f1": 0.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 4,
+      "fn": 4
+    },
+    "cross_person_clinical_cutoff": {
+      "n_total": 8,
+      "n_accepted": 8,
+      "coverage": 1.0,
+      "roc_auc": 0.125,
+      "balanced_accuracy": 0.5,
+      "sensitivity": 0.0,
+      "specificity": 1.0,
+      "f1": 0.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 4,
+      "fn": 4
+    }
+  },
+  "decoys": {
+    "total": 36,
+    "rejected": 36,
+    "false_accepts": 0,
+    "false_accept_rate": 0.0,
+    "by_family": {
+      "decoy_speech": {
+        "total": 8,
+        "rejected": 8,
+        "false_accepts": 0,
+        "reasons": {
+          "non_stationary": 8
+        }
+      },
+      "decoy_whisper": {
+        "total": 6,
+        "rejected": 6,
+        "false_accepts": 0,
+        "reasons": {
+          "non_stationary": 4,
+          "no_voicing": 2
+        }
+      },
+      "decoy_music": {
+        "total": 8,
+        "rejected": 8,
+        "false_accepts": 0,
+        "reasons": {
+          "non_stationary": 2,
+          "no_voicing": 2,
+          "pitch_unstable": 2,
+          "not_vowel_spectrum": 1,
+          "out_of_range": 1
+        }
+      },
+      "decoy_noise": {
+        "total": 8,
+        "rejected": 8,
+        "false_accepts": 0,
+        "reasons": {
+          "no_voicing": 4,
+          "not_vowel_spectrum": 2,
+          "non_stationary": 2
+        }
+      },
+      "decoy_extreme_room_edge": {
+        "total": 6,
+        "rejected": 6,
+        "false_accepts": 0,
+        "reasons": {
+          "not_vowel_spectrum": 1,
+          "non_stationary": 1,
+          "silence": 1,
+          "clipped": 1,
+          "window_length": 2
+        }
+      }
+    },
+    "accepted_ids": []
+  },
+  "gates": {
+    "G-PRIV-2": {
+      "pass": true,
+      "capacity_bits_per_payload": 36.2201,
+      "exact_valid_payloads": 80043279885,
+      "window_gate_60s_bits_per_s": 0.6037
+    },
+    "G-DECOY": {
+      "pass": true,
+      "false_accepts": 0,
+      "total_decoys": 36,
+      "false_accept_rate": 0.0,
+      "speech_whisper_false_accepts": 0,
+      "speech_whisper_total": 14
+    },
+    "G-CAL-1": {
+      "pass": true,
+      "within_auc": 0.958,
+      "within_bacc": 0.8982,
+      "within_coverage": 0.9531,
+      "best_cross_auc": 0.7575,
+      "best_cross_bacc": 0.632,
+      "auc_gain": 0.2005,
+      "bacc_gain": 0.2662
+    },
+    "G-CAL-2": {
+      "pass": true,
+      "within_conf_auc": 0.9375,
+      "within_conf_bacc": 0.8616,
+      "cross_pop_conf_bacc": 0.5491,
+      "cross_clin_conf_bacc": 0.5893
+    }
+  }
+}
