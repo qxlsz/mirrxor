@@ -64,11 +64,18 @@ def cmd_colour(a):
         return float(np.hypot(*((np.array(v)-mid)/spread)))
     blood = [-outside((x, y), p) for p, x, y in zip(who, red, blue)]
     share = lambda m: round(100*float(np.mean(m)), 1)
+
+    def kept(real, light):
+        """Percent of real pulses above a bar that 5% and 1% of the lamps clear."""
+        light, real = np.sort(light)[::-1], np.asarray(real)
+        return {f'{p}% of lamps pass': share(real > light[int(p/100*len(light))]) for p in (5, 1)}
+    two_sided = {k: [-outside(v[1:], v[0]) for v in vs] for k, vs in lamps.items()}
     return dict(
         right_windows=len(rows), blood_inside_the_implanted_colours_percent=share(to_pulse == 0), nearer_to_the_cyan_lamps_than_to_the_implanted_pulses_percent=share(to_cyan < to_pulse),
         of_the_withheld_ones=dict(windows=int(silent.sum()), nearer_to_cyan_percent=share((to_cyan < to_pulse)[silent])), blue_swings_more_than_green_percent=share(blue > 1),
-        auc_of_measured_colour={k: A.auc(blood, [-outside(v[1:], v[0]) for v in vs]) for k, vs in lamps.items()},
-        auc_of_red_to_green_alone={k: A.auc(-red, [-v[1] for v in vs]) for k, vs in lamps.items()})
+        auc_of_measured_colour={k: A.auc(blood, v) for k, v in two_sided.items()}, auc_of_red_to_green_alone={k: A.auc(-red, [-v[1] for v in vs]) for k, vs in lamps.items()},
+        real_pulses_kept_by_measured_colour={k: kept(blood, v) for k, v in two_sided.items()},
+        real_pulses_kept_by_red_to_green_alone={k: kept(-red, [-v[1] for v in vs]) for k, vs in lamps.items()})
 
 
 PAINT = {"the training's pulse colour": (.325, 1, .365), 'the median blood of FIT': (.27, 1, .80), 'the green lamp': (.7, 1.3, .7), 'pure green light': (.2, 1.3, .2)}
