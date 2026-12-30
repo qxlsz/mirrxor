@@ -183,3 +183,48 @@ Additionally, on `b6e6284` flicker probes, `19f8449` yields `0/720` on `N1a` (wh
 - **Flicker & RGB bounds probes**: unseen `N1a` white/blue no-pulse `0/720` FA, unseen `N1b` pulse + white/blue `354 right / 0 wrong` (of 360), unseen `N1d` red accent `0/180` FA (down from `164/180`), unseen `N1e` site red halo `0/100` FA (down from `14/100`), cached real-face `N1c` + weak white flicker `31 right / 0 wrong` (of 267, matching baseline), and `0` readings on `< 0` / `> 255` RGB across `pos_chrom`, `v04_ranker`, and `temporal_conv1d`.
 - **Clean-face yield**: unseen seeds (`15000+`) achieved `still` `55/60` (**91.7%**, MAE `0.31 BPM`, `0` errors `> 5 BPM`), `breathing` `27/30` (**90.0%**, MAE `0.36 BPM`, `0` errors `> 5 BPM`), `restless` `27/30` (**90.0%**, MAE `0.43 BPM`, `0` errors `> 5 BPM`); `ff241d9` held-out seeds (`5000+`) achieved `still` `56/60` (**93.3%**, MAE `0.31 BPM`), `breathing` `24/30` (**80.0%**), `restless` `24/30` (**80.0%**), `0` errors `> 5 BPM`.
 - **Test suites & E2E**: `110/110` Node tests pass (including `32/32` Python-vs-Node `temporal_conv1d` AWB parity and `builtin_controls.test.mjs`), both sequential Chromium E2Es (`phone.e2e.mjs` and `dashboard.e2e.mjs`) pass with zero console errors, and `webapp/api/` contains strictly `router.mjs`.
+
+## Studio Consent-Withdrawal Durable Queue Lock
+
+Locked prior to editing any JS files on branch `qxlsz/sprint-web-studio-revoke` (atop `origin/main` `462a672`, porting `webapp/lib/studio_revoke.mjs` from `e74911e`):
+
+### 1. Revocation Propagation Trigger
+- Triggered inside `webapp/lib/account.mjs` on authenticated `POST /api/feedback/consent` and `POST /api/auth/google/consent` whenever consent is withdrawn:
+  - Full withdrawal (`!numericTraceOptIn && !replayVideoOptIn`), OR
+  - Partial withdrawal where either `replayVideoOptIn` or `numericTraceOptIn` transitions from `true` to `false`.
+- Local consent state and stored feedback/guidance (`mx:user:<sub>`, `mx:fb:<sub>`, `mx:guidance:<sub>`) are deleted atomically first, then Studio revocation is propagated if configured.
+- Studio revoke endpoint resolution (`studioRevokeURL(env, { allowLoopbackHttp })`):
+  - If `STUDIO_INGEST_REVOKE_URL` is set, require exact `https://<host>/revoke` (or loopback `http://` only when `allowLoopbackHttp: true` in tests) and `STUDIO_INGEST_SHARED_SECRET` length `>= 32`; if explicitly set but invalid/malformed, fail closed (`503`) without falling back.
+  - Otherwise, if `STUDIO_INGEST_URL` is set (`https://<host>/ingest` + `>= 32`-char secret), derive `<origin>/revoke` matching `e74911e`.
+  - If neither is set, local revocation completes normally (`200`) with `studioRevocation: { status: "unconfigured" }`.
+
+### 2. Wire Contract & Idempotency Key (Matching `e74911e`)
+- `POST <revokeUrl>` with:
+  - `Authorization: Bearer <token>` where `<token>` is a freshly minted `<= 30 s` HMAC-SHA256 `"studio-revoke"` bearer (`sign(STUDIO_INGEST_SHARED_SECRET, "studio-revoke", { sub }, 30)`), matching `e74911e:tools/studio_ingest/server.mjs` `verify(secret, "studio-revoke", bearer, 30)`.
+  - `Idempotency-Key: <hex64>` computed deterministically as `sha256("mirrxor/studio-revoke/v1:" + sub + ":" + Math.floor(revokedAt) + ":" + (ingestId || "*"))`.
+  - `Content-Type: application/json` and optional `Origin: PUBLIC_ORIGIN` (when `https://`).
+  - Strict JSON body `{ revokedAt }` (plus optional 32-hex `ingestId` only when present), with no extra keys so `e74911e`'s strict `server.mjs` schema accepts it verbatim.
+- Immediate delivery performs bounded fast attempts (`maxAttempts: 2`, short delay) within the request timeout:
+  - HTTP `2xx` confirms immediately (`200`, `studioRevocation.status === "confirmed"`, zero queue writes).
+  - Transient failures (`ECONNREFUSED` / network error / timeout / `408` / `429` / `5xx`) fail closed into the durable retry queue and return `202` (`studioRevocation.status === "queued"`). If enqueueing itself fails, return `503`.
+  - Non-retryable `4xx` (`400..499` excluding `408`/`429`) are recorded in the dead-letter queue and return `502` (`studioRevocation.status === "dead_lettered"`).
+
+### 3. Durable Upstash Redis Retry Queue Schema, Backoff & Authenticated Drain Route
+- **Store selection:** Uses Upstash Redis REST (`UPSTASH_REDIS_REST_*` or `KV_REST_API_*`) via atomic `EVAL` Lua scripts when configured; gracefully falls back to an atomic in-memory counterpart in local/test runs when Redis env vars are unset.
+- **Redis keys** (zero tokens, secrets, cookies, raw OAuth IDs, names, or user emails ever stored):
+  - `mx:studio:revoke:due` (ZSET): member = `idempotencyKey`, score = `nextAttemptAt` (Unix seconds); bounded capacity (`10,000`, fails closed when full).
+  - `mx:studio:revoke:items` (HASH): field = `idempotencyKey`, value = sanitized JSON `{ idempotencyKey, sub, revokedAt, ingestId, attempts, maxAttempts, nextAttemptAt, createdAt, lastAttemptAt, lastStatus, lastError }` where `sub` is the opaque SHA-256 account hash and `lastError` is a short safe code.
+  - `mx:studio:revoke:dlq` (HASH): field = `idempotencyKey`, value = sanitized JSON plus `deadLetteredAt` and `reason` (`"max_attempts_exhausted"` or `"non_retryable_4xx"`).
+- **Bounded exponential backoff & lease:**
+  - Claiming due items (`score <= nowSec`, up to `maxBatch <= 50`) atomically advances each claimed item's score to `nowSec + 60` (60 s lease) for crash-safe at-least-once delivery.
+  - Exponential backoff on retryable failures: `min(maxBackoffSec, baseBackoffSec * 2^(attempts - 1))` (default `baseBackoffSec = 30`, `maxBackoffSec = 3600`, `maxAttempts = 12`), moving exhausted items to `mx:studio:revoke:dlq`.
+- **Drain endpoint (inside existing single `webapp/api/router.mjs`):**
+  - `POST /api/studio/revoke/drain` registered in `webapp/lib/router.mjs` (zero new files in `webapp/api/`).
+  - Rejects non-POST (`405`), query strings (`400`), untrusted host/proto or cross-site/origin mismatch (`403`), and missing/invalid `Authorization: Bearer <secret>` (`401`) checked via constant-time SHA-256 `timingSafeEqual` against `STUDIO_REVOKE_DRAIN_SECRET || CRON_SECRET` (`>= 32` chars; `503` if unconfigured).
+  - Returns aggregate counts only (`{ ok, claimed, delivered, requeued, deadLettered, remaining, deadLetterCount }`).
+
+### 4. Preregistered Verification Gates
+- **Live loopback failure & recovery test**: mock `studio_ingest` returning `503` and real `ECONNREFUSED` (closed loopback port) during consent withdrawal -> verifies durable queue enqueue (both Upstash Redis REST mock and in-memory fallback) -> Studio comes back online -> authenticated `POST /api/studio/revoke/drain` delivers withdrawal idempotently with a fresh `<= 30 s` `"studio-revoke"` bearer token and matching `Idempotency-Key`, verifies Studio accepts it, and clears the queue (`remaining: 0`).
+- **Backoff, dead-letter & auth gates**: exponential backoff scheduling (`nextAttemptAt`), dead-letter transition after `maxAttempts` or non-retryable `4xx`, invalid/missing drain secret refused (`401`), untrusted host/cross-origin refused (`403`), unconfigured secret refused (`503`), malformed `STUDIO_INGEST_REVOKE_URL` fails closed (`503`).
+- **Zero-leak gate**: assert zero bearer tokens, shared secrets, Redis tokens, session cookies, or user emails appear in Redis commands, queue records, DLQ records, HTTP responses, or stdout/stderr.
+- **Full regression & invariant gates**: all existing `110+` Node tests plus new `webapp/test/studio_revoke.test.mjs` pass single-threaded (`--test-concurrency=1`, peak RSS `< 200 MB`); both sequential Chromium E2Es (`phone.e2e.mjs` and `dashboard.e2e.mjs`) pass with zero console errors; `webapp/api/` contains strictly `router.mjs`; zero new npm dependencies; `webapp/public/model_runtime.mjs` and `bench/` untouched.
