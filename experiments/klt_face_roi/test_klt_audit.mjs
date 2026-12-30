@@ -1,8 +1,8 @@
 // Audit of the KLT face tracker at e4dd4a7. Plan: AUDIT_PLAN.md, results: AUDIT_REPORT.md.
 // Node standard library only, one process, one thread.
 //
-//   node --test --test-concurrency=1 test_klt_audit.mjs     passes while the defects are as reported, about a minute
-//   KLT_AUDIT_GATE=1 node --test ... test_klt_audit.mjs     demands every hard limit of the plan, about 45 minutes
+//   node --test --test-concurrency=1 test_klt_audit.mjs     passes while the defects are as reported, under two minutes
+//   KLT_AUDIT_GATE=1 node --test ... test_klt_audit.mjs     demands every hard limit of the plan, about an hour, through qex
 //   node test_klt_audit.mjs alone yaw,tilt                  prints rows, see commandLine() below
 //
 // To test a repair: KLT_AUDIT_TARGET=<klt_tracker.mjs>, KLT_AUDIT_WEB=<webapp/public>. KLT_AUDIT_RUNS=2 shortens the gate,
@@ -175,13 +175,8 @@ function solid(pose) {
     zMax: Math.sqrt((R[2][0] * a) ** 2 + (R[2][1] * b) ** 2 + (R[2][2] * c) ** 2) };
 }
 
-// Where a skin point at rest (u, v) ends up on the moved face, and back.
+// Brows shift the skin between hairline and eyes, the jaw everything below the middle. This finds where a moved point was at rest.
 const BROW_TOP = 0.11, BROW_MID = 0.345, BROW_END = 0.42, JAW_TOP = 0.5, JAW_SPAN = 0.48;
-function deform(v, brow, jaw) {
-  if (brow && v > BROW_TOP && v < BROW_END) v -= brow * (v < BROW_MID ? (v - BROW_TOP) / (BROW_MID - BROW_TOP) : (BROW_END - v) / (BROW_END - BROW_MID));
-  if (jaw && v > JAW_TOP) v += (jaw * (v - JAW_TOP)) / JAW_SPAN;
-  return v;
-}
 function undeform(v, brow, jaw) {
   if (jaw && v > JAW_TOP) return (v + (JAW_TOP * jaw) / JAW_SPAN) / (1 + jaw / JAW_SPAN);
   if (brow && v > BROW_TOP && v < BROW_END) {
@@ -285,6 +280,8 @@ export function photonSigma(white, v, read = 4) {
 v8.setFlagsFromString("--expose-gc");
 v8.setFlagsFromString("--semi-space-growth-factor=1");
 const collect = vm.runInNewContext("gc");
+// A stopped camera session is only released after one turn of the event loop.
+const settle = async () => { await new Promise((done) => setTimeout(done, 0)); collect(); };
 
 // Only one camera is in use at a time, so all of them share one set of buffers.
 const POOL = {};
@@ -305,7 +302,7 @@ export class Camera {
   frame(script, t, index) {
     const { buf, exposure, readout } = this, steps = exposure ? 5 : 1;
     buf.set(this.bg);
-    if (steps === 1 && !readout) this.draw(script(t), 0, H - 1, 1);
+    if (steps === 1 && !readout) this.draw(script(t), 0, H - 1);
     else {
       // Average over the exposure. With a rolling shutter each band of 4 rows has its own time.
       const band = readout ? 4 : H, add = pooled("add", Float64Array, W * H * 3);
@@ -906,7 +903,7 @@ export async function runApp(name, kind, seed, tone, { arms: wanted = ["today", 
       swing: kind === "empty" && a !== "true" && green.true ? addedSwing(green[a], green.true) : NaN };
     arm.stop();
   }
-  collect();
+  await settle();
   return out;
 }
 
@@ -919,7 +916,7 @@ export async function runAppSwap(name, seed, tone) {
     for (const [a, arm] of Object.entries(arms)) { const before = arm.last; arm.push(px, t); if (t >= s.change[0] && arm.last !== before && ["unreliable", "stale", "loop"].includes(arm.last.status)) out[a] = true; }
   }
   for (const arm of Object.values(arms)) arm.stop();
-  collect();
+  await settle();
   return { name, seed, tone, emptied: out };
 }
 
@@ -1076,6 +1073,7 @@ export async function photos(dir, count = 10) {
         for (const [a, arm] of Object.entries(arms)) { arm.push(px, t); if (t >= 20 && arm.last.status !== "warming" && arm.track.faceLocked) full[a]++; }
       }
       row.app[label] = Object.fromEntries(Object.entries(arms).map(([a, arm]) => { const r = { full: full[a] / 1201, losses: arm.track.trackerResets ?? 0 }; arm.stop(); return [a, r]; }));
+      await settle();
     }
     rows.push(row);
   }
@@ -1084,10 +1082,6 @@ export async function photos(dir, count = 10) {
 
 // ---------------------------------------------------------------- judging
 
-export function wilson(k, n, z = 1.96) {
-  const p = k / n, d = 1 + (z * z) / n, m = (p + (z * z) / (2 * n)) / d, h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
-  return [Math.max(0, m - h), Math.min(1, m + h)];
-}
 // 95% interval of a mean, from 4,000 resamples of the runs.
 export function bootstrap(values) {
   const rng = mulberry32(values.length * 7919 + 13), means = [];
