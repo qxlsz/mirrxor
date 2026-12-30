@@ -24,6 +24,7 @@ app = BUNDLE(coll, icon=str(assets / "MirrXor.icns"), name="MirrXor.app",
     info_plist={
         "NSCameraUsageDescription": "Estimate pulse locally after you press Start. No recording.",
         "NSCameraUseContinuityCameraDeviceType": True,
+        "NSCameraReactionEffectGesturesEnabledDefault": False,
         "NSLocalNetworkUsageDescription": "Receive Watch readings on your chosen private network when you select Link iPhone.",
         "LSMinimumSystemVersion": "15.0",
         "CFBundleName": "MirrXor",

@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QLineEdit,
 from . import charts, native
 from .camera_status import (CAMERA_CHANGED_NOTE, CLOCK_CHANGED_NOTE, CameraStatusController,
                             make_host_environment)
+from .isp_guard_bridge import evaluate_isp_guard_event, quiet_effects_hint
 from .preflight import PermissionStatus
 from .session import TYPED, Session
 from .session_quality import SessionQualityTracker
@@ -41,6 +42,7 @@ class Dashboard(QWidget):
         self.offset = 0.0
         self.last_frame = None
         self._last_display = None
+        self.isp_guard = None
         self._session_device_uid = None
         self._active_device_uid = None
         self._last_selected_device_uid = None
@@ -321,6 +323,7 @@ class Dashboard(QWidget):
         self.quality.record_start(self.started, permission_pending=self.camera_status.permission_pending)
         self.last_frame = None
         self._last_display = None
+        self.isp_guard = None
         self.reading_id = 0
         self.result = {}
         self.image = self.header = self.personal = None
@@ -366,6 +369,7 @@ class Dashboard(QWidget):
             proc.deleteLater()
         self.last_frame = None
         self._last_display = None
+        self.isp_guard = None
         self.result = {}
         self.image = self.header = self.personal = None
         self.pending = []
@@ -430,6 +434,11 @@ class Dashboard(QWidget):
                     self.note = snap.note
                     self.update()
                 continue
+            if "isp_guard" in meta and "w" not in meta:
+                self.header = None
+                self._update_isp_guard(meta["isp_guard"])
+                self.update()
+                continue
             if "error" in meta:
                 self.header = None
                 if meta.get("clock_discontinuity"):
@@ -477,6 +486,8 @@ class Dashboard(QWidget):
         if self.camera_status.permission_pending:
             snap = self.camera_status.on_first_frame()
             self.note = snap.note
+        if "isp_guard" in meta:
+            self._update_isp_guard(meta["isp_guard"])
         self.last_frame = t
         self.quality.record_decoder_result(t, meta["result"])
         self.image = QImage(pixels, w, h, 3*w, QImage.Format_BGR888).copy()
@@ -522,6 +533,18 @@ class Dashboard(QWidget):
         if r["bpm"] is None:
             self.personal = None
         self.update()
+
+    def _update_isp_guard(self, payload):
+        if payload is None:
+            return
+        state = evaluate_isp_guard_event(payload)
+        self.isp_guard = state if state.valid else None
+
+    def isp_hint(self):
+        """Quiet, non-nagging hint only when Portrait Effect or Studio Light is active."""
+        if not self.proc:
+            return None
+        return quiet_effects_hint(self.isp_guard)
 
     def previous_estimate(self):
         """Paint only. Never substitute a prior BPM into the decoder result."""

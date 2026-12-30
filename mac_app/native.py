@@ -29,8 +29,27 @@ def bridge():
     lib.pulse_open.restype = c.c_int32
     lib.pulse_read.argtypes = [c.c_void_p, c.c_size_t, c.POINTER(c.c_double)]
     lib.pulse_read.restype = c.c_int32
+    if hasattr(lib, "pulse_isp_status"):
+        lib.pulse_isp_status.argtypes = [c.c_void_p, c.c_size_t]
+        lib.pulse_isp_status.restype = c.c_size_t
     lib.pulse_close.restype = None
     return lib
+
+
+def isp_status(lib=None):
+    lib = bridge() if lib is None else lib
+    fn = getattr(lib, "pulse_isp_status", None)
+    if fn is None:
+        return None
+    buf = c.create_string_buffer(65536)
+    n = int(fn(buf, len(buf)))
+    if n <= 0:
+        return None
+    try:
+        data = json.loads(buf.raw[:n])
+    except (ValueError, TypeError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def auth_status():
@@ -78,6 +97,9 @@ class Camera:
                 bgra = self.buffer[:w*h*4].reshape(h, w, 4)
                 return True, cv2.cvtColor(bgra, cv2.COLOR_BGRA2BGR)
         return False, None
+
+    def isp_status(self):
+        return isp_status(self.lib)
 
     def release(self):
         self.lib.pulse_close()

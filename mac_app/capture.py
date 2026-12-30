@@ -83,6 +83,17 @@ def send(meta, pixels=b""):
     stream.flush()
 
 
+def _read_isp_status(cap):
+    fn = getattr(cap, "isp_status", None)
+    if not callable(fn):
+        return None
+    try:
+        data = fn()
+    except Exception:
+        return None
+    return data if isinstance(data, dict) and data else None
+
+
 def run(path, stop, source, factory=None, env=None, *,
         wall_clock=time.time, mono_clock=time.monotonic):
     try:
@@ -104,6 +115,8 @@ def run(path, stop, source, factory=None, env=None, *,
             return
         wall_offset = wall_clock() - mono_clock()
         last_stamp = None
+        last_isp_sent = None
+        last_isp_poll = None
         while not stop.is_set():
             ok, frame = cap.read()
             if stop.is_set():
@@ -135,7 +148,14 @@ def run(path, stop, source, factory=None, env=None, *,
             if result.get("status") == "gap":
                 send(dict(error=read_error_message(BRIDGE_READ_DISCONTINUITY)))
                 break
-            send(dict(time=now, w=w, h=h, result=result), frame.tobytes())
+            meta = dict(time=now, w=w, h=h, result=result)
+            if last_isp_poll is None or now - last_isp_poll >= 2.0:
+                last_isp_poll = now
+                isp_data = _read_isp_status(cap)
+                if isp_data is not None and isp_data != last_isp_sent:
+                    meta["isp_guard"] = isp_data
+                    last_isp_sent = isp_data
+            send(meta, frame.tobytes())
     finally:
         if cap is not None:
             cap.release()

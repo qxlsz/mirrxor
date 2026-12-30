@@ -26,6 +26,7 @@ app = BUNDLE(coll, icon=str(private / "Pulse.icns"), name="Pulse.app", bundle_id
     info_plist={
         "NSCameraUsageDescription": "Measure a research pulse estimate locally after you press Start. No recording.",
         "NSCameraUseContinuityCameraDeviceType": True,
+        "NSCameraReactionEffectGesturesEnabledDefault": False,
         "NSLocalNetworkUsageDescription": "Optional private Watch Reference pairing, only when you choose Link iPhone.",
         "LSMinimumSystemVersion": "15.0",
         "NSHighResolutionCapable": True,

@@ -38,27 +38,102 @@ final class ProcessInfo {
     }
 }
 
-final class AVCaptureDevice: NSObject {
-    enum DeviceType { case builtInWideAngleCamera, external, continuityCamera }
-    enum Position { case unspecified }
-    struct DiscoverySession {
-        init(deviceTypes: [DeviceType], mediaType: AVMediaType, position: Position) {}
-        var devices: [AVCaptureDevice] { all.filter(\.isConnected) }
+public final class AVCaptureDevice: NSObject {
+    public enum DeviceType { case builtInWideAngleCamera, external, continuityCamera }
+    public enum Position { case unspecified }
+    public enum CenterStageControlMode: Int { case user = 0, app = 1, cooperative = 2 }
+    public enum SystemUserInterface { case videoEffects }
+    public enum WhiteBalanceMode { case locked, autoWhiteBalance, continuousAutoWhiteBalance }
+    public enum ExposureMode { case locked, autoExpose, continuousAutoExposure }
+
+    public final class FrameRateRange {
+        public var minFrameRate: Double
+        public var maxFrameRate: Double
+        public init(minFrameRate: Double, maxFrameRate: Double) {
+            self.minFrameRate = minFrameRate
+            self.maxFrameRate = maxFrameRate
+        }
     }
-    static let wasDisconnectedNotification = Notification.Name("fake.disconnected")
-    static let all = [AVCaptureDevice("cam-1"), AVCaptureDevice("cam-2")]
-    static func authorizationStatus(for: AVMediaType) -> AVAuthorizationStatus { .authorized }
-    static func requestAccess(for: AVMediaType, completionHandler: @escaping (Bool) -> Void) {
+
+    public final class Format {
+        public var videoSupportedFrameRateRanges: [FrameRateRange] = [FrameRateRange(minFrameRate: 15, maxFrameRate: 30)]
+        public var isAutoVideoFrameRateSupported = true
+    }
+
+    public struct DiscoverySession {
+        public init(deviceTypes: [DeviceType], mediaType: AVMediaType, position: Position) {}
+        public var devices: [AVCaptureDevice] { all.filter(\.isConnected) }
+    }
+
+    public static let wasDisconnectedNotification = Notification.Name("fake.disconnected")
+    public static let all = [AVCaptureDevice("cam-1"), AVCaptureDevice("cam-2")]
+    public static var centerStageControlMode: CenterStageControlMode = .user
+    public static var _centerStageEnabled = true
+    public static var illegalCenterStageWrite = false
+    public static var isCenterStageEnabled: Bool {
+        get { _centerStageEnabled }
+        set {
+            if centerStageControlMode == .user {
+                illegalCenterStageWrite = true
+            }
+            _centerStageEnabled = newValue
+        }
+    }
+    public static var isStudioLightEnabled = false
+    public static var isPortraitEffectEnabled = false
+    public static var isBackgroundReplacementEnabled = false
+    public static var reactionEffectsEnabled = false
+    public static var reactionEffectGesturesEnabled = false
+    public static var videoEffectsPromptCount = 0
+
+    public static func showSystemUserInterface(_ systemUserInterface: SystemUserInterface) {
+        videoEffectsPromptCount += 1
+    }
+
+    public static func authorizationStatus(for: AVMediaType) -> AVAuthorizationStatus { .authorized }
+    public static func requestAccess(for: AVMediaType, completionHandler: @escaping (Bool) -> Void) {
         completionHandler(true)
     }
-    let uniqueID: String
-    var localizedName: String { "Synthetic " + uniqueID }
-    var isConnected = true, isSuspended = false
-    init(_ id: String) { uniqueID = id }
+
+    public let uniqueID: String
+    public var localizedName: String { "Synthetic " + uniqueID }
+    public var modelID = "AppleH13CamIn"
+    public var deviceType: DeviceType = .builtInWideAngleCamera
+    public var isContinuityCamera = false
+    public var isConnected = true, isSuspended = false
+    public var isCenterStageActive: Bool { AVCaptureDevice.isCenterStageEnabled }
+    public var isStudioLightActive = false
+    public var isPortraitEffectActive = false
+    public var isBackgroundReplacementActive = false
+    public var reactionEffectsInProgress: [Int] = []
+    public var activeFormat = Format()
+    public var isAutoVideoFrameRateEnabled = true
+    public var activeVideoMinFrameDuration: CMTime = .invalid
+    public var activeVideoMaxFrameDuration: CMTime = .invalid
+    public var minSupportedLockedVideoFrameDuration: CMTime = .invalid
+    public var whiteBalanceMode: WhiteBalanceMode = .continuousAutoWhiteBalance
+    public var isAdjustingWhiteBalance = false
+    public var exposureMode: ExposureMode = .continuousAutoExposure
+    public var isAdjustingExposure = false
+    public var lockShouldFail = false
+    public var autoVfrWriteCount = 0
+
+    public init(_ id: String) { uniqueID = id }
+
+    public func isWhiteBalanceModeSupported(_ mode: WhiteBalanceMode) -> Bool { false }
+    public func isExposureModeSupported(_ mode: ExposureMode) -> Bool { false }
+    public func lockForConfiguration() throws {
+        if lockShouldFail {
+            throw NSError(domain: "FakeCamera", code: 1, userInfo: [NSLocalizedDescriptionKey: "synthetic lock failure"])
+        }
+    }
+    public func unlockForConfiguration() {}
 }
 
-final class AVCaptureDeviceInput {
-    init(device: AVCaptureDevice) throws {}
+public final class AVCaptureDeviceInput {
+    public var isLockedVideoFrameDurationSupported = false
+    public var activeLockedVideoFrameDuration: CMTime = .invalid
+    public init(device: AVCaptureDevice) throws {}
 }
 
 final class AVCaptureSession: NSObject {
@@ -144,3 +219,99 @@ public func event(_ kind: Int32, _ camera: Int) {
 
 @_cdecl("fake_running")
 public func running() -> Bool { Fake.session?.isRunning == true }
+
+@_cdecl("fake_isp_reset")
+public func fakeISPReset() {
+    AVCaptureDevice.centerStageControlMode = .user
+    AVCaptureDevice._centerStageEnabled = true
+    AVCaptureDevice.illegalCenterStageWrite = false
+    AVCaptureDevice.isStudioLightEnabled = false
+    AVCaptureDevice.isPortraitEffectEnabled = false
+    AVCaptureDevice.isBackgroundReplacementEnabled = false
+    AVCaptureDevice.reactionEffectsEnabled = false
+    AVCaptureDevice.reactionEffectGesturesEnabled = false
+    AVCaptureDevice.videoEffectsPromptCount = 0
+    for dev in AVCaptureDevice.all {
+        dev.modelID = "AppleH13CamIn"
+        dev.deviceType = .builtInWideAngleCamera
+        dev.isContinuityCamera = false
+        dev.isStudioLightActive = false
+        dev.isPortraitEffectActive = false
+        dev.isBackgroundReplacementActive = false
+        dev.reactionEffectsInProgress = []
+        dev.activeFormat.videoSupportedFrameRateRanges = [
+            AVCaptureDevice.FrameRateRange(minFrameRate: 15, maxFrameRate: 30)
+        ]
+        dev.activeFormat.isAutoVideoFrameRateSupported = true
+        dev.isAutoVideoFrameRateEnabled = true
+        dev.activeVideoMinFrameDuration = .invalid
+        dev.activeVideoMaxFrameDuration = .invalid
+        dev.minSupportedLockedVideoFrameDuration = .invalid
+        dev.lockShouldFail = false
+    }
+}
+
+@_cdecl("fake_isp_set_center_stage")
+public func fakeISPSetCenterStage(_ modeRaw: Int32, _ enabled: Bool) {
+    AVCaptureDevice.centerStageControlMode = AVCaptureDevice.CenterStageControlMode(rawValue: Int(modeRaw)) ?? .user
+    AVCaptureDevice._centerStageEnabled = enabled
+    AVCaptureDevice.illegalCenterStageWrite = false
+}
+
+@_cdecl("fake_isp_set_effects")
+public func fakeISPSetEffects(_ camera: Int, _ portrait: Bool, _ studioLight: Bool,
+                              _ bgReplace: Bool, _ reactionsCount: Int32) {
+    let dev = AVCaptureDevice.all[camera]
+    AVCaptureDevice.isPortraitEffectEnabled = portrait
+    AVCaptureDevice.isStudioLightEnabled = studioLight
+    AVCaptureDevice.isBackgroundReplacementEnabled = bgReplace
+    dev.isPortraitEffectActive = portrait
+    dev.isStudioLightActive = studioLight
+    dev.isBackgroundReplacementActive = bgReplace
+    dev.reactionEffectsInProgress = reactionsCount > 0 ? Array(repeating: 1, count: Int(reactionsCount)) : []
+}
+
+@_cdecl("fake_isp_set_fps_config")
+public func fakeISPSetFpsConfig(_ camera: Int, _ minFps: Double, _ maxFps: Double,
+                                _ autoVfrSupported: Bool, _ autoVfrEnabled: Bool, _ lockFail: Bool) {
+    let dev = AVCaptureDevice.all[camera]
+    dev.activeFormat.videoSupportedFrameRateRanges = [
+        AVCaptureDevice.FrameRateRange(minFrameRate: minFps, maxFrameRate: maxFps)
+    ]
+    dev.activeFormat.isAutoVideoFrameRateSupported = autoVfrSupported
+    dev.isAutoVideoFrameRateEnabled = autoVfrEnabled
+    dev.lockShouldFail = lockFail
+}
+
+@_cdecl("fake_isp_read_device_state")
+public func fakeISPReadDeviceState(_ camera: Int, _ buffer: UnsafeMutablePointer<UInt8>, _ capacity: Int) -> Int {
+    let dev = AVCaptureDevice.all[camera]
+    let modeName: String
+    switch AVCaptureDevice.centerStageControlMode {
+    case .user: modeName = "user"
+    case .app: modeName = "app"
+    case .cooperative: modeName = "cooperative"
+    }
+    let minValid = dev.activeVideoMinFrameDuration.isValid
+    let maxValid = dev.activeVideoMaxFrameDuration.isValid
+    let minFps: Any = minValid && dev.activeVideoMinFrameDuration.seconds > 0
+        ? (1.0 / dev.activeVideoMinFrameDuration.seconds) : NSNull()
+    let maxFps: Any = maxValid && dev.activeVideoMaxFrameDuration.seconds > 0
+        ? (1.0 / dev.activeVideoMaxFrameDuration.seconds) : NSNull()
+    let payload: [String: Any] = [
+        "center_stage_mode": modeName,
+        "center_stage_enabled": AVCaptureDevice.isCenterStageEnabled,
+        "illegal_center_stage_write": AVCaptureDevice.illegalCenterStageWrite,
+        "auto_vfr_supported": dev.activeFormat.isAutoVideoFrameRateSupported,
+        "auto_vfr_enabled": dev.isAutoVideoFrameRateEnabled,
+        "min_dur_valid": minValid,
+        "max_dur_valid": maxValid,
+        "min_dur_fps": minFps,
+        "max_dur_fps": maxFps,
+        "video_effects_prompt_count": AVCaptureDevice.videoEffectsPromptCount,
+    ]
+    guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
+          data.count <= capacity else { return 0 }
+    data.copyBytes(to: buffer, count: data.count)
+    return data.count
+}

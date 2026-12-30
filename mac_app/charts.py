@@ -112,6 +112,9 @@ def preview(p, ui, r):
         for coords in r["rois"]:
             p.drawRoundedRect(QRectF(*coords), 4/scale, 4/scale)
         p.restore()
+    hint = ui.isp_hint() if hasattr(ui, "isp_hint") else None
+    if hint:
+        label(p, 43, 400, hint, 11, GOLD, width=430)
 
 
 def timeline(p, session):

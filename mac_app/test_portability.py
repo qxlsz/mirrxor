@@ -362,14 +362,17 @@ class MachOParserTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("swiftc") and shutil.which("lipo"), "Requires swiftc and lipo")
     def test_real_camera_swift_compile_and_install_name_advisory(self):
-        camera_src = REPO_ROOT / "mac_app" / "Camera.swift"
+        camera_srcs = [
+            str(REPO_ROOT / "mac_app" / "Camera.swift"),
+            str(REPO_ROOT / "mac_app" / "CameraISPGuard.swift"),
+        ]
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / ".private").mkdir()
             # Reproduce Build.command's exact swiftc invocation in an isolated temp dir.
             subprocess.run(
                 ["swiftc", "-O", "-emit-library", "-target", "arm64-apple-macos15.0",
-                 "-o", ".private/Camera.dylib", str(camera_src)],
+                 "-o", ".private/Camera.dylib", *camera_srcs],
                 cwd=d, check=True, capture_output=True,
             )
             built = d / ".private" / "Camera.dylib"
@@ -394,7 +397,7 @@ class MachOParserTests(unittest.TestCase):
             subprocess.run(
                 ["swiftc", "-O", "-emit-library", "-target", "arm64-apple-macos15.0",
                  "-Xlinker", "-install_name", "-Xlinker", "@rpath/Camera.dylib",
-                 "-o", str(clean_dylib), str(camera_src)],
+                 "-o", str(clean_dylib), *camera_srcs],
                 cwd=d, check=True, capture_output=True,
             )
             shutil.copy2(clean_dylib, app / "Contents" / "Frameworks" / "Camera.dylib")
@@ -555,6 +558,7 @@ case "$call" in *"$FAIL"*) exit 1;; esac
         for module in (
             "mac_app.test_mlx_guardrails",
             "mac_app.test_awb_guard",
+            "mac_app.test_camera_isp_guard",
             "mac_app.test_loop",
             "mac_app.test_close",
             "mac_app.test_comparison",
@@ -634,7 +638,12 @@ case "$call" in *"$FAIL"*) exit 1;; esac
             d = Path(tmp)
             (d / ".private").mkdir()
             (d / "mac_app").mkdir()
-            shutil.copy2(REPO_ROOT / "mac_app" / "Camera.swift", d / "mac_app" / "Camera.swift")
+            for tok in tokens:
+                if tok.endswith(".swift"):
+                    src = REPO_ROOT / tok
+                    dst = d / tok
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src, dst)
             subprocess.run(tokens, cwd=d, check=True, capture_output=True, text=True)
 
             built = d / ".private" / "Camera.dylib"

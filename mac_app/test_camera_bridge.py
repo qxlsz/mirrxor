@@ -63,7 +63,7 @@ class CameraBridge(unittest.TestCase):
         cls.addClassCleanup(folder.cleanup)
         cls.root, here = Path(folder.name), Path(__file__).parent
         subprocess.run(["swiftc", "-emit-library", "-target", "arm64-apple-macos15.0", "-o", cls.root/"Camera.dylib",
-                        here/"Camera.swift", here/"test_camera_bridge.swift"], check=True, capture_output=True)
+                        here/"Camera.swift", here/"CameraISPGuard.swift", here/"test_camera_bridge.swift"], check=True, capture_output=True)
 
     def setUp(self):
         _SyntheticProcess.instances.clear()

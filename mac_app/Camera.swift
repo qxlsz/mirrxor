@@ -56,6 +56,8 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     let session = AVCaptureSession()
     let queue = DispatchQueue(label: "MirrXor.video")
     let lock = NSLock()
+    let ispLock = NSLock()
+    let ispGuard = CameraISPGuard()
     var frame: CVPixelBuffer?
     var stamp = 0.0
     var presentationTime: Double?
@@ -68,6 +70,7 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     var activeOutput: AVCaptureVideoDataOutput?
     var observers: [NSObjectProtocol] = []
     var device: AVCaptureDevice?
+    var ispStatusJSON: Data?
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
@@ -112,6 +115,7 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         interrupted = false
         disconnected = false
         device = nil
+        ispStatusJSON = nil
         let existingObservers = observers
         observers.removeAll()
         lock.unlock()
@@ -122,6 +126,9 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         if session.isRunning {
             session.stopRunning()
         }
+        ispLock.lock()
+        ispGuard.restoreOnTeardown()
+        ispLock.unlock()
         session.beginConfiguration()
         for input in session.inputs {
             session.removeInput(input)
@@ -182,12 +189,18 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         session.addOutput(output)
         session.commitConfiguration()
 
+        ispLock.lock()
+        let ispEvent = ispGuard.applySessionGuards(avDevice: selected, avInput: input)
+        let initialISPData = try? ispEvent.toJSONData(prettyPrinted: false)
+        ispLock.unlock()
+
         let uptime = ProcessInfo.processInfo.systemUptime
         lock.lock()
         generation &+= 1
         let sessionGen = generation
         device = selected
         activeOutput = output
+        ispStatusJSON = initialISPData
         wallOffset = Date().timeIntervalSince1970 - uptime
         active = true
         lock.unlock()
@@ -239,6 +252,36 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
             return -1
         }
         return 1
+    }
+
+    func readISPStatusJSON(_ buffer: UnsafeMutablePointer<UInt8>, _ capacity: Int) -> Int {
+        lock.lock()
+        let isActive = active
+        let currentDevice = device
+        let cached = ispStatusJSON
+        lock.unlock()
+
+        guard isActive else { return 0 }
+        let data: Data?
+        if let currentDevice {
+            ispLock.lock()
+            let event = ispGuard.evaluateStatus(avDevice: currentDevice)
+            let fresh = try? event.toJSONData(prettyPrinted: false)
+            ispLock.unlock()
+            if let fresh {
+                lock.lock()
+                if active, device === currentDevice {
+                    ispStatusJSON = fresh
+                }
+                lock.unlock()
+            }
+            data = fresh ?? cached
+        } else {
+            data = cached
+        }
+        guard let data, data.count <= capacity else { return 0 }
+        data.copyBytes(to: buffer, count: data.count)
+        return data.count
     }
 }
 
@@ -318,6 +361,11 @@ public func readFrame(_ dst: UnsafeMutableRawPointer, _ capacity: Int,
     info[0] = Double(w)
     info[1] = Double(h)
     return 1
+}
+
+@_cdecl("pulse_isp_status")
+public func ispStatus(_ buffer: UnsafeMutablePointer<UInt8>, _ capacity: Int) -> Int {
+    camera.readISPStatusJSON(buffer, capacity)
 }
 
 @_cdecl("pulse_close")
