@@ -136,4 +136,21 @@ All eight gates must be evaluated **once** on the final trained weights and repo
     7. `c7`: `Conv1d(8 -> 1, k=1, pad=0, dil=1, bias=False)` → `freq_head(mode="waveform")`
   - Anti-overfit real-human anchor (`7.5%` of pool, strong gain/ROI/noise jitter, `weight_decay=3e-4`, `90` epochs), boosted `neg_phase_jump_bvp` (`~9%` of pool) & `neg_block_shuffle_pulse` (`~5%` of pool) & `weak_dark` (`20%` of synthetic positives), and brand-new completely untouched **Lock v3 fresh unseen seed blocks** (`71000..71099` positives, `71000..71999` 13,000 negatives / 5,000 shared noise, `72000..72031` 32-case parity, `browser-v2-lock3-unseen` 720-window flicker probe). All G1–G8 acceptance thresholds remain strictly unchanged.
 
+---
+
+## 8. Preregistered Lock v4 Amendment (Committed Before Final Training)
+
+- **Lock v3 empirical finding & root-cause synthesis:** Lock v3 passed G2 (`2/720` N1a, `1/720` unseen), G5 (`32/32` `0.00e+00`, `4.23 ms`), G7, and G8, plus `100/100` dark skin, `100/100` VFR, `0/5,000` smix, `0/600` N5, `0/200` D0, `1/4,000` still faces, and `5/800` ramps. Across Locks v1–v3, placing `ReLU` at Layer 1 consistently clipped negative-drift half-cycles of weak noisy real pulses (`MCD-rPPG` held-out `9/11` vs `22/23` in `v1`, `N4 D = 123/200` vs `192/200` in `v1`) and chopped phase-continuous pulses into short bursts resembling `neg_phase_jump_bvp` (`50/13,000`). A dev-only check confirmed that keeping smooth `GELU(tanh)` through `c1..c4` (so slow chromatic drift is removed cleanly before gating) and placing `ReLU` on `c5..c6` (`dil=16, 32`) restores weak dark-skin SNR (`+10%` at epoch 35) and pulse+flicker yield while preserving `0%` weak-flicker rejection.
+- **Lock v4 final architecture & pool lock (committed prior to Lock v4 training):**
+  - `BrowserV2Net` (`2,342` float32 params = **`9,368 bytes = 9.15 KB`** << `64 KB`, RF `129` frames = `4.30 s`, measured Node latency **`3.84 ms` CPU / `3.85 ms` wall**):
+    1. `c1`: `Conv1d(9 -> 14, k=5, pad=2, dil=1, bias=False)` → `GELU(tanh)`
+    2. `c2`: `Conv1d(14 -> 12, k=3, pad=2, dil=2, bias=False)` → `GELU(tanh)`
+    3. `c3`: `Conv1d(12 -> 10, k=3, pad=4, dil=4, bias=False)` → `GELU(tanh)`
+    4. `c4`: `Conv1d(10 -> 10, k=3, pad=8, dil=8, bias=False)` → `GELU(tanh)`
+    5. `c5`: `Conv1d(10 -> 10, k=3, pad=16, dil=16, bias=False)` → `ReLU`
+    6. `c6`: `Conv1d(10 -> 8, k=3, pad=32, dil=32, bias=False)` → `ReLU`
+    7. `c7`: `Conv1d(8 -> 1, k=1, pad=0, dil=1, bias=False)` → `freq_head(mode="waveform")`
+  - Training schedule: `110` epochs, `neg_w` ramping `0.05 -> 2.10` (matching `v1`'s proven `2.2` negative pressure), dev selection including weak-A1 flicker (`0.1%–0.2%` grey/white-3000K/blue-5000K on dev seeds), and brand-new completely untouched **Lock v4 fresh unseen seed blocks** (`81000..81099` positives, `81000..81999` 13,000 negatives / 5,000 shared noise, `82000..82031` 32-case parity, `browser-v2-lock4-unseen` 720-window flicker probe). All G1–G8 acceptance thresholds remain strictly unchanged.
+
+
 
