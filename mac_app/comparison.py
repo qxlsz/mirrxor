@@ -1,7 +1,7 @@
 """Allowlisted, relative-time snapshots of a consented comparison session."""
 import json
 import math
-import os
+from .atomic_export import new_export
 
 from .session import MAX_LAG, TYPED
 
@@ -46,12 +46,21 @@ def snapshot(session, *, research=False, public=False):
                                 uncertainty="typing time, possible repeat" if w.typed
                                 else "unknown Watch clock offset and measurement interval")
         rows.append(row)
-    return json.dumps(dict(schema_version=1, decoder="Experimental POS" if public else "Pulse v0.4",
+    extra = {}
+    if session.capture_summary is not None:
+        summary = session.capture_summary.to_dict()
+        extra["capture"] = dict(
+            start_s=number(session.capture_start - origin, 86400*365),
+            end_s=number(session.capture_end - origin, 86400*365),
+            **{key: value for key, value in summary.items()
+               if key.endswith(("_seconds", "_cause_counts"))})
+    return json.dumps(dict(schema_version=1, decoder="Experimental POS" if public else "MirrXor v0.4",
                            purpose="research handback" if research else "local only",
                            camera_category=session.camera_category, max_lag_s=MAX_LAG,
-                           windows=rows), allow_nan=False, indent=2) + "\n"
+                           windows=rows, **extra), allow_nan=False, indent=2) + "\n"
 
 
 def save_new(filename, preview):
-    with open(filename, "x", encoding="utf-8", opener=lambda p, f: os.open(p, f, 0o600)) as out:
-        out.write(preview)
+    with new_export(filename) as out:
+        if out.write(preview) != len(preview):
+            raise OSError("Incomplete trace")

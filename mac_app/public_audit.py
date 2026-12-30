@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import sys
+import plistlib
 
 WEIGHTS = {".safetensors", ".gguf", ".pt", ".pth", ".onnx", ".ckpt", ".npz",
            ".npy", ".mlmodel", ".mlpackage", ".weights", ".tflite", ".h5", ".bin"}
@@ -10,8 +11,19 @@ WEIGHTS = {".safetensors", ".gguf", ".pt", ".pth", ".onnx", ".ckpt", ".npz",
 def audit_python(executable, markers):
     from PyInstaller.archive.readers import CArchiveReader
 
+    contents = executable.parent.parent
+    info = plistlib.loads((contents / "Info.plist").read_bytes())
+    if (any(info.get(key) != "MirrXor" for key in
+            ("CFBundleName", "CFBundleDisplayName", "CFBundleExecutable"))
+            or info.get("CFBundleShortVersionString") != "0.4.1"
+            or not info.get("NSLocalNetworkUsageDescription")):
+        raise ValueError("Incorrect public metadata")
+    if (contents / "Resources/mac_app/updater.py").read_bytes() != Path(__file__).with_name("updater.py").read_bytes():
+        raise ValueError("Updater source mismatch")
     archive = CArchiveReader(str(executable))
     modules = archive.open_embedded_archive("PYZ.pyz")
+    if "mac_app.updater" not in modules.toc or b"Built by Blood" not in modules.extract("mac_app.charts", raw=True):
+        raise ValueError("Missing updater or attribution")
     allowed = {"macpulse", "macpulse.stream", "macpulse.features", "macpulse.pos_decoder"}
     if {m for m in modules.toc if m.split(".")[0] == "macpulse"} != allowed:
         raise ValueError("Unexpected pulse modules in executable")
@@ -23,7 +35,7 @@ def audit_python(executable, markers):
 
 def audit(root):
     root = Path(root).resolve()
-    app = root / "Pulse.app"
+    app = root / "MirrXor.app"
     link = root / "Applications"
     if not link.is_symlink() or os.readlink(link) != "/Applications":
         raise ValueError("Invalid drag-install target")
@@ -53,7 +65,7 @@ def audit(root):
                     if any(m in data for m in markers):
                         raise ValueError(f"Local build path: {path}")
                     previous = data[-max(map(len, markers)):]
-    audit_python(app / "Contents/MacOS/Pulse", markers)
+    audit_python(app / "Contents/MacOS/MirrXor", markers)
     print("Public audit passed: 0 weight files, 0 private or local build paths")
 
 

@@ -3,7 +3,6 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QLabe
                                QPlainTextEdit, QPushButton, QVBoxLayout)
 
 from .comparison import CAMERAS, save_new, snapshot
-from .session import Session
 
 
 def comparison(ui):
@@ -72,7 +71,7 @@ def comparison(ui):
         if not dialog.exec() or ui.session is not session or ui.proc:
             return
         if not session.camera_category:
-            ui.session = Session(category.currentText(), signal.isChecked())
+            ui.arm_trace(category.currentText(), signal.isChecked())
             ui.note = "Trace on for this session. Reset to discard."
         else:
             path, _ = QFileDialog.getSaveFileName(ui, "Save locally", "comparison.json", "JSON (*.json)")
@@ -81,7 +80,7 @@ def comparison(ui):
                     save_new(path, preview.toPlainText())
                     ui.note = "Trace saved locally. Delete the file separately in Finder."
                 except OSError:
-                    ui.note = "Save failed. Choose a new writable filename."
+                    ui.note = "Save failed. No new file saved. Check disk space and filename."
         ui.controls()
     finally:
         ui.trace_dialog = None

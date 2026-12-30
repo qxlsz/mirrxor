@@ -152,7 +152,7 @@ class CameraStatusControllerTransitionTests(TestCase):
         self.assertIn("macOS prompt", pending.guidance)
         self.assertIn("no microphone", pending.note.lower())
         self.assertEqual(ctrl.status_headline(live=True, result={}), "Permission pending")
-        self.assertIn("Allow camera access for Pulse", ctrl.guidance(live=True, result={}))
+        self.assertIn("Allow camera access for MirrXor", ctrl.guidance(live=True, result={}))
 
         live = ctrl.on_first_frame()
         self.assertFalse(live.permission_pending)
@@ -190,8 +190,8 @@ class CameraStatusControllerTransitionTests(TestCase):
         self.assertEqual(restart.permission_status, PermissionStatus.AUTHORIZED)
         self.assertTrue(restart.relaunch_required)
         self.assertEqual(restart.status_label, "Restart required")
-        self.assertIn("Quit and reopen Pulse", restart.guidance)
-        self.assertIn("Quit and reopen Pulse", restart.note)
+        self.assertIn("Quit and reopen MirrXor", restart.guidance)
+        self.assertIn("Quit and reopen MirrXor", restart.note)
         self.assertFalse(restart.can_start)
 
         # Start remains blocked until relaunch completes.
@@ -662,7 +662,7 @@ class DashboardSyntheticUxTests(TestCase):
                  patch.object(app_mod.native, "auth_status", side_effect=AssertionError("auth_status called during init")):
                 win = app_mod.Dashboard()
             try:
-                # Force bundled host env for deterministic Pulse naming.
+                # Force bundled host env for deterministic MirrXor naming.
                 win.camera_status = CameraStatusController(env=make_host_environment(frozen=True))
 
                 # 1. Refresh discovers a camera with not_determined auth status (no prompt).
@@ -702,7 +702,7 @@ class DashboardSyntheticUxTests(TestCase):
                      patch.object(app_mod.native, "auth_status", return_value=BRIDGE_AUTH_AUTHORIZED):
                     win.find()
                 self.assertEqual(win.status_headline(), "Restart required")
-                self.assertIn("Quit and reopen Pulse", win.guidance())
+                self.assertIn("Quit and reopen MirrXor", win.guidance())
                 self.assertFalse(win.action.isEnabled())
 
                 # 6. Injected APP_RELAUNCHED clears relaunch_required -> Start succeeds.

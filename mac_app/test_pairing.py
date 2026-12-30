@@ -18,7 +18,7 @@ import sqlite3
 import tempfile
 from threading import RLock
 from unittest import TestCase
-from unittest.mock import Mock, mock_open, patch
+from unittest.mock import Mock, patch
 
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
@@ -377,9 +377,10 @@ class Provisional(Pairing):
             "RESEARCH ONLY   ·   May be inaccurate", "2 provisional pairs (not accuracy)", "Capture coverage (not accuracy)"])
         self.assertIn("1 typed left out", drawn)
         self.assertRegex(drawn, r"History .* Provisional")
-        with patch("mac_app.session.open", mock_open(), create=True) as opened:
-            desk.session.export("pairs.csv")
-        text = "".join(call.args[0] for call in opened().write.call_args_list)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "pairs.csv")
+            desk.session.export(path)
+            text = path.read_text()
         reasons = {row["source"]: row["provisional_because"] for row in csv.DictReader(io.StringIO(text))}
         self.assertEqual(reasons, {
             "CSV": "Watch clock not checked against this Mac",

@@ -440,8 +440,8 @@ class CameraStatusUI(TestCase):
         self.auth_mock.return_value = native.AUTH_AUTHORIZED
         ui.find()
         self.assertEqual(ui.status_headline(), "Restart required")
-        self.assertIn("Quit and reopen Pulse", ui.guidance())
-        self.assertIn("Quit and reopen Pulse", ui.note)
+        self.assertIn("Quit and reopen MirrXor", ui.guidance())
+        self.assertIn("Quit and reopen MirrXor", ui.note)
         self.assertFalse(ui.action.isEnabled())
         self._render()
 

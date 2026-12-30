@@ -1,4 +1,4 @@
-"""Offline Mac preflight for MirrXor Pulse camera readiness.
+"""Offline Mac preflight for MirrXor camera readiness.
 
 Pure injected states only: this module never enumerates devices, never queries
 the host OS or hardware, never imports AVFoundation/ctypes/subprocess/os/sys,
@@ -230,7 +230,7 @@ class HostEnvironment:
     metal_available: bool = True
     camera_bridge_present: bool = True
     run_mode: RunMode = RunMode.BUNDLED_APP
-    host_app_name: str = "Pulse"
+    host_app_name: str = "MirrXor"
     has_camera_usage_description: bool = True
     has_continuity_plist_key: bool = True
     mac_form_factor: MacFormFactor = MacFormFactor.UNKNOWN
@@ -811,9 +811,9 @@ def check_compatibility(env: HostEnvironment) -> tuple[CheckFinding, ...]:
                 title="Running under Rosetta translation instead of native Apple Silicon",
                 detail=(
                     f"Injected process architecture '{arch or 'unknown'}' is Rosetta-translated. "
-                    "MirrXor Pulse requires native arm64 execution for Camera.dylib and MLX Metal."
+                    "MirrXor requires native arm64 execution for Camera.dylib and MLX Metal."
                 ),
-                action="Launch the native arm64 Pulse.app build or native arm64 Python 3.13 without Rosetta.",
+                action="Launch the native arm64 MirrXor.app build or native arm64 Python 3.13 without Rosetta.",
                 sources=("support_apple_silicon",),
             )
         )
@@ -826,7 +826,7 @@ def check_compatibility(env: HostEnvironment) -> tuple[CheckFinding, ...]:
                 title="Apple Silicon (arm64) Mac required",
                 detail=(
                     f"Injected CPU architecture is '{arch or 'unknown'}'. "
-                    "Pulse.app and its MLX Metal ranker target arm64 Apple silicon Macs only."
+                    "MirrXor.app and its MLX Metal ranker target arm64 Apple silicon Macs only."
                 ),
                 action="Use a Mac with Apple silicon (M-series) rather than an Intel-based Mac.",
                 sources=("support_apple_silicon",),
@@ -839,7 +839,7 @@ def check_compatibility(env: HostEnvironment) -> tuple[CheckFinding, ...]:
                 category="hardware",
                 severity=Severity.OK,
                 title="Apple Silicon (arm64) architecture supported",
-                detail="Native arm64 matches the Pulse.spec target architecture.",
+                detail="Native arm64 matches the MirrXor target architecture.",
                 sources=("support_apple_silicon",),
             )
         )
@@ -855,7 +855,7 @@ def check_compatibility(env: HostEnvironment) -> tuple[CheckFinding, ...]:
                 title="macOS version missing or invalid",
                 detail=(
                     f"Could not parse injected macOS version {env.macos_version!r}. "
-                    "Failing closed because Pulse targets macOS 15.0 or newer."
+                    "Failing closed because MirrXor targets macOS 15.0 or newer."
                 ),
                 action=f"Confirm the Mac runs macOS {min_major}.{min_minor} or newer.",
                 sources=("av_device_continuity",),
@@ -876,7 +876,7 @@ def check_compatibility(env: HostEnvironment) -> tuple[CheckFinding, ...]:
                 title=f"macOS {min_major}.{min_minor} or newer required",
                 detail=(
                     f"Injected macOS version {parsed_os[0]}.{parsed_os[1]}.{parsed_os[2]} is below "
-                    f"Pulse.spec LSMinimumSystemVersion {min_major}.{min_minor}.{extra}"
+                    f"Bundle LSMinimumSystemVersion {min_major}.{min_minor}.{extra}"
                 ),
                 action=f"Upgrade to macOS {min_major}.{min_minor} (Sequoia) or newer on an Apple silicon Mac.",
                 sources=("av_device_external", "av_device_continuity"),
@@ -928,8 +928,8 @@ def check_compatibility(env: HostEnvironment) -> tuple[CheckFinding, ...]:
                 category="bundle",
                 severity=Severity.BLOCKER,
                 title="Native Camera.dylib bridge missing",
-                detail="Pulse requires the compiled arm64 AVFoundation bridge (Camera.dylib) to list or read cameras.",
-                action="Rebuild locally with mac_app/Build.command or restore the private Pulse.app bundle.",
+                detail="MirrXor requires the compiled arm64 AVFoundation bridge (Camera.dylib) to list or read cameras.",
+                action="Rebuild locally with mac_app/Build.command or restore the private MirrXor.app bundle.",
                 sources=("av_auth_request_macos",),
             )
         )
@@ -946,7 +946,7 @@ def check_compatibility(env: HostEnvironment) -> tuple[CheckFinding, ...]:
                         "macOS terminates bundled apps that check or request camera access without "
                         "NSCameraUsageDescription in Info.plist."
                     ),
-                    action="Ensure Pulse.spec includes NSCameraUsageDescription and rebuild the bundle.",
+                    action="Ensure the app bundle includes NSCameraUsageDescription and rebuild the bundle.",
                     sources=("plist_camera_usage", "av_auth_request_macos"),
                 )
             )
@@ -961,7 +961,7 @@ def check_compatibility(env: HostEnvironment) -> tuple[CheckFinding, ...]:
                         "Without NSCameraUseContinuityCameraDeviceType=True, macOS 14+ Continuity Camera "
                         "discovery via .continuityCamera may warn or omit iPhone cameras."
                     ),
-                    action="Include NSCameraUseContinuityCameraDeviceType: True in Pulse.spec before using Continuity Camera.",
+                    action="Include NSCameraUseContinuityCameraDeviceType: True in the app bundle before using Continuity Camera.",
                     sources=("av_device_continuity", "av_supporting_continuity"),
                 )
             )
@@ -975,7 +975,7 @@ def check_compatibility(env: HostEnvironment) -> tuple[CheckFinding, ...]:
                 title=f"Source run attributes camera permission to {host_label}",
                 detail=(
                     f"When launching from source, macOS records camera permission under the launching host "
-                    f"({host_label}) rather than Pulse.app. Pulse never requests microphone access."
+                    f"({host_label}) rather than MirrXor.app. MirrXor never requests microphone access."
                 ),
                 action=f"If camera access is denied, check {host_label} in System Settings -> Privacy & Security -> Camera.",
                 sources=("support_camera_privacy", "av_auth_request_macos"),
@@ -992,7 +992,7 @@ def check_permission(
     """Evaluate injected permission state. Returns (findings, can_prompt, can_open)."""
     status = _coerce_permission_status(state.status)
     target_app = (
-        "Pulse"
+        "MirrXor"
         if env.run_mode == RunMode.BUNDLED_APP
         else (env.host_app_name or "Terminal or Python").strip()
     )
@@ -1068,7 +1068,7 @@ def check_permission(
                         title="Waiting for explicit consent before requesting camera access",
                         detail=(
                             "AVAuthorizationStatus.notDetermined has not been prompted yet. "
-                            "MirrXor Pulse must never request camera access until the user consents."
+                            "MirrXor must never request camera access until the user consents."
                         ),
                         action="Confirm you are alone and give explicit consent (I consent -> Start) to trigger the one-time macOS prompt.",
                         sources=("av_auth_status", "av_request_access", "av_auth_request_macos"),
@@ -1217,7 +1217,7 @@ def camera_choice_guide(
             tradeoffs=(
                 "USB-tethered Continuity charges the iPhone and avoids wireless interference; wireless can drop if Wi-Fi/Bluetooth or Hotspot settings conflict.",
                 continuity_watch_note,
-                "Unlocking or moving the iPhone pauses/disconnects the feed, which stops Pulse capture and discards the current 20-second window.",
+                "Unlocking or moving the iPhone pauses/disconnects the feed, which stops MirrXor capture and discards the current 20-second window.",
             ),
             sources=(
                 "support_continuity_camera",
@@ -1327,7 +1327,7 @@ def _diagnose_continuity_setup(
                 severity=Severity.WARNING,
                 title="iOS 16 detected; iOS 17+ aligns with AVCaptureDevice.DeviceType.continuityCamera",
                 detail="Apple introduced Continuity Camera in iOS 16, and the dedicated .continuityCamera device type API in macOS 14 / iOS 17.",
-                action="If the iPhone does not appear in Pulse, update iOS to 17 or newer or use a USB webcam.",
+                action="If the iPhone does not appear in MirrXor, update iOS to 17 or newer or use a USB webcam.",
                 sources=("support_continuity_camera", "av_device_continuity"),
             )
         )
@@ -1443,7 +1443,7 @@ def _diagnose_continuity_setup(
                 severity=Severity.WARNING,
                 title="App bundle lacks NSCameraUseContinuityCameraDeviceType",
                 detail="Continuity Camera discovery on macOS 14+ expects NSCameraUseContinuityCameraDeviceType in Info.plist.",
-                action="Rebuild with NSCameraUseContinuityCameraDeviceType enabled in Pulse.spec.",
+                action="Rebuild with NSCameraUseContinuityCameraDeviceType enabled in the app bundle.",
                 sources=("av_device_continuity", "av_supporting_continuity"),
             )
         )
@@ -1573,7 +1573,7 @@ def evaluate_cameras(inp: PreflightInput) -> CameraAdvice:
                     category="camera",
                     severity=Severity.ACTION,
                     title=f"Selected camera '{selected_cam.name}' is disconnected",
-                    detail="Pulse stops capture when the active camera disconnects.",
+                    detail="MirrXor stops capture when the active camera disconnects.",
                     action="Reconnect the camera, click Refresh, and re-select it before starting.",
                     sources=("av_device_external", "support_continuity_camera"),
                 )

@@ -67,7 +67,7 @@ def settings(ui):
             ui.active = False
             ui.note = "Profile unavailable. Check local storage."
             ask_erase(ui, profile, "The saved profile is unreadable. It may be damaged or "
-                                   "in use by another copy of Pulse.\n\n")
+                                   "in use by another copy of MirrXor.\n\n")
             return
         box = QMessageBox(ui)
         box.setWindowTitle("Personal pulse experiment")

@@ -29,10 +29,8 @@ DISPLAY_DIPS = frozenset(("awb_step", "weak_consensus", "weak_peak", "competing_
 class Dashboard(QWidget):
     def __init__(self, *, public=False):
         super().__init__()
-        self.setWindowTitle("MirrXor Pulse  ·  Research only")
+        self.setWindowTitle("MirrXor")
         self.public = public
-        if public:
-            self.setWindowTitle("MirrXor Pulse v4  ·  Experimental local POS  ·  Research only")
         self.setMinimumSize(960, 644)
         self.resize(charts.WIDTH, charts.HEIGHT)
         self.items = []
@@ -94,6 +92,12 @@ class Dashboard(QWidget):
         self.save = self.button("Pairs UTC", self.export_csv, 727, 648, 102)
         self.save.setToolTip("Private CSV includes absolute dates. Use Trace for research.")
         self.train = self.button("Personalize", self.personalize, 835, 648, 122)
+        if public:
+            from .settings_ui import Updates, consent
+            self.train.hide()
+            self.updates = Updates(self)
+            self.update_button = self.button("Updates…", self.updates.show, 835, 648, 122)
+            self.button("Settings && Consent", lambda: consent(self), 155, 19, 190)
         self.button("Reset", self.reset, 963, 648, 93)
         self.reset()
         self.timer = QTimer(self, interval=100)
@@ -297,7 +301,11 @@ class Dashboard(QWidget):
                 self.find()
                 return
             start_note = "Type current Watch BPM. Timed from your first key, so pairs stay provisional."
-        if self._clock_discontinuity:
+        offset = time.time() - time.monotonic()
+        if self._clock_discontinuity or (self.session_offset is not None and
+                                        abs(offset - self.session_offset) > 1):
+            start_note = "Clock changed. Starting a new session with Trace off."
+            self._pause_profile()
             self._clock_discontinuity = False
             if self.trace_dialog:
                 self.trace_dialog.reject()
@@ -306,8 +314,10 @@ class Dashboard(QWidget):
             self.elapsed = 0
             self.quality.reset()
         self._active_device_uid = selected_uid
-        self.offset = time.time() - time.monotonic()
+        self.offset = self.session_offset = offset
         self.started = time.monotonic()
+        if self.session.camera_category and self.session.capture_start is None:
+            self.session.capture_start = self.started + offset
         self.quality.record_start(self.started, permission_pending=self.camera_status.permission_pending)
         self.last_frame = None
         self._last_display = None
@@ -338,7 +348,13 @@ class Dashboard(QWidget):
         self.watch_stamp = None
         self.watch_state = "Offline"
         self.camera_status.on_stop()
-        self.quality.record_stop(time.monotonic(), reason)
+        stopped = time.monotonic()
+        self.quality.record_stop(stopped, reason)
+        if self.proc and self.session.camera_category:
+            if self.session.capture_start is None:
+                self.session.capture_start = self.started + self.offset
+            self.session.capture_end = stopped + self.offset
+            self.session.capture_summary = self.quality.summary()
         proc, self.proc = self.proc, None
         self._active_device_uid = None
         if proc:
@@ -358,6 +374,13 @@ class Dashboard(QWidget):
         self.note = reason
         self.controls()
 
+    def arm_trace(self, category, signal):
+        self.session = Session(category, signal)
+        self.session_offset = time.time() - time.monotonic()
+        self._clock_discontinuity = False
+        self.quality.reset()
+        self.elapsed = 0
+
     def comparison(self):
         from .comparison_ui import comparison
         comparison(self)
@@ -369,6 +392,7 @@ class Dashboard(QWidget):
         self._session_device_uid = None
         self._last_selected_device_uid = None
         self._clock_discontinuity = False
+        self.session_offset = None
         self.elapsed = 0
         self.camera_status.on_reset()
         snap = self.camera_status.snapshot()
@@ -630,14 +654,15 @@ class Dashboard(QWidget):
         self.controls()
 
     def export_csv(self):
+        session = self.session
         path, _ = QFileDialog.getSaveFileName(self, "Private pairs with absolute dates — local use only",
-                                              "pulse-pairs.csv", "CSV (*.csv)")
-        if path:
+                                              "MirrXor-pairs.csv", "CSV (*.csv)")
+        if path and self.session is session:
             try:
                 self.session.export(path)
                 self.note = "Paired measurements saved."
             except OSError:
-                self.note = "Choose a new writable filename. Existing files are preserved."
+                self.note = "Save failed. No new file saved. Check disk space and filename."
             self.update()
 
     def watch_status(self):
@@ -742,8 +767,10 @@ class Dashboard(QWidget):
 
 def main(*, public=False):
     app = QApplication(sys.argv)
-    app.setApplicationName("MirrXor Pulse")
+    app.setApplicationName("MirrXor")
     win = Dashboard(public=public)
     app.aboutToQuit.connect(win.reset)
     win.show()
+    if public:
+        win.updates.startup()
     return app.exec()

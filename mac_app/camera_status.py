@@ -63,7 +63,7 @@ def make_host_environment(
     if frozen:
         return HostEnvironment(
             run_mode=RunMode.BUNDLED_APP,
-            host_app_name="Pulse",
+            host_app_name="MirrXor",
             camera_bridge_present=camera_bridge_present,
         )
     return HostEnvironment(
@@ -76,7 +76,7 @@ def make_host_environment(
 def target_app_name(env: HostEnvironment) -> str:
     """Return the app name macOS TCC attributes camera access to."""
     if env.run_mode == RunMode.BUNDLED_APP:
-        return "Pulse"
+        return "MirrXor"
     return (env.host_app_name or "Terminal or Python").strip() or "Terminal or Python"
 
 

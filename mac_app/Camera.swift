@@ -54,7 +54,7 @@ public func authStatus() -> Int32 {
 // A single latest frame. Never create an audio input or a file output.
 private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
-    let queue = DispatchQueue(label: "Pulse.video")
+    let queue = DispatchQueue(label: "MirrXor.video")
     let lock = NSLock()
     var frame: CVPixelBuffer?
     var stamp = 0.0

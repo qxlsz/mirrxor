@@ -1,8 +1,10 @@
-# Pulse for Apple Silicon
+# MirrXor for Apple Silicon
+
+**Built by Blood** · Public release 0.4.1 · macOS 15 or newer
 
 **Research only.** The camera estimate can be wrong even when the window passes every check. Do not use it for health decisions, monitoring, or identifying anyone. Only run alone with informed consent. Face detection can miss a bystander. Stop before anyone enters the frame.
 
-## Public v4 DMG for Apple Silicon
+## Public DMG for Apple Silicon
 
 The public build runs experimental local POS (plane-orthogonal-to-skin).
 The spectrum shows normalized POS power. It shares camera quality checks
@@ -20,6 +22,50 @@ or Fresh time. Face loss, detected motion or replay and stopping clear it.
 Face detection cannot guarantee detection of every person change.
 See [first run](README-First-Run.txt) for installation and Gatekeeper.
 
+### Settings & Consent
+
+Click **Refresh**, choose a camera and select **I consent · Start**. Allow about
+20 seconds for an estimate. **Settings & Consent** in the header separates
+session controls from the update preference.
+
+- **On this Mac.** Frames are processed in memory. No video or audio is saved.
+  Estimates and comparison pairs you choose to add by typing, importing CSV or
+  linking a phone stay in memory. **Comparison trace** is off by default.
+  Before Start, choose a camera category and separately choose whether to include
+  centered green signal samples. This adds numeric windows, quality, withheld
+  reasons and provisional Watch comparisons for this session.
+- **Saving.** Stop and open **Preview**. Review the JSON including relative
+  capture boundaries, durations and interruption counts. The research checkbox
+  starts clear every time. **Pairs UTC** separately saves a CSV with absolute
+  dates. Choose a new filename in a private, unsynced folder. A synced folder
+  can send your file to another service. MirrXor never uploads traces or
+  feedback. Send a copy yourself only if you consent to sharing it.
+- **Erasing.** Reset, hide, minimize or close to discard session data and turn
+  off Trace. Delete saved JSON and CSV files in Finder and empty Trash. Manage
+  backups, synced files and copies already shared separately.
+- **Off this Mac.** Nothing by default. During capture, **Link iPhone** opens
+  a local listener only after you choose a private network. On trusted local
+  Wi-Fi the phone sends BPM and timestamps to the Mac. The Mac replies with
+  connection acknowledgements. End link or stop capture to disconnect.
+- **Updates.** Use **Check for updates** once or enable **Auto-check updates
+  at launch** in Updates. Uncheck it to stop future automatic checks. Only
+  this preference persists across sessions in MirrXor settings. The offline
+  sandbox and `MIRRXOR_OFFLINE=1` disable both checks and downloads. Checks
+  request `https://mirrxor.com/api/mac-release` over HTTPS. The server sees
+  normal request metadata including your IP, never session data.
+
+The manifest supplies a stable numeric `version` (major.minor.patch), a DMG
+`url` and a 64-digit hexadecimal `sha256`. Only a newer version enables
+**Download & install update**. Downloads and redirects require HTTPS on
+`mirrxor.com`, `github.com` or `objects.githubusercontent.com`. Each contacted
+host sees your IP address. MirrXor hashes the saved temporary image and opens
+it in Finder only on an exact SHA-256 match. This relies on the HTTPS manifest
+and does not provide independent publisher authentication. Quit MirrXor,
+back up the old app, then drag the verified app into Applications. Restore
+the backup to roll back.
+
+### Building the public image
+
 Use a native Python 3.13 environment with the pinned NumPy, OpenCV, cryptography and
 PySide6 Essentials versions in requirements.txt and PyInstaller 6.22.3
 already installed. With Apple developer command line tools installed, run
@@ -28,7 +74,7 @@ The separate public spec uses temporary build assets. The script verifies
 the staged and read-only mounted copies, including ad hoc signatures,
 weight and build path checks, the Python module inventory, and an offscreen
 synthetic 90 BPM check. It prints the size and SHA-256 of
-`.private/public-dmg/MirrXor-Pulse-Public-arm64.dmg` after ejecting.
+`.private/public-dmg/MirrXor-arm64.dmg` after ejecting.
 Publish only that verified image and checksum. It is unnotarized.
 Run `QT_QPA_PLATFORM=offscreen python -m unittest mac_app.test_public`
 in the full development environment for additional synthetic regressions.
@@ -39,7 +85,7 @@ Quit and delete every older copy first, since old builds do not notice that a pr
 
 1. Connect a USB camera or use the built-in camera. For a Mac Studio with an iPhone, follow [Apple’s Continuity Camera setup](https://support.apple.com/en-us/102546). Use the same Apple Account, enable Continuity Camera, Wi-Fi and Bluetooth, then lock and mount the phone nearby with its rear cameras facing you. For USB, trust the Mac first.
 2. Click **Refresh** to list cameras. Choose the device by name. Refresh again after connecting or reconnecting. Choose **MLX** for safetensors or **GGUF** for the canonical local GGUF. Both run the same frozen ranker on Metal.
-3. Click **I consent · Start** only when ready. On first run the dashboard shows **Permission pending** while macOS prompts for camera access for Pulse. If denied, open **System Settings → Privacy & Security → Camera**, enable Pulse (or Terminal/Python for a source run), then quit and reopen—clicking **Refresh** after changing System Settings shows **Restart required** until the app is relaunched. If restricted by Screen Time, parental controls, or MDM, the dashboard shows **Camera restricted** because it cannot be toggled in System Settings. The app creates no audio input.
+3. Click **I consent · Start** only when ready. On first run the dashboard shows **Permission pending** while macOS prompts for camera access for MirrXor. If denied, open **System Settings → Privacy & Security → Camera**, enable MirrXor (or Terminal/Python for a source run), then quit and reopen—clicking **Refresh** after changing System Settings shows **Restart required** until the app is relaunched. If restricted by Screen Time, parental controls, or MDM, the dashboard shows **Camera restricted** because it cannot be toggled in System Settings. The app creates no audio input.
 4. Stay in even light, facing forward. The mirrored preview marks the sampled forehead and cheek rectangles. The trace shows mean green intensity from valid frames. The lower chart shows model scores by candidate BPM, with an accepted peak highlighted. Scores are not probabilities. The first full window takes 20 seconds. New windows overlap and advance about once per second.
 5. **Pause / Stop** releases the camera, closes the optional listener and discards frames, signal buffers and the current estimate. Numeric session results and any opted-in window traces stay in memory for import and export. Starting again collects a fresh window. **Reset**, minimize, hide or close clears the in-memory session. The app never records video. A detected second face or a disconnect stops capture. Motion, face loss, gaps, weak signal and other failed checks can leave a window blank. Repeated or nearly unchanged optical samples suppress output. A sustained freeze clears the window, including scores and trace. Recovery needs 20 fresh seconds. A camera clock jump or a stall longer than 0.55 seconds after the first frame stops the session. So do sleep, a closed lid and an unplugged or interrupted camera. The camera never starts again by itself. Reconnect if needed and click Start again. After sleep or a clock change, export your pairs first, because Start then begins a new session. To use a different camera, Reset first. The guard is heuristic and cannot guarantee detection of all codec artifacts. Very weak signals can also be rejected.
 
@@ -75,7 +121,7 @@ Each sample targets the first window ending strictly after it, within 1.6 second
 3. After Stop, choose **Preview…** even if no Watch samples matched. Review the complete JSON. The default saves a local-only copy. To prepare a research copy, explicitly check the separate handback box for that export and review again. Both actions write only to a new file you choose. Use a private unsynced folder. Nothing is sent. Measurements can still be sensitive or recognizable. Keep local copies private and use only a separately agreed process for any manual handback.
 4. **Reset**, minimizing, hiding or closing discards the in-memory session and turns off collection. Stop alone preserves it for import. A restart after a clock discontinuity starts a new session, so preview first and use Reset to opt in again. Delete exported files in Finder, empty Trash and handle backups separately.
 
-Schema 1 records Pulse decoder version, purpose and camera category. Each completed evaluation has start and end seconds relative to the first window start, including pauses. A withheld window has null camera BPM and rejection reasons. Interruptions without a completed evaluation produce gaps. Quality is spectral consensus near the selected peak, unavailable when resampling failed. It is not a probability. Optional `green_ac_10hz` averages the three regions and each three consecutive 30 Hz samples, then subtracts the window mean. Adjacent windows repeat most samples.
+Schema 1 records the decoder version, purpose and camera category. Each completed evaluation has start and end seconds relative to the first window start, including pauses. A withheld window has null camera BPM and rejection reasons. Interruptions without a completed evaluation produce gaps. Quality is spectral consensus near the selected peak, unavailable when resampling failed. It is not a probability. Optional `green_ac_10hz` averages the three regions and each three consecutive 30 Hz samples, then subtracts the window mean. Adjacent windows repeat most samples.
 
 A null `watch` means no retained pair. For a match, `observed_s` uses the reported timestamp or first keystroke. `end_minus_observed_s` measures alignment under the 1.6 s rule. `age_at_receipt_s` measures apparent delay at relay polling or CSV import and is unknown for typing. Clock offset and the Watch averaging interval remain unknown. Even a small delay cannot establish alignment. Keep typed comparisons separate and report coverage alongside errors. Run `QT_QPA_PLATFORM=offscreen python -m unittest mac_app.test_comparison` for synthetic examples of reading the export and calculating paired error.
 

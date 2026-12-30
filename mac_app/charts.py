@@ -190,8 +190,9 @@ def draw(ui):
     p.fillRect(ui.rect(), QColor(BG))
     p.scale(ui.width()/WIDTH, ui.height()/HEIGHT)
     r = ui.result
-    label(p, 25, 45, "Pulse", 30, MINT, True)
-    label(p, 119, 44, "Camera × Apple Watch", 20, INK, True)
+    label(p, 25, 45, "MirrXor", 28, MINT, True)
+    if not getattr(ui, "public", False):
+        label(p, 151, 44, "Camera × Apple Watch", 18, INK, True)
     label(p, 380, 43, "RESEARCH ONLY   ·   May be inaccurate", 13, GOLD, True)
     preview(p, ui, r)
     box(p, 24, 420, 466, 276)
@@ -259,4 +260,5 @@ def draw(ui):
     if getattr(ui, "synthetic", False):
         box(p, 47, 130, 147, 26, "#233145", 6)
         label(p, 57, 148, "SYNTHETIC TEST", 13, GOLD, True)
+    label(p, 26, 705, "Built by Blood", 13, SOFT, True)
     p.end()

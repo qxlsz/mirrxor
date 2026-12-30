@@ -132,7 +132,7 @@ class PublicTests(unittest.TestCase):
     def test_distribution(self, inspect_archive):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            app = root / "Pulse.app"
+            app = root / "MirrXor.app"
             app.mkdir()
             (root / "Applications").symlink_to("/Applications")
             (root / "README-First-Run.txt").touch()

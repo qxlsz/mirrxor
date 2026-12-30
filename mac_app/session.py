@@ -1,7 +1,7 @@
 """Ephemeral window ledger. Watch samples never enter the capture process or the profile."""
 import csv
 import math
-import os
+from .atomic_export import new_export
 from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -145,6 +145,7 @@ class Session:
         self.include_signal = bool(camera_category and include_signal)
 
     def reset(self):
+        self.capture_start = self.capture_end = self.capture_summary = None
         self.camera_category = None
         self.include_signal = False
         self.windows = []
@@ -279,9 +280,7 @@ class Session:
         return n, len(rows) - n
 
     def export(self, filename):
-        def private_file(path, flags):
-            return os.open(path, flags, 0o600)
-        with open(filename, "x", encoding="utf-8", newline="", opener=private_file) as f:
+        with new_export(filename) as f:
             writer = csv.writer(f)
             writer.writerow(["window_start_utc", "window_end_utc", "timestamp_utc",
                              "camera_bpm", "watch_bpm", "camera_minus_watch_bpm", "source",
