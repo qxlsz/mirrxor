@@ -1,0 +1,259 @@
+/* MirrXor privacy policy. Same obsidian or alabaster, emblem and self-hosted
+   face as the dashboard (Questrial, SIL OFL 1.1, see fonts/OFL.txt). */
+@font-face {
+  font-family: "Questrial";
+  src: url("/fonts/questrial-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --bg: #08080a;
+  --surface: #101013;
+  --ink: #f4f4f6;
+  --quiet: #a0a0aa;
+  --line: rgba(255, 255, 255, 0.08);
+  --edge: rgba(255, 255, 255, 0.18);
+  --crimson: #e53945;
+  --sans:
+    "Century Gothic", CenturyGothic, "Questrial", "Didact Gothic", Futura,
+    "Avenir Next", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 16px/1.65 var(--sans);
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #faf9f6;
+  --surface: #ffffff;
+  --ink: #0b0b0d;
+  --quiet: #55555e;
+  --line: rgba(9, 9, 11, 0.09);
+  --edge: rgba(9, 9, 11, 0.2);
+  --crimson: #d92d20;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+}
+body {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr) auto;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.bar,
+.brand,
+.foot {
+  display: flex;
+  align-items: center;
+}
+.bar,
+.foot {
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 clamp(20px, 3vw, 44px);
+}
+.bar {
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  gap: 11px;
+  font-size: 19px;
+  letter-spacing: 0.005em;
+  text-decoration: none;
+}
+.mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.mark path {
+  fill: currentColor;
+}
+.mark .gem {
+  fill: var(--crimson);
+}
+.link {
+  font-size: 13px;
+  color: var(--quiet);
+  text-decoration: none;
+}
+.link:hover {
+  color: var(--ink);
+}
+main {
+  padding: clamp(36px, 6vw, 72px) clamp(20px, 3vw, 44px) 72px;
+}
+article {
+  width: min(100%, 46rem);
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+}
+article > * {
+  min-width: 0;
+}
+h1 {
+  font-size: clamp(32px, 5vw, 46px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+h2 {
+  margin-top: 8px;
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+h3 {
+  margin-top: 12px;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--ink);
+}
+p,
+li,
+td {
+  font-size: 15px;
+  color: var(--quiet);
+  overflow-wrap: anywhere;
+}
+strong {
+  font-weight: 400;
+  color: var(--ink);
+}
+ul,
+ol {
+  padding-left: 22px;
+  display: grid;
+  gap: 8px;
+}
+li::marker {
+  color: var(--crimson);
+}
+hr {
+  width: 100%;
+  height: 1px;
+  margin: 16px 0 8px;
+  border: 0;
+  background: var(--line);
+}
+code {
+  font: 12.5px var(--mono);
+  color: var(--ink);
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+th,
+td {
+  padding: 14px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+td {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.foot {
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+}
+.foot p {
+  font-size: 13px;
+}
+footer {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+@media (max-width: 760px) {
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+  table {
+    border: 0;
+  }
+  tr {
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+  }
+  td {
+    padding: 0 0 12px;
+    border: 0;
+  }
+  td:last-child {
+    padding-bottom: 0;
+  }
+  td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+}
+@media (max-width: 560px) {
+  .brand {
+    font-size: 18px;
+  }
+  .foot {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    padding-block: 12px;
+  }
+}

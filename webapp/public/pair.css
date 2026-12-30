@@ -17,6 +17,7 @@
   --line: rgba(255, 255, 255, 0.08);
   --edge: rgba(255, 255, 255, 0.18);
   --accent: #ff4554;
+  --crimson: #e53945;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 220ms;
   --sans:
@@ -39,12 +40,18 @@
   --line: rgba(9, 9, 11, 0.09);
   --edge: rgba(9, 9, 11, 0.2);
   --accent: #f03646;
+  --crimson: #d92d20;
 }
 * {
   box-sizing: border-box;
 }
 [hidden] {
   display: none !important;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
 }
 body,
 h1,
@@ -109,12 +116,10 @@ footer {
   flex: none;
 }
 .mark path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
+  fill: currentColor;
 }
-.mark circle {
-  fill: var(--accent);
+.mark .gem {
+  fill: var(--crimson);
 }
 main {
   padding-top: 36px;

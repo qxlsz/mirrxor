@@ -18,6 +18,8 @@ const types = {
   woff2: "font/woff2",
   json: "application/json",
   bin: "application/octet-stream",
+  svg: "image/svg+xml",
+  png: "image/png",
 };
 export function relay(options = {}) {
   const settings = {
@@ -75,9 +77,13 @@ export function relay(options = {}) {
         }
       }
       const file =
-        path === "/" ? "/index.html" : path === "/pair" ? "/pair.html" : path;
+        path === "/"
+          ? "/index.html"
+          : path === "/pair" || path === "/privacy"
+            ? path + ".html"
+            : path;
       if (
-        /^\/([a-z0-9_-]+\.(html|css|m?js)|fonts\/[a-z\d-]+\.woff2|models\/[a-z0-9_.-]+\.(json|bin))$/.test(
+        /^\/([a-z0-9_-]+\.(html|css|m?js)|favicon\.svg|favicon-32\.png|apple-touch-icon\.png|fonts\/[a-z\d-]+\.woff2|models\/[a-z0-9_.-]+\.(json|bin))$/.test(
           file,
         )
       ) {

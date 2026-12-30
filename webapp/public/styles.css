@@ -17,6 +17,7 @@
   --line: rgba(255, 255, 255, 0.08);
   --edge: rgba(255, 255, 255, 0.18);
   --accent: #ff4554;
+  --crimson: #e53945;
   --alert: #ff8a93;
     --shadow: 0 32px 96px rgba(0, 0, 0, 0.6);
   --pulse-period: 4s;
@@ -44,6 +45,7 @@
   --line: rgba(9, 9, 11, 0.09);
   --edge: rgba(9, 9, 11, 0.2);
   --accent: #f03646;
+  --crimson: #d92d20;
   --alert: #c4202e;
     --shadow: 0 32px 96px rgba(9, 9, 11, 0.16);
 }
@@ -135,12 +137,10 @@ nav,
   flex: none;
 }
 .mark path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
+  fill: currentColor;
 }
-.mark circle {
-  fill: var(--accent);
+.mark .gem {
+  fill: var(--crimson);
 }
 nav {
   gap: 20px;
