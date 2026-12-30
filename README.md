@@ -18,6 +18,8 @@ On [mirrxor.com](https://mirrxor.com), install the signed **MirrXor Watch Sync**
 
 ## What is recorded and what is sent
 
+See the full **[MirrXor Privacy Policy](docs/privacy-policy.md)** for complete details, HealthKit / Google API Limited Use guarantees, and data deletion instructions.
+
 **By default, nothing is uploaded.** Camera frames stay on the device and are processed in memory. MirrXor does not save camera video or use the microphone. Live estimates need temporary memory. Loading the website still makes ordinary web requests.
 
 ### Local choices
