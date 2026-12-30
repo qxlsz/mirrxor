@@ -301,6 +301,12 @@ try {
   assert.equal(await page.title(), "MirrXor");
   assert.equal(await page.textContent("h1"), "MirrXor");
   assert.equal(await page.textContent("footer"), "Built by Blood");
+  assert.equal(await page.isChecked("#kltToggle"), false);
+  assert.equal(await page.textContent("#statTracker"), "Standard");
+  assert.equal(await page.textContent("#statTrackerResets"), "0");
+  assert.equal(await page.textContent("#statFlicker"), "Standby");
+  assert.equal(await page.textContent("#statCapture"), "Standby");
+  assert.equal(await page.textContent("#statLighting"), "Standby");
   assert.match(await page.textContent("#dmg"), /MirrXor for Mac/);
   await page.waitForFunction(() =>
     document.querySelector("#cloud").textContent.includes("OURA_CLIENT_ID"),
@@ -427,6 +433,29 @@ try {
   assert.match(csv, /session_stat,value/);
   assert.match(csv, /model,POS/);
   assert.match(csv, /watch_pairs,[1-9]\d*/);
+  assert.match(csv, /capture_mode,raw_canvas/);
+  assert.match(csv, /capture_verdict,(pass|warn)/);
+  assert.match(csv, /capture_resolution,160x160/);
+  assert.match(csv, /capture_bppf,/);
+  assert.match(csv, /flicker_status,(clear|bg_unavailable|checking|vetoed)/);
+  assert.match(csv, /flicker_veto_count,0/);
+  assert.match(csv, /cg_policy,calibrated/);
+  assert.match(csv, /cg_status,(ok|info|warn|block)/);
+  assert.match(csv, /cg_windows,[1-9]\d*/);
+  assert.match(csv, /klt_enabled,0/);
+  assert.match(csv, /tracker_resets,0/);
+  assert.match(csv, /tracker_mode,/);
+  // All 4 preflight telemetry rows live quietly inside Settings drawer, never on the Radial dial.
+  await reach("#statCapture");
+  assert.match(
+    await page.textContent("#statCapture"),
+    /Uncompressed canvas · 160×160 @ \d+ fps · (Pass|Low fps \(<24\))/,
+  );
+  assert.notEqual((await page.textContent("#statFlicker")).trim(), "Standby");
+  assert.notEqual((await page.textContent("#statLighting")).trim(), "Standby");
+  assert.ok((await page.textContent("#statLightingHint")).trim().length > 0);
+  assert.equal(await page.textContent("#statTracker"), "Standard");
+  assert.equal(await page.textContent("#statTrackerResets"), "0");
   await check("#retain");
   await click("stop");
   await waitText("cam", "—");
@@ -590,6 +619,15 @@ try {
   assert.equal(records.length, 1);
   assert.ok(records[0].trace.samples > 0);
   assert.equal(records[0].stats.modelName, "POS");
+  assert.equal(records[0].stats.captureMode, "raw_canvas");
+  assert.ok(["pass", "warn"].includes(records[0].stats.captureVerdict));
+  assert.equal(records[0].stats.captureWidth, 160);
+  assert.equal(records[0].stats.captureHeight, 160);
+  assert.equal(records[0].stats.captureBppf, null);
+  assert.equal(records[0].stats.cgPolicy, "calibrated");
+  assert.ok(records[0].stats.cgWindows >= 1);
+  assert.equal(records[0].stats.flickerVetoCount, 0);
+  assert.equal(records[0].stats.trackerResets, 0);
   assert.ok(records[0].stats.watchPairs >= 1);
   assert.ok(Number.isFinite(records[0].stats.maeBpm));
   assert.ok(Number.isFinite(records[0].stats.biasBpm));
@@ -605,6 +643,9 @@ try {
     await page.evaluate(() => document.getElementById("sessionStatsPanel").open),
     true,
   );
+  assert.equal(await page.textContent("#statFlicker"), "Standby");
+  assert.equal(await page.textContent("#statCapture"), "Standby");
+  assert.equal(await page.textContent("#statLighting"), "Standby");
   await page.click("#modelPanel > summary");
   const synthBundle = {
     format: "mirrxor-browser-weights-v1",
@@ -778,6 +819,78 @@ try {
     connected: false,
     notify: false,
   });
+
+  // Opt-in ?klt=1 flow: verifies toggle defaults ON via query flag, KLT locks on textured
+  // synthetic face, fails closed on occlusion (+1 tracker reset), and toggles cleanly.
+  const kltPage = await context.newPage();
+  kltPage.setDefaultTimeout(8000);
+  await kltPage.addInitScript(() => {
+    window.__kltOcclude = false;
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 240;
+      const ctx = canvas.getContext("2d");
+      const stream = canvas.captureStream(30);
+      const track = (window.__kltTrack = stream.getVideoTracks()[0]);
+      const timer = setInterval(() => {
+        if (track.readyState === "ended") return clearInterval(timer);
+        ctx.fillStyle = window.__kltOcclude ? "#08080a" : "#1c1e22";
+        ctx.fillRect(0, 0, 320, 240);
+        if (window.__kltOcclude) return;
+        const cx = 160 + Math.round(4 * Math.sin(performance.now() * 0.002));
+        const cy = 120;
+        ctx.fillStyle = "rgb(188,140,108)";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 54, 68, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Deterministic facial texture markers inside forehead and cheeks for KLT corners
+        for (let gy = -56; gy <= 56; gy += 8) {
+          for (let gx = -44; gx <= 44; gx += 8) {
+            if ((gx / 50) ** 2 + (gy / 64) ** 2 > 0.92) continue;
+            const d = ((gx * 7 + gy * 13) & 15) - 8;
+            ctx.fillStyle =
+              "rgb(" + (188 + d * 2) + "," + (140 + d * 2) + "," + (108 + d) + ")";
+            ctx.fillRect(cx + gx - 2, cy + gy - 2, 4, 4);
+          }
+        }
+        ctx.fillStyle = "rgb(82,64,54)";
+        ctx.fillRect(cx - 26, cy - 12, 16, 6);
+        ctx.fillRect(cx + 10, cy - 12, 16, 6);
+      }, 33);
+      return stream;
+    };
+  });
+  await kltPage.goto(origin + "/?klt=1");
+  await kltPage.waitForSelector("#start:visible");
+  assert.equal(await kltPage.isChecked("#kltToggle"), true);
+  assert.equal(await kltPage.textContent("#statTracker"), "KLT 30 Hz (opt-in)");
+  assert.equal(await kltPage.textContent("#statTrackerResets"), "0");
+  await kltPage.click("#start");
+  await kltPage.click("#allow");
+  await kltPage.waitForFunction(
+    () => document.getElementById("statFace").textContent === "Locked (klt)",
+  );
+  assert.equal(await kltPage.textContent("#statTracker"), "KLT 30 Hz (active)");
+  assert.equal(await kltPage.textContent("#statTrackerResets"), "0");
+  await kltPage.evaluate(() => {
+    window.__kltOcclude = true;
+  });
+  await kltPage.waitForFunction(
+    () => Number(document.getElementById("statTrackerResets").textContent) >= 1,
+  );
+  await kltPage.click("#stop");
+  assert.ok(
+    await kltPage.evaluate(
+      () =>
+        window.__kltTrack.readyState === "ended" &&
+        !document.querySelector("video").srcObject,
+    ),
+  );
+  await kltPage.click('.dock [data-open="settings"]');
+  await kltPage.uncheck("#kltToggle");
+  assert.equal(await kltPage.textContent("#statTracker"), "Standard");
+  await kltPage.close();
 
   // Safari / unsupported browser graceful 1-line fallback check.
   await page.addInitScript(() => {

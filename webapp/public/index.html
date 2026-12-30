@@ -482,6 +482,29 @@
             <div class="stat-item">
               <span>Active model</span><strong id="statModel">POS</strong>
             </div>
+            <div class="stat-item">
+              <span>ROI tracker</span><strong id="statTracker">Standard</strong>
+            </div>
+            <div class="stat-item">
+              <span>Tracker resets</span><strong id="statTrackerResets">0</strong>
+            </div>
+            <div class="stat-item stat-wide">
+              <span>Ambient flicker</span><strong id="statFlicker">Standby</strong>
+            </div>
+            <div class="stat-item stat-wide">
+              <span>Capture quality</span><strong id="statCapture">Standby</strong>
+            </div>
+            <div
+              class="stat-item stat-wide"
+              id="statLightingRow"
+              data-severity="standby"
+            >
+              <span>Lighting &amp; screen glow</span>
+              <strong id="statLighting">Standby</strong>
+              <small id="statLightingHint"
+                >Calibrated CG1–CG6 preflight active when camera runs.</small
+              >
+            </div>
           </div>
           <p class="fine">
             Wearable check pairs are used for model evaluation and consented
@@ -557,6 +580,14 @@
               >Starting with my next camera session, keep a summary of my
               estimate and any matching Watch reading for 30 minutes after
               Stop.</small
+            ></span
+          ></label
+        >
+        <label class="switch"
+          ><input type="checkbox" id="kltToggle" autocomplete="off" /><span
+            >30 Hz KLT ROI tracking<small
+              >Experimental optical-flow forehead &amp; cheek lock with
+              fail-closed reset on occlusion or seat swap. Off by default.</small
             ></span
           ></label
         >

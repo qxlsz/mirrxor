@@ -10,6 +10,18 @@ import { bleBridge } from "./ble.js";
 const $ = (id) => document.getElementById(id);
 const runtime = new ModelRuntime();
 const stats = new SessionStats();
+let kltEnabled =
+  new URLSearchParams(globalThis.location?.search || "").get("klt") === "1";
+stats.kltEnabled = kltEnabled;
+const kltToggle = $("kltToggle");
+if (kltToggle) {
+  kltToggle.checked = kltEnabled;
+  kltToggle.addEventListener("change", () => {
+    kltEnabled = kltToggle.checked;
+    stats.kltEnabled = kltEnabled;
+    render();
+  });
+}
 const sync = wearables($);
 const apple = watchSync($, sync);
 $("forget").addEventListener("click", apple.clear);
@@ -416,6 +428,88 @@ function renderStats(demo, active) {
       : (snap.biasBpm > 0 ? "+" : "") + snap.biasBpm.toFixed(1) + " bpm",
   );
   setText("statModel", snap.modelName);
+  setText(
+    "statTracker",
+    kltEnabled
+      ? stats.trackerMode === "klt" && active
+        ? "KLT 30 Hz (active)"
+        : "KLT 30 Hz (opt-in)"
+      : "Standard",
+  );
+  setText("statTrackerResets", snap.trackerResets);
+
+  const flk = stats.flickerSnapshot();
+  let flickerLabel = "Standby";
+  if (demo) {
+    flickerLabel = "Demo";
+  } else if (active) {
+    if (flk.status === "vetoed") {
+      const codes = flk.triggers
+        .map((r) =>
+          r === "flicker_bg_peak"
+            ? "V1"
+            : r === "flicker_bg_msc"
+              ? "V2"
+              : r === "flicker_rs_banding"
+                ? "V3"
+                : r,
+        )
+        .join("/");
+      flickerLabel = codes ? "Vetoed (" + codes + ")" : "Vetoed";
+    } else if (flk.status === "clear") {
+      flickerLabel = flk.vfrDanger ? "Clear · VFR" : "Clear";
+    } else if (flk.status === "bg_unavailable") {
+      flickerLabel = flk.vfrDanger ? "No bg · VFR" : "No bg";
+    } else {
+      flickerLabel = "Checking";
+    }
+  }
+  setText("statFlicker", flickerLabel);
+  if ($("statFlicker")) {
+    $("statFlicker").title =
+      active && !demo
+        ? "BG patches: " +
+          flk.bgPatches +
+          "/4 · VFR danger: " +
+          (flk.vfrDanger ? "yes" : "no") +
+          " · Vetoes: " +
+          flk.vetoCount
+        : "";
+  }
+
+  setText(
+    "statCapture",
+    demo ? "Synthetic demo (no camera)" : active ? stats.captureLabel : "Standby",
+  );
+
+  const lightingRow = $("statLightingRow");
+  if (demo) {
+    if (lightingRow?.dataset) lightingRow.dataset.severity = "standby";
+    setText("statLighting", "Demo");
+    setText(
+      "statLightingHint",
+      "Synthetic signal; live lighting preflight inactive.",
+    );
+  } else if (!active) {
+    if (lightingRow?.dataset) lightingRow.dataset.severity = "standby";
+    setText("statLighting", "Standby");
+    setText(
+      "statLightingHint",
+      "Calibrated CG1–CG6 preflight active when camera runs.",
+    );
+  } else if (snap.cgWindows === 0) {
+    if (lightingRow?.dataset) lightingRow.dataset.severity = "standby";
+    setText("statLighting", "Collecting 20 s");
+    setText(
+      "statLightingHint",
+      "Calibrated CG1–CG6 preflight checks lighting on each 20 s window.",
+    );
+  } else {
+    if (lightingRow?.dataset) lightingRow.dataset.severity = snap.cgStatus;
+    const bgNote = snap.cgBgVisible === false ? " · bg occluded" : "";
+    setText("statLighting", stats.cgHeadline + bgNote);
+    setText("statLightingHint", stats.cgMessage || "Steady lighting for sensing.");
+  }
 
   const summaryBits = [
     snap.modelName,
@@ -516,6 +610,7 @@ $("allow").onclick = async () => {
   $("consent").close();
   const current = (camera = new AbortController());
   stats.start(runtime.activeName);
+  stats.kltEnabled = kltEnabled;
   feedback.begin();
   begin();
   cameraState = "starting";
@@ -540,6 +635,7 @@ $("allow").onclick = async () => {
     await startCamera(video, {
       signal: current.signal,
       runtime,
+      useKlt: () => kltEnabled,
       onState(state) {
         if (camera !== current) return;
         if (state === "error" || state === "stopped") return fail();
@@ -555,8 +651,15 @@ $("allow").onclick = async () => {
         stats.faceConfidence = t.faceConfidence;
         stats.motionPx = t.motionPx;
         stats.trackerMode = t.mode;
+        stats.kltEnabled = !!t.kltEnabled;
+        if (Number.isInteger(t.trackerResets) && t.trackerResets >= 0) {
+          stats.trackerResets = Math.max(stats.trackerResets, t.trackerResets);
+        }
         if (Number.isFinite(t.fps) && t.fps > 0) {
           stats.fps = Math.round(t.fps * 10) / 10;
+        }
+        if (t.capture) {
+          stats.updateCapture(t.capture);
         }
       },
       onReading(r) {
@@ -670,6 +773,7 @@ for (const button of document.querySelectorAll("[data-dismiss]")) {
 $("export").onclick = () => {
   if (demoTimer || !history.length) return;
   const snap = stats.snapshot();
+  const flk = stats.flickerSnapshot();
   const csv = [
     "source,timestamp_ms,bpm,status",
     ...history.map((r) =>
@@ -688,6 +792,27 @@ $("export").onclick = () => {
     "mae_bpm," + (snap.maeBpm ?? ""),
     "bias_bpm," + (snap.biasBpm ?? ""),
     "fps," + snap.fps,
+    "capture_mode," + snap.captureMode,
+    "capture_verdict," + snap.captureVerdict,
+    "capture_resolution," +
+      (snap.captureWidth && snap.captureHeight
+        ? snap.captureWidth + "x" + snap.captureHeight
+        : ""),
+    "capture_bppf," + (snap.captureBppf ?? ""),
+    "flicker_status," + flk.status,
+    "flicker_veto_count," + flk.vetoCount,
+    "flicker_vfr_danger," + flk.vfrDanger,
+    "flicker_bg_patches," + flk.bgPatches,
+    "cg_policy," + snap.cgPolicy,
+    "cg_status," + snap.cgStatus,
+    "cg_reason," + snap.cgReason,
+    "cg_bg_visible," + (snap.cgBgVisible ?? ""),
+    "cg_windows," + snap.cgWindows,
+    "cg_flagged_windows," + snap.cgFlaggedWindows,
+    "cg_glow_windows," + snap.cgGlowWindows,
+    "tracker_mode," + snap.trackerMode,
+    "klt_enabled," + (kltEnabled ? "1" : "0"),
+    "tracker_resets," + snap.trackerResets,
   ];
   const link = document.createElement("a");
   link.download = "mirrxor-" + sessionStart + ".csv";
@@ -749,6 +874,7 @@ function stop() {
   clearInterval(demoTimer);
   demoTimer = undefined;
   stats.reset(runtime.activeName);
+  stats.kltEnabled = kltEnabled;
   drawBoxes();
   $("notice").textContent = "";
   $("consent").close();

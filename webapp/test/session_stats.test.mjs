@@ -59,6 +59,54 @@ test("tracks Fresh / Warm-up / Withheld / Lost seconds, top withhold cause, SNR,
   assert.equal(snap.biasBpm, -1);
   assert.equal(snap.modelName, "POS");
   assert.equal(snap.fps, 29.5);
+  assert.equal(snap.captureMode, "standby");
+  assert.equal(snap.captureVerdict, "standby");
+  assert.equal(snap.flickerStatus, "checking");
+  assert.equal(snap.cgPolicy, "calibrated");
+  assert.equal(snap.trackerResets, 0);
+});
+
+test("tracks capture quality telemetry from live camera readings and MediaRecorder specs", () => {
+  let nowMs = 0;
+  const stats = new SessionStats(() => nowMs);
+  stats.start("POS");
+
+  stats.onReading({
+    status: "warming",
+    fps: 30,
+    capture: {
+      pipeline: "raw_canvas",
+      width: 640,
+      height: 480,
+      fps: 30,
+      audioEnabled: false,
+    },
+  });
+  let snap = stats.snapshot();
+  assert.equal(snap.captureMode, "raw_canvas");
+  assert.equal(snap.captureVerdict, "pass");
+  assert.equal(snap.captureWidth, 640);
+  assert.equal(snap.captureHeight, 480);
+  assert.equal(snap.captureBppf, null);
+  assert.equal(stats.captureLabel, "Uncompressed canvas · 640×480 @ 30 fps · Pass");
+
+  // MediaRecorder 1080p30 Chromium 2.5 Mbps default -> reject
+  stats.updateCapture({
+    pipeline: "mediarecorder",
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    mimeType: "video/webm;codecs=vp9",
+    browser: "chromium",
+    audioEnabled: false,
+  });
+  snap = stats.snapshot();
+  assert.equal(snap.captureMode, "mediarecorder");
+  assert.equal(snap.captureVerdict, "reject");
+  assert.equal(snap.captureWidth, 1920);
+  assert.equal(snap.captureHeight, 1080);
+  assert.ok(snap.captureBppf > 0.04 && snap.captureBppf < 0.041);
+  assert.match(stats.captureLabel, /MediaRecorder · 1920×1080 @ 30 fps/);
 });
 
 test("accumulates continuous warm-up seconds across regular ticks and formats durations", () => {
@@ -100,6 +148,36 @@ test("consented feedback payload accepts exact aggregate session stats and rejec
   const payload = summarize(rows, 1000, 36000, statsSnap);
   assert.deepEqual(payload.stats, statsSnap);
   assert.equal(validFeedback(payload), true);
+
+  // Also accepts session stats with capture quality telemetry
+  const statsWithCapture = {
+    ...statsSnap,
+    captureMode: "raw_canvas",
+    captureVerdict: "pass",
+    captureWidth: 640,
+    captureHeight: 480,
+    captureBppf: null,
+  };
+  assert.equal(
+    validFeedback(summarize(rows, 1000, 36000, statsWithCapture)),
+    true,
+  );
+  assert.equal(
+    validFeedback({ ...payload, stats: { ...statsWithCapture, captureMode: "unknown" } }),
+    false,
+  );
+  assert.equal(
+    validFeedback({ ...payload, stats: { ...statsWithCapture, captureVerdict: "ok" } }),
+    false,
+  );
+  assert.equal(
+    validFeedback({ ...payload, stats: { ...statsWithCapture, captureBppf: -0.01 } }),
+    false,
+  );
+  assert.equal(
+    validFeedback({ ...payload, stats: { ...statsWithCapture, captureWidth: 99999 } }),
+    false,
+  );
 
   // Reject unknown stat keys, NaN, out-of-range, or invalid withhold cause
   assert.equal(
