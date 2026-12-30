@@ -80,3 +80,31 @@ Automated pure-stdlib unit tests verifying:
 | **G4 (Sealed-Test Guardrails)** | Default access to `sealed_test` raises `SealedTestAccessError`; manifest tamper breaks SHA-256 digest verification. |
 | **G5 (Attribution & License Checks)** | Generated `NOTICE` and Apache-2.0 `MODEL_CARD.md` pass all validation checks; tampered cards (missing Apache-2.0, smuggled Red/Yellow dataset, tainted `base_model`, missing citation) fail closed. |
 | **G6 (Resource & Stdlib Cap)** | Zero third-party Python dependencies; single-threaded; peak RSS `< 100 MB`; zero bulk data downloads or committed participant files. |
+
+---
+
+## 4. Implementation & Verification Record
+
+- **Preregistration commit:** `3465a8e` (pushed prior to implementation).
+- **Modules:**
+  - `experiments/green_splits/catalog.py`: Fail-closed Green allowlist (`MCD-rPPG`, `EMPD`, `UBFC-PHYS`), explicit Red/Yellow/Reserved denied catalog (`20` corpus families incl. `FIT`, `PURE`, `MMPD`, `VIPL-HR`, `SCAMPS`, `COHFACE`, `RLAP-rPPG`, `UBFC-rPPG`), permissive license verifier, and tainted pretrained checkpoint guard (`RhythmFormer`, `PhysFormer`, `Pulse v0.4`).
+  - `experiments/green_splits/splits.py`: Deterministic SHA-256 participant-grouped Train / Dev / Sealed-Test engine (`SplitManifest`, `SealedTestGuard`), MCD-rPPG reserved FIT exclusion (`patient_id <= 2110`), `browser-v1` eval compatibility locks (`{3363, 3364, 3385, 3394, 3401, 3406}` pinned to `sealed_test`, span `3363..3406` forbidden in `train`, `{3220, 3235, 3254, 3315, 3345, 3348}` pinned to `train`), duplicate participant & session overlap detection, and SHA-256 manifest digest verification.
+  - `experiments/green_splits/provenance.py`: Deterministic `NOTICE` and Apache-2.0 `MODEL_CARD.md` generator and pure-stdlib YAML/body validator (verified compatible with `2db8a77:experiments/browser_v1/NOTICE` and `MODEL_CARD.md`).
+  - `experiments/green_splits/cli.py` & `__main__.py`: Pure-stdlib CLI (`verify-catalog`, `build`, `audit`, `generate-attribution`, `verify-attribution`).
+  - `experiments/green_splits/test_green_splits.py`: `15` automated leakage, license, sealed-test, attribution, CLI, and `< 100 MB` RSS unit tests.
+
+### CLI Usage
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+python3 -m experiments.green_splits verify-catalog
+python3 -m experiments.green_splits build --input participants.json --output /Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/splits.json --drop-reserved --require-non-empty
+python3 -m experiments.green_splits audit --manifest /Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/splits.json
+python3 -m experiments.green_splits generate-attribution --model-name mirrxor-browser-v2 --manifest /Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/splits.json --out-dir /Volumes/bujji1/delete_me_qxlsz/mirrxor/tmp/attr
+python3 -m unittest experiments/green_splits/test_green_splits.py -v
+```
+
+### Gate Outcome
+
+All 6 preregistered gates (**G1–G6**) **PASS**: `15 / 15` unit tests passing in `~0.37 s`, pure Python 3.9+ stdlib verified via AST import check, peak RSS `~19.7 MB` (`< 100 MB`), zero bulk video downloads, zero participant files committed.
+
